@@ -16,6 +16,7 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
+    TriedDish,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 
@@ -685,10 +686,22 @@ class TestPlanRegenerate:
         call = mock_partial.await_args
         assert call is not None  # narrow for mypy; assert_awaited_once guarantees it
         # replaced_meals passed by keyword.
-        assert call.kwargs["replaced_meals"] == ["Original Lunch", "Original Dinner"]
+        assert call.kwargs["replaced_meals"] == [
+            TriedDish(name="Original Lunch", foods=["rice"]), TriedDish(name="Original Dinner", foods=["pasta"]),
+        ]
+        # A second try is told of both, or it brings the first dish back.
+        regen_resp = await client.post(
+            f"/api/plan/{plan_id}/regenerate",
+            headers=auth_headers,
+            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+        )
+        assert regen_resp.status_code == 200
+        call = mock_partial.await_args
+        assert call is not None
+        assert [d.name for d in call.kwargs["replaced_meals"]] == ["Original Dinner", "Replacement Dinner"]
         # past_meals on the request also carries the rejected names so the
         # long-term-history block reinforces the signal.
-        day_req = call.args[0]
+        day_req = mock_partial.await_args_list[0].args[0]
         assert "Original Lunch" in day_req.past_meals
         assert "Original Dinner" in day_req.past_meals
 

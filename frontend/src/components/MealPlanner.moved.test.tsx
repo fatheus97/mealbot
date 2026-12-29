@@ -60,12 +60,12 @@ function SoupTimer() {
 const card = () => screen.getAllByRole("article").find((a) => !a.closest("[hidden]"))!;
 const title = () => within(card()).getByRole("heading", { level: 3 }).textContent;
 
-async function show(wide = true) {
+async function show(wide = true, plan: unknown = BEFORE) {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <AuthProvider>
         <CookTimerProvider>
-          <MealPlanner show="plan" empty={<p>none</p>} initialPlan={BEFORE as unknown as MealPlanResponse} />
+          <MealPlanner show="plan" empty={<p>none</p>} initialPlan={plan as MealPlanResponse} />
           <SoupTimer />
           <FloatingTimers />
         </CookTimerProvider>
@@ -276,6 +276,47 @@ describe("a meal that moves to another place in the plan", () => {
     await waitFor(() => expect(vi.mocked(fetchPlanNutrition).mock.calls.length).toBeGreaterThan(reads));
     await userEvent.click(screen.getByRole("button", { name: "Mark as cooked" }));
     await waitFor(() => expect(saveCookedMeal).toHaveBeenCalledWith(12, "Soup", figure(200)));
+  });
+
+  it("tries another dish in the place of an added one, also when it moved meanwhile", async () => {
+    const added = { ...stew, added: true };
+    const put = vi.fn();
+    const usual = vi.mocked(authFetch).getMockImplementation()!;
+    vi.mocked(authFetch).mockImplementation(async (url, init) => {
+      if (init?.method === "POST" && url.includes("/days/")) {
+        put(url, JSON.parse(String(init.body)));
+        return answer(200, { ...AFTER, content_version: "v3", days: [AFTER.days[0], { meals: [{ ...meal("Curry"), added: true }] }] });
+      }
+      const res = await usual(url, init);
+      if (url !== `/plan/${ID}`) return res;
+      const plan = await res.json() as typeof BEFORE;
+      return answer(200, { ...plan, days: plan.days.map((d) => ({ meals: d.meals.map((m) => (m.name === "Stew" ? added : m)) })) });
+    });
+    localStorage.setItem(`cookmode:${ID}:11`, JSON.stringify({ step: 1 }));
+    await show(true, { ...BEFORE, days: [{ meals: [added, soup, pie] }] });
+    await userEvent.click(await within(card()).findByRole("button", { name: "Try another one" }));
+    await partnerMovesStew();
+    expect(screen.getByText(/in place of "Stew"/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
+    expect(await screen.findByText("In your plan instead: Curry")).toBeInTheDocument();
+    expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, { meal_type: "dinner", content_version: "v2", instead_of: 0 });
+    // It would open the new recipe at the step reached in the old one.
+    expect(localStorage.getItem(`cookmode:${ID}:11`)).toBeNull();
+    // Soup was planned with the rest: it has its own ways out.
+    expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
+  });
+
+  it("does not offer another dish for a starred one", async () => {
+    const starred = { ...BEFORE, days: [{ meals: [{ ...stew, added: true }, soup, pie] }] };
+    const usual = vi.mocked(authFetch).getMockImplementation()!;
+    vi.mocked(authFetch).mockImplementation(async (url, init) => {
+      if (url === `/plan/${ID}`) return answer(200, starred);
+      if (url.endsWith("/meals")) return answer(200, entriesNow().map((e) => ({ ...e, is_favorite: true })));
+      return usual(url, init);
+    });
+    await show(true, starred);
+    // Its entry is the only copy the cookbook has.
+    expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
   });
 
   it("stays in the recipe that is being cooked", async () => {

@@ -265,12 +265,14 @@ async def shown_fridge(
 
 
 async def stock_for_generation(
-    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool,
+    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool, *, instead_of: int | None = None,
 ) -> tuple[list[StockItemDTO], int]:
     """The fridge as a new plan, a regenerate, a repeat's shopping list and Cook
     Now see it: get_fridge_items (so urgency is the one the Fridge shows) minus
     food past its date and what the meals ahead will use, plus the count of
     past-dated rows left out, for the UI (docs/food-storage-design.md, slice 1).
+
+    The food of the meal entry ``instead_of`` is free: another meal takes its place.
 
     Read-only on purpose. Every fridge writer reads get_fridge_items, never this,
     so the left-out food stays in the fridge: a filtered list passed to
@@ -284,7 +286,9 @@ async def stock_for_generation(
     today = users_today(user_date_var.get())
     kept, left_out = plannable_stock(items, today)
     ahead = await meals_ahead(session, household_id, today)
-    left = [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0]
+    left = [
+        i for i in left_after(kept, [a.meal for a in ahead if a.entry_id != instead_of], today) if i.quantity_grams > 0
+    ]
     left = [
         i if need_to_use_enabled and (i.expiration_date or today) <= today + _OPEN_PACK_MATTERS
         else i.model_copy(update={"opened_on": None})

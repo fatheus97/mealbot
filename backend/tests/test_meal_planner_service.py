@@ -17,6 +17,7 @@ from app.models.plan_models import (
     PlannedMeal,
     SingleDayResponse,
     StockItemDTO,
+    TriedDish,
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
@@ -204,7 +205,7 @@ class TestGeneratePartialDay:
         req = _make_request(taste_preferences=["Mediterranean"])
         await generate_single_day(req)
         await generate_partial_day(
-            req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value], replaced_meals=["Old Dinner"]
+            req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value], replaced_meals=[TriedDish(name="Old Dinner")]
         )
 
         prompts = [c.kwargs["user_prompt"] for c in mock_llm.chat_json.call_args_list]
@@ -345,14 +346,75 @@ class TestPromptContent:
             _make_request(),
             frozen_meals=[],
             slots_to_generate=["dinner"],
-            replaced_meals=["Chicken salad", "Pasta primavera"],
+            replaced_meals=[
+                TriedDish(name="Chicken salad", foods=["chicken breast", "lettuce"]), TriedDish(name="Pasta primavera"),
+            ],
         )
         prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
         assert "REJECTED" in prompt
-        assert "Chicken salad" in prompt
-        assert "Pasta primavera" in prompt
+        assert '\n  — "Chicken salad", made of chicken breast, lettuce\n' in prompt
+        assert '\n  — "Pasta primavera"\n' in prompt
         # Priority-list bullet is present.
         assert "DIFFER FROM THE REJECTED MEALS" in prompt
+
+    @pytest.mark.parametrize(
+        ("slots", "more", "left", "avoided"),
+        [
+            # Urgent, and minced meat again was what somebody pressed the button against.
+            (["dinner"], {}, {"eggs", "rice"}, "minced beef, feta"),
+            # A whole day still has to use it up.
+            (["lunch", "dinner"], {}, {"minced beef", "eggs", "rice"}, "feta"),
+            (["dinner"], {"ingredients_to_use": ["Minced beef"]}, {"minced beef", "eggs", "rice"}, "feta"),
+            # Dealt its food, which is all it may use.
+            (["dinner"], {"stock_only": True}, {"minced beef", "feta", "eggs", "rice"}, None),
+        ],
+    )
+    @patch("app.services.meal_planner.llm_client")
+    async def test_what_the_turned_down_were_built_on_is_not_offered_again(
+        self, mock_llm: MagicMock, slots: list[str], more: dict[str, object], left: set[str], avoided: str | None,
+    ) -> None:
+        """Told only not to repeat the dish, the model repeated the food: 3 of 5 tries, now 0."""
+        day = LlmDayResponse(meals=[
+            GeneratedMeal(name="Omelette", meal_type=MealType(slot), steps=["Fry."],
+                          ingredients=[IngredientAmount(name="eggs", quantity_grams=200, name_en="eggs")])
+            for slot in slots
+        ])
+        mock_llm.chat_json = AsyncMock(return_value=day)
+        stock = [
+            StockItemDTO(name="minced beef", quantity_grams=500, need_to_use=True), StockItemDTO(name="feta", quantity_grams=200),
+            StockItemDTO(name="eggs", quantity_grams=600), StockItemDTO(name="rice", quantity_grams=900),
+        ]
+        await generate_partial_day(
+            _make_request().model_copy(update={"stock_items": stock, **more}), frozen_meals=[], slots_to_generate=slots,
+            replaced_meals=[TriedDish(name="Meatballs", foods=["minced beef", "rice"]), TriedDish(name="Bake", foods=["feta", "eggs"])],
+        )
+        prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
+        assert {i.name for i in stock if f"— {i.name}: " in prompt} == left
+        assert (f'<user_content type="turned_down_foods">{avoided}</user_content>' in prompt) is (avoided is not None)
+        assert ("turned_down_foods" in prompt) is (avoided is not None)
+
+    @pytest.mark.parametrize(
+        ("stock", "tried", "bought"),
+        [
+            (["carrots", "rice", "lentils"], ["lentils"], ["lunch", "dinner"]),
+            (["carrots", "rice", "lentils", "eggs"], ["lentils"], ["dinner"]),
+            (["carrots", "rice", "lentils", "eggs", "chicken breast"], ["lentils"], []),
+            # Nothing was turned down: as before.
+            (["carrots", "rice", "lentils"], [], []),
+        ],
+    )
+    @patch("app.services.meal_planner.llm_client")
+    async def test_a_meal_is_bought_for_when_only_sides_are_left(
+        self, mock_llm: MagicMock, stock: list[str], tried: list[str], bought: list[str],
+    ) -> None:
+        """The third try of a day was rice with carrots."""
+        mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response("Dinner", MealType.DINNER))
+        await generate_partial_day(
+            _make_request().model_copy(update={"stock_items": [StockItemDTO(name=n, quantity_grams=5000) for n in stock]}),
+            frozen_meals=[], slots_to_generate=["lunch", "dinner"], replaced_meals=[TriedDish(name="x", foods=[f]) for f in tried],
+        )
+        prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
+        assert [s for s in ("lunch", "dinner") if f"The {s} has a main ingredient that is not in the fridge list" in prompt] == bought
 
     @patch("app.services.meal_planner.llm_client")
     async def test_replaced_meals_block_none_when_empty(self, mock_llm: MagicMock) -> None:

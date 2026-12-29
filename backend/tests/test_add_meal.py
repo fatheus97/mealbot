@@ -10,8 +10,15 @@ from sqlmodel import col, select
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
 from app.models.db_models import LlmUsage, MealEntry, MealPlan, StockItem, User
-from app.models.plan_models import LeftoverRef, MealPlanRequest, PlannedMeal, SingleDayResponse
+from app.models.plan_models import (
+    IngredientAmount,
+    LeftoverRef,
+    MealPlanRequest,
+    PlannedMeal,
+    SingleDayResponse,
+)
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
+from app.services.stock_meals import turned_down
 from tests.test_move_meal_api import _days, _meal, _running
 
 
@@ -29,12 +36,13 @@ async def _plan(session: AsyncSession, user: User) -> tuple[int, dict[str, int]]
 
 async def _add(
     client: AsyncClient, plan_id: int, day: int, kind: MealType = MealType.LUNCH, model: AsyncMock | None = None,
-    version: str | None = None,
+    version: str | None = None, instead_of: int | None = None,
 ) -> tuple[Response, AsyncMock]:
     version = version or (await client.get(f"/api/plan/{plan_id}")).json()["content_version"]
     model = model or AsyncMock(return_value=SingleDayResponse(meals=[_meal("Risotto", kind, "mushrooms")]))
     with patch("app.api.plan.generate_partial_day", model):
-        return await client.post(f"/api/plan/{plan_id}/days/{day}/meals", json={"meal_type": kind, "content_version": version}), model
+        body = {"meal_type": kind, "content_version": version, "instead_of": instead_of}
+        return await client.post(f"/api/plan/{plan_id}/days/{day}/meals", json=body), model
 
 
 async def test_the_lunch_a_move_took_away_is_filled(
@@ -154,3 +162,87 @@ async def test_a_refused_meal_is_named_and_a_failure_changes_nothing(
         assert resp.status_code == status
     assert await _days(client, plan_id) == before
     assert (await db_session.execute(select(LlmUsage).where(col(LlmUsage.surface) == "meal_plan"))).first() is None
+
+
+async def test_another_one_in_its_place_is_none_of_the_earlier(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    """The owner: a second try gave nearly the same dish again."""
+    plan_id, _ = await _plan(db_session, test_user)
+    assert test_user.household_id is not None
+    db_session.add(StockItem(household_id=test_user.household_id, name="mushrooms", quantity_grams=100))
+    await db_session.commit()
+    first, _ = await _add(client, plan_id, 1)
+    assert [m["name"] for m in first.json()["days"][1]["meals"]] == ["Curry", "Risotto", "Chicken"]
+    entry = first.json()["entry_ids"][1][1]
+    assert [m["added"] for m in first.json()["days"][1]["meals"]] == [False, True, False]
+
+    names = ["Omelette", "Curry soup", "Schnitzel"]
+    for n, name in enumerate(names):
+        answer = SingleDayResponse(meals=[_meal(name, MealType.LUNCH, f"food {n}")])
+        resp, model = await _add(client, plan_id, 1, instead_of=1, model=AsyncMock(return_value=answer))
+        assert resp.status_code == 200, resp.text
+        assert [m["name"] for m in resp.json()["days"][1]["meals"]] == ["Curry", name, "Chicken"]
+        assert model.await_args is not None
+        assert [d.name for d in model.await_args.kwargs["replaced_meals"]] == ["Risotto", *names[:n]]
+        asked, beside, _kinds = model.await_args.args
+        assert [m.name for m in beside] == ["Curry", "Chicken"]
+        # Its food is free for the one that takes its place.
+        assert n or "mushrooms" in [i.name for i in asked.stock_items]
+        # The same row, which the shopping list counts by.
+        assert resp.json()["entry_ids"][1][1] == entry
+    assert model.await_args is not None and model.await_args.kwargs["replaced_meals"][0].foods == ["mushrooms"]
+
+    row = await db_session.get(MealEntry, entry, populate_existing=True)
+    assert row is not None and (row.name, row.meal_index) == ("Schnitzel", 2)
+    stored = PlannedMeal.model_validate_json(row.meal_json)
+    assert (stored.added, [d.name for d in stored.tried]) == (True, ["Risotto", "Omelette", "Curry soup"])
+    listed = [i["name"] for i in (await client.get("/api/shopping")).json()["items"]]
+    assert "food 2" in listed and not {"mushrooms", "food 0", "food 1"} & {*listed}
+
+
+async def test_a_meal_somebody_counts_on_is_not_replaced(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    plan_id, ids = await _plan(db_session, test_user)
+    before = await _days(client, plan_id)
+    assert before == [["Goulash", "Pasta"], ["Curry", "Chicken"], ["Leftovers: Chicken", "Soup"]]
+    await client.post(f"/api/plan/{plan_id}/meals/{ids['Goulash']}/cook")
+    await client.post(f"/api/plan/{plan_id}/meals/{ids['Pasta']}/favorite", json={"is_favorite": True})
+    # Cooked, in the cookbook, with leftovers planned, leftovers, not there.
+    for day, meal, status in ((0, 0, 409), (0, 1, 409), (1, 1, 409), (2, 0, 409), (2, 2, 404)):
+        resp, model = await _add(client, plan_id, day, instead_of=meal)
+        assert resp.status_code == status, (day, meal)
+        model.assert_not_awaited()
+
+    async def starred(*_: object, **__: object) -> SingleDayResponse:
+        await client.post(f"/api/plan/{plan_id}/meals/{ids['Curry']}/favorite", json={"is_favorite": True})
+        return SingleDayResponse(meals=[_meal("Risotto", MealType.LUNCH)])
+
+    resp, _ = await _add(client, plan_id, 1, instead_of=0, model=AsyncMock(side_effect=starred))
+    assert resp.status_code == 409
+    assert await _days(client, plan_id) == before
+
+
+def test_only_the_last_tries_are_remembered() -> None:
+    meal = _meal("0", MealType.LUNCH)
+    for n in range(1, 12):
+        meal = _meal(str(n), MealType.LUNCH).model_copy(update={"tried": turned_down(meal, None)})
+    assert [d.name for d in meal.tried] == [str(n) for n in range(3, 11)]
+
+
+@pytest.mark.parametrize("foods, first", [
+    ({"vývar": 500, "vepřová plec": 300, "houskový knedlík": 200}, "vepřová plec"),
+    ({"brambory": 600, "mrkev": 200, "vejce": 220}, "vejce"),
+    ({"těstoviny": 250, "šunka": 120}, "šunka"),
+    ({"špagety": 200, "rajčatová passata": 400}, "špagety"),
+    ({"mléko": 800, "ovesné vločky": 120, "banány": 200}, "ovesné vločky"),
+    ({"olivový olej": 30}, None),
+])
+def test_what_a_dish_is_built_on_comes_first(foods: dict[str, float], first: str | None) -> None:
+    meal = _meal("Jídlo", MealType.LUNCH).model_copy(update={
+        "ingredients": [*(IngredientAmount(name=n, quantity_grams=g) for n, g in foods.items()),
+                        IngredientAmount(name="kmín", quantity_grams=1, is_spice=True)],
+    })
+    [dish] = turned_down(meal, "Czech")
+    assert next(iter(dish.foods), None) == first and "kmín" not in dish.foods

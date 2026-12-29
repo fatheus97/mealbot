@@ -19,6 +19,7 @@ from app.models.plan_models import (
     PlannedMeal,
     SingleDayResponse,
     Tastes,
+    TriedDish,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.meal_planner import generate_partial_day
@@ -146,7 +147,7 @@ async def test_a_dish_typed_in_cook_now_is_the_dish(kept: bool, replaced: list[s
     meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
     with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
         ask.return_value = SingleDayResponse(meals=[meal])
-        await generate_partial_day(_req(taste_preferences=["pizza"]), [meal] if kept else [], ["dinner"], replaced_meals=replaced)
+        await generate_partial_day(_req(taste_preferences=["pizza"]), [meal] if kept else [], ["dinner"], replaced_meals=[TriedDish(name=n) for n in replaced])
     assert ask.await_args is not None
     prompt = ask.await_args.kwargs["user_prompt"]
     assert ("The dinner is <user_content type=\"taste_preferences\">pizza</user_content>." in prompt) is there

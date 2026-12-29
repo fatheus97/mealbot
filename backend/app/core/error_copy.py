@@ -148,6 +148,7 @@ ErrorKey = Literal[
     "plan_leftovers_no_ingredients",
     "plan_meal_cannot_move",
     "plan_day_full",
+    "plan_meal_stays",
     "finish_fridge_changed",
     "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
@@ -438,6 +439,7 @@ _EN: Final[dict[str, str]] = {
         "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
     ),
     "plan_day_full": "This day has as many meals as a day can hold.",
+    "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or has leftovers in the plan.",
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
@@ -832,6 +834,7 @@ _CS: Final[dict[str, str]] = {
         "nebo by byl jídelníček moc dlouhý."
     ),
     "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
+    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo se v jídelníčku počítá s jeho zbytky.",
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."

@@ -36,13 +36,17 @@ Use them as context to ensure the new meals complement them (avoid duplicate ing
 
 The user just REJECTED the following meals in this plan and asked for replacements. Do NOT return dishes that are substantially similar — change the main protein, cuisine, or cooking technique. A reskin with the same core ingredients and method is a failure:
 <user_content type="replaced_meals">
-{% for name in replaced_meals %}
-  — "{{ name }}"
+{% for dish in replaced_meals %}
+  — "{{ dish.name }}"{% if dish.foods %}, made of {{ dish.foods | join(", ") }}{% endif %}
+
 {% endfor %}
 {% if not replaced_meals %}
   — none
 {% endif %}
 </user_content>
+{% if built_on %}
+Build {{ "the new dish on another main food" if slots_to_generate | length == 1 else "the new dishes on other main foods" }} than <user_content type="turned_down_foods">{{ built_on | join(", ") }}</user_content>, and leave these out of it.
+{% endif %}
 
 Generate ONLY the following meal slots: {{ slots_to_generate | join(', ') }}
 The output JSON must contain EXACTLY {{ slots_to_generate | length }} meal(s) with meal_type values matching the slots above.

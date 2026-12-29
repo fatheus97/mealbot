@@ -992,6 +992,18 @@ class GeneratedMeal(BaseModel):
 GRAMS_BASIS: Final = 1
 
 
+class TriedDish(BaseModel):
+    """A dish somebody turned down for another one, as the model hears of it."""
+    name: str = Field(max_length=200)
+    # What it was built on, then the rest from the heaviest, so that "something
+    # else" is not the same food under a new name.
+    foods: list[str] = Field(default_factory=list, max_length=4)
+
+
+#: How many turned-down dishes a meal remembers, the latest ones.
+MAX_TRIED: Final = 8
+
+
 class PlannedMeal(GeneratedMeal):
     """A meal as stored and served: the generated content plus server-assigned
     fields the LLM never produces.
@@ -1052,6 +1064,12 @@ class PlannedMeal(GeneratedMeal):
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
     day_slot: str | None = Field(default=None, max_length=60)
+    # Added to the running plan on its own (add_meal), so its screen offers
+    # another one in its place.
+    added: bool = False
+    # The dishes that stood here before and were turned down, oldest first. The
+    # next one must be none of them, not only not the last.
+    tried: list[TriedDish] = Field(default_factory=list)
 
     @property
     def is_leftover(self) -> bool:
@@ -1562,8 +1580,10 @@ class MoveMealRequest(BaseModel):
 
 
 class AddMealRequest(BaseModel):
-    """One more meal for a day of a running plan."""
+    """One more meal for a day of a running plan, or another one in place of a
+    meal of that day (its position, 0-based)."""
     meal_type: MealType
+    instead_of: int | None = Field(default=None, ge=0, le=100)
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
 
