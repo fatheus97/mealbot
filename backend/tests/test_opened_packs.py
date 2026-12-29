@@ -107,6 +107,7 @@ class TestHowMuchIsOpen:
             (_row("mléko", 2000, unit="ml"), 1000, 1000, None),
             # Rounding is no open pack: 3 x 100 / 3 g of a tin.
             (_row("fazole v nálevu", 480, unit="ks", piece_grams=240), 239.7, 240.3, None),
+            (_row("fazole v nálevu", 480, unit="ks", piece_grams=240), 0.5, 479.5, None),
         ],
     )
     def test_full_packs_stay_closed(
