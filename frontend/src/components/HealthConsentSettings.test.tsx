@@ -88,6 +88,15 @@ describe("HealthConsentSettings", () => {
     renderWithProviders(<HealthConsentSettings />);
     expect(screen.getByRole("button", { name: "Withdraw consent" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /i consent/i })).toBeInTheDocument();
+    expect(screen.getByText(/text has changed.*your saved diets and allergies are not used/)).toBeInTheDocument();
+  });
+
+  it.each([false, true])("says before a withdrawal that children and guests lose theirs too (%s)", async (peopleEnabled) => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ peopleEnabled }));
+    renderWithProviders(<HealthConsentSettings />);
+    expect(screen.queryByText(/text has changed/)).toBeNull();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Withdraw consent" }));
+    expect(screen.queryAllByText(/children and guests you cook for is deleted too/)).toHaveLength(peopleEnabled ? 1 : 0);
   });
 
   it("speaks Czech in a Czech UI", () => {

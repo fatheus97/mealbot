@@ -30,7 +30,9 @@ import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { NotCookedFor, WhoEats } from "./EaterPicker";
 import { EndedPlanNotice } from "./EndedPlanNotice";
-import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
+import { NotChecked } from "./NotChecked";
+import { headCount, savedAbout, useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { HomeMeals } from "./HomeMeals";
@@ -1118,7 +1120,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         </button>
         {atHome.dialog}
         {generatePlanMutation.isError && !(generatePlanMutation.error instanceof PaywallError) && (
-          <div role="alert" className={ui.alert}>
+          <div role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>
             <strong>{t("planner.errorPrefix")}</strong>{" "}
             {generatePlanMutation.error?.message}
           </div>
@@ -1132,10 +1134,12 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const sentPlan = wait.shown ? generatePlanMutation.variables : undefined;
   const askedPlan = (sent: NonNullable<typeof sentPlan>): AskedRow[] => {
     const req = sent.request;
-    const diets = [
-      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
-      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
-    ];
+    // The server adds what is saved about whoever eats.
+    const saved = savedAbout(eaterChoice.all.filter((e) => e.ticked), t);
+    const diets = [...new Set([
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)), ...saved.diets,
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)), ...saved.allergens,
+    ])];
     // Without day layouts the server takes the saved default layout, or the
     // count when there is none (the customize-days hint says the same).
     const savedLayout = profile?.default_day_layout ?? [];
@@ -1281,7 +1285,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
-          {planError && <div ref={intoView} role="alert" className={ui.alert}>{planError.message}</div>}
+          {planError && <div ref={intoView} role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>{planError.message}</div>}
+          <NotChecked />
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}

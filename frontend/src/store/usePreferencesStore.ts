@@ -30,7 +30,7 @@ interface PreferencesState {
   toggleAllergen: (allergen: Allergen) => void;
   setMealsPerDay: (meals: number) => void;
   setPeopleCount: (count: number, who: string) => void;
-  toggleLeftOut: (key: string) => void;
+  setLeftOut: (keys: string[]) => void;
   setTastePreferences: (tastes: string) => void;
   setAvoidIngredients: (avoids: string) => void;
   setStockOnly: (stockOnly: boolean) => void;
@@ -79,7 +79,7 @@ export const usePreferencesStore = create<PreferencesState>()(
         set((s) => ({ allergens: toggle(s.allergens, allergen) })),
       setMealsPerDay: (mealsPerDay) => set({ mealsPerDay }),
       setPeopleCount: (peopleCount, who) => set({ peopleCount, peopleCountFor: who }),
-      toggleLeftOut: (key) => set((s) => ({ leftOut: toggle(s.leftOut, key) })),
+      setLeftOut: (leftOut) => set({ leftOut }),
       setTastePreferences: (tastePreferences) => set({ tastePreferences }),
       setAvoidIngredients: (avoidIngredients) => set({ avoidIngredients }),
       setStockOnly: (stockOnly) => set({ stockOnly }),

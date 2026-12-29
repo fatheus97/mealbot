@@ -170,6 +170,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše jídelníčky, recepty, kuchařka, lednice, zásoby spíže a předvolby se smažou.",
   "auth.deleteAccount.pointHousehold":
     "Vaše předvolby se smažou. Vaše domácnost si ponechá potvrzené jídelníčky, recepty, kuchařku, lednici a zásoby spíže. Vaše nepotvrzené návrhy se smažou. Plány vytvořené s vašimi dietami nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o dietách a alergiích.",
+  "auth.deleteAccount.pointPeople":
+    "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Jejich jména a\u00a0věk ve vaší domácnosti zůstanou.",
   "auth.deleteAccount.pointCovering":
     "Ostatní v domácnosti používají Mealbot díky vašemu přístupu a s vaším účtem o něj přijdou.",
   "auth.deleteAccount.pointSubscription":
@@ -392,7 +394,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "eaters.smallChild": "Jídlo se kontroluje i podle toho, co nemá dostat dítě do pěti let, třeba celé ořechy.",
   "eaters.baby": "{name}: když zaškrtnete miminko, uvaří se všechno jako dětská strava, pro všechny.",
   "eaters.babyRepeat": "{name}: když zaškrtnete miminko, půjde zkopírovat jen jídelníček s dětskou stravou.",
-  "eaters.tooYoung": "{name}: pro dítě mladší než půl roku jídla neplánujeme.",
+  "eaters.tooYoung": "{name}: od {date} půjde zaškrtnout, pro dítě mladší než půl roku jídla neplánujeme.",
   "eaters.unknown":
     "{name}: zatím nikdo nevyplnil, čemu se vyhnout. Doplňte to v Nastavení v části Domácnost, nebo zrušte zaškrtnutí.",
   "eaters.needsYourConsentFor":
@@ -460,6 +462,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileLoadFailed": "Uložené diety a alergie se nepodařilo načíst.",
 
   // Lidé bez účtu (docs/who-we-cook-for.md)
+  "notChecked.yours": "Diety a\u00a0alergie, které jste uložili, teď nepoužíváme, protože se změnil text souhlasu.",
+  "notChecked.confirm": "Potvrdit znovu",
+  "notChecked.others": "Čemu se mají vyhnout tito lidé, nevíme, nebo to teď nemůžeme použít: {list}.",
+  "notChecked.settings": "Zobrazit v\u00a0Nastavení",
+  "household.memberNeedsConsent":
+    "Uložené diety a\u00a0alergie tohoto člena se nepoužívají, dokud nepotvrdí souhlas ve svém Nastavení v\u00a0části Údaje o\u00a0dietách a\u00a0alergiích.",
   "people.title": "Pro koho vaříte",
   "people.hintLabel": "Kdo sem patří",
   "people.hint":
@@ -476,7 +484,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.years_few": "{count}\u00a0roky",
   "people.years_many": "{count}\u00a0roku",
   "people.years_other": "{count}\u00a0let",
-  "people.nothing": "Smí jíst všechno.",
+  "people.nothing": "Bez diet a\u00a0alergií.",
+  "people.gone": "Tuto osobu mezitím odebral někdo jiný.",
   "people.unknown": "Doplňte, co nesmí jíst.",
   "people.hidden":
     "Co nesmí jíst, vyplnil jiný člen domácnosti. Uvidíte to, až znovu potvrdí svůj souhlas.",
@@ -498,7 +507,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.month": "Měsíc narození",
   "people.year": "Rok narození",
   "people.mustAvoid": "Co nesmí jíst",
-  "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že smí jíst všechno.",
+  "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že žádnou dietu ani alergii nemá.",
   "people.vouchChild": "Jsem rodič nebo opatrovník dítěte, nebo s uložením souhlasil jeho rodič.",
   "people.vouchAdult": "Tato osoba ví, že to o ní ukládám, a souhlasí s tím.",
   "people.save": "Uložit",
@@ -526,7 +535,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Souhlasili jste se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
   "settings.healthConsent.none":
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
+  "settings.healthConsent.changed":
+    "Text souhlasu se od té doby změnil. Dokud ho nepotvrdíte znovu, uložené diety a\u00a0alergie nepoužíváme.",
   "settings.healthConsent.withdraw": "Odvolat souhlas",
+  "settings.healthConsent.confirmPeople":
+    "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Dokud to někdo nevyplní znovu, nepůjde pro ně vařit.",
   "settings.healthConsent.confirm":
     "Odvoláním souhlasu se smažou vaše uložené typy stravy, alergie a suroviny, kterým se chcete vyhnout. Jídelníčky, které s nimi počítaly, přijdou o všechny údaje o stravě a alergiích, i o ty od ostatních. Jídla v nich zůstanou, ale už je nepůjde kontrolovat na alergie, přegenerovat ani zopakovat. Chcete souhlas odvolat?",
   "settings.healthConsent.confirmButton": "Odvolat",
@@ -1700,7 +1713,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",
   "planner.editUncheckedBody":
-    "Typy stravy a alergie, pro které jídelníček vznikl, byly odstraněny, takže úpravu nebylo s čím porovnat. Změnu jsme uložili.",
+    "Někdo, pro koho jídelníček je, má diety nebo alergie, které teď nemůžeme použít, nebo byly smazány. Úpravu jsme možná neporovnali se vším, čemu se má vyhnout. Změnu jsme uložili.",
+  "planner.editUncheckedAlso":
+    "U\u00a0někoho jsme ji možná nezkontrolovali celou: některé diety nebo alergie teď nemůžeme použít, nebo byly smazány.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Něco se pokazilo",

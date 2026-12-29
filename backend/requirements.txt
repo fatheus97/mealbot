@@ -48,7 +48,7 @@ pgvector~=0.5
 fastembed>=0.9.1,<0.10
 
 # PDF parsing
-pypdf~=7.2
+pypdf~=7.4
 
 #Security
 bcrypt~=5.1

@@ -23,8 +23,9 @@ export const FEEDBACK_UI_ATTR = "data-feedback-ui";
  *
  * It is a list, not a rule the picture can work out: any component that shows
  * another member's email or saved profile must spread it, or that data lands
- * in the picture. Today that is EaterPicker, HouseholdSettings and
- * HouseholdPeople.
+ * in the picture. Today that is EaterPicker, NotChecked,
+ * HouseholdSettings, HouseholdPeople and the refusals of a plan, a recipe or a
+ * repeat, which name whoever stops it.
  */
 export const FEEDBACK_PRIVATE_ATTR = "data-feedback-private";
 export const FEEDBACK_PRIVATE = { [FEEDBACK_PRIVATE_ATTR]: "" } as const;
