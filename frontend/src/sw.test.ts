@@ -72,10 +72,10 @@ function browser() {
     server.set('/app', html(version)).set('/app/shopping', html(version)).set(`/assets/app-${version}.js`, version);
     if (!missing) server.set(`/assets/app-${version}.css`, version);
   };
-  const install = async () => {
+  const install = async (more: object = {}) => {
     for (const step of ['install', 'activate']) {
       const work: Promise<unknown>[] = [];
-      listeners.get(step)?.({ waitUntil: (promise: Promise<unknown>) => { work.push(promise); } });
+      listeners.get(step)?.({ waitUntil: (promise: Promise<unknown>) => { work.push(promise); }, ...more });
       await Promise.all(work);
     }
   };
@@ -95,6 +95,16 @@ describe('the worker that opens the app without a signal', () => {
     b.net.signal = false;
     expect(await b.ask('/app/shopping')?.text).toBe(html('one'));
     expect(await b.ask('/assets/app-one.js', { mode: 'cors' })?.text).toBe('one');
+  });
+
+  it.each([['takes', undefined], ['refuses', new TypeError('No such rule')]])('is always asked first, and still installs where the browser %s that rule', async (_what, refusal) => {
+    const addRoutes = vi.fn(async () => { if (refusal) throw refusal; });
+    b = browser();
+    b.deploy('one');
+    await b.install({ addRoutes });
+    expect(addRoutes).toHaveBeenCalledWith({ condition: { urlPattern: new URLPattern({}) }, source: 'fetch-event' });
+    b.net.signal = false;
+    expect(await b.ask('/app')?.text).toBe(html('one'));
   });
 
   it('shows a new version at once, keeps it, and in the end drops the old files', async () => {

@@ -73,6 +73,10 @@ async function page(fresh, ready) {
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(fetch(PAGE).then(keepPage).catch(() => undefined));
+  // While this sleeps, newer Chrome asks the network without waiting for it. The
+  // Android app takes that request's failure for the page's and shows its own
+  // "could not load", with everything kept here. The rule makes Chrome wait.
+  if (event.addRoutes) event.addRoutes({ condition: { urlPattern: new URLPattern({}) }, source: "fetch-event" }).catch(() => undefined);
 });
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
