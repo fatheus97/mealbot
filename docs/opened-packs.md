@@ -1,6 +1,6 @@
 # Opened packs: design
 
-Status: slices 1 to 3 built on 2026-12-29. Asked for by the owner the same day: half a tin of olives keeps two weeks, not the two years printed on the tin, and the app knew nothing of it.
+Status: built on 2026-12-29, slice 4 tried and left out. Asked for by the owner the same day: half a tin of olives keeps two weeks, not the two years printed on the tin, and the app knew nothing of it.
 
 ## Goal
 
@@ -28,6 +28,8 @@ Food typed by hand, or bought off the shopping list without a scan, has no size,
 
 **A new pack typed over an open one** (more of it, and a later date) is closed.
 
+**A pack opened by hand** (a sandwich, a snack). The switch "Open pack" in the editor of an item opens one pack of the row by the rules above and leaves the others closed. The date is the table's, unless the user typed one in the same save. Switched off, the pack is closed and its date stays, because the app no longer knows the one it had. A new item has no such switch: it is saved first and opened then.
+
 **"I have this much"** takes what is too much from the open pack and adds what is too little to a closed one.
 
 **A plan uses open packs first** (`planned_food.stock_for_generation`). The ones that go off within 30 days come first in the fridge a plan sees, the longest open one at the top. The outline of the week says "already open" next to them and gives them the first days they suit; the prompt for one day has a list of its own for them, between the urgent food and the rest. It is a preference: a dish is never bent to take one. Food within two days of its date is urgent as before, so the longer a pack is open, the harder the plan tries. Nothing is put forward while "use soon" is switched off in Settings. Open packs are not filled in as "use up" wishes, because a wish makes a food the base of a dish.
@@ -39,13 +41,13 @@ Food typed by hand, or bought off the shopping list without a scan, has no size,
 - Several meals used the same packs and are not uncooked last one first: a pack that is whole again can stay open, because its date as a closed one is known only to the cook that opened it. It is used sooner than it must be, never later.
 - A past day's meal ticked on its card opened its packs that day. Somebody who cooks Monday's dinner on Friday sees too early a date, which they can change.
 - FoodKeeper times a block of hard cheese. A name that says the cheese is grated or sliced gets no figure, but most names do not say so.
-- A pack opened without cooking (a sandwich, a snack) stays closed in the app. Marking one by hand is slice 5.
+- A pack opened without cooking stays closed in the app until somebody says so.
 - The food the coming meals will take is worked out with the dates of today. A pack that Monday's dinner will open is not given a shorter date for Wednesday.
 - A name the storage table does not know opens nothing.
 
 ## Next slices
 
-4. A pack the plan has to buy is spread over the days of the plan, and never into breakfast, lunch and dinner of a single day.
-5. Marking a pack opened by hand, and a specific food at home ("Edam") covering a general line on the shopping list ("hard cheese").
+4. A pack the plan has to buy is spread over the days of the plan. **Tried and left out.** With a rule for it in the outline of the week, 18 plans left 1.1 packs open at their end, and 18 without it 1.2 (of 7 to 8 packs that go off once open, milk included). The recipes mostly take whole packs already, and what stays open goes into the next plan first. In 48 plans no such food was in all three meals of a day.
+5. A specific food at home ("Edam") covers a general line on the shopping list ("hard cheese").
 
-Slice 4 changes what the model is asked, so it is checked against the real model first, as 2 and 3 were. Slice 2: on four made-up receipts it counted the packs right 121 times of 130 as text and 75 of 78 as pictures. Every miss was on the English receipt that prints "2 @ 1.45" on a line of its own, and there it misread the amount too.
+What changes the question to the model is checked on the real one first. Slice 2: on four made-up receipts it counted the packs right 121 times of 130 as text and 75 of 78 as pictures. Every miss was on the English receipt that prints "2 @ 1.45" on a line of its own, and there it misread the amount too.

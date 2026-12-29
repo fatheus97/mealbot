@@ -28,6 +28,9 @@ export interface FridgeItemValues {
   unit: FridgeUnit;
   // Grams of one piece, set only for "ks".
   piece_grams: number | null;
+  // Edit only: the pack is open. Which part of the row that is, and until when
+  // it keeps, the server works out when it is switched on.
+  opened?: boolean;
 }
 
 // What the picker can say: a pack prints a use-by or a best-before date, and
@@ -96,6 +99,7 @@ export function FridgeItemEditor({
   // The user has typed or cleared the date themselves: no suggestion after that.
   const [dateTouched, setDateTouched] = useState(false);
   const [needToUse, setNeedToUse] = useState(initialValues.need_to_use);
+  const [opened, setOpened] = useState(initialValues.opened);
   const [packKind, setPackKind] = useState<PackKind>(packKindOf(initialValues.date_kind));
   const [error, setError] = useState("");
   const [quantityError, setQuantityError] = useState("");
@@ -218,6 +222,7 @@ export function FridgeItemEditor({
       date_kind: kind,
       unit,
       piece_grams: pieceGrams,
+      opened,
     });
   };
 
@@ -368,6 +373,15 @@ export function FridgeItemEditor({
             </p>
           )}
         </fieldset>
+      )}
+
+      {opened !== undefined && (
+        <SwitchRow
+          label={t("fridgeItem.opened")}
+          note={t(initialValues.opened && !opened ? "fridgeItem.closedNote" : "fridgeItem.openedNote")}
+          checked={opened}
+          onChange={setOpened}
+        />
       )}
 
       {needToUseEnabled && (

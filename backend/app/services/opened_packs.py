@@ -7,12 +7,13 @@ FoodKeeper gives an open one. From there everything that reads the date (what
 to use soon, what a new plan may count on) works as for any other food.
 """
 
+from collections.abc import Iterable, Sequence
 from datetime import date, timedelta
 from typing import Final
 
 from app.core.tins import tin_of
 from app.models.plan_models import ConsumedBatch, IngredientAmount, StockItemDTO
-from app.services.fridge_dates import FridgeDates
+from app.services.fridge_dates import FridgeDates, Opened
 from app.services.fridge_service import (
     allocate_fifo,
     fridge_bucket,
@@ -62,6 +63,10 @@ def left_open(row: StockItemDTO, day: date, dates: FridgeDates) -> StockItemDTO 
             return None
     if grams < _NOISE_GRAMS:
         return None
+    return _as_open(row, grams, day, opened)
+
+
+def _as_open(row: StockItemDTO, grams: float, day: date, opened: Opened) -> StockItemDTO:
     update: dict[str, object] = {"id": None, "quantity_grams": grams, "opened_on": day}
     if opened.days is None:
         update["need_to_use"] = True
@@ -70,6 +75,34 @@ def left_open(row: StockItemDTO, day: date, dates: FridgeDates) -> StockItemDTO 
         if row.expiration_date is None or until < row.expiration_date:
             update |= {"expiration_date": until, "date_kind": "estimated_table"}
     return row.model_copy(update=update)
+
+
+def opened_by_hand(
+    rows: Sequence[StockItemDTO], stored: Iterable[StockItemDTO], dates: FridgeDates
+) -> list[StockItemDTO]:
+    """``rows`` of a save, where a row that says it is open and was closed until
+    now had one of its packs opened: a sandwich or a snack that no meal knows of.
+    That one gets the date of an open pack, unless its date was typed in the same
+    save, and the other packs stay a closed row."""
+    closed = {row.id: row for row in stored if row.id is not None and row.opened_on is None}
+    out: list[StockItemDTO] = []
+    for row in rows:
+        before = closed.get(row.id) if row.id is not None else None
+        if before is None or row.opened_on is None:
+            out.append(row)
+            continue
+        pack = _pack_grams(row, dates)
+        grams = row.quantity_grams % pack
+        if grams < _NOISE_GRAMS or pack - grams < _NOISE_GRAMS:
+            grams = min(pack, row.quantity_grams)
+        if row.quantity_grams - grams >= _NOISE_GRAMS:
+            out.append(row.model_copy(update={"quantity_grams": row.quantity_grams - grams, "opened_on": None}))
+        opened = dates.once_opened(row.name)
+        if opened is None or row.expiration_date != before.expiration_date:
+            out.append(row.model_copy(update={"id": None, "quantity_grams": grams}))
+        else:
+            out.append(_as_open(row, grams, row.opened_on, opened))
+    return out
 
 
 def cook_from(

@@ -1491,6 +1491,9 @@ export const en = {
   // Under the date of an add once Use by or Best before is picked and the
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
+  "fridgeItem.opened": "Open pack",
+  "fridgeItem.openedNote": "If we know how long the food keeps once open, we shorten its date. Of several packs, one is opened.",
+  "fridgeItem.closedNote": "The date stays as it is. Set it from the pack.",
   "fridgeItem.needToUse": "Need to use",
   "fridgeItem.needToUseNote": "New meal adds it to the ingredients to use.",
   "fridgeItem.save": "Save",

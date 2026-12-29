@@ -327,6 +327,35 @@ class TestTheOtherWriters:
         [row] = await self._put(client, {**row, "opened_on": None})
         assert row["opened_on"] is None
 
+    @pytest.mark.parametrize(("row", "change", "saved"), [
+        # Of two packs one is opened; olives keep two weeks then.
+        ({"quantity_grams": 200, "pack_grams": 100}, {}, [(100, False, FAR, False), (100, True, _in(14), False)]),
+        # A pack and a half: the half is the open one.
+        ({"quantity_grams": 150, "pack_grams": 100}, {}, [(50, True, _in(14), False), (100, False, FAR, False)]),
+        ({"quantity_grams": 150}, {}, [(150, True, _in(14), False)]),
+        # A date typed in the same save is the user's, and an early one stays.
+        ({"quantity_grams": 150}, {"expiration_date": _in(40).isoformat()}, [(150, True, _in(40), False)]),
+        ({"quantity_grams": 150, "expiration_date": _in(3).isoformat()}, {}, [(150, True, _in(3), False)]),
+        # No figure for it: to use soon. Not a food the table knows: only the day.
+        ({"name": "strouhaný eidam", "quantity_grams": 150}, {}, [(150, True, FAR, True)]),
+        ({"name": "jahodový džem", "quantity_grams": 150}, {}, [(150, True, FAR, False)]),
+    ])
+    async def test_a_pack_opened_by_hand(
+        self, client: AsyncClient, row: dict[str, object], change: dict[str, object],
+        saved: list[tuple[float, bool, date, bool]],
+    ) -> None:
+        closed = {"name": "olivy", "expiration_date": FAR.isoformat(), "date_kind": "best_before", **row}
+        [before] = await self._put(client, closed)
+        after = await self._put(client, {**before, **change, "opened_on": TODAY.isoformat()})
+
+        def said(rows: list[dict[str, Any]]) -> list[tuple[float, bool, str, bool]]:
+            return sorted((i["quantity_grams"], bool(i["opened_on"]), i["expiration_date"], i["need_to_use"]) for i in rows)
+
+        want = sorted((grams, is_open, day.isoformat(), soon) for grams, is_open, day, soon in saved)
+        assert said(after) == want
+        # Saving the list again opens nothing more.
+        assert said(await self._put(client, *after)) == want
+
     async def test_a_day_that_is_none_is_refused(self, client: AsyncClient) -> None:
         resp = await client.put("/api/fridge", json=[{"name": "olivy", "quantity_grams": 1, "opened_on": "soon"}])
         assert resp.status_code == 422
