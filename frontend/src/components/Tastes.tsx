@@ -103,12 +103,16 @@ export function TasteQuestions({
   const [tastes, setTastes] = useState<Tastes>(profile.tastes ?? NO_TASTES);
   const [step, setStep] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
-  const moved = useRef(late !== undefined); // a dialog takes the focus at once
+  const moved = useRef(false);
+  const inDialog = late !== undefined;
   // The next question replaces this one: a screen reader starts at its title.
   useEffect(() => {
     if (moved.current) title.current?.focus();
+    // A dialog takes the focus at once. Nobody pressed a key for it, so no ring
+    // around a title (browsers that do not know the option draw one).
+    else if (inDialog) title.current?.focus({ focusVisible: false } as FocusOptions);
     moved.current = true;
-  }, [step]);
+  }, [step, inDialog]);
 
   const field = fields[step];
   const last = step === fields.length - 1;
