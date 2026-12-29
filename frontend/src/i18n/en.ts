@@ -1130,7 +1130,7 @@ export const en = {
   "storage.kindHintTable":
     "An estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge. The date on the pack always wins.",
   "storage.kindHintOpened":
-    "This pack is open. The date is an estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge once opened. What the pack says always wins.",
+    "This pack is open. The date is an estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge, once opened if the table says so. What the pack says always wins.",
   "storage.kindHintAi": "Estimated by AI, not read from the pack. The date on the pack always wins.",
   // The manual-add prefill. Read with tn(key, high, { low }); a range always
   // has high of 2 or more, so its _one forms exist only for the type.

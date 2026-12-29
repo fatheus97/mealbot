@@ -13,40 +13,51 @@ from typing import Final
 from app.core.tins import tin_of
 from app.models.plan_models import ConsumedBatch, IngredientAmount, StockItemDTO
 from app.services.fridge_dates import FridgeDates
-from app.services.fridge_service import allocate_fifo, taken_from
+from app.services.fridge_service import (
+    allocate_fifo,
+    fridge_bucket,
+    merge_into_fridge_buckets,
+    taken_from,
+)
 
 # ponytail: the fridge does not know its packs, only grams, so a row is one
 # pack up to this size and several of it above. Until a scan keeps "2 x 100 g"
 # apart, all of what is left of a smaller row counts as open.
 _LARGEST_PACK: Final = 1000.0
-# A piece this heavy is a pack itself (a yoghurt, a mozzarella). Lighter ones
-# come several in a pack (frankfurters).
-_PIECE_IS_A_PACK: Final = 100.0
+# A piece is a pack of its own (a yoghurt, a mozzarella, a tub of paste). A
+# lighter one is a slice, and Opened.several names what comes several in a pack.
+_LIGHTEST_PACK: Final = 30.0
 # Below it what is left, or what is missing from a full pack, is rounding.
 _NOISE_GRAMS: Final = 1.0
 
 
-def _pack_grams(row: StockItemDTO) -> float:
-    tin = tin_of(row.name)
-    if row.unit == "ks" and row.piece_grams and (tin or row.piece_grams >= _PIECE_IS_A_PACK):
+def _pack_grams(row: StockItemDTO | ConsumedBatch, dates: FridgeDates) -> float:
+    tin, opened = tin_of(row.name), dates.once_opened(row.name)
+    several = opened is not None and opened.several
+    if row.unit == "ks" and row.piece_grams and (tin or (row.piece_grams >= _LIGHTEST_PACK and not several)):
         return row.piece_grams
     return tin.grams if tin else _LARGEST_PACK
 
 
 def left_open(row: StockItemDTO, day: date, dates: FridgeDates) -> StockItemDTO | None:
     """What is left open of ``row``, which a cook of ``day`` just took from, as
-    a row of its own. None: nothing is, it was open before, or the food keeps
-    as long either way.
+    a row of its own. None: nothing is, it was open by then, or the food keeps
+    as long either way. A meal ticked off after one that came later opened the
+    pack on its own, earlier day.
 
     The date is the earlier of the pack's own and the table's, so opening never
     makes a date later. A food the table has no figure for keeps its date and is
     marked to use soon."""
-    opened = dates.once_opened(row.name) if row.opened_on is None else None
+    opened = dates.once_opened(row.name) if row.opened_on is None or day < row.opened_on else None
     if opened is None:
         return None
-    pack = _pack_grams(row)
-    grams = row.quantity_grams % pack
-    if min(grams, pack - grams) < _NOISE_GRAMS:
+    grams = row.quantity_grams
+    if row.opened_on is None:
+        pack = _pack_grams(row, dates)
+        grams %= pack
+        if pack - grams < _NOISE_GRAMS:
+            return None
+    if grams < _NOISE_GRAMS:
         return None
     update: dict[str, object] = {"id": None, "quantity_grams": grams, "opened_on": day}
     if opened.days is None:
@@ -84,3 +95,53 @@ def cook_from(
         if rest:
             fridge.append(rest)
     return fridge, used
+
+
+def put_back(stock: list[StockItemDTO], used: list[ConsumedBatch], dates: FridgeDates) -> list[StockItemDTO]:
+    """The fridge after an uncook put ``used`` back, the reverse of cook_from.
+
+    A pack this cook opened is closed again when what it left is still there as
+    it left it. When another meal took from it since, the packs that are whole
+    again close and the rest stays open.
+
+    ponytail: a pack that two meals used can stay open when the first of them
+    is undone first. Only the cook that opened it recorded its date as a closed
+    one, and that record is used up by then. It is used sooner than it must be,
+    never later."""
+    # A rest that is as the cook left it goes first, before anything joins its
+    # row. One that is not goes last: what came out of an open pack may be the
+    # same pack, and only together do they make it whole.
+    def turn(batch: ConsumedBatch) -> int:
+        if batch.left_open is None:
+            return 1
+        return 0 if _as_left(_row_of(stock, batch.left_open), batch.left_open) else 2
+
+    for batch in sorted(used, key=turn):
+        rest = batch.left_open
+        if rest is None:
+            stock = merge_into_fridge_buckets(stock, [batch])
+            continue
+        there = _row_of(stock, rest)
+        total = batch.quantity_grams + (there.quantity_grams if there else 0.0)
+        if _as_left(there, rest):
+            closed = total
+        elif batch.opened_on is not None:
+            closed = 0.0
+        else:
+            pack = _pack_grams(batch, dates)
+            closed = min(total, (total + _NOISE_GRAMS) // pack * pack)
+        back: list[StockItemDTO | ConsumedBatch] = []
+        if closed:
+            back.append(batch.model_copy(update={"quantity_grams": closed}))
+        if total > closed:
+            back.append(rest.model_copy(update={"quantity_grams": total - closed}))
+        stock = merge_into_fridge_buckets([row for row in stock if row is not there], back)
+    return stock
+
+
+def _row_of(stock: list[StockItemDTO], rest: StockItemDTO) -> StockItemDTO | None:
+    return next((row for row in stock if fridge_bucket(row) == fridge_bucket(rest)), None)
+
+
+def _as_left(row: StockItemDTO | None, rest: StockItemDTO) -> bool:
+    return row is not None and abs(row.quantity_grams - rest.quantity_grams) < _NOISE_GRAMS

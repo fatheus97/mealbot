@@ -875,7 +875,7 @@ class ConsumedBatch(BaseModel):
     piece_grams: float | None = None
     opened_on: date | None = None
     # What the cook left in a pack it opened, as the row it made of it: an
-    # uncook closes that pack again (fridge_service.restore_consumed_batches).
+    # uncook closes that pack again (opened_packs.put_back).
     left_open: StockItemDTO | None = None
 
     @model_validator(mode="after")

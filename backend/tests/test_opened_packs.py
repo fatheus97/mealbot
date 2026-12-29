@@ -1,6 +1,7 @@
 """What a cook leaves of a pack (docs/opened-packs.md): which part of a fridge
 row is open, how long it keeps, and that an uncook closes the pack again."""
 
+import random
 from datetime import date, timedelta
 from typing import Any
 
@@ -12,7 +13,8 @@ from app.models.db_models import User
 from app.models.plan_models import ConsumedBatch, IngredientAmount, StockItemDTO
 from app.services.fridge_dates import shipped_dates
 from app.services.fridge_service import group_and_sort_fridge, merge_into_fridge_buckets
-from app.services.opened_packs import cook_from
+from app.services.opened_packs import cook_from, put_back
+from app.services.planned_food import AtHome, as_said
 from tests.test_shared_shopping import TODAY, _meal, _plan
 
 FAR = date(2029, 6, 30)  # printed on a tin
@@ -47,15 +49,18 @@ class TestWhatIsLeftOpen:
         ("name", "days"),
         [
             ("olivy", 14), ("black olives", 14), ("olivy z trhu", None), ("hummus", 7), ("pesto", 3),
-            ("eidam", 21), ("smetana ke šlehání", 7), ("mléko", 5), ("rajčatový protlak", 5), ("passata", 5),
+            ("eidam", 21), ("strouhaný eidam", 0), ("smetana na vaření", 0),
+            ("smetana ke šlehání", 7), ("mléko", 5), ("rajčatový protlak", 5), ("passata", 5),
             ("fazole v nálevu", 3), ("kokosové mléko", 4), ("šunka", 3), ("ovesné mléko", 7), ("ham", 3),
         ],
     )
     def test_it_keeps_as_long_as_an_open_pack_does(self, name: str, days: int | None) -> None:
-        """A name the table does not know changes nothing, as for its dates."""
+        """A name the table does not know changes nothing, as for its dates; one
+        with no time once opened (0 here) is to be used soon."""
         fridge, _ = _cook([_row(name, 200)], (name, 60))
         assert fridge == [
             (name, 140, None, FAR, "best_before", False) if days is None
+            else (name, 140, TODAY, FAR, "best_before", True) if days == 0
             else (name, 140, TODAY, _in(days), "estimated_table", False)
         ]
 
@@ -125,7 +130,92 @@ class TestHowMuchIsOpen:
         assert [(grams, day) for _, grams, day, *_ in _cook([closed, opened], ("olivy", 100))[0]] == [(200, None)]
 
 
+    @pytest.mark.parametrize(
+        ("name", "piece", "opens"),
+        [
+            ("rajčatový protlak", 70, False), ("sardinky v oleji", 90, False), ("droždí", 42, False),
+            ("párky", 50, True), ("párky", 100, True), ("tortilla", 62, True), ("šunka", 15, True),
+        ],
+    )
+    def test_a_whole_tub_eaten_opens_no_other(self, name: str, piece: float, opens: bool) -> None:
+        fridge, _ = _cook([_row(name, 4 * piece, unit="ks", piece_grams=piece)], (name, piece))
+        assert [(grams, opened) for _, grams, opened, *_ in fridge] == [(3 * piece, TODAY if opens else None)]
+
+    def test_a_meal_of_an_earlier_day_moves_the_day_back(self) -> None:
+        stock = [_row("mléko", 800, opened_on=TODAY, expiration_date=_in(5), date_kind="estimated_table")]
+        fridge, used = _cook(stock, ("mléko", 200), day=_in(-2))
+        assert fridge == [("mléko", 600, _in(-2), _in(3), "estimated_table", False)]
+        left = [i for i in stock if i.quantity_grams == 0] + [used[0].left_open or stock[0]]
+        assert put_back(left, used, shipped_dates()) == stock
+
+
+def _meals_on(
+    stock: list[StockItemDTO], pick: random.Random, days: list[int]
+) -> tuple[list[StockItemDTO], list[list[ConsumedBatch]]]:
+    records = []
+    for day in days:
+        needs = [IngredientAmount(name=stock[0].name, quantity_grams=pick.choice([30, 70, 120, 200, 240, 250]))]
+        by_name = group_and_sort_fridge(stock, past_last=_in(day))
+        stock, used = cook_from(by_name, needs, day=_in(day), dates=shipped_dates())
+        records.append(used)
+    return stock, records
+
+
+def _said(stock: list[StockItemDTO]) -> list[Row]:
+    return sorted(
+        ((i.name, round(i.quantity_grams, 3), i.opened_on, i.expiration_date, i.date_kind, i.need_to_use) for i in stock),
+        key=str,
+    )
+
+
+class TestUncookInAnyOrder:
+    @pytest.mark.parametrize("seed", range(60))
+    def test_the_last_one_first_leaves_no_trace(self, seed: int) -> None:
+        pick = random.Random(seed)
+        stock = [
+            _row("olivy", 635), _row("olivy", 200, expiration_date=_in(400)),
+            _row("olivy", 90, opened_on=_in(-1), expiration_date=_in(13), date_kind="estimated_table"),
+        ]
+        left, records = _meals_on(stock, pick, sorted(pick.randint(-3, 0) for _ in range(4)))
+        for used in reversed(records):
+            left = put_back(left, used, shipped_dates())
+        assert _said(left) == _said(stock)
+
+    @pytest.mark.parametrize("seed", range(60))
+    def test_no_food_is_lost_and_no_part_of_a_tin_counts_as_closed(self, seed: int) -> None:
+        pick = random.Random(seed)
+        stock = [_row("cizrna v konzervě", 960, unit="ks", piece_grams=240)]
+        left, records = _meals_on(stock, pick, sorted(pick.randint(-2, 0) for _ in range(3)))
+        pick.shuffle(records)
+        for used in records:
+            left = put_back(left, used, shipped_dates())
+            assert sum(i.quantity_grams for i in left if i.opened_on is None) % 240 == 0
+        assert sum(i.quantity_grams for i in left) == 960
+
+    def test_two_meals_of_one_day_undone_in_the_order_they_were_cooked(self) -> None:
+        stock = [_row("cizrna v konzervě", 480, unit="ks", piece_grams=240)]
+        left = stock
+        records = []
+        for _ in range(2):
+            needs = [IngredientAmount(name="cizrna v konzervě", quantity_grams=140)]
+            left, used = cook_from(group_and_sort_fridge(left), needs, day=TODAY, dates=shipped_dates())
+            records.append(used)
+        left = put_back(left, records[0], shipped_dates())
+        assert [(g, o) for _, g, o, *_ in _said(left)] == [(100, TODAY), (240, None)]
+        assert _said(put_back(left, records[1], shipped_dates())) == _said(stock)
+
+
 class TestTheOtherWriters:
+    @pytest.mark.parametrize(
+        ("said", "left"), [(500, [(100, TODAY), (400, None)]), (250, [(50, TODAY), (200, None)])]
+    )
+    def test_i_have_this_much_adds_no_sealed_food_to_an_open_pack(
+        self, said: float, left: list[tuple[float, date | None]]
+    ) -> None:
+        stock = [_row("olivy", 100, opened_on=TODAY, expiration_date=_in(14)), _row("olivy", 200)]
+        rows, _ = as_said(stock, "olivy", AtHome(grams=said), TODAY)
+        assert [(i.quantity_grams, i.opened_on) for i in rows] == left
+
     def test_an_open_and_a_closed_pack_of_one_date_stay_two_rows(self) -> None:
         rows = [_row("olivy", 100, opened_on=TODAY), _row("olivy", 200)]
         merged = merge_into_fridge_buckets(rows, [_row("olivy", 50), _row("Olivy", 7, opened_on=TODAY)])
@@ -232,6 +322,27 @@ class TestCookAndUncook:
         await self._put(client, {"name": "olivy", "quantity_grams": 200, "expiration_date": FAR.isoformat()})
         resp = await client.post("/api/plan/past-meals/cook", json={"meal_entry_ids": [entry.id]})
         assert resp.status_code == 200, resp.text
+        assert await self._fridge(client) == [(140, _in(-3).isoformat(), _in(11).isoformat(), "estimated_table")]
+
+    async def test_past_meals_of_one_tin_leave_the_other_closed(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        """What the first one left is past its date today, but was not on the
+        day of the second."""
+        name = "cizrna v konzervě"
+        entries = await _plan(db_session, test_user, [[_meal((name, 120))], [_meal((name, 120))]], start=_in(-6))
+        tins = {"unit": "ks", "piece_grams": 240, "expiration_date": FAR.isoformat()}
+        await self._put(client, {"name": name, "quantity_grams": 480, **tins})
+        resp = await client.post("/api/plan/past-meals/cook", json={"meal_entry_ids": [e.id for e in entries]})
+        assert resp.status_code == 200, resp.text
+        assert await self._fridge(client) == [(240, None, FAR.isoformat(), None)]
+
+    async def test_a_past_meal_ticked_on_its_own_card_opened_it_that_day(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        [entry] = await _plan(db_session, test_user, [[_meal(("olivy", 60))]], start=_in(-3))
+        await self._put(client, {"name": "olivy", "quantity_grams": 200, "expiration_date": FAR.isoformat()})
+        await self._do(client, f"/api/plan/{entry.meal_plan_id}/meals/{entry.id}", "cook")
         assert await self._fridge(client) == [(140, _in(-3).isoformat(), _in(11).isoformat(), "estimated_table")]
 
     async def test_cook_now_opens_packs_too(self, client: AsyncClient) -> None:

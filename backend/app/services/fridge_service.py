@@ -41,10 +41,10 @@ __all__ = [
     "get_fridge_items",
     "group_and_sort_fridge",
     "lock_kitchen",
+    "fridge_bucket",
     "merge_into_fridge_buckets",
     "record_waste_entries",
     "replace_fridge_items",
-    "restore_consumed_batches",
     "shelf_version",
     "stock_key",
     "taken_from",
@@ -292,7 +292,7 @@ def stock_key(name: str) -> str:
     return unicodedata.normalize("NFC", name).strip().lower()
 
 
-def _bucket(item: StockItemDTO | ConsumedBatch) -> tuple[str, date | None, date | None]:
+def fridge_bucket(item: StockItemDTO | ConsumedBatch) -> tuple[str, date | None, date | None]:
     return stock_key(item.name), item.expiration_date, item.opened_on
 
 
@@ -316,7 +316,7 @@ def merge_into_fridge_buckets(
     # Existing rows too: two can share a key (a join brings both sides' batches),
     # and a dict built from them directly kept only the last.
     for item in chain(existing, incoming):
-        key = _bucket(item)
+        key = fridge_bucket(item)
         if key in merged:
             merged[key] = StockItemDTO(
                 name=merged[key].name,
@@ -549,34 +549,6 @@ async def replace_fridge_items(
         await get_fridge_items(session, household_id, need_to_use_enabled),
         version_token(household_id, version),
     )
-
-
-async def restore_consumed_batches(
-    session: AsyncSession, household_id: HouseholdId, batches: list[ConsumedBatch],
-) -> list[StockItemDTO]:
-    """Add ConsumedBatch entries back into the fridge, preserving each batch's
-    expiration_date and need_to_use. Merges into an existing fridge bucket
-    (merge_into_fridge_buckets); creates a fresh one otherwise. A pack the cook
-    opened is closed again (_closed_again)."""
-    existing = await get_fridge_items(session, household_id)
-    back = [_closed_again(existing, batch) for batch in batches]
-    merged = merge_into_fridge_buckets(existing, back)
-    return (await replace_fridge_items(session, household_id, merged, commit=False)).items
-
-
-def _closed_again(stock: list[StockItemDTO], batch: ConsumedBatch) -> StockItemDTO | ConsumedBatch:
-    """What goes back for ``batch``. When its cook opened the pack and what it
-    left is still there as it left it, that row leaves ``stock`` and the pack is
-    whole. Else something else was taken from it since, so the pack is open and
-    so is what goes back."""
-    rest = batch.left_open
-    if rest is None:
-        return batch
-    for n, row in enumerate(stock):
-        if _bucket(row) == _bucket(rest) and abs(row.quantity_grams - rest.quantity_grams) < 0.5:
-            del stock[n]
-            return batch.model_copy(update={"quantity_grams": batch.quantity_grams + row.quantity_grams})
-    return rest.model_copy(update={"quantity_grams": batch.quantity_grams})
 
 
 def taken_from(row: StockItemDTO, grams: float, left_open: StockItemDTO | None = None) -> ConsumedBatch:

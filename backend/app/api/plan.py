@@ -1589,7 +1589,9 @@ async def cook_meal(
     if entry.cooked_at is None:
         entry.cooked_at = datetime.now(UTC)
         if plan.kind == "planned":
-            await use_food(session, kitchen.household_id, entry)
+            # A past day's meal was cooked on its day, so its packs are open since.
+            day = plan.start_date + timedelta(days=entry.day_index - 1) if plan.start_date else date.max
+            await use_food(session, kitchen.household_id, entry, min(day, users_today(user_date_var.get())))
         session.add(entry)
         await session.commit()
         await session.refresh(entry)

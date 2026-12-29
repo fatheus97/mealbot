@@ -473,13 +473,21 @@ export function Fridge({
         date_kind: values.date_kind,
         unit: values.unit,
         piece_grams: values.piece_grams,
+        // Said, so a save under way cannot lend it another row's opened day.
+        opened_on: null,
         _editId: assignId(),
       };
       updated = [...fridge, added];
     } else if (modalState?.mode === "edit" && modalState.editIndex !== null) {
       updated = [...fridge];
+      const before = updated[modalState.editIndex];
+      // More of it and a later date: a new pack was typed over the open one.
+      const isNewPack =
+        values.quantity_grams > before.quantity_grams &&
+        (values.expiration_date ?? "") > (before.expiration_date ?? "");
       updated[modalState.editIndex] = {
-        ...updated[modalState.editIndex],
+        ...before,
+        opened_on: isNewPack ? null : before.opened_on,
         name: values.name,
         quantity_grams: values.quantity_grams,
         need_to_use: values.need_to_use,

@@ -19,17 +19,23 @@ Food that is open gets used. Nothing for the user to tick: a cooked meal says in
 
 **How much of a row is one pack.** The fridge holds grams, not packs, so this is a rule:
 - a tin is its usual size (`app/core/tins.py`)
-- a piece of 100 g or more is a pack (a yoghurt), a lighter one is one of several in a pack (frankfurters)
+- a piece of 30 g or more is a pack (a yoghurt, a tub of tomato paste), a lighter one is a slice; frankfurters, tortillas and rollmops are several in a pack whatever they weigh
 - anything else is one pack up to 1,000 g, and several of 1,000 g above that
 
 So two 100 g packs of cheese, scanned as 200 g, count as one until slice 2.
 
-**An uncook closes the pack again**, when what the cook left open is still there as it was. If another meal has used it since, the grams go back to the open pack.
+**An uncook closes the pack again**, when what the cook left open is still there as it was. If another meal has used it since, the packs that are whole again close and the rest stays open.
+
+**A new pack typed over an open one** (more of it, and a later date) is closed.
+
+**"I have this much"** takes what is too much from the open pack and adds what is too little to a closed one.
 
 **A food photo** that shows an open pack sets the day too. The row is marked to use soon as before, and now gets the table's date where there is one.
 
 ## Known limits
 
+- Two meals used one pack, and the first of them is uncooked first: the pack can stay open, because its date as a closed one is known only to the cook that opened it. It is used sooner than it must be, never later.
+- FoodKeeper times a block of hard cheese. A name that says the cheese is grated or sliced gets no figure, but most names do not say so.
 - A pack opened without cooking (a sandwich, a snack) stays closed in the app. Marking one by hand is slice 5.
 - The food the coming meals will take is worked out with the dates of today. A pack that Monday's dinner will open is not given a shorter date for Wednesday.
 - A name the storage table does not know opens nothing.

@@ -17,7 +17,7 @@ Not in v1:
 
 ## What exists
 
-**A fridge item** is `StockItem` (backend/app/models/db_models.py:728-737): `name` in the user's language, `quantity_grams`, `need_to_use` and one nullable `expiration_date`. It has no food category, no opened flag, no storage place, no added date and no record of what kind of date it holds. The rows are rewritten wholesale on every fridge write (:729-730), so a new column has to survive every place that builds an item: StockItemDTO, the fridge merge, `replace_fridge_items`, `restore_consumed_batches`, ConsumedBatch, the simulated fridge in utils.py and the frontend `StockItem` type. This is the preference-plumbing trap again.
+**A fridge item** is `StockItem` (backend/app/models/db_models.py:728-737): `name` in the user's language, `quantity_grams`, `need_to_use` and one nullable `expiration_date`. It has no food category, no opened flag, no storage place, no added date and no record of what kind of date it holds. The rows are rewritten wholesale on every fridge write (:729-730), so a new column has to survive every place that builds an item: StockItemDTO, the fridge merge, `replace_fridge_items`, `put_back`, ConsumedBatch, the simulated fridge in utils.py and the frontend `StockItem` type. This is the preference-plumbing trap again.
 
 **Where dates come from today:**
 - Typed by the user, optional (FridgeItemEditor.tsx).

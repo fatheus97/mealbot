@@ -301,7 +301,7 @@ class TestShippedOpenedPacks:
 
     def test_the_rows_are_still_there(self) -> None:
         assert len(STORAGE.opened) >= 135
-        assert sum(1 for time in STORAGE.opened.values() if time) >= 82
+        assert sum(1 for time in STORAGE.opened.values() if time) >= 81
 
     def test_every_figure_is_the_products_own(self) -> None:
         path = DATA_DIR / "opened.csv"

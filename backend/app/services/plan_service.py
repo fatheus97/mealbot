@@ -56,7 +56,6 @@ from app.services.fridge_service import (
     get_fridge_items,
     group_and_sort_fridge,
     replace_fridge_items,
-    restore_consumed_batches,
     shelf_version,
     version_token,
 )
@@ -76,7 +75,7 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
     settle_from_home,
 )
-from app.services.opened_packs import cook_from
+from app.services.opened_packs import cook_from, put_back
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_shift import Position, rearranged
 from app.services.planned_food import (
@@ -246,12 +245,12 @@ async def use_food(
     except ValidationError:
         logger.exception("Meal entry %s has unreadable meal_json; its cook moves no food", entry.id)
         return
-    today = users_today(user_date_var.get())
-    by_name = group_and_sort_fridge(await get_fridge_items(session, household_id), past_last=today)
+    day = day or users_today(user_date_var.get())
+    by_name = group_and_sort_fridge(await get_fridge_items(session, household_id), past_last=day)
     fridge, used = cook_from(
         by_name,
         [] if meal.is_leftover else [i for i in meal.ingredients if not i.is_spice],
-        day=day or today,
+        day=day,
         dates=shipped_dates(),
     )
     entry.consumed_snapshot_json = _USED.dump_json(used).decode()
@@ -272,7 +271,8 @@ async def put_food_back(session: AsyncSession, household_id: HouseholdId, entry:
     entry.consumed_snapshot_json = "[]"
     session.add(entry)
     if used:
-        await restore_consumed_batches(session, household_id, used)
+        fridge = put_back(await get_fridge_items(session, household_id), used, shipped_dates())
+        await replace_fridge_items(session, household_id, fridge, commit=False)
 
 
 async def without_missing(

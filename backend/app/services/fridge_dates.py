@@ -11,6 +11,7 @@ this module, never the nutrition modules themselves.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, Literal, NamedTuple
@@ -31,12 +32,20 @@ STATE_FACTOR = 3
 #: "canned chickpeas" to the dried ones): canned beans, the shortest of the tins.
 _ANY_TIN: Final = "20511"
 
+#: Tortillas, rollmops and frankfurters: counted in pieces, sold several in a pack.
+_SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134"})
+
+_CUT: Final = re.compile(r"strouhan|plátk|nastrouh|grated|shredded|slice", re.IGNORECASE)
+_BLOCK_OF_CHEESE_DAYS: Final = 21
+
 
 class Opened(NamedTuple):
     """A food whose pack goes off sooner once it is opened. ``days`` is how
-    soon, the low end; None when FoodKeeper has no figure for it."""
+    soon, the low end; None when FoodKeeper has no figure for it. ``several``:
+    a pack holds several pieces."""
 
     days: int | None
+    several: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,7 +91,12 @@ class FridgeDates:
         if food is None or food not in self.storage.opened:
             return None
         time = self.storage.opened[food]
-        return Opened(time.low_days() if time is not None else None)
+        days = time.low_days() if time is not None else None
+        # The weeks of a hard cheese are for a block. FoodKeeper lists shredded
+        # and grated cheese apart, with no time once opened.
+        if days == _BLOCK_OF_CHEESE_DAYS and _CUT.search(name):
+            days = None
+        return Opened(days, food in _SEVERAL_A_PACK)
 
     def _unopened(self, food: str) -> FridgeTime | None:
         row = self.storage.foods.get(food)

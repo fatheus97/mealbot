@@ -616,10 +616,6 @@ async def shared_kitchen(
     rv = Rendezvous()
     try:
         monkeypatch.setattr(
-            "app.services.plan_service.restore_consumed_batches",
-            _held(rv, fridge_service.restore_consumed_batches),
-        )
-        monkeypatch.setattr(
             "app.services.plan_service.get_fridge_items",
             _held(rv, fridge_service.get_fridge_items),
         )

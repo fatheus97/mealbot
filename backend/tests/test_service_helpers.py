@@ -85,23 +85,22 @@ class TestPutFoodBack:
         # Never a guess from the recipe, never the readable part of a record:
         # either would invent food. No session is needed to do nothing.
         session = MagicMock()
-        with patch(
-            "app.services.plan_service.restore_consumed_batches", new_callable=AsyncMock
-        ) as restore:
+        with patch("app.services.plan_service.replace_fridge_items", new_callable=AsyncMock) as write:
             await put_food_back(session, HouseholdId(1), _entry(snapshot=snapshot))
-        restore.assert_not_awaited()
+        write.assert_not_awaited()
 
     async def test_what_the_cook_took_goes_back_once_with_its_date(self) -> None:
         batch = {"name": "rice", "quantity_grams": 200, "expiration_date": "2026-01-01", "need_to_use": True}
         entry = _entry(snapshot=json.dumps([batch]))
-        with patch(
-            "app.services.plan_service.restore_consumed_batches", new_callable=AsyncMock
-        ) as restore:
+        with (
+            patch("app.services.plan_service.get_fridge_items", new=AsyncMock(return_value=[])),
+            patch("app.services.plan_service.replace_fridge_items", new_callable=AsyncMock) as write,
+        ):
             await put_food_back(MagicMock(), HouseholdId(1), entry)
             await put_food_back(MagicMock(), HouseholdId(1), entry)
-        restore.assert_awaited_once()
-        (_, _, used) = restore.await_args.args if restore.await_args else (None, None, [])
-        assert [(b.name, b.quantity_grams, b.expiration_date, b.need_to_use) for b in used] == [
+        write.assert_awaited_once()
+        rows = write.await_args.args[2] if write.await_args else []
+        assert [(b.name, b.quantity_grams, b.expiration_date, b.need_to_use) for b in rows] == [
             ("rice", 200, date(2026, 1, 1), True)
         ]
 

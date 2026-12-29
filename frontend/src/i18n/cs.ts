@@ -1027,7 +1027,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.kindHintTable":
     "Odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina v lednici obvykle vydrží. Datum na obalu má vždy přednost.",
   "storage.kindHintOpened":
-    "Balení je otevřené. Datum je odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina po otevření v lednici obvykle vydrží. Pokyny na obalu mají vždy přednost.",
+    "Balení je otevřené. Datum je odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina v lednici obvykle vydrží, a pokud to tabulka uvádí, tak po otevření. Pokyny na obalu mají vždy přednost.",
   "storage.kindHintAi": "Datum odhadla AI, z obalu se nečte. Datum na obalu má vždy přednost.",
   "storage.keepsDays_one": "V lednici obvykle vydrží {count} den, podle USDA FoodKeeper (USA).",
   "storage.keepsDays_few": "V lednici obvykle vydrží {count} dny, podle USDA FoodKeeper (USA).",

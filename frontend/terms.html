@@ -477,8 +477,9 @@
         other food, and a pack that AI judges to keep far longer than that time, such as a frozen
         or tinned one, gets an estimate from AI. When a meal you mark as cooked uses only part of a
         pack, Mealbot counts the rest as opened if it knows that the food goes off sooner that way.
-        The date is then the short end of the time FoodKeeper gives for that food once opened, and
-        never later than the date it already had. If FoodKeeper gives no time that Mealbot can use,
+        If it does not know how big a pack was, it counts all that is left as one opened pack.
+        The date is then the short end of the time FoodKeeper gives for that food, or for the
+        nearest one it lists, once opened, and never later than the date it already had. If FoodKeeper gives no time that Mealbot can use,
         the date stays and the food is marked to use soon. An opened pack in a photo of food is
         marked to use soon too, and gets a date only if FoodKeeper gives one for it once opened.
         When you add a food by hand without a date from its
