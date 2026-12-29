@@ -83,6 +83,14 @@ _ONE_PURCHASE: Final = frozenset({
     "11008",  # ketchup
 })
 
+# Shapes that do for plain "těstoviny" and are always dried when a name says no more.
+# Not tagliatelle or fettuccine: they are often made with egg, and the name does
+# not say so.
+_PASTA: Final = (
+    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
+    "macaroni", "spaghetti",
+)
+
 # One purchase under two names the rules below do not join.
 _SAME: Final = {
     "kukuřičná polenta": "polenta",
@@ -95,6 +103,7 @@ _SAME: Final = {
     "mletá uzená paprika": "uzená paprika",
     "sweet paprika powder": "sweet paprika",
     "minced garlic": "garlic",
+    **{f"{dry} {shape}": shape for shape in _PASTA for dry in ("suché", "sušené", "dried", "dry")},
 }
 
 # Words that say how a food comes or is prepared, each with the states (of the
@@ -112,13 +121,6 @@ _WORDS: Final = {
     "granulated sýr cheese": "same",
 }
 
-# Shapes that do for plain "těstoviny" and are always dried when a name says no more.
-# Not tagliatelle or fettuccine: they are often made with egg, and the name does
-# not say so.
-_PASTA: Final = (
-    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
-    "macaroni", "spaghetti",
-)
 # Foods no word is dropped from: "fresh pasta" is not "pasta" although the
 # table has pasta raw, "chopped tomatoes" may be a tin, and "sladká paprika"
 # the vegetable or the spice.

@@ -53,6 +53,7 @@ from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, FREE_FROM_PRODUCTS, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, locale_for_language, render
+from app.core.shelf_names import shelf_name
 from app.models.plan_models import AllergenWarning, CookbookItem, IngredientAmount, PlannedMeal
 
 #: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
@@ -755,6 +756,9 @@ def edit_warnings(
     it, and no LLM call here backfills one), so that screen would mark every such
     ingredient UNSCREENABLE and find nothing.
 
+    An ingredient is read by the name our table gives it too: "horalky" are
+    "arašídové oplatky" there (core/shelf_names.py).
+
     Its honest limit: a word on neither list is not recognised, so nothing typed
     in a third language is.
     """
@@ -763,21 +767,27 @@ def edit_warnings(
         "ingredient": context.allergen_terms(products=True),
         "step": context.allergen_terms(),
     }
-    texts = [("ingredient", ing.name) for ing in meal.ingredients]
-    texts += [("step", step) for step in meal.steps]
+    texts = [
+        ("ingredient", ing.name, list(dict.fromkeys((
+            ing.name, shelf_name(ing.name, None, "Czech"), shelf_name(ing.name, None, "English"),
+        )))) for ing in meal.ingredients
+    ]
+    texts += [("step", step, [step]) for step in meal.steps]
 
     listed_food = {a: _step_terms(meal, a, terms) for a, terms in terms_for["step"].items()}
     warnings: list[AllergenWarning] = []
-    for source, text in texts:
-        free_in_english = _qualifier_suppressed(text.lower())
+
+    def holds(name: str, allergen: Allergen, terms: Sequence[str]) -> bool:
+        word, rest = _czech_hit(name, allergen)
+        return bool(word) or (
+            allergen not in _qualifier_suppressed(name.lower())
+            and _find_violation_term(rest, terms, _SAFE_COMPOUNDS.get(allergen, frozenset())) is not None
+        )
+
+    for source, text, names in texts:
         looked_for = terms_for[source] if source == "ingredient" or _ANOTHER_KIND.search(text) else listed_food
         for allergen, terms in looked_for.items():
-            word, rest = _czech_hit(text, allergen)
-            safe_english = _SAFE_COMPOUNDS.get(allergen, frozenset())
-            if word or (
-                allergen not in free_in_english
-                and _find_violation_term(rest, terms, safe_english)
-            ):
+            if any(holds(name, allergen, terms) for name in names):
                 warnings.append(
                     AllergenWarning(
                         allergen=allergen.value,

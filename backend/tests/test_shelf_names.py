@@ -1,9 +1,11 @@
 """The table that says what a scanned food is called in the fridge
 (app/core/shelf_names.py, data/names/shelf.csv)."""
 
+from typing import Literal
+
 import pytest
 
-from app.core.dietary import Allergen
+from app.core.dietary import Allergen, DietType
 from app.core.food_key import does_as_well, food_key
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import nutrition_reference
@@ -11,24 +13,74 @@ from app.core.shelf_names import is_given_up, shelf_name, shelf_rows
 from app.core.tins import tin_of
 from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import edit_warnings
+from app.services.diet_screen import foods_off_the_diet
+from app.services.food_lookup import alike
 
 
-def _allergens(name: str) -> set[str]:
-    meal = PlannedMeal(
+def _meal(name: str) -> PlannedMeal:
+    return PlannedMeal(
         name="x", meal_type=MealType.DINNER, steps=["x"],
         ingredients=[IngredientAmount(name=name, quantity_grams=100)],
     )
-    return {w.allergen for w in edit_warnings(meal, list(Allergen))}
 
 
-@pytest.mark.parametrize(("lang", "name", "shelf"), shelf_rows())
-def test_a_row_can_be_trusted(lang: str, name: str, shelf: str) -> None:
+def _allergens(name: str) -> set[str]:
+    return {w.allergen for w in edit_warnings(_meal(name), list(Allergen))}
+
+
+def _is_off(name: str, diet: DietType, lang: str) -> bool:
+    return foods_off_the_diet([_meal(name)], [diet], language=LANGUAGE[lang]) != []
+
+
+LANGUAGE = {"cs": "Czech", "en": "English"}
+RENAMED = [row for row in shelf_rows() if row[1] != row[2]]
+_DIETS = (DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.HALAL, DietType.KOSHER)
+#: Names the diet lists read wrong, or whose new name says it in another word.
+_NO_MEAT_IN_IT = {"beyond burger", "maso ze slávek", "mussel meat", "vanilkový cukr bourbon", "zlatý klas pudink"}
+
+
+def test_the_table_is_large() -> None:
+    assert len(shelf_rows()) > 5900
+    assert len(RENAMED) > 3200
+
+
+def test_no_new_name_hides_an_allergen() -> None:
+    # The name in the fridge is what a recipe is screened by.
+    assert [(name, shelf, lost) for _, name, shelf in RENAMED if (lost := _allergens(name) - _allergens(shelf))] == []
+
+
+def test_no_new_name_hides_what_a_diet_leaves_out() -> None:
+    hidden = {
+        name for lang, name, shelf in RENAMED for diet in _DIETS
+        if _is_off(name, diet, lang) and not _is_off(shelf, diet, lang)
+    }
+    assert hidden == _NO_MEAT_IN_IT
+
+
+def test_a_new_name_is_the_same_food() -> None:
     table = nutrition_reference()
-    assert table.lookup("cs" if lang == "cs" else "en", shelf), "a name nobody can count or date"
-    # The name in the fridge is what a recipe is screened by: it must say every
-    # allergen the exact name said, and no new one.
-    assert _allergens(shelf) == _allergens(name)
-    assert shelf_name(shelf, None, "Czech" if lang == "cs" else "English") == shelf, "renamed again"
+    wrong = []
+    for lang, name, shelf in RENAMED:
+        known_as: Literal["cs", "en"] = "cs" if lang == "cs" else "en"
+        if (was := table.lookup(known_as, name)) is None:
+            continue
+        now = table.lookup(known_as, shelf)
+        if now is None or (now[1].id != was[1].id and (now[0].state != was[0].state or not alike(now[1], was[1]))):
+            wrong.append((name, shelf))
+    assert wrong == []
+
+
+def test_frozen_food_stays_frozen() -> None:
+    # Fish fingers are never sold any other way.
+    assert {
+        name for _, name, shelf in RENAMED for word in ("mražen", "frozen") if word in name and word not in shelf
+    } == {"mražené rybí prsty"}
+
+
+def test_a_new_name_is_final() -> None:
+    own = {(lang, name) for lang, name, shelf in shelf_rows() if name == shelf}
+    assert [(name, shelf) for lang, name, shelf in RENAMED if (lang, shelf) not in own] == []
+    assert [s for lang, _, s in RENAMED if shelf_name(s, None, LANGUAGE[lang]) != s] == []
 
 
 def test_two_spellings_of_one_food_get_one_name() -> None:
@@ -39,10 +91,20 @@ def test_two_spellings_of_one_food_get_one_name() -> None:
     assert len({row[:2] for row in shelf_rows()}) == len(shelf_rows())
 
 
+def test_every_name_can_be_kept() -> None:
+    # As the model is asked to write them, so that "in these very words" holds.
+    assert [n for _, *names in shelf_rows() for n in names if n != n.strip().lower() or not n or len(n) > 100] == []
+
+
 def test_only_the_very_words_are_given_up() -> None:
-    assert is_given_up("Grana Padano")
-    assert not is_given_up("tvrdý sýr italského typu")
-    assert not is_given_up("sýr eidam")
+    assert is_given_up("Grana Padano", "Czech")
+    assert not is_given_up("tvrdý sýr italského typu", "Czech")
+    assert not is_given_up("sýr eidam", "Czech")
+    # A name of the table that stays as it is, and one that only Czech replaces.
+    assert not is_given_up("eidam", "Czech")
+    assert is_given_up("cheddar", "Czech")
+    assert not is_given_up("cheddar", "English")
+    assert not is_given_up("grana padano", "German")
 
 
 @pytest.mark.parametrize(("name", "name_en", "language", "shelf"), [
@@ -56,10 +118,13 @@ def test_only_the_very_words_are_given_up() -> None:
     ("white beans", "canned white beans", "English", "canned white beans"),
     ("bílé fazole", "dried white beans", "Czech", "bílé fazole"),
     ("bílé fazole", None, "Czech", "bílé fazole"),
-    ("bílé fazole v nálevu", "canned white beans", "Czech", "bílé fazole v nálevu"),
-    ("krájená rajčata v plechovce", "canned chopped tomatoes", "Czech", "krájená rajčata v plechovce"),
+    ("bílé fazole v nálevu", "canned white beans", "Czech", "bílé fazole v konzervě"),
+    ("krájená rajčata v plechovce", "canned chopped tomatoes", "Czech", "rajčata v konzervě"),
+    ("Jamón Serrano", "serrano ham", "Czech", "sušená šunka"),
+    ("eidam 30 %", "edam", "Czech", "eidam 30 %"),
+    ("něco, co tabulka nezná", None, "Czech", "něco, co tabulka nezná"),
     ("kokosové mléko", "canned coconut milk", "Czech", "kokosové mléko"),
-    ("sušené fazole", "canned beans", "Czech", "sušené fazole"),
+    ("sušené fazole", "canned beans", "Czech", "suché fazole"),
     ("grana padano", "grana padano", "German", "grana padano"),
 ])
 def test_named(name: str, name_en: str | None, language: str, shelf: str) -> None:

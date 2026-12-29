@@ -128,6 +128,8 @@ class TestOneFood:
         ("lilek", "baklažán"),
         ("pór", "pórek", "pórku", "leek", "leeks"),
         ("mrkev", "karotka", "baby karotka"),
+        ("spaghetti", "dried spaghetti"),
+        ("penne", "suché penne", "dry penne"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -156,7 +158,7 @@ class TestOneFood:
         ("kmín", "římský kmín"),
         ("těstoviny", "čerstvé těstoviny", "bezlepkové těstoviny"),
         ("pasta", "fresh pasta", "paste"),
-        ("spaghetti", "fresh spaghetti", "dried spaghetti"),
+        ("spaghetti", "fresh spaghetti"),
         ("špagety", "čerstvé špagety"),
         ("fettuccine", "fresh fettuccine"),
         ("pláty na lasagne", "čerstvé pláty na lasagne"),
