@@ -614,13 +614,16 @@ describe('the saved dietary profile', () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
     const { result } = renderHook(() => useSaveDietaryProfile(), { wrapper });
-    result.current.mutate({ body: { diet_types: [], allergens: ['milk'], avoid_ingredients: [] }, copy });
+    result.current.mutate({ body: { diet_types: [], allergens: ['milk'], avoid_ingredients: [], traces: [] }, copy });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
+    // The line about traces stands at the plan and in the list.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['openPlan'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
   });
 
   it('refreshes the household after a removal', async () => {
@@ -636,6 +639,9 @@ describe('the saved dietary profile', () => {
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
+    // The line about traces stands at the plan and in the list.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['openPlan'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
   });
 });
 

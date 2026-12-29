@@ -51,6 +51,8 @@ import type {
   PlannedMeal,
   SingleRecipeRequest,
 } from "../types";
+import { TracesNote } from "./TracesNote";
+import { tracesOf } from "../utils/dietDraft";
 
 // Cook Now has a single transient recipe on screen, so one fixed cook-mode
 // storage key is enough — it's cleared whenever a new recipe is generated or
@@ -91,8 +93,9 @@ export function CookNowForm() {
   const [mealType, setMealType] = useState<MealType>("main_course");
   // Shared with Plan ahead: an allergy ticked there and missing here would be
   // left out of this recipe without a word.
-  const { dietTypes, allergens, toggleDietType, toggleAllergen, avoidIngredients, setAvoidIngredients } =
-    usePreferencesStore();
+  const {
+    dietTypes, allergens, toggleDietType, toggleAllergen, avoidTraces, setAvoidTraces, avoidIngredients, setAvoidIngredients,
+  } = usePreferencesStore();
   // Set by hand, and for whom (headCount).
   const [byHand, setByHand] = useState<{ count: number; who: string | null }>({ count: 2, who: null });
   const peopleCount = headCount(eaterChoice, byHand.count, byHand.who);
@@ -173,6 +176,7 @@ export function CookNowForm() {
     meal_type: mealType,
     diet_types: dietTypes,
     allergens,
+    traces: avoidTraces ? allergens : [],
     people_count: peopleCount,
     taste_preferences: parseList(tastePreferences),
     avoid_ingredients: avoid,
@@ -385,6 +389,8 @@ export function CookNowForm() {
                 allergens={allergens}
                 onToggleDiet={toggleDietType}
                 onToggleAllergen={toggleAllergen}
+                traces={avoidTraces}
+                onTraces={setAvoidTraces}
                 unused={eaterChoice.unusedProfile}
               />
               <MoreWishes summary={t("form.moreCook")}>
@@ -535,6 +541,11 @@ export function CookNowForm() {
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
                   <IngredientsList ingredients={recipe.ingredients} />
+                  {/* What was asked for, and what is saved about whoever eats. */}
+                  <TracesNote
+                    traces={tracesOf([pendingRequest, ...eaterChoice.all.filter((e) => e.ticked).map((e) => e.profile)])}
+                    className={card.notice}
+                  />
                   {/* Saved or cooked, it keeps its place, so what is below
                       stays under the finger. */}
                   {!cooking && recipe.ingredients.length > 0 && (

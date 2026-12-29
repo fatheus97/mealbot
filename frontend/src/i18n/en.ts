@@ -445,6 +445,7 @@ export const en = {
   "eaters.summaryTitleRepeat": "Their saved diets and allergies, which the copy is made for:",
   "eaters.summaryDiets": "Diets: {list}",
   "eaters.summaryAllergies": "Allergies: {list}",
+  "eaters.summaryTraces": "Traces too: {list}",
   "eaters.summaryAvoid": "Avoid: {list}",
   "eaters.summaryNone": "The people ticked have no diets or allergies saved.",
   "eaters.babyFood": "Baby food applies to every meal for everyone eating, not just one person.",
@@ -767,6 +768,12 @@ export const en = {
     "Recipes are screened against your selected allergens and their common derivatives — this is a helper, not a guarantee. Always check product labels yourself.",
   "diet.sectionDiets": "Diets (combine any)",
   "diet.sectionAllergies": "Allergies to avoid",
+  // One tick for all of somebody's allergies. Nothing here can see a trace.
+  "diet.traces": "Avoid traces too",
+  "diet.tracesNote":
+    "Mealbot cannot see traces. With this on, the recipe and the shopping list remind you to check the label of everything packaged.",
+  "diet.tracesToo": "traces too",
+  "diet.tracesLine": "Even traces must be avoided: {list}. Check the label of everything packaged.",
   "diet.sulphiteHintLabel": "About sulphite screening",
   "diet.sulphiteHintText":
     "Sulphites are handled differently. We tell the AI to avoid them, but unlike the other 13 allergens there is no automatic check afterwards. Whether sulphites must be declared depends on how much is left in the finished product, which can't be worked out from a recipe. Check labels on wine, vinegar and dried fruit yourself.",

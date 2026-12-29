@@ -719,12 +719,16 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('button', { name: 'Edit diets and allergies' }));
     await user.click(screen.getByRole('button', { name: 'Vegan' }));
     await user.click(screen.getByRole('button', { name: 'Peanuts' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Avoid traces too' }));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
 
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
     const call = mockedGenerate.mock.calls[0][0];
     expect(call.diet_types).toEqual(['vegan']);
     expect(call.allergens).toEqual(['peanuts']);
+    expect(call.traces).toEqual(['peanuts']);
+    expect(await screen.findByText(/^Even traces must be avoided: Peanuts\./)).toBeInTheDocument();
+    act(() => usePreferencesStore.getState().reset());
     // The multi-select UI no longer sends the legacy scalar — backend reconciles.
     expect(call.diet_type).toBeUndefined();
   });

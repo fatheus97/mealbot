@@ -205,6 +205,13 @@ export function useRevokeHouseholdInvite() {
   });
 }
 
+/** After what somebody must avoid has changed: the cookbook, the plans and the
+ *  shopping list warn about it. */
+function readWarningsAgain(queryClient: QueryClient) {
+  for (const queryKey of [['cookbook'], ['mealEntries'], ['openPlan']]) void queryClient.invalidateQueries({ queryKey });
+  void refreshShopping(queryClient);
+}
+
 /** Any write about the people without an account: the list comes again whatever
  *  the answer, since a refusal mostly means somebody else changed it. */
 export function usePeopleWrite() {
@@ -212,9 +219,7 @@ export function usePeopleWrite() {
   return useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
     onSettled: () => {
-      // The cookbook and the plans warn about their allergies and their age.
-      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
-      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      readWarningsAgain(queryClient);
       return queryClient.invalidateQueries({ queryKey: ['household'] });
     },
   });
@@ -238,11 +243,9 @@ export function useSaveDietaryProfile() {
       saveDietaryProfile(body, copy),
     onSuccess: (saved) => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, saved);
-      // The household carries every member's profile (EaterPicker's summary),
-      // and the cookbook and the plans warn about their allergies.
+      // The household carries every member's profile (EaterPicker's summary).
       void queryClient.invalidateQueries({ queryKey: ['household'] });
-      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
-      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      readWarningsAgain(queryClient);
     },
   });
 }
@@ -254,8 +257,7 @@ export function useDeleteDietaryProfile() {
     onSuccess: () => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, null);
       void queryClient.invalidateQueries({ queryKey: ['household'] });
-      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
-      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      readWarningsAgain(queryClient);
     },
   });
 }
@@ -608,7 +610,7 @@ export function useRepeatPlan() {
       who?: Pick<MealPlanRequest, "eaters" | "people">;
       // What the planner's form says now: for someone alone the server checks
       // the copied meals against whatever of it the plan was not made for.
-      now?: Pick<MealPlanRequest, "diet_types" | "allergens">;
+      now?: Pick<MealPlanRequest, "diet_types" | "allergens" | "traces">;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/repeat`, {
         method: "POST",
@@ -659,7 +661,12 @@ export function useMealEntries(planId: number | null, live = true) {
 // today. The day is part of the key, so a new day reads a new list.
 export const sharedShoppingKey = ['sharedShopping'] as const;
 const sharedShoppingDayKey = (today: string) => [...sharedShoppingKey, today];
-export interface SharedShopping { items: IngredientAmount[]; ticked: string[] }
+export interface SharedShopping {
+  items: IngredientAmount[];
+  ticked: string[];
+  /** The allergens somebody the list is for must avoid even in traces (TracesNote). */
+  traces?: string[];
+}
 /** A tick save's answer: the list, and the lines that save itself ticked or
  *  unticked (a line a partner had ticked meanwhile is not among them). */
 export interface SharedTickResult extends SharedShopping { changed: string[] }
@@ -863,7 +870,7 @@ export function useTickSharedShopping(today: string) {
     // overwrite the later ticks still on their way.
     onSettled: (saved, _err, lines) => {
       // Before they leave the kept ticks: the page can be closed right after.
-      if (saved) keepList({ items: saved.items, ticked: saved.ticked });
+      if (saved) keepList({ items: saved.items, ticked: saved.ticked, traces: saved.traces });
       keepTicksOnTheWay(queryClient, lines);
       if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) void readShoppingAgain(queryClient);
     },

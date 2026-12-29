@@ -120,6 +120,8 @@ export function HouseholdProfile() {
         allergens={shown.allergens}
         onToggleDiet={(d) => edit({ ...shown, dietTypes: toggled(shown.dietTypes, d) })}
         onToggleAllergen={(a) => edit({ ...shown, allergens: toggled(shown.allergens, a) })}
+        traces={shown.traces}
+        onTraces={(traces) => edit({ ...shown, traces })}
       />
       <label htmlFor="household-profile-avoid" className={styles.strong}>
         {t("cookNow.avoid")}

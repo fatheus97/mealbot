@@ -57,7 +57,7 @@ from tests.test_plan_catalog import _fake_day
 from tests.test_recipe_telemetry import _cook_body, _fake_recipe
 
 EMPTY: dict[str, object] = {
-    "diet_type": None, "diet_types": [], "allergens": [], "avoid_ingredients": [],
+    "diet_type": None, "diet_types": [], "allergens": [], "avoid_ingredients": [], "traces": [],
 }
 # The legacy single diet_type, and an order other than the alphabetical one.
 TYPED: dict[str, object] = {
@@ -161,6 +161,7 @@ class TestWriters:
             "diet_types": ["halal"],
             "allergens": ["milk", "eggs"],
             "avoid_ingredients": ["peanuts", "celery root"],
+            "traces": [],
         }
         assert "health_contributors" not in entry["request"]
 
@@ -420,7 +421,8 @@ class TestMigrationFrozenCopies:
 
     def test_household_04_empties_the_live_fields(self) -> None:
         mig = _migration("household_04_empty_plan_blobs")
-        assert mig._FIELDS == HEALTH_FIELDS
-        assert mig._EMPTY == EMPTY and set(EMPTY) == set(HEALTH_FIELDS)
+        # traces came later.
+        assert HEALTH_FIELDS[:-1] == mig._FIELDS
+        assert {**mig._EMPTY, "traces": []} == EMPTY and set(EMPTY) == set(HEALTH_FIELDS)
         assert mig._CONTRIBUTORS == CONTRIBUTORS
 

@@ -449,6 +449,10 @@ describe('enum-backed label sets', () => {
           'sulphiteHintText',
           'sectionDiets',
           'sectionAllergies',
+          'traces',
+          'tracesNote',
+          'tracesToo',
+          'tracesLine',
         ];
         return !(DIET_TYPES as readonly string[]).includes(value) && !copy.includes(value);
       })

@@ -800,7 +800,7 @@ describe('MealPlanner', () => {
     // test's generate call and assert on its (empty-diet) payload.
     mockedAuthFetch.mockReset();
     // Seed the persisted store singleton with a known selection.
-    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['peanuts'] });
+    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['peanuts'], avoidTraces: true });
 
     const planResponse = {
       plan_id: 7,
@@ -832,15 +832,17 @@ describe('MealPlanner', () => {
       const body = JSON.parse(generateCall?.[1]?.body ?? 'null') as {
         diet_types?: unknown;
         allergens?: unknown;
+        traces?: unknown;
         diet_type?: unknown;
       };
       expect(body.diet_types).toEqual(['vegan']);
       expect(body.allergens).toEqual(['peanuts']);
+      expect(body.traces).toEqual(['peanuts']);
       // The multi-select UI no longer sends the legacy scalar — backend reconciles.
       expect(body.diet_type).toBeUndefined();
     } finally {
       // Don't leak the selection into sibling tests that share the store singleton.
-      usePreferencesStore.setState({ dietTypes: [], allergens: [] });
+      usePreferencesStore.setState({ dietTypes: [], allergens: [], avoidTraces: false });
     }
   });
 

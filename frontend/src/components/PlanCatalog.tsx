@@ -85,7 +85,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const eaterChoice = useEaterChoice();
   // Cooking only for yourself, the copy is checked against the planner's form: an
   // allergy added since the plan was made. The server ignores it otherwise.
-  const { dietTypes, allergens } = usePreferencesStore();
+  const { dietTypes, allergens, avoidTraces } = usePreferencesStore();
   const formCarries = dietTypes.length + allergens.length > 0;
   // What the copy is checked against needs your consent, as in the planner:
   // your own saved data while you are eating, or that form while you are
@@ -128,7 +128,9 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         planId: summary.id,
         startDate,
         who: eaterChoice.request,
-        now: formCarries && healthConsent ? { diet_types: dietTypes, allergens } : undefined,
+        now: formCarries && healthConsent
+          ? { diet_types: dietTypes, allergens, traces: avoidTraces ? allergens : [] }
+          : undefined,
       });
       onOpenPlan(copy);
     } catch (err) {

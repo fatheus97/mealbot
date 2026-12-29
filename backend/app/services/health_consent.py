@@ -42,7 +42,7 @@ app") asks people to put health details in the diet and allergy fields instead.
 import json
 import logging
 from collections.abc import Container, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Protocol, Self
 
@@ -93,8 +93,9 @@ logger = logging.getLogger(__name__)
 #: The request fields this consent covers, as they are named in every stored
 #: request blob (MealPlanRequest, SingleRecipeRequest, CookRecipeRequest).
 #: alembic health_data_consent_01 holds a frozen copy; adding a field here
-#: needs a migration that strips it from old telemetry rows too.
-HEALTH_FIELDS: tuple[str, ...] = ("diet_type", "diet_types", "allergens", "avoid_ingredients")
+#: needs a migration that strips it from old telemetry rows too, unless none
+#: can hold it (traces: stripped since the day it exists).
+HEALTH_FIELDS: tuple[str, ...] = ("diet_type", "diet_types", "allergens", "avoid_ingredients", "traces")
 
 #: Server-written key of a stored request: the entered_by_user_id of each of
 #: the plan's planhealth rows. Not a request field, so no client can send it.
@@ -109,6 +110,7 @@ class CarriesHealthFields(Protocol):
     diet_types: list[DietType]
     allergens: list[Allergen]
     avoid_ingredients: list[str]
+    traces: list[Allergen]
 
 
 def carries_health_data(request: CarriesHealthFields) -> bool:
@@ -187,6 +189,7 @@ def _cleared(request_json: str, *, force: bool = False) -> str | None:
     data["diet_types"] = []
     data["allergens"] = []
     data["avoid_ingredients"] = []
+    data.pop("traces", None)
     data["health_data_removed"] = True
     return json.dumps(data)
 
@@ -208,6 +211,7 @@ class HealthEntry:
     #: The saved person without an account it is about (PlanHealth.subject_person_id).
     #: Negative for a baby nobody chose: what it must not eat counts, its age does not.
     subject_person_id: int | None = None
+    traces: list[str] = field(default_factory=list)
 
     @classmethod
     def typed_by(cls, user_id: int, request: CarriesHealthFields) -> Self:
@@ -220,6 +224,7 @@ class HealthEntry:
             diet_types=[d.value for d in request.diet_types],
             allergens=[a.value for a in request.allergens],
             avoid_ingredients=list(request.avoid_ingredients),
+            traces=[a.value for a in request.traces],
         )
 
     @classmethod
@@ -230,6 +235,7 @@ class HealthEntry:
             diet_types=list(row.diet_types),
             allergens=list(row.allergens),
             avoid_ingredients=list(row.avoid_ingredients),
+            traces=list(row.traces),
             subject_person_id=row.subject_person_id,
         )
 
@@ -242,6 +248,7 @@ class HealthEntry:
             diet_types=list(diet.diet_types),
             allergens=list(diet.allergens),
             avoid_ingredients=list(diet.avoid_ingredients),
+            traces=list(diet.traces),
             subject_person_id=diet.person_id,
         )
 
@@ -286,6 +293,7 @@ class StoredRequest:
                 diet_types=e.diet_types,
                 allergens=e.allergens,
                 avoid_ingredients=e.avoid_ingredients,
+                traces=e.traces,
             )
             for e in self.entries
         )
@@ -314,6 +322,11 @@ def merge_entries(entries: Sequence[HealthEntry]) -> tuple[list[str], list[str],
     )
 
 
+def merged_traces(entries: Sequence[HealthEntry]) -> list[str]:
+    """merge_entries for traces, which no request to a model carries."""
+    return list(dict.fromkeys(a for e in entries for a in e.traces))
+
+
 def _profile_entry(profile: DietaryProfile) -> HealthEntry:
     """An eater's saved profile as their own entry: entered by them, about
     them. Values outside today's enums raise rather than being dropped: a
@@ -324,6 +337,7 @@ def _profile_entry(profile: DietaryProfile) -> HealthEntry:
         diet_types=[DietType(d).value for d in profile.diet_types],
         allergens=[Allergen(a).value for a in profile.allergens],
         avoid_ingredients=list(profile.avoid_ingredients),
+        traces=list(profile.traces),
     )
 
 
@@ -672,13 +686,36 @@ async def saved_about_its_people(session: AsyncSession, user: User, plan: MealPl
     if plan.id is None:
         raise ValueError("saved_about_its_people needs a persisted plan")
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    try:
-        data = json.loads(merged_request_json(plan, rows))
-    except ValueError:  # unreadable, so read as one that lost them
-        data = None
-    if not isinstance(data, dict) or _says_removed(data):
+    if _lost(plan, rows):
         return await saved_in_the_household(session, user)
     return ToWarnAbout.of(await _saved_now(session, user, rows, strict=False))
+
+
+def _lost(plan: MealPlan, rows: Sequence[PlanHealth]) -> bool:
+    """Whether ``plan`` lost its diets and allergies, or cannot be read."""
+    try:
+        data = json.loads(merged_request_json(plan, rows))
+    except ValueError:
+        return True
+    return not isinstance(data, dict) or _says_removed(data)
+
+
+async def traces_to_avoid(session: AsyncSession, user: User, plans: Sequence[MealPlan]) -> list[Allergen]:
+    """What somebody ``plans`` are for must avoid even in traces, for the line at a
+    recipe and in the shopping list: as the plans were made, and as saved about
+    their people since. About everybody in the household where a plan no longer
+    says whom it is for: one line too many harms nobody."""
+    by_plan = await plan_health_rows(session, [p.id for p in plans if p.id is not None])
+    rows: list[PlanHealth] = []
+    lost = False
+    for plan in plans:
+        theirs = by_plan.get(plan.id, []) if plan.id is not None else []
+        rows += theirs
+        lost = lost or _lost(plan, theirs)
+    saved = await _eaters(session, user, WhoEats(), strict=False) if lost else None
+    now = saved or await _saved_now(session, user, rows, strict=False)
+    traces = set(merged_traces([*map(HealthEntry.of, rows), *now.entries]))
+    return [a for a in Allergen if a.value in traces]
 
 
 async def _saved_now(
@@ -775,7 +812,7 @@ def merged_request_json(
     flagged = _says_removed(data)
     if flagged or lost or unowned:
         data.update(
-            diet_type=None, diet_types=[], allergens=[], avoid_ingredients=[],
+            diet_type=None, diet_types=[], allergens=[], avoid_ingredients=[], traces=[],
             health_data_removed=True,
         )
     if rows and not flagged and (not lost or shown_to is not None):
@@ -784,7 +821,9 @@ def merged_request_json(
             if shown_to is None or shown_to in (row.entered_by_user_id, row.subject_user_id)
         ]
         diets, allergens, avoid = merge_entries(shown)
-        lists = {"diet_types": diets, "allergens": allergens, "avoid_ingredients": avoid}
+        lists = {
+            "diet_types": diets, "allergens": allergens, "avoid_ingredients": avoid, "traces": merged_traces(shown),
+        }
         # A blob without the fields (a cookbook favourite, which household_03
         # still gave an empty row) stays without them. diet_type mirrors
         # diet_types[0], as the request validator stored it: the export shows
@@ -861,7 +900,7 @@ async def request_to_store(
     if session.info.get(_KITCHEN_LOCKED) != kitchen.household_id:
         raise RuntimeError("request_to_store needs lock_kitchen held for this household")
     data = request.model_dump(mode="json")
-    data.update(diet_type=None, diet_types=[], allergens=[], avoid_ingredients=[])
+    data.update(diet_type=None, diet_types=[], allergens=[], avoid_ingredients=[], traces=[])
     kept = () if _says_removed(data) else tuple(entries)
     saver = HealthEntry(kitchen.user_id, None, [], [], [])
     present, consenting = await _lock_people(session, kitchen, [saver, *kept])
@@ -1332,8 +1371,15 @@ def profile_read(profile: DietaryProfile | None) -> DietaryProfileRead | None:
         diet_types=list(profile.diet_types),
         allergens=list(profile.allergens),
         avoid_ingredients=list(profile.avoid_ingredients),
+        traces=list(profile.traces),
         updated_at=profile.updated_at,
     )
+
+
+def kept_traces(sent: list[str] | None, allergens: list[str], saved: Sequence[str]) -> list[str]:
+    """The traces to save: as sent, or by a screen that does not know them yet, as
+    they were."""
+    return [a for a in allergens if a in saved] if sent is None else sent
 
 
 def profile_carries(profile: DietaryProfile | None) -> bool:
@@ -1367,12 +1413,14 @@ async def save_profile(
     if _blob_carries(data) and not await _consent_now(session, user):
         raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "health_consent_required")
     profile = await session.get(DietaryProfile, user.id)
+    data["traces"] = kept_traces(data["traces"], data["allergens"], profile.traces if profile else [])
     if profile is None:
         profile = DietaryProfile(user_id=user.id, **data)
     else:
         profile.diet_types = data["diet_types"]
         profile.allergens = data["allergens"]
         profile.avoid_ingredients = data["avoid_ingredients"]
+        profile.traces = data["traces"]
         profile.updated_at = datetime.now(UTC)
     session.add(profile)
     await session.commit()
