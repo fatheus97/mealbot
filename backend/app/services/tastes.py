@@ -6,8 +6,9 @@ suggested (chicken with rice, whatever the person liked). So the pick is made
 here and handed over as decided."""
 
 import random
+import re
 from collections.abc import Sequence
-from typing import NamedTuple
+from typing import Final, NamedTuple
 
 from app.core.ages import AgeBand
 from app.core.food_words import same_food
@@ -19,6 +20,42 @@ DISH_SHARE = 0.5
 #: Of several meals at once, how many are picked at all. The week's menu has the
 #: same third (prompts/_tastes.jinja).
 PICKED_SHARE = 1 / 3
+
+#: A cuisine shapes several dishes of the week, not each of them (rule 4 of
+#: week_outline.jinja). Any other wish ("light", "bez masa") may be about every meal.
+_CUISINE: Final = re.compile(
+    r"\b(?:(?:[čc]esk|slovensk|italsk|asijsk|indick|mexick|st[řr]edomo[řr]sk|[řr]eck|francouzsk|[šs]pan[ěe]lsk|thajsk|"
+    r"japonsk|[čc][íi]nsk|korejsk|vietnamsk|tureck|americk)\w{1,2}|czech|slovak|italian|asian|indian|mexican|"
+    r"mediterranean|greek|french|spanish|thai|japanese|chinese|korean|vietnamese|turkish|american|home)\b"
+    r"(?: (?:kuchyn\w*|j[íi]dl\w*|klasik\w*|cuisine|food|dishes|classics))?",
+    re.IGNORECASE,
+)
+
+
+def is_cuisine(wish: str) -> bool:
+    return _CUISINE.fullmatch(wish.strip()) is not None
+
+
+def cuisines_of(req: MealPlanRequest) -> list[str]:
+    """The cuisines this person likes. None for a baby, nor beside a wish that
+    names one: whoever asks for Thai food this week gets that."""
+    if req.tastes is None or req.youngest == AgeBand.BABY or any(_CUISINE.search(w) for w in req.taste_preferences):
+        return []
+    return [like for like in req.tastes.likes if is_cuisine(like)]
+
+
+def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
+    """Which of ``mains`` (numbers of lunches and dinners) come from a cuisine this
+    person likes: a third of them for each, so with three of them all. Dealt
+    here, because the model was asked for dishes people in Czechia cook, and to
+    somebody who likes Italian and Asian food it gave goulash and schnitzel."""
+    cuisines = cuisines_of(req)
+    if not cuisines:
+        return {}
+    random.shuffle(cuisines)
+    count = min(len(mains), round(len(mains) * len(cuisines) / 3))
+    # In turn, so two of a kind stand apart.
+    return {slot: cuisines[n % len(cuisines)] for n, slot in enumerate(sorted(random.sample(mains, count)))}
 
 
 class Favourite(NamedTuple):

@@ -619,7 +619,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.cuisineStyle": "Styl kuchyně",
   "prefs.traditional": "Tradiční",
   "prefs.experimental": "Experimentální",
-  "prefs.traditionalHint": "Klasická jídla typická pro vaši zemi",
+  "prefs.traditionalHint": "Osvědčená jídla vaší země a\u00a0kuchyní, které máte rádi",
   "prefs.experimentalHint": "Nápadité kombinace, fusion kuchyně a nové techniky",
 
   "prefs.units": "Jednotky v postupu",
