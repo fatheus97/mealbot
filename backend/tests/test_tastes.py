@@ -19,6 +19,7 @@ from app.models.plan_models import (
     PlannedMeal,
     SingleDayResponse,
     Tastes,
+    TriedDish,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.meal_planner import generate_partial_day
@@ -110,7 +111,10 @@ def test_of_several_meals_at_once_only_some_are_picked() -> None:
 def test_no_favourite_comes_twice_in_a_row(drawn: bool) -> None:
     req = _req(past_meals=["Hovězí Guláš s knedlíkem"])
     assert favourites_for(req, ["dinner"]) == {"dinner": Favourite("pizza", True)}
-    assert favourites_for(req, ["dinner"], not_again=["Domácí pizza"]) == {"dinner": Favourite("asijská kuchyně", False)}
+    # Another one instead of a dish: a kind of food, none that names what that was built on.
+    tried = [TriedDish(name="Hovězí na houbách", foods=["hovězí maso", "houby"])]
+    assert favourites_for(req, ["dinner"], instead_of=tried) == {"dinner": Favourite("asijská kuchyně", False)}
+    assert favourites_for(_req(tastes={"dinners": ["guláš"], "likes": ["hovězí"]}), ["dinner"], instead_of=tried) == {}
     assert len({f.name for f in favourites_for(_req(), ["dinner", "hot_dinner"]).values()}) == 2
 
 
@@ -146,7 +150,7 @@ async def test_a_dish_typed_in_cook_now_is_the_dish(kept: bool, replaced: list[s
     meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
     with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
         ask.return_value = SingleDayResponse(meals=[meal])
-        await generate_partial_day(_req(taste_preferences=["pizza"]), [meal] if kept else [], ["dinner"], replaced_meals=replaced)
+        await generate_partial_day(_req(taste_preferences=["pizza"]), [meal] if kept else [], ["dinner"], replaced_meals=[TriedDish(name=n) for n in replaced])
     assert ask.await_args is not None
     prompt = ask.await_args.kwargs["user_prompt"]
     assert ("The dinner is <user_content type=\"taste_preferences\">pizza</user_content>." in prompt) is there

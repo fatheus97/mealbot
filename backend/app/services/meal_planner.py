@@ -14,6 +14,7 @@ from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key, is_always_at_home
+from app.core.food_words import same_food
 from app.core.i18n import locale_for_language
 from app.core.meal_types import MAIN_MEALS
 from app.core.pulses import dried_pulses
@@ -25,6 +26,7 @@ from app.models.plan_models import (
     PlannedMeal,
     SingleDayResponse,
     StockItemDTO,
+    TriedDish,
 )
 from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
@@ -46,7 +48,7 @@ from app.services.infant_screen import (
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, tidy_wording
-from app.services.stock_meals import not_enough_for
+from app.services.stock_meals import makes_a_main, not_enough_for
 from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
@@ -519,7 +521,8 @@ async def generate_partial_day(
     req: MealPlanRequest,
     frozen_meals: list[PlannedMeal],
     slots_to_generate: list[str],
-    replaced_meals: list[str] | None = None,
+    replaced_meals: Sequence[TriedDish] = (),
+    one_of_many: bool = False,
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
 ) -> SingleDayResponse:
@@ -530,20 +533,40 @@ async def generate_partial_day(
     A slot nobody asked anything for gets a favourite of the person who asks
     (services/tastes.py). Cook Now is this too: one slot, nothing frozen.
 
-    `replaced_meals` are the names of meals the user just rejected in the
-    slots we're about to re-roll — surfacing them in the prompt stops the
-    LLM from returning near-identical reskins.
+    `replaced_meals` are the dishes the user turned down in the slots we're
+    about to re-roll, all of them and not only the last: surfacing them in the
+    prompt stops the LLM from returning near-identical reskins. What they were
+    built on is also left out of the fridge it sees, unless it was asked for:
+    with minced meat in the fridge it wrote minced meat five times whatever the
+    prompt said (measured 2026-12-29). When it is ``one_of_many`` meals written
+    again, or several are in here, the food to use up soon stays: the next one
+    can still be another dish of it.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
+    owned = [item.name for item in req.stock_items]
+    asked = [*req.ingredients_to_use, *req.taste_preferences]
+    kept = {
+        food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
+    } if one_of_many or len(slots_to_generate) > 1 else set()
+    built_on = [] if req.stock_only else [
+        food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
+        if food_key(food) not in kept and not any(same_food(wish, food) for wish in asked)
+    ]
+    if built_on:
+        keys = {food_key(food) for food in built_on}
+        req = req.model_copy(update={"stock_items": [i for i in req.stock_items if food_key(i.name) not in keys]})
+
     # A lunch or dinner the food at home is not enough for is built on bought food.
     mains = [i for i, slot in enumerate(slots_to_generate) if slot in MAIN_MEALS]
     portions = [slot_portions[i] if slot_portions else 1 for i in mains]
-    bought = [] if req.stock_only else [
-        slots_to_generate[mains[n]] for n in not_enough_for(req, req.stock_items, portions)
-    ]
+    missing = set() if req.stock_only else {*not_enough_for(req, req.stock_items, portions)}
+    if built_on and req.stock_items and req.youngest != AgeBand.BABY:
+        # After a few tries what is left is carrots and rice, and it cooked just those.
+        missing |= {*range(sum(makes_a_main(i.name, req.language) for i in req.stock_items), len(mains))}
+    bought = [slots_to_generate[mains[n]] for n in sorted(missing)]
 
     async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
@@ -560,7 +583,8 @@ async def generate_partial_day(
                 czech=locale_for_language(req.language) == "cs",
                 frozen_meals=[m.model_dump() for m in frozen_meals],
                 slots_to_generate=slots_to_generate,
-                replaced_meals=replaced_meals or [],
+                replaced_meals=[dish.model_dump() for dish in replaced_meals],
+                built_on=built_on,
                 slot_portions=slot_portions,
                 bought=bought,
                 favourites=favourites,
@@ -570,14 +594,14 @@ async def generate_partial_day(
             diet_types=req.diet_types,
             youngest=req.youngest,
             language=req.language,
-            owned=[item.name for item in req.stock_items],
+            owned=owned,
             mock_context={
                 "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
             },
             max_retries=max_retries,
         )
 
-    favourites = favourites_for(req, slots_to_generate, not_again=replaced_meals or ())
+    favourites = favourites_for(req, slots_to_generate, instead_of=replaced_meals)
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.

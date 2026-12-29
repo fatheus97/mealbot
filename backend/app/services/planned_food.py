@@ -10,7 +10,7 @@ A claim ends when the meal is cooked, its day is over, or its plan is finished,
 un-confirmed or deleted. Nothing is stored for it.
 """
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, NamedTuple
@@ -20,7 +20,7 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import MealEntry, MealPlan
@@ -154,6 +154,23 @@ def food_needs(recipe: PlannedMeal) -> dict[str, float]:
     return needs
 
 
+async def asked_by_name(session: AsyncSession, household_id: HouseholdId) -> dict[str, float]:
+    """The grams the meals ahead ask for of each food, by food_key: what a cook
+    now must not take for another food. The meal being cooked is none of them
+    any more (cooked_at)."""
+    ahead = await meals_ahead(session, household_id, users_today(user_date_var.get()))
+    return _all_needs(a.meal for a in ahead)
+
+
+def _all_needs(meals: Iterable[PlannedMeal]) -> dict[str, float]:
+    needs: dict[str, float] = {}
+    for meal in meals:
+        # A leftover needs nothing of its own: its source meal claims the food.
+        for key, grams in ({} if meal.is_leftover else food_needs(meal)).items():
+            needs[key] = needs.get(key, 0.0) + grams
+    return needs
+
+
 def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float]:
     """The grams of each food in ``stock``, by food_key, without what is past its date."""
     has: dict[str, float] = {}
@@ -164,6 +181,11 @@ def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float
     return has
 
 
+def grams_for(has: Mapping[str, float], key: str) -> float:
+    """The grams in ``has`` a recipe that asks for the food ``key`` can use."""
+    return sum(has.get(k, 0.0) for k in (key, *does_as_well(key)))
+
+
 def spoils_by_waiting(meal: PlannedMeal, stock: Sequence[StockItemDTO], planned: date, moved: date) -> list[str]:
     """The foods of ``meal`` that are at home in date on the day it was planned
     for and no longer, or not enough of them, on the day it is moved to."""
@@ -172,7 +194,7 @@ def spoils_by_waiting(meal: PlannedMeal, stock: Sequence[StockItemDTO], planned:
     return [
         ing.name for ing in meal.ingredients
         if not ing.is_spice
-        and after.get(key := food_key(ing.name), 0.0) < min(needs[key], before.get(key, 0.0))
+        and grams_for(after, key := food_key(ing.name)) < min(needs[key], grams_for(before, key))
     ]
 
 
@@ -226,17 +248,21 @@ def as_said(
 
 
 def left_after(
-    stock: list[StockItemDTO], meals: Iterable[PlannedMeal], today: date
+    stock: list[StockItemDTO], meals: Sequence[PlannedMeal], today: date, later: Sequence[PlannedMeal] = ()
 ) -> list[StockItemDTO]:
     """``stock`` as cooking ``meals`` would leave it: the same rows in the same
     order, each with what is left of it (0 when all of it goes). They take food
-    as a cook does (allocate_fifo), nothing past its date and no spices."""
+    as a cook does (allocate_fifo), nothing past its date and no spices, and
+    leave what the ones after them, ``later`` too, ask for by name."""
     by_name = group_and_sort_fridge(stock)
+    spoken_for = _all_needs([*meals, *later])
     for meal in meals:
-        # A leftover needs nothing of its own: its source meal claims the food.
         if not meal.is_leftover:
+            for key, grams in food_needs(meal).items():
+                spoken_for[key] -= grams
             allocate_fifo(
-                by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today
+                by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today,
+                spoken_for=spoken_for,
             )
     left = {i.id: i.quantity_grams for batches in by_name.values() for i in batches}
     return [i.model_copy(update={"quantity_grams": left[i.id]}) for i in stock]
@@ -265,12 +291,14 @@ async def shown_fridge(
 
 
 async def stock_for_generation(
-    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool,
+    session: AsyncSession, household_id: HouseholdId, need_to_use_enabled: bool, *, instead_of: int | None = None,
 ) -> tuple[list[StockItemDTO], int]:
     """The fridge as a new plan, a regenerate, a repeat's shopping list and Cook
     Now see it: get_fridge_items (so urgency is the one the Fridge shows) minus
     food past its date and what the meals ahead will use, plus the count of
     past-dated rows left out, for the UI (docs/food-storage-design.md, slice 1).
+
+    The food of the meal entry ``instead_of`` is free: another meal takes its place.
 
     Read-only on purpose. Every fridge writer reads get_fridge_items, never this,
     so the left-out food stays in the fridge: a filtered list passed to
@@ -284,7 +312,9 @@ async def stock_for_generation(
     today = users_today(user_date_var.get())
     kept, left_out = plannable_stock(items, today)
     ahead = await meals_ahead(session, household_id, today)
-    left = [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0]
+    left = [
+        i for i in left_after(kept, [a.meal for a in ahead if a.entry_id != instead_of], today) if i.quantity_grams > 0
+    ]
     left = [
         i if need_to_use_enabled and (i.expiration_date or today) <= today + _OPEN_PACK_MATTERS
         else i.model_copy(update={"opened_on": None})

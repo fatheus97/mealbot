@@ -104,6 +104,8 @@ export interface PlannedMeal {
   home_asked?: boolean;
   // Taken from the household's cookbook as it is; an edit makes it theirs again.
   from_cookbook?: boolean;
+  // Added to the running plan on its own: another one can be tried in its place.
+  added?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from app.api.recipe import _stamp_from_generation
 from app.core.config import settings
 from app.core.dietary import Allergen
+from app.core.food_words import said_at
 from app.core.meal_types import MealType
 from app.llm.client import llm_client
 from app.models.db_models import User
@@ -32,7 +33,6 @@ from app.services import week_outline
 from app.services.meal_planner import HomeDay, _kept_to_home, render_day_prompt, settle_from_home
 from app.services.week_outline import (
     OutlineDay,
-    _said_at,
     briefs_at_once,
     deal_home,
     draft_from_home,
@@ -48,7 +48,7 @@ def _stock(**grams: float) -> list[StockItemDTO]:
 
 
 #: Three meals for two people.
-SMALL = _stock(brambory=1000, cibule=300, vejce=330, tvrdý_sýr=150, chléb=300, rajčata=300, máslo=100, mléko=500)
+SMALL = _stock(brambory=1000, cibule=300, vejce=330, eidam=150, chléb=300, rajčata=300, máslo=100, mléko=500)
 
 
 def _day(**dishes: list[str]) -> OutlineDay:
@@ -85,22 +85,22 @@ class TestHomeSlots:
 
 class TestDealHome:
     def test_a_dish_gets_a_portion_of_what_it_is_built_on(self) -> None:
-        week = [_day(brambory_s_vejci=["brambory", "vejce"], chléb_se_sýrem=["chléb", "tvrdý sýr"])]
+        week = [_day(brambory_s_vejci=["brambory", "vejce"], chléb_se_sýrem=["chléb", "eidam"])]
         dealt, rest = deal_home(SMALL, week, {(0, 0): 2, (0, 1): 2}, "Czech")
         first, second = _grams(dealt[0, 0]), _grams(dealt[0, 1])
-        assert first.keys() == {"brambory", "vejce"} and second.keys() == {"chléb", "tvrdý sýr"}
+        assert first.keys() == {"brambory", "vejce"} and second.keys() == {"chléb", "eidam"}
         assert 400 <= first["brambory"] <= 700
         assert sum(_grams(rest).values()) == sum(_grams(SMALL).values()) - sum(first.values()) - sum(second.values())
         assert week[0].dishes == ["brambory s vejci", "chléb se sýrem"]
 
     def test_dishes_that_need_the_same_food_share_it(self) -> None:
-        week = [_day(rýže_s_vejci=["rýže", "vejce"], rýže_se_sýrem=["rýže", "tvrdý sýr"])]
-        dealt, _ = deal_home(_stock(rýže=200, vejce=330, tvrdý_sýr=300), week, {(0, 0): 2, (0, 1): 2}, "Czech")
+        week = [_day(rýže_s_vejci=["rýže", "vejce"], rýže_se_sýrem=["rýže", "eidam"])]
+        dealt, _ = deal_home(_stock(rýže=200, vejce=330, eidam=300), week, {(0, 0): 2, (0, 1): 2}, "Czech")
         assert [_grams(dealt[0, i])["rýže"] for i in range(2)] == [100, 100]
 
     def test_a_title_whose_food_has_run_out_is_dropped(self) -> None:
         week = [_day(vejce_s_chlebem=["vejce", "chléb"]), _day(omeleta_z_vajec=["vejce", "rýže"])]
-        stock = _stock(vejce=80, chléb=300, rýže=600, brambory=1000, tvrdý_sýr=300)
+        stock = _stock(vejce=80, chléb=300, rýže=600, brambory=1000, eidam=300)
         dealt, _ = deal_home(stock, week, {(0, 0): 2, (1, 0): 2}, "Czech")
         assert week[1].dishes == [None] and "rýže" in _grams(dealt[1, 0])
         eaten = Counter[str]()
@@ -109,7 +109,7 @@ class TestDealHome:
         assert all(grams <= _grams(stock)[name] for name, grams in eaten.items())
 
     @pytest.mark.parametrize(("title", "food"), [
-        ("Omeleta s chlebem", "vejce"), ("Zapečené brambory", "tvrdý sýr"), ("Večerní talíř", "kuřecí prsa"),
+        ("Omeleta s chlebem", "vejce"), ("Zapečené brambory", "eidam"), ("Večerní talíř", "kuřecí prsa"),
     ])
     def test_a_title_that_does_not_name_its_main_food_needs_it_too(self, title: str, food: str) -> None:
         week = [OutlineDay(dishes=[title], uses={0: {food}})]
@@ -131,7 +131,7 @@ class TestDealHome:
 
     @pytest.mark.parametrize("mark", [{"need_to_use": True}, {"opened_on": date.today()}])
     def test_what_has_to_go_is_among_them(self, mark: dict[str, object]) -> None:
-        foods = dict.fromkeys(("vejce", "tofu", "kuřecí_prsa", "tvrdý_sýr", "losos", "krůtí_prsa", "tuňák"), 300.0)
+        foods = dict.fromkeys(("vejce", "tofu", "kuřecí_prsa", "eidam", "losos", "krůtí_prsa", "tuňák"), 300.0)
         for name in foods:
             stock = [row.model_copy(update=mark if row.name == name.replace("_", " ") else {}) for row in _stock(**foods)]
             dealt, _ = deal_home(stock, [OutlineDay(dishes=[None])], {(0, 0): 2}, "Czech")
@@ -196,7 +196,7 @@ class TestDealHome:
     ("vejce", "Omeleta z vajec", False), ("chicken breast", "Chickpea curry", False),
 ])
 def test_a_title_names_a_food_in_any_form(food: str, title: str, said: bool) -> None:
-    assert (_said_at(food, title) is not None) is said
+    assert (said_at(food, title) is not None) is said
 
 
 @pytest.mark.parametrize(("food", "title", "said"), [
@@ -208,11 +208,11 @@ def test_a_title_names_a_food_in_any_form(food: str, title: str, said: bool) -> 
     ("mleté maso (směs hovězího a vepřového)", "Hovězí guláš", False), ("kuřecí prsa", "Kuskus se zeleninou", False),
 ])
 def test_a_food_the_outline_lists_is_found_by_another_word_too(food: str, title: str, said: bool) -> None:
-    assert (_said_at(food, title, listed=True) is not None) is said
+    assert (said_at(food, title, listed=True) is not None) is said
 
 
 @pytest.mark.parametrize(("food", "ok"), [
-    ("mléko", False), ("tvrdý sýr", False), ("máslo", False), ("losos", False), ("sýr", False), ("rýže", True),
+    ("mléko", False), ("eidam", False), ("máslo", False), ("losos", False), ("sýr", False), ("rýže", True),
 ])
 def test_food_the_household_must_not_eat_is_not_dealt(food: str, ok: bool) -> None:
     # A dash somebody typed for "nothing" is no food, so it leaves out none.
@@ -347,7 +347,7 @@ class TestDraftFromHome:
 
         monkeypatch.setattr(week_outline, "draft_week", draft_week)
         layouts: list[list[str] | None] = [["breakfast", "dinner"]]
-        stock = _stock(vejce=20, rýže=600, brambory=1000, tvrdý_sýr=300)
+        stock = _stock(vejce=20, rýže=600, brambory=1000, eidam=300)
         return await draft_from_home(self.REQ, stock, layouts, {}, {(0, 0): 2}, ask=True), asked
 
     async def test_a_wanted_food_whose_dish_was_dropped_is_still_wanted(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -360,7 +360,7 @@ class TestDraftFromHome:
     async def test_without_the_second_outline_the_wanted_foods_name_the_dishes(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        plan, _ = await self._draft(monkeypatch, [_day(sýr_s_rýží=["tvrdý sýr", "rýže"], _=[])], None)
+        plan, _ = await self._draft(monkeypatch, [_day(sýr_s_rýží=["eidam", "rýže"], _=[])], None)
         assert plan.week[0].dishes == ["sýr s rýží", "vejce, losos"]
         assert {"vejce", "losos"} <= plan.week[0].foods
 
@@ -369,7 +369,7 @@ class TestDraftFromHome:
 
 LAYOUT = ["breakfast", "lunch", "dinner"]
 BODY: dict[str, object] = {"people_count": 2, "day_layouts": [LAYOUT] * 2, "stock_only": True, "language": "Czech"}
-HOME = [("Chléb se sýrem", ["chléb", "tvrdý sýr"]), ("Brambory s vejci", ["brambory", "vejce"]), ("", [])]
+HOME = [("Chléb se sýrem", ["chléb", "eidam"]), ("Brambory s vejci", ["brambory", "vejce"]), ("", [])]
 
 
 class FakeModel:
@@ -444,7 +444,7 @@ class TestPlan:
         assert len(model.outlines) == 2 and len(model.days) == 2
         # The second outline neither plans the first three again nor sees their food.
         assert "day 1" not in "\n".join(re.findall(r"^\d+\. .*", model.outlines[1], re.MULTILINE))
-        assert "tvrdý sýr" not in model.outlines[1].split('type="stock"')[1].split("</user_content>")[0]
+        assert "eidam" not in model.outlines[1].split('type="stock"')[1].split("</user_content>")[0]
         assert "FROM HOME" in model.days[0] and "FROM HOME" not in model.days[1]
         assert '<user_content type="beside_home">máslo</user_content>' in model.days[0]
         # No meal from home takes more than there is, so only the others are bought.
@@ -544,7 +544,7 @@ class TestPlan:
         [prompt] = model.days
         assert "STOCK-ONLY MODE" in prompt
         # The kept meals have their food: none of the cheese is left for this one.
-        assert "tvrdý sýr:" not in prompt and "máslo" in prompt
+        assert "eidam:" not in prompt and "máslo" in prompt
         assert resp.json()["days"][0]["meals"][2]["from_home"]
         assert resp.json()["shopping_list"] == []
 
