@@ -62,6 +62,7 @@ class ExportedFridgeItem(BaseModel):
     date_kind: str | None
     unit: str
     piece_grams: float | None
+    opened_on: date | None
 
 
 class ExportedShoppingTick(BaseModel):

@@ -18,6 +18,7 @@ from app.core.storage_reference import (
     COOK_KEY_COLUMNS,
     FOODKEEPER_FILE,
     MAP_COLUMNS,
+    OPENED_COLUMNS,
     RULE_COLUMNS,
     load_storage,
     storage_reference,
@@ -230,6 +231,7 @@ def odd_figures(tmp_path: Path) -> Iterator[None]:
     (tmp_path / "map.csv").write_text("\n".join([",".join(MAP_COLUMNS), *foods]) + "\n", encoding="utf-8")
     keys = [",".join(COOK_KEY_COLUMNS), "en,whole duck,poultry"]
     (tmp_path / "cook_keys.csv").write_text("\n".join(keys) + "\n", encoding="utf-8")
+    (tmp_path / "opened.csv").write_text(",".join(OPENED_COLUMNS) + "\n", encoding="utf-8")
     (tmp_path / FOODKEEPER_FILE).write_text('{"sheets": [{"name": "Product", "data": []}]}', encoding="utf-8")
     table = load_storage(tmp_path)
     from app.main import app

@@ -51,9 +51,8 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import ScreenError
 from app.services.cookbook_dishes import dishes_from_cookbook
+from app.services.fridge_dates import shipped_dates
 from app.services.fridge_service import (
-    allocate_fifo,
-    flatten_fridge_batches,
     get_fridge_items,
     group_and_sort_fridge,
     replace_fridge_items,
@@ -77,6 +76,7 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
     settle_from_home,
 )
+from app.services.opened_packs import cook_from
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_shift import Position, rearranged
 from app.services.planned_food import (
@@ -227,7 +227,9 @@ def draft_calendar_meals(plan: MealPlan) -> dict[int, list[CalendarMealRow]]:
     }
 
 
-async def use_food(session: AsyncSession, household_id: HouseholdId, entry: MealEntry) -> None:
+async def use_food(
+    session: AsyncSession, household_id: HouseholdId, entry: MealEntry, day: date | None = None
+) -> None:
     """A planned meal is cooked: its recipe's food leaves the fridge, as far as
     the fridge has it, and the entry records what left so an uncook can put it
     back. Food in date goes first, soonest first; food past its date last (the
@@ -235,22 +237,27 @@ async def use_food(session: AsyncSession, household_id: HouseholdId, entry: Meal
     no other). Staged; the caller holds lock_kitchen, has set cooked_at (the
     fridge write works the shopping list out again) and commits.
 
+    What it leaves of a pack is open from ``day`` on, today unless the meal is
+    ticked off later (opened_packs).
+
     A leftover uses nothing: its food left with its source meal."""
     try:
         meal = PlannedMeal.model_validate_json(entry.meal_json)
     except ValidationError:
         logger.exception("Meal entry %s has unreadable meal_json; its cook moves no food", entry.id)
         return
-    by_name = group_and_sort_fridge(
-        await get_fridge_items(session, household_id), past_last=users_today(user_date_var.get())
-    )
-    used = [] if meal.is_leftover else allocate_fifo(
-        by_name, [i for i in meal.ingredients if not i.is_spice]
+    today = users_today(user_date_var.get())
+    by_name = group_and_sort_fridge(await get_fridge_items(session, household_id), past_last=today)
+    fridge, used = cook_from(
+        by_name,
+        [] if meal.is_leftover else [i for i in meal.ingredients if not i.is_spice],
+        day=day or today,
+        dates=shipped_dates(),
     )
     entry.consumed_snapshot_json = _USED.dump_json(used).decode()
     session.add(entry)
     if used:
-        await replace_fridge_items(session, household_id, flatten_fridge_batches(by_name), commit=False)
+        await replace_fridge_items(session, household_id, fridge, commit=False)
 
 
 async def put_food_back(session: AsyncSession, household_id: HouseholdId, entry: MealEntry) -> None:
@@ -507,7 +514,7 @@ def persist_meal_entries(
 
     `consumption_snapshots` keys are 1-based (day_index, meal_index) tuples
     matching the indices used below; values are what the meal took from the
-    fridge (`allocate_fifo`). Only Cook Now, whose meal is cooked already, has
+    fridge (opened_packs.cook_from). Only Cook Now, whose meal is cooked already, has
     any: confirming a plan takes nothing (app.services.planned_food).
 
     This function is intentionally synchronous. session.add_all() only stages

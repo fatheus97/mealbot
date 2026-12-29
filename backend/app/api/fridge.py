@@ -387,10 +387,9 @@ def _scanned_item(
 ) -> ScannedItemDTO:
     """One scanned row with its date (docs/food-storage-design.md, slice 6).
 
-    * An opened pack from a food photo gets no date and is marked use soon
-      (design check 4): its unopened shelf life no longer applies, and v1
-      shows no after-opening times. need_to_use puts it first in the next
-      plan instead of leaving it undated with no urgency.
+    * An opened pack from a food photo is marked use soon (design check 4):
+      its unopened shelf life no longer applies. It gets the date FoodKeeper
+      gives an open pack, counted from the photo, or none.
     * Otherwise the FoodKeeper time when the table gives one in days or
       weeks and the model's guess does not say the pack keeps far longer
       (estimated_table, fridge_dates.scan_date), else the model's guess
@@ -409,14 +408,17 @@ def _scanned_item(
     elif piece_grams and 40 <= piece_grams <= 80 and is_egg(item.name_en or item.name):
         grams, piece_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS)
     if isinstance(item, FoodPhotoItem) and item.opened:
+        opened = dates.once_opened(item.name, item.name_en)
+        until = base_date + timedelta(days=opened.days) if opened and opened.days is not None else None
         return ScannedItemDTO(
             name=item.name,
             quantity_grams=grams,
             need_to_use=True,
             item_type=item.item_type,
-            expiration_date=None,
-            date_kind=None,
+            expiration_date=until,
+            date_kind="estimated_table" if until else None,
             opened=True,
+            opened_on=base_date,
             unit=unit,
             piece_grams=piece_grams,
             name_en=item.name_en,

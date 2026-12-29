@@ -26,12 +26,13 @@ from app.core.country_whitelist import normalize_country
 from app.core.diet_foods import with_diet_allergens
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.rate_limit import limiter, user_id_key_func
+from app.core.request_context import user_date_var
+from app.core.user_today import users_today
 from app.db import get_session
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MachineGeneration, MealEntry, MealPlan, User
 from app.models.plan_models import (
     AllergenWarning,
-    ConsumedBatch,
     CookRecipeRequest,
     FavoriteRecipeRequest,
     IngredientAmount,
@@ -47,9 +48,8 @@ from app.models.plan_models import (
 )
 from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
+from app.services.fridge_dates import shipped_dates
 from app.services.fridge_service import (
-    allocate_fifo,
-    flatten_fridge_batches,
     get_fridge_items,
     group_and_sort_fridge,
     lock_kitchen,
@@ -70,6 +70,7 @@ from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
 )
+from app.services.opened_packs import cook_from
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_service import persist_meal_entries, recent_dishes
 from app.services.planned_food import stock_for_generation
@@ -482,11 +483,14 @@ async def cook_recipe(
         ing for ing in payload.recipe.ingredients if not ing.is_spice
     ]
     # The recipe was generated without past-dated food, so it takes none of it.
-    allocations: list[ConsumedBatch] = allocate_fifo(
-        batches_by_name, meal_ings, skip_dated_before=date.today()
+    final_state, allocations = cook_from(
+        batches_by_name,
+        meal_ings,
+        day=users_today(user_date_var.get()),
+        dates=shipped_dates(),
+        skip_dated_before=date.today(),
     )
 
-    final_state = flatten_fridge_batches(batches_by_name)
     await replace_fridge_items(session, kitchen.household_id, final_state, commit=False)
 
     # Persist MealEntry with cooked_at set immediately — Cook Now skips the

@@ -274,6 +274,9 @@ class StockItemDTO(BaseModel):
     piece_grams: float | None = Field(
         default=None, gt=0, le=MAX_PIECE_GRAMS, allow_inf_nan=False
     )
+    # The day the pack was opened, None for a closed one (docs/opened-packs.md).
+    # A missing key keeps the stored day on PUT, like date_kind.
+    opened_on: date | None = None
     # StockItem.id, round-tripped GET -> edit -> PUT so fridge_service can match
     # an incoming item back to the row it came from even if name/expiration_date
     # (its only other identity) changed in the same edit — see
@@ -665,7 +668,7 @@ class IngredientAmount(BaseModel):
     # allow_inf_nan=False, matching StockItemDTO/ScannedItemDTO above. Without it
     # NaN passes validate_realistic_amount outright — NaN <= 0 and NaN > 30000
     # are BOTH False — and then poisons the FIFO debit: allocate_fifo computes
-    # min(NaN, batch) = NaN, and flatten_fridge_batches' `> 0` filter drops the
+    # min(NaN, batch) = NaN, and the cook's `> 0` filter drops the
     # whole batch, silently deleting the user's stock with a 200 response.
     # Verified reachable: json.loads (Starlette's body parser) accepts a bare NaN
     # literal, so any client-write path carrying an IngredientAmount could send
@@ -870,6 +873,10 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    opened_on: date | None = None
+    # What the cook left in a pack it opened, as the row it made of it: an
+    # uncook closes that pack again (fridge_service.restore_consumed_batches).
+    left_open: StockItemDTO | None = None
 
     @model_validator(mode="after")
     def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
@@ -1747,10 +1754,12 @@ class ScannedItemDTO(BaseModel):
     # Food photos only: an opened package. quantity_grams is the full package
     # size, and the review step asks the user how much is left.
     opened: bool = False
+    # The day of the photo for an opened package: nobody knows the real one.
+    opened_on: date | None = None
     # No scan reads a printed date: "estimated_table" is the FoodKeeper time,
-    # "estimated_ai" the model's shelf-life guess, and None an opened pack,
-    # which gets no date (fridge.py, design check 4). Defaults to None so
-    # stored scan output still parses.
+    # "estimated_ai" the model's shelf-life guess, and None an opened pack that
+    # FoodKeeper has no time for (fridge.py, design check 4). Defaults to None
+    # so stored scan output still parses.
     date_kind: DateKind | None = None
     # The unit the review shows the row in (fridge.py _scan_unit): "ks" with the
     # grams of one piece, "ml", or "g". Defaults so stored scan output parses.

@@ -16,7 +16,6 @@ from app.models.plan_models import (
     StockItemDTO,
 )
 from app.services.fridge_service import (
-    flatten_fridge_batches,
     merge_into_fridge_buckets,
 )
 from app.services.kitchen import HouseholdId
@@ -75,20 +74,6 @@ class TestMergeIntoFridgeBuckets:
             [ConsumedBatch(name="rice", quantity_grams=50)],
         )
         assert out[0].quantity_grams == 150
-
-
-class TestFlattenFridgeBatches:
-    def test_drops_fully_consumed_batches(self) -> None:
-        out = flatten_fridge_batches({
-            "rice": [
-                StockItemDTO(name="rice", quantity_grams=100),
-                StockItemDTO(name="rice", quantity_grams=0),  # consumed → dropped
-            ],
-            "milk": [StockItemDTO(name="milk", quantity_grams=50)],
-        })
-        assert sorted((i.name, i.quantity_grams) for i in out) == [
-            ("milk", 50.0), ("rice", 100.0),
-        ]
 
 
 class TestPutFoodBack:
