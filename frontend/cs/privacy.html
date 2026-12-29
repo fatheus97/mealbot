@@ -204,11 +204,14 @@
         v položkách lednice.
       </p>
       <p>
-        Když naskenujete účtenku nebo jídlo, přidáme do našeho seznamu názvů potravin ty názvy,
-        které v něm ještě nejsou, a počítáme, kolikrát se každý z nich naskenoval. Po skenu se vás
-        můžeme zeptat, jestli je jeden z názvů správný, a odpovědi sčítáme. Seznam procházíme
-        a rozhodujeme, jak se která potravina jmenuje v lednicích všech uživatelů. Je v něm název
-        potraviny, ne to, kdo ji naskenoval nebo co se naskenovalo spolu s ní.
+        Když naskenujete účtenku, jídlo nebo zkopírovaný text, přidáme do svého seznamu názvů
+        potravin ty názvy, které v něm ještě nejsou, a počítáme, kolikrát se každý z nich
+        naskenoval. Po skenu se vás můžeme zeptat, jestli je jeden z názvů správný, a odpovědi
+        sčítáme. Seznam procházíme a rozhodujeme, jak se má která potravina od té chvíle po
+        naskenování jmenovat, a to u všech uživatelů. U názvu uchováváme jazyk, tyto počty, měsíc
+        posledního skenu a to, jak jsme rozhodli, ne však váš účet ani domácnost. Název v seznamu
+        zůstane i po smazání vašeho účtu. Dokud účet máte, jsou názvy z vašich skenů také v kopii
+        toho, co nám AI vrátila (viz níže „Technické údaje“).
       </p>
 
       <h3>Dietní omezení a alergie</h3>
@@ -721,7 +724,7 @@
             <tr><td>Kampaňové štítky a odkazující web</td><td>Uchovávány spolu s účtem nebo žádostí o přístup a smazány spolu s nimi; denní součty, ve kterých o vás nic není, nemají pevně stanovený konec</td></tr>
             <tr><td>Žádosti o přístup z úvodní stránky</td><td>Smazány 30 dní poté, co je vyřídíme (pošleme pozvánku nebo žádost odmítneme); nevyřízená zůstává, dokud ji nevyřídíme</td></tr>
             <tr><td>Názvy surovin přiřazené k naší tabulce výživových hodnot</td><td>Bez pevného data smazání; není u nich, z čího jídelníčku pocházejí</td></tr>
-            <tr><td>Názvy naskenovaných potravin v našem seznamu názvů</td><td>Bez pevného data smazání, jakmile o názvu rozhodneme. Název, o kterém jsme nerozhodli, se smaže po roce bez naskenování. Není u nich, kdo potravinu naskenoval</td></tr>
+            <tr><td>Názvy naskenovaných potravin v našem seznamu názvů</td><td>Bez pevného data smazání, jakmile rozhodneme, jak se má potravina jmenovat. Ostatní se smažou zhruba rok po posledním skenu. V seznamu není, kdo je naskenoval</td></tr>
             <tr><td>Lidé, pro které vaříte</td><td>Dokud je některý člen domácnosti nesmaže, nebo do smazání posledního účtu v ní. Čemu se mají vyhnout, se smaže i tehdy, když člen, který to uložil, odvolá souhlas, odejde z domácnosti bez nich nebo si smaže účet; jídelníčky, které s tím počítaly, pak přijdou o všechny údaje o stravě a alergiích, i když ten člověk odejde s tím, kdo domácnost opouští. Když někdo člověka jen upraví nebo smaže, hotový jídelníček si nechá to, s čím byl sestavený, a jeho kopie může také. Věková skupina nejmladšího dítěte v jídelníčku zůstává vždy</td></tr>
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
@@ -791,7 +794,8 @@
           <li>
             <strong>Smazání není úplné.</strong> Záznamy o fakturách a vrácených platbách
             uchováváme, protože nám to ukládá daňový zákon, už bez vazby na váš účet, ale s vaším
-            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; váš
+            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; názvy
+            potravin z vašich skenů zůstávají v našem seznamu názvů, bez vazby na váš účet; váš
             zákaznický záznam u Stripe
             a jakékoli hlášení chyby, které už doputovalo do našeho issue trackeru, se
             automaticky neodstraňují; a v zálohách databáze zůstanete až 14 dní. Každý úkon,

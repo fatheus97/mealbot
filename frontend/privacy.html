@@ -193,11 +193,14 @@
         taste preferences, notes or fridge items.
       </p>
       <p>
-        When you scan a receipt or food, we add the names of foods that our own list of food names
-        does not know to that list, and count how often each was scanned. After a scan we may ask you
-        whether one name is right, and we count the answers. We go through the list and decide what
-        each food is called in the fridges of all users. The list holds the name of the food. It
-        does not say who scanned it or what else was scanned with it.
+        When you scan a receipt, food or copied text, we add the names of foods that our own list of
+        food names does not know to that list, and count how often each was scanned. After a scan we
+        may ask you whether one name is right, and we count the answers. We go through the list and
+        decide what a scan calls each food from then on, for all users. With a name we keep its
+        language, these counts, the month it was last scanned and what we decided, but not your
+        account or household. A name stays in the list after your account is deleted. While you have
+        an account, the names from your scans are also in the copy of what the AI returned (see
+        "Technical" below).
       </p>
 
       <h3>Dietary restrictions and allergies</h3>
@@ -702,7 +705,7 @@
             <tr><td>Campaign tags and the referring website</td><td>Kept with the account or the access request, and deleted with it; the daily totals, which hold nothing about you, have no fixed end date</td></tr>
             <tr><td>Access requests from the landing page</td><td>Deleted 30 days after we deal with them (send an invite or decline); one still waiting stays until we do</td></tr>
             <tr><td>Ingredient names matched to our nutrition table</td><td>No fixed end date; they do not say whose plan they came from</td></tr>
-            <tr><td>Names of scanned foods in our list of food names</td><td>No fixed end date once we decided about the name. One we did not decide about is deleted after a year without a scan. They do not say who scanned the food</td></tr>
+            <tr><td>Names of scanned foods in our list of food names</td><td>No fixed end date once we decided what to call the food. The others are deleted about a year after the last scan. The list does not say who scanned them</td></tr>
             <tr><td>The people you cook for</td><td>Until a member of the household deletes them, or the last account in it is deleted. What they have to avoid is also deleted when the member who saved it withdraws the consent, leaves the household without them or deletes their account; plans made with it then lose all their diet and allergy details, also when the person goes with the member who leaves. If somebody only changes or deletes the person, a plan already made keeps what it was made with, and a copy of it can too. The age group of the youngest child always stays with the plan</td></tr>
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
@@ -775,6 +778,7 @@
             <strong>Deletion is not absolute.</strong> Your invoice and refund records are kept
             because tax law requires it, with your account no longer attached but with your
             customer number at Stripe; the card fingerprint stays until its five years are over;
+            the names of foods from your scans stay in our list of food names, without your account;
             your customer record at Stripe and any bug report already filed with our issue tracker are not removed
             automatically; and you will remain in database backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
