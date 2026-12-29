@@ -169,6 +169,7 @@ vi.mock("./components/Welcome", async () => {
   };
 });
 vi.mock("./components/NewQuestions", () => ({ NewQuestions: () => <div>NEW_QUESTIONS</div> }));
+vi.mock("./components/Rests", () => ({ Rests: () => <div>RESTS</div> }));
 // RestockPrompt reads react-query; the stub shows what MainLayout hands it.
 vi.mock("./components/RestockPrompt", () => ({
   RestockPrompt: (p: { restockOpen: boolean; onStartRestock: () => void }) => (

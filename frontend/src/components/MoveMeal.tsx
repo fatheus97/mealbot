@@ -1,4 +1,7 @@
-import { useMoveMeal, useMoveMealPreview } from "../hooks/useServerState";
+import { useState } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { useMoveMeal, useMoveMealPreview, useRests, useSetRest } from "../hooks/useServerState";
+import { useTodayISO } from "../hooks/useTodayISO";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { mealOfDay } from "../constants/mealTypes";
 import type { MealPlanResponse } from "../types";
@@ -16,10 +19,16 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   onMoved: (day: string) => void;
   onClose: () => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const preview = useMoveMealPreview(planId, mealEntryId);
   const move = useMoveMeal();
+  // The usual reason not to cook: something is left. What they eat of it instead.
+  const { userId } = useAuth();
+  const today = useTodayISO();
+  const rests = (useRests(userId).data ?? []).filter((r) => r.until === null || r.until >= today);
+  const eat = useSetRest();
+  const [eaten, setEaten] = useState<number[]>([]);
   // 1-based, as the server counts them. The long name opens a line, the short one fits a sentence.
   const heading = (day: number) => dayTitleLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
   const dayName = (day: number) => dayDateLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
@@ -44,12 +53,33 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
         if (!preview.data || !first) return;
         move.mutate(
           { planId, mealEntryId, contentVersion: preview.data.content_version },
-          { onSuccess: () => onMoved(dayName(first.to_day)) },
+          {
+            onSuccess: () => {
+              for (const id of eaten) eat.mutate({ mealEntryId: id, portions: 0 });
+              onMoved(dayName(first.to_day));
+            },
+          },
         );
       }}
     >
       {first && (
         <div className={styles.body}>
+          {rests.length > 0 && (
+            <fieldset className={styles.rests}>
+              <legend>{t("move.rests")}</legend>
+              {rests.map((r) => (
+                <label key={r.meal_entry_id}>
+                  <input
+                    type="checkbox"
+                    checked={eaten.includes(r.meal_entry_id)}
+                    onChange={(e) => setEaten(e.target.checked
+                      ? [...eaten, r.meal_entry_id] : eaten.filter((id) => id !== r.meal_entry_id))}
+                  />
+                  <span>{r.name} · {tn("rests.portions", r.portions)}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {others.length > 0 && (
             <>
               <p>{t("move.others")}</p>

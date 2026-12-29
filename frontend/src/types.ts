@@ -380,6 +380,14 @@ export interface PastMeal {
   meal_type: string;
 }
 
+/** Portions left of a cooked meal. */
+export interface Rest {
+  meal_entry_id: number;
+  name: string;
+  portions: number;
+  until: string | null; // "YYYY-MM-DD", the last day to eat it; null in the freezer
+}
+
 export interface FinishPlanResponse {
   status: "finished";
   finished_at: string;

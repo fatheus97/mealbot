@@ -12,6 +12,7 @@ import { FloatingAlert } from "./FloatingAlert";
 import { InfoHint } from "./InfoHint";
 import { Menu } from "./Menu";
 import { PastMeals } from "./PastMeals";
+import { Rests } from "./Rests";
 import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
@@ -859,6 +860,8 @@ export function Fridge({
       </div>
 
       {serverFridge && <PastMeals focusAfter={scanButton} />}
+      {/* On desktop Today shows them, right beside this panel. */}
+      {isMobile && <Rests />}
 
       {anyPlanned && (
         <div role="group" aria-label={t("fridge.amounts")} className={styles.sort}>

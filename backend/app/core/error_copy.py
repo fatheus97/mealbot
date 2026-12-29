@@ -147,6 +147,8 @@ ErrorKey = Literal[
     "plan_leftovers_not_cookbookable",
     "plan_leftovers_no_ingredients",
     "plan_meal_cannot_move",
+    "plan_rest_not_cooked",
+    "plan_rest_reheated",
     "plan_day_full",
     "plan_meal_stays",
     "finish_fridge_changed",
@@ -438,6 +440,8 @@ _EN: Final[dict[str, str]] = {
     "plan_meal_cannot_move": (
         "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
     ),
+    "plan_rest_not_cooked": "Mark the meal as cooked first.",
+    "plan_rest_reheated": "Food that was reheated once should be eaten or thrown away, not kept again.",
     "plan_day_full": "This day has as many meals as a day can hold.",
     "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or has leftovers in the plan.",
     "plan_leftovers_no_ingredients": (
@@ -833,6 +837,8 @@ _CS: Final[dict[str, str]] = {
         "Tohle jídlo nejde posunout. Buď už je uvařené, nebo jste z něj už snědli zbytky, "
         "nebo by byl jídelníček moc dlouhý."
     ),
+    "plan_rest_not_cooked": "Nejdřív jídlo označte jako uvařené.",
+    "plan_rest_reheated": "Jednou ohřáté jídlo snězte nebo vyhoďte, znovu ho neschovávejte.",
     "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
     "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo se v jídelníčku počítá s jeho zbytky.",
     "plan_leftovers_no_ingredients": (

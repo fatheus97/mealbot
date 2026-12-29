@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authFetch } from "../api";
 import { useLocaleStore } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
-import type { MealPlanResponse, MoveMealPreview } from "../types";
+import { addDaysISO, todayISO } from "../utils/planDates";
+import type { MealPlanResponse, MoveMealPreview, Rest } from "../types";
 import { MoveMeal } from "./MoveMeal";
 
 vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), authFetch: vi.fn() }));
@@ -33,10 +34,38 @@ function show(plan = PLAN) {
   return { onMoved, onClose };
 }
 
+// What is left at home, asked for by the same dialog.
+let rests: Rest[] = [];
+vi.mock("../hooks/useServerState", async (original) => ({
+  ...(await original<typeof import("../hooks/useServerState")>()), useRests: () => ({ data: rests }),
+}));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ userId: 1 }) }));
+
 describe("MoveMeal", () => {
   beforeEach(() => {
     fetched.mockReset();
+    rests = [];
     useLocaleStore.setState({ locale: "en", explicit: true });
+  });
+
+  it("takes what is eaten instead off the list, once the meal has moved", async () => {
+    const today = todayISO();
+    rests = [
+      { meal_entry_id: 1, name: "Goulash", portions: 1, until: today },
+      { meal_entry_id: 2, name: "Risotto", portions: 2, until: null },
+      { meal_entry_id: 3, name: "Old Stew", portions: 1, until: addDaysISO(today, -1) },
+    ];
+    fetched.mockImplementation(async (_path, init) =>
+      answer(init?.method === "POST" ? PLAN : init?.method === "PUT" ? [] : PREVIEW));
+    const { onMoved } = show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Goulash · 1 portion" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Risotto · 2 portions" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Goulash · 1 portion" }));
+    expect(screen.queryByText(/Old Stew/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(onMoved).toHaveBeenCalled());
+    const eaten = fetched.mock.calls.filter(([, i]) => i?.method === "PUT");
+    expect(eaten.map(([path, i]) => [path, JSON.parse(String(i!.body))])).toEqual([["/plan/rests/2", { portions: 0 }]]);
   });
 
   it("says what moves where, then moves what it showed", async () => {

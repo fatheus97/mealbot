@@ -31,6 +31,7 @@ import {
   type MealType,
 } from "../constants/mealTypes";
 import { useEnoughAtHome } from "./EnoughAtHome";
+import { RestButton } from "./Rests";
 import { DietChoice, MoreWishes, Stepper, SwitchRow } from "./NewFormParts";
 import { TastesLink } from "./Tastes";
 import ui from "../theme/ui.module.css";
@@ -646,9 +647,12 @@ export function CookNowForm() {
             )}
             {/* Where the actions were, so it shows where the user clicked. */}
             {!editing && !cooking && cookedEntry && (
-              <p ref={cookedRef} tabIndex={-1} className={card.state}>
-                ✓ {t("meal.cooked")}
-              </p>
+              <>
+                <p ref={cookedRef} tabIndex={-1} className={card.state}>
+                  ✓ {t("meal.cooked")}
+                </p>
+                <RestButton mealEntryId={cookedEntry.id} />
+              </>
             )}
 
             {/* Fullscreen cooking overlay (portals to <body>). */}

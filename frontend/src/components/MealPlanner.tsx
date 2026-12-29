@@ -13,6 +13,7 @@ import { MealCard } from "./MealCard";
 import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
 import { MoveMeal } from "./MoveMeal";
+import { RestButton } from "./Rests";
 import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -810,6 +811,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         uncookFailed={failed(uncookMutation)}
         onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
+        // Not of leftovers: warmed up once, they are not kept again.
+        rest={entry?.cooked_at && !meal.leftover_of ? <RestButton mealEntryId={entry.id} /> : null}
         onStartEdit={() => {
           // The last edit's refusal is not about this one.
           if (updateMealMutation.isError) updateMealMutation.reset();
