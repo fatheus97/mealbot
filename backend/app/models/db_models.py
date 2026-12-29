@@ -1948,19 +1948,16 @@ class LearnedName(SQLModel, table=True):
     somebody answered about (services/food_names.py, docs/food-names.md).
 
     The name of a food and nothing about who bought it: no account, household or
-    scan, so there is nothing here to export or to delete with an account.
+    scan, so there is nothing here to export or to delete with an account. Nor does
+    it say what was scanned together: no number that counts up, and only the month.
     """
 
-    __table_args__ = (UniqueConstraint("lang", "name", name="uq_learnedname_lang_name"),)
-
-    id: int | None = Field(default=None, primary_key=True)
-    lang: str = Field(max_length=2)
-    name: str = Field(max_length=100)  # lower case
+    lang: str = Field(primary_key=True, max_length=2)
+    name: str = Field(primary_key=True, max_length=100)  # lower case
     seen: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
     good: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
     bad: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
-    first_seen_on: date = Field(nullable=False)
-    last_seen_on: date = Field(nullable=False)
+    last_month: date = Field(nullable=False)  # of the last scan, its first day
     # The owner's word. Decided without a shelf name: it is no food.
     shelf: str | None = Field(default=None, max_length=100)
     decided_at: datetime | None = Field(default=None)

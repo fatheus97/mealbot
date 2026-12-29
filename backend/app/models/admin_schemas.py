@@ -378,7 +378,6 @@ class AdminUserUpdate(BaseModel):
 
 
 class FoodNameRow(BaseModel):
-    id: int
     lang: Literal["cs", "en"]
     name: str
     # What the fridge calls it today: our table's name, or the name itself.
@@ -394,7 +393,9 @@ class FoodNamesResponse(BaseModel):
 
 
 class FoodNameDecision(BaseModel):
-    """PATCH /admin/food-names/{id}: what the fridge calls it. None: no food."""
+    """PATCH /admin/food-names: what the fridge calls it. None: no food."""
+    lang: Literal["cs", "en"]
+    name: str = Field(..., min_length=1, max_length=100)
     shelf: str | None = Field(..., max_length=100)
 
     @field_validator("shelf")

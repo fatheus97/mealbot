@@ -6,7 +6,8 @@ owner decides them in the admin, and from then on they work like a row of the
 table. A person who scans is asked about at most one name, and the answer is only
 counted: it changes nothing for anybody until the owner looks.
 
-The name of a food and nothing about who bought it: no account, household or scan.
+The name of a food and nothing about who bought it: no account, household or scan,
+and nothing that says which names were scanned together.
 """
 
 from __future__ import annotations
@@ -34,8 +35,9 @@ if TYPE_CHECKING:
 #: Enough people said so; nobody is asked about this name again.
 # ponytail: one, so that nobody is asked the same twice while few people scan.
 ENOUGH_ANSWERS: Final = 1
-#: A name nobody decided and no scan has seen for this long goes.
+#: A name that no food was made of and no scan has seen for this long goes.
 FORGET_DAYS: Final = 365
+_KEY: Final = ("lang", "name")
 
 
 async def decided_names(session: AsyncSession, language: str) -> dict[str, str]:
@@ -51,10 +53,15 @@ async def decided_names(session: AsyncSession, language: str) -> dict[str, str]:
     return {name: shelf or name for name, shelf in rows.all()}
 
 
+def _as_kept(name: str) -> str:
+    """As the column takes it: Postgres refuses a NUL, and lower() can lengthen."""
+    return name.replace("\0", "").strip().lower()[:100]
+
+
 def _open(read: Sequence[str], decided: Mapping[str, str]) -> list[str]:
     """The names of a scan the owner has not decided, in any spelling of his."""
     done = {food_key(name) for name in decided}
-    return list(dict.fromkeys(n for name in read if (n := name.strip().lower()) and food_key(n) not in done))
+    return list(dict.fromkeys(n for name in read if (n := _as_kept(name)) and food_key(n) not in done))
 
 
 async def note_unknown(
@@ -69,14 +76,19 @@ async def note_unknown(
     if unknown:
         await session.execute(
             insert(LearnedName)
-            .values([{"lang": lang, "name": n, "seen": 1, "first_seen_on": today, "last_seen_on": today} for n in unknown])
+            .values([{"lang": lang, "name": n, "seen": 1, "last_month": today.replace(day=1)} for n in unknown])
             .on_conflict_do_update(
-                constraint="uq_learnedname_lang_name",
-                set_={"seen": col(LearnedName.seen) + 1, "last_seen_on": today},
+                index_elements=_KEY, set_={"seen": col(LearnedName.seen) + 1, "last_month": today.replace(day=1)},
             )
         )
+
+
+async def forget_names(session: AsyncSession, today: date) -> None:
+    """Every night (scripts/food_lookup.py): the names of no food, and those nobody
+    decided, once no scan has read them for a year. One that comes back starts anew."""
     await session.execute(delete(LearnedName).where(
-        col(LearnedName.decided_at).is_(None), col(LearnedName.last_seen_on) < today - timedelta(days=FORGET_DAYS),
+        col(LearnedName.shelf).is_(None),
+        col(LearnedName.last_month) < (today - timedelta(days=FORGET_DAYS)).replace(day=1),
     ))
 
 
@@ -85,7 +97,7 @@ async def question_for(
 ) -> int | None:
     """Which name of this scan it is most use to ask about: one nobody knows before
     one our table changed, the most seen first. None once everything is settled."""
-    place = {name.strip().lower(): i for i, name in reversed(list(enumerate(read)))}
+    place = {_as_kept(name): i for i, name in reversed(list(enumerate(read)))}
     lang = LANGUAGE_CODE.get(language)
     names = _open(read, decided)
     if lang is None or not names:
@@ -106,19 +118,19 @@ async def count_answer(session: AsyncSession, language: str, name: str, *, good:
     """One person's yes or no. Only for a name a scan could have asked about; any
     other is dropped, so nobody can fill the list with words of their own."""
     lang = LANGUAGE_CODE.get(language)
-    name = name.strip().lower()
+    name = _as_kept(name)
     if lang is None:
         return
     column = col(LearnedName.good) if good else col(LearnedName.bad)
     counted = await session.execute(
         update(LearnedName).where(col(LearnedName.lang) == lang, col(LearnedName.name) == name)
-        .values({column: column + 1}).returning(col(LearnedName.id))
+        .values({column: column + 1}).returning(col(LearnedName.name))
     )
     if counted.first() is None and shelf_name(name, None, language) != name:
         await session.execute(
             insert(LearnedName)
-            .values(lang=lang, name=name, first_seen_on=today, last_seen_on=today, good=int(good), bad=int(not good))
-            .on_conflict_do_update(constraint="uq_learnedname_lang_name", set_={"good" if good else "bad": column + 1})
+            .values(lang=lang, name=name, last_month=today.replace(day=1), good=int(good), bad=int(not good))
+            .on_conflict_do_update(index_elements=_KEY, set_={"good" if good else "bad": column + 1})
         )
 
 
@@ -131,7 +143,7 @@ async def to_decide(session: AsyncSession, limit: int) -> tuple[list[LearnedName
     )
     rows = await session.execute(
         select(LearnedName).where(*waiting)
-        .order_by(col(LearnedName.bad).desc(), col(LearnedName.seen).desc(), col(LearnedName.id)).limit(limit)
+        .order_by(col(LearnedName.bad).desc(), col(LearnedName.seen).desc(), col(LearnedName.name)).limit(limit)
     )
     total = await session.scalar(select(func.count()).select_from(LearnedName).where(*waiting))
     return list(rows.scalars()), total or 0

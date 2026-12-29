@@ -37,13 +37,13 @@ The first 6,083 rows were written in four parts by Claude from general knowledge
 
 ## Names the table does not know
 
-`app/services/food_names.py`, table `learnedname`: the name of a food, its language, how often scans read it, how many people said the name is right or wrong, and the owner's decision. No account, household or scan stands with it. A name nobody decided and no scan has read for a year goes.
+`app/services/food_names.py`, table `learnedname`: the name of a food, its language, how often scans read it and in which month last, how many people said the name is right or wrong, and the owner's decision. No account or household stands with it, and nothing says which names were scanned together: no number that counts up, no day, and the queue sorts equal ones by name. A name nobody decided, or that is no food, goes about a year after the last scan (every night, `scripts/food_lookup.py`).
 
 - **At a scan** every name that neither the table nor the owner knows is kept or counted. The person sees it as the model gave it.
-- **One question.** At most one row of a scan asks whether its name is right: a name we do not know, the most seen first, else one the table changed. After one answer nobody is asked about that name again. The answer is counted and changes nothing by itself. The server takes answers only for names it could have asked about, so nobody can fill the list with words.
+- **One question.** At most one row of a scan asks whether its name is right: a name we do not know, the most seen first, else one the table changed. After one answer nobody is asked about that name again. The answer is counted and changes nothing by itself. The server takes answers only for names it could have asked about, so nobody can fill the list with words. Anybody with an account can still answer about any name the table changes, more than once, so the counts are a hint and no proof.
 - **The queue** is the admin tab "Food names": names people called wrong first, then the most seen. The owner writes what the fridge should call the food, keeps it as it is, or says it is no food. That works from the next scan on, in every kitchen and in any spelling of the name, and goes before the table. A name that would hide an allergen of the old one is refused.
 
-Decided names that prove right belong into `shelf.csv`, where the tests read them. Only the owner sees the names; nothing here says how many households a name came from, so a Claude session does not read the rows.
+Names that prove right can move into `shelf.csv`, where the tests read them. That file is public, so somebody reads each one first: a scan can take any text for a name. Only the owner sees the names; nothing here says how many households a name came from, so a Claude session does not read the rows.
 
 ## Not built yet
 

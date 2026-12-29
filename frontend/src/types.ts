@@ -1029,7 +1029,6 @@ export interface AdMoneyResponse {
 
 // GET /admin/food-names (backend FoodNameRow): a food name waiting for a decision.
 export interface FoodNameRow {
-  id: number;
   lang: "cs" | "en";
   name: string;
   shelf: string;

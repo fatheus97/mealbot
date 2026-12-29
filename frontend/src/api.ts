@@ -999,8 +999,8 @@ export async function fetchFoodNames(): Promise<FoodNamesResponse> {
 }
 
 /** What the fridge calls a name from now on; null: it is no food. */
-export async function decideFoodName(id: number, shelf: string | null): Promise<void> {
-  const res = await authFetch(`/admin/food-names/${id}`, { method: "PATCH", body: JSON.stringify({ shelf }) });
+export async function decideFoodName(lang: "cs" | "en", name: string, shelf: string | null): Promise<void> {
+  const res = await authFetch("/admin/food-names", { method: "PATCH", body: JSON.stringify({ lang, name, shelf }) });
   if (!res.ok) throw new Error(await adminErrorDetail(res, "Could not save the name"));
 }
 

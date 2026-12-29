@@ -587,8 +587,8 @@ async def scan_receipt(
     scanned_items = [_scanned_item(item, base_date, language, dates) for item in items]
 
     # Telemetry: persist the raw scan so /fridge/merge can capture the user's
-    # corrections, and the names our table lacks. The ONLY DB writes on the scan
-    # path (fridge is only read), so the commit is guarded — a telemetry-insert failure must not 500
+    # corrections. With the names below, the ONLY DB writes on the scan path
+    # (fridge is only read), so the commit is guarded — a telemetry-insert failure must not 500
     # an already-successful, already-paid-for OCR/LLM scan. On failure we roll
     # back and degrade to generation_id=None; the items are returned regardless.
     generation_id: int | None = None
@@ -612,12 +612,7 @@ async def scan_receipt(
         surface="receipt_scan",
         usages=usages,
     )
-    question: NameQuestion | None = None
     try:
-        read_names = [item.name for item in read]
-        await note_unknown(session, language, read_names, decided, today)
-        if (index := await question_for(session, language, read_names, decided)) is not None:
-            question = NameQuestion(index=index, read=read_names[index])
         await session.commit()
         generation_id = gen.id if gen is not None else None
     except Exception:
@@ -626,7 +621,19 @@ async def scan_receipt(
             "Failed to persist receipt_scan generation for user %s", kitchen.user_id
         )
         await session.rollback()
-        question = None
+
+    # The names our table lacks, on their own: a failure here must cost neither
+    # the scan nor the record of it above.
+    question: NameQuestion | None = None
+    try:
+        read_names = [item.name for item in read]
+        await note_unknown(session, language, read_names, decided, today)
+        index = await question_for(session, language, read_names, decided)
+        await session.commit()
+        question = None if index is None else NameQuestion(index=index, read=read_names[index])
+    except Exception:
+        logger.exception("Failed to keep the names of a scan")
+        await session.rollback()
 
     return ScannedItemsResponse(items=scanned_items, generation_id=generation_id, question=question)
 

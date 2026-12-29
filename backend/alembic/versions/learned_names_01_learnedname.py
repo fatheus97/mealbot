@@ -24,18 +24,15 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     op.create_table(
         "learnedname",
-        sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("lang", sa.String(length=2), nullable=False),
         sa.Column("name", sa.String(length=100), nullable=False),
         sa.Column("seen", sa.Integer(), server_default="0", nullable=False),
         sa.Column("good", sa.Integer(), server_default="0", nullable=False),
         sa.Column("bad", sa.Integer(), server_default="0", nullable=False),
-        sa.Column("first_seen_on", sa.Date(), nullable=False),
-        sa.Column("last_seen_on", sa.Date(), nullable=False),
+        sa.Column("last_month", sa.Date(), nullable=False),
         sa.Column("shelf", sa.String(length=100), nullable=True),
         sa.Column("decided_at", sa.DateTime(timezone=True), nullable=True),
-        sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("lang", "name", name="uq_learnedname_lang_name"),
+        sa.PrimaryKeyConstraint("lang", "name"),
     )
 
 

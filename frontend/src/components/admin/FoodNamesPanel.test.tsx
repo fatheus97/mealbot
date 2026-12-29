@@ -14,9 +14,9 @@ vi.mock("../../api", () => ({
 }));
 
 const row = (over: Partial<FoodNameRow>): FoodNameRow => ({
-  id: 1, lang: "cs", name: "kozí rohy", shelf: "kozí rohy", seen: 3, good: 0, bad: 0, ...over,
+  lang: "cs", name: "kozí rohy", shelf: "kozí rohy", seen: 3, good: 0, bad: 0, ...over,
 });
-const doubted = row({ id: 2, name: "grana padano", shelf: "tvrdý sýr", seen: 0, good: 1, bad: 2 });
+const doubted = row({ name: "grana padano", shelf: "tvrdý sýr", seen: 0, good: 1, bad: 2 });
 const list = (rows: FoodNameRow[], total = rows.length) => vi.mocked(api.fetchFoodNames).mockResolvedValue({ rows, total });
 const item = async (name: string) => (await screen.findByText(name)).closest("li")!;
 
@@ -43,7 +43,7 @@ describe("FoodNamesPanel", () => {
     const field = within(await item("grana padano")).getByRole("textbox");
     await user.clear(field);
     await user.type(field, "parmazán{Enter}");
-    expect(api.decideFoodName).toHaveBeenCalledWith(2, "parmazán");
+    expect(api.decideFoodName).toHaveBeenCalledWith("cs", "grana padano", "parmazán");
     await waitFor(() => expect(screen.queryByText("grana padano")).not.toBeInTheDocument());
     expect(screen.getByRole("textbox", { name: "In the fridge: kozí rohy" })).toHaveFocus();
     expect(screen.getByText("1 waiting")).toBeInTheDocument();
@@ -57,7 +57,7 @@ describe("FoodNamesPanel", () => {
     await item("kozí rohy");
     list([doubted], 4);
     await user.click(screen.getByRole("button", { name: "Not food" }));
-    expect(api.decideFoodName).toHaveBeenCalledWith(1, null);
+    expect(api.decideFoodName).toHaveBeenCalledWith("cs", "kozí rohy", null);
     expect(await screen.findByText("grana padano")).toBeInTheDocument();
   });
 

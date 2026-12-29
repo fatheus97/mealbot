@@ -23,7 +23,8 @@ export function FoodNamesPanel() {
       <p style={{ ...muted, margin: "0 0 1rem", maxWidth: 640 }}>
         Write what the fridge should call each food: general enough that a recipe can ask for it, exact where
         it cooks differently. Save it unchanged when the name is right. It works from the next scan on, for
-        everybody; food already in a fridge keeps its name.
+        everybody; food already in a fridge keeps its name. A name marked as not food stays in a scan as it was
+        read, and nobody is asked about it again.
       </p>
       {rows.length === 0 ? (
         <div style={muted}>Nothing waits for you.</div>
@@ -33,7 +34,7 @@ export function FoodNamesPanel() {
             {total > rows.length ? `${rows.length} of ${total} waiting` : `${total} waiting`}
           </div>
           <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
-            {rows.map((row) => <NameRow key={row.id} row={row} />)}
+            {rows.map((row) => <NameRow key={`${row.lang} ${row.name}`} row={row} />)}
           </ul>
         </>
       )}
@@ -45,11 +46,11 @@ function NameRow({ row }: { row: FoodNameRow }) {
   const queryClient = useQueryClient();
   const [shelf, setShelf] = useState(row.shelf);
   const save = useMutation({
-    mutationFn: (name: string | null) => decideFoodName(row.id, name),
+    mutationFn: (name: string | null) => decideFoodName(row.lang, row.name, name),
     // Off the list at once: a long queue is one tap after another.
     onSuccess: () => {
       const left = queryClient.setQueryData<FoodNamesResponse>(KEY, (old) =>
-        old && { rows: old.rows.filter((r) => r.id !== row.id), total: old.total - 1 });
+        old && { rows: old.rows.filter((r) => r.lang !== row.lang || r.name !== row.name), total: old.total - 1 });
       if (left?.rows.length === 0 && left.total > 0) void queryClient.invalidateQueries({ queryKey: KEY });
     },
   });
