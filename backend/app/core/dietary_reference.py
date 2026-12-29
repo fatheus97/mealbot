@@ -352,17 +352,21 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "agnolotti", "maultaschen", "manicotti", "lavash", "panini", "crostini",
         "bruschetta", "strudel", "doughnut", "donut", "brownie", "nugget", "croquette",
         "arancini", "samosa", "black pudding", "white pudding", "haggis", "weetabix",
+        "cordon bleu", "battered", "goujon", "scotch egg", "yorkshire pudding", "pasty", "pasties", "fishcake",
+        "pitta", "bap", "crumpet", "pumpernickel", "ryvita", "digestive", "oreo", "savoiardi", "biscotti",
+        "cannoli", "eclair", "éclair", "profiterole", "pain au chocolat", "semola", "kecap manis",
+        "pilsner", "guinness", "crabstick",
     ),
     Allergen.CRUSTACEANS: (
         "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
         # Thai pastes are made with shrimp paste.
-        "curry paste", "laksa paste",
+        "curry paste", "laksa paste", "crabstick", "crabmeat",
     ),
     Allergen.EGGS: (
         "aioli", "tartar sauce", "tartare sauce", "remoulade", "hollandaise",
         "bearnaise", "béarnaise", "custard", "omelette", "omelet", "frittata", "quiche",
         "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
-        "imitation crab", "fresh pasta", "fresh tagliatelle",
+        "imitation crab", "fresh pasta", "fresh tagliatelle", "crabstick", "savoiardi", "scotch egg",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
@@ -370,6 +374,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "sturgeon", "sprat", "pilchard", "kipper", "whitebait", "arctic char", "bonito",
         "dashi", "furikake", "gravlax", "crab stick", "imitation crab", "kimchi",
         "taramasalata", "tapenade", "puttanesca", "coley", "saithe", "rollmop",
+        "lox", "nuoc mam", "nam pla", "fishcake", "crabstick",
     ),
     Allergen.PEANUTS: (
         "monkey nut", "mixed nut", "trail mix",
@@ -392,6 +397,9 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "reblochon", "neufchatel", "boursin", "philadelphia", "babybel", "leerdammer",
         "fromage frais", "raita", "panna cotta", "tiramisu", "cheesecake",
         "butterscotch", "fudge", "carbonara sauce", "vodka sauce", "korma sauce",
+        "emmentaler", "emmenthal", "cambozola", "danish blue", "danablu", "red leicester", "double gloucester",
+        "wensleydale", "chevre", "chèvre", "bocconcini", "cordon bleu",
+        "infant formula", "baby formula", "follow-on formula", "stage 1 formula", "stage 2 formula",
     ),
     Allergen.TREE_NUTS: (
         "frangipane", "amaretti", "nutella", "chocolate spread", "nougat", "dukkah", "baklava", "romesco",
