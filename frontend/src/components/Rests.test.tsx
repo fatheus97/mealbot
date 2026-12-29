@@ -52,10 +52,15 @@ describe("Rests", () => {
     expect(await screen.findByText("1 portion · eat or freeze it today")).toBeInTheDocument();
     expect(screen.getByText("3 portions · eat it by tomorrow")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "1 portion eaten" }));
+    const one = screen.getByRole("button", { name: "1 portion eaten" });
+    expect(one).toHaveAccessibleDescription("Stew");
+    await user.click(one);
     expect(await screen.findByText("2 portions · eat it by tomorrow")).toBeInTheDocument();
+    expect(one).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Eaten" }));
     await waitFor(() => expect(screen.queryByText("Risotto")).not.toBeInTheDocument());
+    // The pressed button went with its line.
+    expect(screen.getByRole("heading", { name: "Left from cooking" })).toHaveFocus();
     expect(sent).toEqual([[2, { portions: 2, frozen: false }], [1, { portions: 0, frozen: false }]]);
   });
 
@@ -83,6 +88,9 @@ describe("Rests", () => {
     expect(within(screen.getByTestId("today")).queryByText("Stew")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("panel")).getByText("Stew")).toBeInTheDocument();
     expect(within(screen.getByTestId("panel")).queryByText("Risotto")).not.toBeInTheDocument();
+    // Side by side on a computer, so each says what it is.
+    expect(screen.getByRole("region", { name: "Left from cooking" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Cooked and in the freezer" })).toBeInTheDocument();
   });
 
   it("shows nothing when nothing is left", async () => {
@@ -119,8 +127,30 @@ describe("RestButton", () => {
     await user.click(within(dialog).getByRole("switch", { name: "It goes in the freezer" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("button", { name: "2 portions left" })).toBeInTheDocument();
-    expect(sent).toEqual([[9, { portions: 2, frozen: true }]]);
+    expect(sent).toEqual([[9, { portions: 2, frozen: true, cooked_today: false }]]);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks whether a meal of a day that is over was cooked only today", async () => {
+    const { user } = show(<RestButton mealEntryId={9} dayOver />);
+    await user.click(await screen.findByRole("button", { name: "Something's left" }));
+    await user.click(screen.getByRole("switch", { name: "Cooked only today" }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toEqual([[9, { portions: 1, frozen: false, cooked_today: true }]]));
+  });
+
+  it("offers no freezer for what was kept too long", async () => {
+    rests = [{ ...RISOTTO, until: at(-1) }];
+    const { user } = show(<RestButton mealEntryId={1} />);
+    await user.click(await screen.findByRole("button", { name: "1 portion left" }));
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("waits for the list, so it never asks about a known rest as a new one", async () => {
+    vi.mocked(authFetch).mockResolvedValue(new Response("{}", { status: 500 }));
+    show(<RestButton mealEntryId={2} />);
+    await waitFor(() => expect(authFetch).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Something's left" })).toBeDisabled();
   });
 
   it("starts from what was said before", async () => {

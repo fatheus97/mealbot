@@ -5,8 +5,9 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { mealOfDay } from "../constants/mealTypes";
 import type { MealPlanResponse } from "../types";
-import { dayDateLabel, dayTitleLabel } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel } from "../utils/planDates";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { Stepper } from "./NewFormParts";
 import styles from "./MoveMeal.module.css";
 
 /** "Not cooking today": says which meals move to which day, then moves them. */
@@ -15,8 +16,9 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   planId: number;
   mealEntryId: number;
   name: string;
-  /** With the day the meal is on now, as it is written. */
-  onMoved: (day: string) => void;
+  /** With the day the meal is on now, as it is written, and whether what they
+   *  eat instead was saved too. */
+  onMoved: (day: string, restsSaved: boolean) => void;
   onClose: () => void;
 }) {
   const { t, tn, locale } = useI18n();
@@ -28,11 +30,27 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   const today = useTodayISO();
   const rests = (useRests(userId).data ?? []).filter((r) => r.until === null || r.until >= today);
   const eat = useSetRest();
-  const [eaten, setEaten] = useState<number[]>([]);
+  const [eaten, setEaten] = useState<Record<number, number>>({});
+  const [saving, setSaving] = useState(false);
   // 1-based, as the server counts them. The long name opens a line, the short one fits a sentence.
   const heading = (day: number) => dayTitleLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
   const dayName = (day: number) => dayDateLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
   const [first, ...others] = preview.data?.moves ?? [];
+  // Not for a later day's meal: by then most of it is past its time.
+  const isDue = !!first && !!plan.start_date && addDaysISO(plan.start_date, first.from_day - 1) <= today;
+  const save = async () => {
+    if (!preview.data || !first || saving) return;
+    setSaving(true);
+    try {
+      await move.mutateAsync({ planId, mealEntryId, contentVersion: preview.data.content_version });
+    } catch {
+      setSaving(false); // move.error says it
+      return;
+    }
+    const told = await Promise.allSettled(rests.filter((r) => eaten[r.meal_entry_id]).map((r) =>
+      eat.mutateAsync({ mealEntryId: r.meal_entry_id, portions: r.portions - eaten[r.meal_entry_id], frozen: r.until === null })));
+    onMoved(dayName(first.to_day), told.every((one) => one.status === "fulfilled"));
+  };
   const lastDay = Math.max(0, ...(preview.data?.moves ?? []).map((m) => m.to_day));
   const days = [...new Set(others.map((m) => m.to_day))];
   // Leftovers go with their source, and nothing takes their place.
@@ -46,37 +64,27 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
       loadingLabel={t("move.moving")}
       destructive={false}
       confirmDisabled={!first}
-      loading={move.isPending}
+      loading={saving}
       error={move.error?.message ?? preview.error?.message ?? null}
       onCancel={onClose}
-      onConfirm={() => {
-        if (!preview.data || !first) return;
-        move.mutate(
-          { planId, mealEntryId, contentVersion: preview.data.content_version },
-          {
-            onSuccess: () => {
-              for (const id of eaten) eat.mutate({ mealEntryId: id, portions: 0 });
-              onMoved(dayName(first.to_day));
-            },
-          },
-        );
-      }}
+      onConfirm={() => void save()}
     >
       {first && (
         <div className={styles.body}>
-          {rests.length > 0 && (
+          {isDue && rests.length > 0 && (
             <fieldset className={styles.rests}>
               <legend>{t("move.rests")}</legend>
               {rests.map((r) => (
-                <label key={r.meal_entry_id}>
-                  <input
-                    type="checkbox"
-                    checked={eaten.includes(r.meal_entry_id)}
-                    onChange={(e) => setEaten(e.target.checked
-                      ? [...eaten, r.meal_entry_id] : eaten.filter((id) => id !== r.meal_entry_id))}
-                  />
-                  <span>{r.name} · {tn("rests.portions", r.portions)}</span>
-                </label>
+                <Stepper
+                  key={r.meal_entry_id}
+                  label={`${r.name} · ${tn("rests.portions", r.portions)}`}
+                  value={eaten[r.meal_entry_id] ?? 0}
+                  min={0}
+                  max={r.portions}
+                  onChange={(count) => setEaten({ ...eaten, [r.meal_entry_id]: count })}
+                  fewerLabel={`${r.name}: ${t("rests.fewer")}`}
+                  moreLabel={`${r.name}: ${t("rests.moreOf")}`}
+                />
               ))}
             </fieldset>
           )}

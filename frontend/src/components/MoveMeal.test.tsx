@@ -48,24 +48,47 @@ describe("MoveMeal", () => {
     useLocaleStore.setState({ locale: "en", explicit: true });
   });
 
-  it("takes what is eaten instead off the list, once the meal has moved", async () => {
-    const today = todayISO();
-    rests = [
-      { meal_entry_id: 1, name: "Goulash", portions: 1, until: today },
-      { meal_entry_id: 2, name: "Risotto", portions: 2, until: null },
-      { meal_entry_id: 3, name: "Old Stew", portions: 1, until: addDaysISO(today, -1) },
-    ];
-    fetched.mockImplementation(async (_path, init) =>
-      answer(init?.method === "POST" ? PLAN : init?.method === "PUT" ? [] : PREVIEW));
-    const { onMoved } = show();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Goulash · 1 portion" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Risotto · 2 portions" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Goulash · 1 portion" }));
-    expect(screen.queryByText(/Old Stew/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Move" }));
-    await waitFor(() => expect(onMoved).toHaveBeenCalled());
-    const eaten = fetched.mock.calls.filter(([, i]) => i?.method === "PUT");
-    expect(eaten.map(([path, i]) => [path, JSON.parse(String(i!.body))])).toEqual([["/plan/rests/2", { portions: 0 }]]);
+  describe("something else is left", () => {
+    // The plan's second day is today: the meal on it is the one to eat instead of.
+    const DUE = { ...PLAN, start_date: addDaysISO(todayISO(), -1) } as MealPlanResponse;
+    const serve = (eaten: Response | null = null) => fetched.mockImplementation(async (_path, init) =>
+      init?.method === "PUT" ? eaten ?? answer([]) : answer(init?.method === "POST" ? PLAN : PREVIEW));
+    const told = () => fetched.mock.calls.filter(([, i]) => i?.method === "PUT")
+      .map(([path, i]) => [path, JSON.parse(String(i!.body))]);
+    beforeEach(() => {
+      rests = [
+        { meal_entry_id: 1, name: "Goulash", portions: 1, until: todayISO() },
+        { meal_entry_id: 2, name: "Risotto", portions: 4, until: null },
+        { meal_entry_id: 3, name: "Old Stew", portions: 1, until: addDaysISO(todayISO(), -1) },
+      ];
+    });
+
+    it("takes off the list only the portions they eat, and leaves the rest where it is", async () => {
+      serve();
+      const { onMoved } = show(DUE);
+      await userEvent.click(await screen.findByRole("button", { name: "Risotto: One portion more" }));
+      await userEvent.click(screen.getByRole("button", { name: "Risotto: One portion more" }));
+      expect(screen.getByRole("spinbutton", { name: "Goulash · 1 portion" })).toHaveValue(0);
+      expect(screen.queryByText(/Old Stew/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Move" }));
+      await waitFor(() => expect(onMoved).toHaveBeenCalledWith(expect.any(String), true));
+      expect(told()).toEqual([["/plan/rests/2", { portions: 2, frozen: true }]]);
+    });
+
+    it("says it when the meal moved but the portions were not saved", async () => {
+      serve(answer({}, 500));
+      const { onMoved } = show(DUE);
+      await userEvent.click(await screen.findByRole("button", { name: "Goulash: One portion more" }));
+      await userEvent.click(screen.getByRole("button", { name: "Move" }));
+      await waitFor(() => expect(onMoved).toHaveBeenCalledWith(expect.any(String), false));
+    });
+
+    it("does not ask about a later day's meal", async () => {
+      serve();
+      show({ ...PLAN, start_date: todayISO() } as MealPlanResponse);
+      expect(await screen.findByText(/^Chicken moves to/)).toBeInTheDocument();
+      expect(screen.queryByText(/Goulash/)).not.toBeInTheDocument();
+    });
   });
 
   it("says what moves where, then moves what it showed", async () => {
@@ -84,7 +107,7 @@ describe("MoveMeal", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Move" }));
-    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29"));
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29", true));
     const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(path).toBe("/plan/7/meals/5/later");
     expect(JSON.parse(String(init?.body))).toEqual({ content_version: "v1" });

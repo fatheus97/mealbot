@@ -6,6 +6,7 @@ with it.
 """
 
 import re
+import unicodedata
 from datetime import date, timedelta
 from typing import Final
 
@@ -22,22 +23,25 @@ from app.services.kitchen import HouseholdId
 _DAYS: Final = 2
 _DAYS_WITH_RICE: Final = 1
 _RICE: Final = re.compile(
-    r"\b(?:r[yý]ž(?:e|i|í|í?m[ia])|risott?\w*|rizot\w*|rice(?! (?:vinegar|noodle|paper|flour|wine|milk|starch|syrup)))\b",
+    r"\b(?:r[yý][žż](?!ov)\w*|risott?\w*|rizot\w*|basmati|arborio|carnaroli"
+    r"|rice(?! (?:vinegar|noodle|paper|flour|wine|milk|starch|syrup)))\b",
     re.IGNORECASE,
 )
 
 
-def eat_by(entry: MealEntry, plan: MealPlan, today: date) -> date:
+def eat_by(entry: MealEntry, plan: MealPlan, today: date, *, cooked_today: bool = False) -> date:
     """The last day to eat what is left of ``entry`` from the fridge. Counted from
-    the earliest day it can have been cooked: a meal marked late is no fresher."""
+    the earliest day it can have been cooked: a meal marked late is no fresher,
+    unless they say it was cooked only today."""
     days = [today]
     if entry.cooked_at is not None:
         days.append(entry.cooked_at.date())
-    if plan.kind == "planned" and plan.start_date is not None:
+    if plan.kind == "planned" and plan.start_date is not None and not cooked_today:
         days.append(plan.start_date + timedelta(days=entry.day_index - 1))
     try:
         foods = PlannedMeal.model_validate_json(entry.meal_json).ingredients
-        rice = any(_RICE.search(f"{food.name} {food.name_en or ''}") for food in foods)
+        names = [entry.name, *(f"{food.name} {food.name_en or ''}" for food in foods)]
+        rice = any(_RICE.search(unicodedata.normalize("NFC", name)) for name in names)
     except ValidationError:  # a row from before some field: the shorter time
         rice = True
     return min(days) + timedelta(days=_DAYS_WITH_RICE if rice else _DAYS)

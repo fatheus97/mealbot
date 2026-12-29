@@ -1965,9 +1965,19 @@ async def set_rest(
     elif entry.leftover_of_day_index is not None:
         raise LocalizedHTTPException(409, "plan_rest_reheated")
     else:
+        today = users_today(user_date_var.get())
+        thawed = entry.rest_portions is not None and entry.rest_until is None
+        if body.frozen:
+            if entry.rest_until is not None and entry.rest_until < today:
+                raise LocalizedHTTPException(409, "plan_rest_too_late")
+            entry.rest_until = None
+        elif thawed:
+            entry.rest_until = today + timedelta(days=1)
+        elif entry.rest_portions is None or body.cooked_today:
+            # Once only: another count is no fresher food.
+            plan = await load_plan(session, kitchen, entry.meal_plan_id)
+            entry.rest_until = eat_by(entry, plan, today, cooked_today=body.cooked_today)
         entry.rest_portions = body.portions
-        plan = await load_plan(session, kitchen, entry.meal_plan_id)
-        entry.rest_until = None if body.frozen else eat_by(entry, plan, users_today(user_date_var.get()))
     session.add(entry)
     await session.commit()
     return await rests_of(session, kitchen.household_id)

@@ -1049,7 +1049,7 @@ export const en = {
   "move.today": "Not cooking today",
   "move.other": "Move to a later day",
   "move.title": "Move this meal?",
-  "move.rests": "Eating something that's left instead?",
+  "move.rests": "Eating something that's left instead? How many portions?",
   "move.loading": "Working out what moves where…",
   "move.first": "{name} moves to {day}. The food you have for it stays planned.",
   "move.others": "These meals move too:",
@@ -1073,6 +1073,7 @@ export const en = {
   "move.moving": "Moving…",
   "move.failed": "Couldn't move the meal. Check your connection and try again.",
   "move.done": "Moved. {name} is now on {day}.",
+  "move.doneNotRests": "Moved. {name} is now on {day}. The portions you're eating couldn't be saved, so take them off the list \"Left from cooking\".",
   "meal.editTitle": "Edit this recipe",
   // Plan view only. In Cook Now the edited recipe IS what gets debited.
   "meal.editIngredientsHintLabel": "About editing ingredients",
@@ -1439,8 +1440,9 @@ export const en = {
   "fridge.removeGroupBody_other":
     "Remove all {count} batches of \"{name}\" from your fridge?",
 
-  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
+  // ─── What is left of cooked meals (Rests) ─────────────────────────────────
   "rests.title": "Left from cooking",
+  "rests.titleFreezer": "Cooked and in the freezer",
   "rests.portions_one": "{count} portion",
   "rests.portions_other": "{count} portions",
   "rests.frozen": "in the freezer",
@@ -1461,10 +1463,13 @@ export const en = {
   "rests.count": "Portions",
   "rests.fewer": "One portion less",
   "rests.moreOf": "One portion more",
+  "rests.cookedToday": "Cooked only today",
   "rests.toFreezer": "It goes in the freezer",
   "rests.save": "Save",
   "rests.saving": "Saving…",
   "rests.failed": "Couldn't save that. Check your connection and try again.",
+
+  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
   "pastMeals.notice_one": "{count} meal from past days isn't marked as cooked, so its food is still listed here.",
   "pastMeals.notice_other": "{count} meals from past days aren't marked as cooked, so their food is still listed here.",
   "pastMeals.open": "Go through them",

@@ -962,7 +962,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "move.today": "Dnes nevařím",
   "move.other": "Posunout na později",
   "move.title": "Posunout jídlo?",
-  "move.rests": "Sníte místo toho něco, co zbylo?",
+  "move.rests": "Sníte místo toho něco, co zbylo? Kolik porcí?",
   "move.loading": "Zjišťuju, co se kam posune…",
   "move.first": "Jídlo „{name}“ se posune na {day} a suroviny na něj zůstanou zamluvené.",
   "move.others": "Posunou se i další jídla:",
@@ -986,6 +986,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "move.moving": "Posouvám…",
   "move.failed": "Jídlo se nepodařilo posunout. Zkontrolujte připojení a zkuste to znovu.",
   "move.done": "Posunuto na {day}: {name}",
+  "move.doneNotRests": "Posunuto na {day}: {name}. Snědené porce se nepodařilo uložit, odečtěte je v\u00a0seznamu „Zbylo z\u00a0vaření“.",
   "meal.editTitle": "Upravit tento recept",
   "meal.editIngredientsHintLabel": "O úpravách surovin",
   "meal.editIngredientsHint":
@@ -1328,9 +1329,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.removeGroupBody_other":
     "Odebrat z lednice všech {count} balení „{name}“?",
 
-  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
-  // Genitive after "u": 1 jídla / 2+ jídel / a fraction (_many) jídla.
+  // ─── What is left of cooked meals (Rests) ─────────────────────────────────
   "rests.title": "Zbylo z\u00a0vaření",
+  "rests.titleFreezer": "Uvařené v\u00a0mrazáku",
   "rests.portions_one": "{count} porce",
   "rests.portions_few": "{count} porce",
   "rests.portions_many": "{count} porce",
@@ -1339,7 +1340,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "rests.today": "snězte dnes, nebo zamrazte",
   "rests.tomorrow": "snězte do zítřka",
   "rests.twoDays": "snězte do pozítří",
-  "rests.late": "už je po době, raději vyhoďte",
+  "rests.late": "už je to dlouho, raději vyhoďte",
   "rests.eaten": "Snědeno",
   "rests.eatenOne": "Snědena 1 porce",
   "rests.eatenAll": "Snědeno všechno",
@@ -1355,10 +1356,14 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "rests.count": "Porce",
   "rests.fewer": "Ubrat porci",
   "rests.moreOf": "Přidat porci",
+  "rests.cookedToday": "Uvařeno až dnes",
   "rests.toFreezer": "Dám to do mrazáku",
   "rests.save": "Uložit",
   "rests.saving": "Ukládám…",
   "rests.failed": "Uložení se nepodařilo. Zkontrolujte připojení a zkuste to znovu.",
+
+  // ─── Meals of past days not marked as cooked (PastMeals) ──────────────────
+  // Genitive after "u": 1 jídla / 2+ jídel / a fraction (_many) jídla.
   "pastMeals.notice_one": "U {count} jídla z\u00a0minulých dnů nevíme, jestli jste ho uvařili. Jeho suroviny tu proto pořád jsou.",
   "pastMeals.notice_few": "U {count} jídel z\u00a0minulých dnů nevíme, jestli jste je uvařili. Jejich suroviny tu proto pořád jsou.",
   "pastMeals.notice_many": "U {count} jídla z\u00a0minulých dnů nevíme, jestli jste ho uvařili. Jeho suroviny tu proto pořád jsou.",

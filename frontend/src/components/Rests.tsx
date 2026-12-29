@@ -1,7 +1,8 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useRests, useSetRest } from "../hooks/useServerState";
 import { useTodayISO } from "../hooks/useTodayISO";
+import { focusIfLost } from "../hooks/useWait";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
 import type { Rest } from "../types";
@@ -25,18 +26,28 @@ export function Rests({ kept = "both" }: { kept?: "fridge" | "freezer" | "both" 
   const rests = kept === "both" ? all : all.filter((rest) => (rest.until === null) === (kept === "freezer"));
   const set = useSetRest();
   const today = useTodayISO();
-  const titleId = useId();
+  const id = useId();
+  const title = useRef<HTMLHeadingElement>(null);
+  // A line that goes takes the pressed button with it: the focus to the title then.
+  const leaving = useRef(false);
+  useEffect(() => {
+    if (leaving.current) focusIfLost(title.current);
+    leaving.current = false;
+  }, [rests.length]);
   if (rests.length === 0) return null;
 
-  const put = (rest: Rest, portions: number, frozen = rest.until === null) =>
+  const put = (rest: Rest, portions: number, frozen = rest.until === null) => {
+    if (set.isPending) return;
+    leaving.current = portions === 0 || frozen !== (rest.until === null);
     set.mutate({ mealEntryId: rest.meal_entry_id, portions, frozen });
+  };
   const when = ({ until }: Rest) =>
     t(until === null ? "rests.frozen" : until < today ? "rests.late" : until === today ? "rests.today"
       : until === addDaysISO(today, 1) ? "rests.tomorrow" : "rests.twoDays");
 
   return (
-    <section aria-labelledby={titleId} className={styles.rests}>
-      <h2 id={titleId} className={ui.eyebrow}>{t("rests.title")}</h2>
+    <section aria-labelledby={id} className={styles.rests}>
+      <h2 id={id} ref={title} tabIndex={-1} className={ui.eyebrow}>{t(kept === "freezer" ? "rests.titleFreezer" : "rests.title")}</h2>
       <ul>
         {rests.map((rest) => {
           const urgent = rest.until !== null && rest.until <= today;
@@ -44,12 +55,18 @@ export function Rests({ kept = "both" }: { kept?: "fridge" | "freezer" | "both" 
           return (
             <li key={rest.meal_entry_id}>
               <span className={styles.what}>
-                <span className={styles.name}>{rest.name}</span>
+                <span id={`${id}-${rest.meal_entry_id}`} className={styles.name}>{rest.name}</span>
                 <span className={urgent ? styles.urgent : styles.when}>{tn("rests.portions", rest.portions)} · {when(rest)}</span>
               </span>
               {/* One tap for the usual end; the others behind the dots. */}
               <span className={styles.actions}>
-                <button type="button" disabled={set.isPending} onClick={() => put(rest, late ? 0 : rest.portions - 1)} className={ui.secondary}>
+                <button
+                  type="button"
+                  aria-describedby={`${id}-${rest.meal_entry_id}`}
+                  aria-disabled={set.isPending}
+                  onClick={() => put(rest, late ? 0 : rest.portions - 1)}
+                  className={ui.secondary}
+                >
                   {t(late ? "rests.thrown" : rest.portions > 1 ? "rests.eatenOne" : "rests.eaten")}
                 </button>
                 <Menu label={t("rests.more", { name: rest.name })}>
@@ -72,19 +89,29 @@ export function Rests({ kept = "both" }: { kept?: "fridge" | "freezer" | "both" 
 }
 
 /** On a cooked meal: "Something's left", or how much is. */
-export function RestButton({ mealEntryId }: { mealEntryId: number }) {
+export function RestButton({ mealEntryId, dayOver = false }: {
+  mealEntryId: number;
+  /** The plan had the meal on a day that is over. The days are counted from
+   *  that one, unless they say it was cooked only today. */
+  dayOver?: boolean;
+}) {
   const { t, tn } = useI18n();
   const { userId } = useAuth();
-  const rest = useRests(userId).data?.find((r) => r.meal_entry_id === mealEntryId);
+  const { data } = useRests(userId);
+  const rest = data?.find((r) => r.meal_entry_id === mealEntryId);
+  const today = useTodayISO();
+  const late = !!rest?.until && rest.until < today;
   const set = useSetRest();
-  const [asking, setAsking] = useState<{ count: number; frozen: boolean } | null>(null);
+  const [asking, setAsking] = useState<{ count: number; frozen: boolean; cookedToday: boolean } | null>(null);
   return (
     <>
       <button
         type="button"
+        // Until the list is here, a rest already known would be asked for as new.
+        disabled={data === undefined}
         onClick={() => {
           set.reset();
-          setAsking({ count: rest?.portions ?? 1, frozen: rest?.until === null });
+          setAsking({ count: rest?.portions ?? 1, frozen: rest?.until === null, cookedToday: false });
         }}
         className={ui.secondary}
       >
@@ -101,7 +128,10 @@ export function RestButton({ mealEntryId }: { mealEntryId: number }) {
           error={set.error?.message ?? null}
           onCancel={() => setAsking(null)}
           onConfirm={() =>
-            set.mutate({ mealEntryId, portions: asking.count, frozen: asking.frozen }, { onSuccess: () => setAsking(null) })}
+            set.mutate(
+              { mealEntryId, portions: asking.count, frozen: asking.frozen, cooked_today: asking.cookedToday },
+              { onSuccess: () => setAsking(null) },
+            )}
         >
           <Stepper
             label={t("rests.count")}
@@ -112,7 +142,16 @@ export function RestButton({ mealEntryId }: { mealEntryId: number }) {
             fewerLabel={t("rests.fewer")}
             moreLabel={t("rests.moreOf")}
           />
-          <SwitchRow label={t("rests.toFreezer")} checked={asking.frozen} onChange={(frozen) => setAsking({ ...asking, frozen })} />
+          {dayOver && rest?.until !== null && !asking.frozen && (
+            <SwitchRow label={t("rests.cookedToday")} checked={asking.cookedToday} onChange={(cookedToday) => setAsking({ ...asking, cookedToday })} />
+          )}
+          {!late && (
+            <SwitchRow
+              label={t("rests.toFreezer")}
+              checked={asking.frozen}
+              onChange={(frozen) => setAsking({ ...asking, frozen, cookedToday: false })}
+            />
+          )}
         </ConfirmDialog>
       )}
     </>

@@ -57,8 +57,8 @@ async def _plan(
     return entries
 
 
-async def _keep(client: AsyncClient, entry: MealEntry, portions: int, frozen: bool = False) -> Response:
-    return await client.put(f"/api/plan/rests/{entry.id}", json={"portions": portions, "frozen": frozen})
+async def _keep(client: AsyncClient, entry: MealEntry, portions: int, **more: bool) -> Response:
+    return await client.put(f"/api/plan/rests/{entry.id}", json={"portions": portions, **more})
 
 
 async def test_a_rest_is_listed_until_it_is_eaten(
@@ -92,7 +92,7 @@ async def test_first_what_goes_first_and_the_freezer_last(
 
 @pytest.mark.parametrize(("name", "days"), [
     ("rice", 1), ("rýže", 1), ("jasmínová rýže", 1), ("vařená rýže", 1), ("arborio rice", 1), ("rizoto", 1),
-    ("rice noodles", 2), ("rýžové nudle", 2), ("rýžový ocet", 2), ("rice vinegar", 2), ("ricotta", 2), ("beef", 2),
+    ("ryža", 1), ("ryż", 1), ("rýžemi", 1), ("arborio", 1), ("basmati", 1), ("ry\u0301z\u030ce", 1), ("rice noodles", 2), ("rýžové nudle", 2), ("rýžový ocet", 2), ("rice vinegar", 2), ("ricotta", 2), ("beef", 2),
 ])
 async def test_cooked_rice_keeps_a_day_less(
     test_user: User, db_session: AsyncSession, name: str, days: int,
@@ -117,6 +117,53 @@ async def test_the_days_count_from_the_cooking(
     )
     [rest] = (await _keep(client, entry, 1)).json()
     assert rest["until"] == _in(until)
+
+
+async def test_rice_can_stand_only_in_the_title(test_user: User, db_session: AsyncSession) -> None:
+    [entry] = await _plan(db_session, test_user, _meal("Kuře s rýží", "kuře"))
+    plan = await db_session.get(MealPlan, entry.meal_plan_id)
+    assert plan is not None
+    assert rests.eat_by(entry, plan, TODAY) == TODAY + timedelta(days=1)
+
+
+async def test_an_earlier_days_meal_can_be_cooked_only_today(
+    client: AsyncClient, test_user: User, db_session: AsyncSession,
+) -> None:
+    [entry] = await _plan(db_session, test_user, _meal("Stew", "beef"), start=TODAY - timedelta(days=3))
+    assert (await _keep(client, entry, 2)).json()[0]["until"] == _in(-1)
+    assert (await _keep(client, entry, 2, cooked_today=True)).json()[0]["until"] == _in(2)
+    # Said once: another count keeps the day.
+    assert (await _keep(client, entry, 1)).json()[0]["until"] == _in(2)
+
+
+async def test_another_count_is_no_fresher_food(
+    client: AsyncClient, test_user: User, db_session: AsyncSession,
+) -> None:
+    [entry] = await _plan(db_session, test_user, _meal("Stew", "beef"), start=None)
+    await _keep(client, entry, 3)
+    with patch("app.api.plan.users_today", return_value=TODAY + timedelta(days=1)):
+        [rest] = (await _keep(client, entry, 2)).json()
+    assert (rest["portions"], rest["until"]) == (2, _in(2))
+
+
+async def test_out_of_the_freezer_it_keeps_a_day(
+    client: AsyncClient, test_user: User, db_session: AsyncSession,
+) -> None:
+    [entry] = await _plan(
+        db_session, test_user, _meal("Stew", "beef"), start=TODAY - timedelta(days=9), cooked=NOW - timedelta(days=9),
+    )
+    # First said only now, but it may well have gone in on the day.
+    assert (await _keep(client, entry, 2, frozen=True)).json()[0]["until"] is None
+    assert (await _keep(client, entry, 2)).json()[0]["until"] == _in(1)
+
+
+async def test_what_was_kept_too_long_is_not_frozen(
+    client: AsyncClient, test_user: User, db_session: AsyncSession,
+) -> None:
+    [entry] = await _plan(db_session, test_user, _meal("Stew", "beef"), start=TODAY - timedelta(days=3))
+    await _keep(client, entry, 2)
+    assert (await _keep(client, entry, 2, frozen=True)).status_code == 409
+    assert (await client.get("/api/plan/rests")).json()[0]["until"] == _in(-1)
 
 
 async def test_only_a_cooked_meal_leaves_a_rest(

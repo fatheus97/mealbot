@@ -169,7 +169,7 @@ vi.mock("./components/Welcome", async () => {
   };
 });
 vi.mock("./components/NewQuestions", () => ({ NewQuestions: () => <div>NEW_QUESTIONS</div> }));
-vi.mock("./components/Rests", () => ({ Rests: () => <div>RESTS</div> }));
+vi.mock("./components/Rests", () => ({ Rests: ({ kept }: { kept?: string }) => <div>RESTS {kept}</div> }));
 // RestockPrompt reads react-query; the stub shows what MainLayout hands it.
 vi.mock("./components/RestockPrompt", () => ({
   RestockPrompt: (p: { restockOpen: boolean; onStartRestock: () => void }) => (
@@ -300,8 +300,10 @@ describe("MainLayout first run", () => {
     mockAuth = { ...firstRun, onboardingCompleted: true };
     render(<App />);
     expect(screen.getByText("NEW_QUESTIONS")).toBeInTheDocument();
+    expect(screen.getByText("RESTS fridge")).toBeInTheDocument(); // what is left at home too
     act(() => navigate("new"));
     expect(screen.queryByText("NEW_QUESTIONS")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^RESTS/)).not.toBeInTheDocument();
   });
 
   it("does not send somebody with no plans to open one of them", () => {

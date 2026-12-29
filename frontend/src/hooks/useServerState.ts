@@ -1103,7 +1103,7 @@ export function useSetRest() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ mealEntryId, ...body }: {
-      mealEntryId: number; portions: number; frozen?: boolean;
+      mealEntryId: number; portions: number; frozen?: boolean; cooked_today?: boolean;
     }): Promise<Rest[]> => {
       const res = await authFetch(`/plan/rests/${mealEntryId}`, { method: "PUT", body: JSON.stringify(body) });
       if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("rests.failed")));

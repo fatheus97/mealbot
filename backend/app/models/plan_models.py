@@ -2137,6 +2137,8 @@ class SetRestRequest(BaseModel):
 
     portions: int = Field(..., ge=0, le=20)
     frozen: bool = False
+    #: The plan had it on an earlier day, but it was cooked only today.
+    cooked_today: bool = False
 
 
 class PlanMealEntry(MealEntrySummary):
