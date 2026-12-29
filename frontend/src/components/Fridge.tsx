@@ -860,8 +860,8 @@ export function Fridge({
       </div>
 
       {serverFridge && <PastMeals focusAfter={scanButton} />}
-      {/* On desktop Today shows them, right beside this panel. */}
-      {isMobile && <Rests />}
+      {/* On desktop Today shows the rest of them, right beside this panel. */}
+      <Rests kept={isMobile ? "both" : "freezer"} />
 
       {anyPlanned && (
         <div role="group" aria-label={t("fridge.amounts")} className={styles.sort}>

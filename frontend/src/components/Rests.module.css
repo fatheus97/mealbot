@@ -5,6 +5,7 @@
   padding: 12px 14px 4px;
   border: 1px solid var(--line);
   background: var(--surface);
+  color: var(--fg);
 }
 
 .rests ul {

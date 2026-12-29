@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useRests, useSetRest } from "../hooks/useServerState";
 import { useTodayISO } from "../hooks/useTodayISO";
@@ -16,14 +16,17 @@ import styles from "./Rests.module.css";
 const MOST = 20;
 
 /** What is left of meals already cooked, first what has to go first, so that
- *  nobody forgets it at the back of the fridge. */
-export function Rests() {
+ *  nobody forgets it at the back of the fridge. Today shows what is in the
+ *  fridge; what waits in the freezer for weeks is only in the fridge screen. */
+export function Rests({ kept = "both" }: { kept?: "fridge" | "freezer" | "both" }) {
   const { t, tn } = useI18n();
   const { userId } = useAuth();
-  const { data = [] } = useRests(userId);
+  const all = useRests(userId).data ?? [];
+  const rests = kept === "both" ? all : all.filter((rest) => (rest.until === null) === (kept === "freezer"));
   const set = useSetRest();
   const today = useTodayISO();
-  if (data.length === 0) return null;
+  const titleId = useId();
+  if (rests.length === 0) return null;
 
   const put = (rest: Rest, portions: number, frozen = rest.until === null) =>
     set.mutate({ mealEntryId: rest.meal_entry_id, portions, frozen });
@@ -32,10 +35,10 @@ export function Rests() {
       : until === addDaysISO(today, 1) ? "rests.tomorrow" : "rests.twoDays");
 
   return (
-    <section aria-labelledby="rests-title" className={styles.rests}>
-      <h2 id="rests-title" className={ui.eyebrow}>{t("rests.title")}</h2>
+    <section aria-labelledby={titleId} className={styles.rests}>
+      <h2 id={titleId} className={ui.eyebrow}>{t("rests.title")}</h2>
       <ul>
-        {data.map((rest) => {
+        {rests.map((rest) => {
           const urgent = rest.until !== null && rest.until <= today;
           const late = rest.until !== null && rest.until < today;
           return (

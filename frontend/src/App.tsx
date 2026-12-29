@@ -205,7 +205,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     <>
       {banners}
       <div hidden={!PLANNER_VIEWS.includes(mainView)}>
-        {mainView === "today" && <Rests />}
+        {mainView === "today" && <Rests kept="fridge" />}
         <MealPlanner
           key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}

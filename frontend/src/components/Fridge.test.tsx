@@ -25,6 +25,7 @@ const moduleRule = (selector: string) => {
   return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
 };
 
+vi.mock('./Rests', () => ({ Rests: () => null }));
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   fetchUserProfile: vi.fn(),

@@ -30,6 +30,7 @@ function moduleRule(selector: string): string {
   return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
 }
 
+vi.mock('./Rests', () => ({ RestButton: ({ mealEntryId }: { mealEntryId: number }) => <span>{`Left of ${mealEntryId}`}</span> }));
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   fetchUserProfile: vi.fn(),
@@ -3725,8 +3726,12 @@ describe('MealPlanner nutrition (opt-in)', () => {
       const user = userEvent.setup();
       render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
       await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
-      await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
+      const uncooked = await screen.findByRole('button', { name: 'Cooked', pressed: false });
+      expect(screen.queryByText(/^Left of/)).not.toBeInTheDocument();
+      await user.click(uncooked);
       await screen.findByRole('button', { name: 'Cooked', pressed: true });
+      // Only then can some of it be left.
+      expect(screen.getByText(/^Left of \d+$/)).toBeInTheDocument();
       return user;
     };
     afterEach(() => {

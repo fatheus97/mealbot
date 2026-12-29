@@ -76,6 +76,15 @@ describe("Rests", () => {
     expect(screen.getByRole("button", { name: "Thrown away", hidden: true })).toBeInTheDocument();
   });
 
+  it("keeps the freezer off Today, and the fridge off the computer's fridge panel", async () => {
+    rests = [RISOTTO, { ...STEW, until: null }];
+    show(<><div data-testid="today"><Rests kept="fridge" /></div><div data-testid="panel"><Rests kept="freezer" /></div></>);
+    expect(await within(screen.getByTestId("today")).findByText("Risotto")).toBeInTheDocument();
+    expect(within(screen.getByTestId("today")).queryByText("Stew")).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("panel")).getByText("Stew")).toBeInTheDocument();
+    expect(within(screen.getByTestId("panel")).queryByText("Risotto")).not.toBeInTheDocument();
+  });
+
   it("shows nothing when nothing is left", async () => {
     rests = [];
     const { container } = show();
