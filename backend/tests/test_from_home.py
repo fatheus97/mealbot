@@ -129,6 +129,14 @@ class TestDealHome:
         assert 2 <= len(offered) <= 5
         assert "máslo" not in offered  # goes with any dish, is in nobody's part
 
+    @pytest.mark.parametrize("mark", [{"need_to_use": True}, {"opened_on": date.today()}])
+    def test_what_has_to_go_is_among_them(self, mark: dict[str, object]) -> None:
+        foods = dict.fromkeys(("vejce", "tofu", "kuřecí_prsa", "tvrdý_sýr", "losos", "krůtí_prsa", "tuňák"), 300.0)
+        for name in foods:
+            stock = [row.model_copy(update=mark if row.name == name.replace("_", " ") else {}) for row in _stock(**foods)]
+            dealt, _ = deal_home(stock, [OutlineDay(dishes=[None])], {(0, 0): 2}, "Czech")
+            assert name.replace("_", " ") in _grams(dealt[0, 0])
+
     def test_a_slot_the_food_is_not_enough_for_is_left_to_the_shopping(self) -> None:
         stock = _stock(rýže=150, vejce=220)
         dealt, rest = deal_home(stock, [OutlineDay(dishes=[None, None])], {(0, 0): 2, (0, 1): 2}, "Czech")

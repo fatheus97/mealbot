@@ -642,15 +642,15 @@ export function Fridge({
   const tags = (batches: StockItem[]) => {
     const packs = batches.length === 1 ? packsText(batches[0], { t, tn, locale }) : null;
     return (
-    <>
-      {packs && <span className={ui.tag}>{packs}</span>}
-      {batches.some((b) => b.opened_on) && <span className={ui.tag}>{t("fridge.opened")}</span>}
-      {batches.some(isExpired) ? (
-        <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
-      ) : needToUseEnabled && batches.some((b) => b.need_to_use) ? (
-        <span className={ui.tag}>{t("fridge.useSoon")}</span>
-      ) : null}
-    </>
+      <>
+        {packs && <span className={ui.tag}>{packs}</span>}
+        {batches.some((b) => b.opened_on) && <span className={ui.tag}>{t("fridge.opened")}</span>}
+        {batches.some(isExpired) ? (
+          <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
+        ) : needToUseEnabled && batches.some((b) => b.need_to_use) ? (
+          <span className={ui.tag}>{t("fridge.useSoon")}</span>
+        ) : null}
+      </>
     );
   };
 

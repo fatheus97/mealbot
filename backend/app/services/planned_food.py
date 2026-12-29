@@ -55,6 +55,9 @@ def plan_options(plan_id: int, request_json: str) -> PlanOptions:
 #: How far back the fridge asks about meals nobody marked as cooked. Food
 #: bought for an older one is long gone, so marking it would take today's.
 PAST_MEALS_DAYS: Final = 14
+#: A plan puts an open pack forward when it goes off within this time. Ketchup
+#: open for half a year yet is no reason to cook with ketchup.
+_OPEN_PACK_MATTERS: Final = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -271,9 +274,20 @@ async def stock_for_generation(
 
     Read-only on purpose. Every fridge writer reads get_fridge_items, never this,
     so the left-out food stays in the fridge: a filtered list passed to
-    replace_fridge_items would delete it."""
+    replace_fridge_items would delete it.
+
+    The open packs come first, the longest open one at the top: the prompts keep
+    the order and put them forward (docs/opened-packs.md). A pack that still keeps
+    for long does not count as open here, and none does with "use soon" switched
+    off."""
     items = await get_fridge_items(session, household_id, need_to_use_enabled)
     today = users_today(user_date_var.get())
     kept, left_out = plannable_stock(items, today)
     ahead = await meals_ahead(session, household_id, today)
-    return [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0], left_out
+    left = [i for i in left_after(kept, [a.meal for a in ahead], today) if i.quantity_grams > 0]
+    left = [
+        i if need_to_use_enabled and (i.expiration_date or today) <= today + _OPEN_PACK_MATTERS
+        else i.model_copy(update={"opened_on": None})
+        for i in left
+    ]
+    return sorted(left, key=lambda i: i.opened_on or date.max), left_out

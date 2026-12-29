@@ -17,7 +17,7 @@ Household:
 - FRIDGE:
 <user_content type="stock">
 {% for item, last_day, dishes in fridge %}
-  - {{ item.name }}: {{ "%g" | format(item.quantity_grams) }} g{% if dishes %}, the main food of up to {{ dishes }} dish{{ "" if dishes == 1 else "es" }}{% endif %}{% if last_day < days %}, use on day {{ range(1, last_day + 1) | join(" or ") }}{% endif %}
+  - {{ item.name }}: {{ "%g" | format(item.quantity_grams) }} g{% if dishes %}, the main food of up to {{ dishes }} dish{{ "" if dishes == 1 else "es" }}{% endif %}{% if last_day < days %}, use on day {{ range(1, last_day + 1) | join(" or ") }}{% elif item.opened_on %}, already open{% endif %}
 
 {% else %}
   - empty
@@ -51,9 +51,9 @@ Rules, in this order:
 3) Every food to use is the base of one dish, or of two dishes on days that are not next to each other. All other slots are cooked from other foods.
 4) A wish that names a taste, a cuisine or a way of cooking shapes several dishes spread over the week. Where there are several such wishes, they share the week between them.
 {% if from_home %}
-5) Nothing is bought for these dishes: every food in a dish is on the FRIDGE list, and all of them are in its "uses". It is a dish that can be cooked from those foods alone, a simple one if need be. A fridge food is in no more dishes than the list says; one without a number only goes with a dish.
+5) Nothing is bought for these dishes: every food in a dish is on the FRIDGE list, and all of them are in its "uses". It is a dish that can be cooked from those foods alone, a simple one if need be. A fridge food is in no more dishes than the list says; one without a number only goes with a dish. Food already open is used up first.
 {% else %}
-5) Fridge food with days next to it is cooked on exactly those days, in a meal it belongs to. Other fridge food is used where it fits, {% if bought %}in no more dishes than the list says; one without a number only goes with a dish that has its main food from somewhere else{% else %}more than once if the amount is large{% endif %}. Fridge food that suits none of the meals is left out of the menu{% if youngest != "6_11_months" %}, and so is fruit on a day without a breakfast, a snack or a dessert{% endif %}. Everything else is bought.
+5) Fridge food with days next to it is cooked on exactly those days, in a meal it belongs to. Food already open comes next: each goes into a dish of the first days that it belongs to, before another food is bought for it. Other fridge food is used where it fits, {% if bought %}in no more dishes than the list says; one without a number only goes with a dish that has its main food from somewhere else{% else %}more than once if the amount is large{% endif %}. Fridge food that suits none of the meals is left out of the menu{% if youngest != "6_11_months" %}, and so is fruit on a day without a breakfast, a snack or a dessert{% endif %}. Everything else is bought.
 {% endif %}
 6) The main foods change from day to day: dinners differ from each other, lunches differ from each other, and breakfasts use a different base each morning.
 7) {% if variability == "experimental" %}Inventive dishes a home cook can manage{% else %}Dishes people{% if country %} in {{ country }}{% endif %} really cook at home{% endif %}, made of foods that belong together.
