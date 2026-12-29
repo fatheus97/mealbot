@@ -1378,7 +1378,8 @@ describe('from the clipboard', () => {
     expect(paste(screen.getByLabelText('other'), { text: 'milk' })).toBe(true);
     expect(paste(screen.getByRole('button', { name: 'ok' }), { files: [pdf] })).toBe(true);
     expect(mockedScanReceipt).not.toHaveBeenCalled();
-    expect(paste(document.body, { text: ' 2x milk ' })).toBe(false); // taken: the page does nothing else with it
+    // On the button for the source, where the keyboard leaves the focus. Taken: the page does nothing else with it.
+    expect(paste(screen.getByLabelText('Receipt'), { text: ' 2x milk ' })).toBe(false);
     expect(await (await scanned()).file.text()).toBe('2x milk');
   });
 
