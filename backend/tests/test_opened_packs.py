@@ -84,6 +84,39 @@ class TestWhatIsLeftOpen:
     def test_food_that_keeps_as_long_either_way_stays_one_row(self, name: str) -> None:
         assert _cook([_row(name, 500)], (name, 60))[0] == [(name, 440, None, FAR, "best_before", False)]
 
+    @pytest.mark.parametrize(
+        ("name", "days"),
+        [
+            ("mleté vepřové a hovězí maso", 2), ("ground pork and beef", 2), ("libové mleté hovězí maso", 2), ("kuřecí prsa", 2),
+            ("losos", 2), ("treska", 2), ("vepřová kýta", 3), ("hovězí maso na guláš", 3),
+            # Meat with no figure: to be used soon, by the date it has.
+            ("hovězí maso", 0), ("kuřecí křídla", 0), ("klobása", 0), ("pstruh", 0),
+            # No pack that goes off, and what is no meat at all.
+            ("kuřecí bujón v kostce", None), ("vepřové sádlo", None), ("mražená kuřecí prsa", None), ("sušené hovězí maso", None),
+            ("želatina", None), ("mletá paprika", None), ("mleté mandle", None),
+        ],
+    )
+    def test_an_open_pack_of_meat_is_said_to_be_open(self, name: str, days: int | None) -> None:
+        """Owner's report, 29 December: 300 g out of a 500 g pack of minced meat,
+        and the rest looked sealed, with the date of a sealed one."""
+        fridge, _ = _cook([_row(name, 500, pack_grams=500)], (name, 300))
+        assert fridge == [
+            (name, 200, None, FAR, "best_before", False) if days is None
+            else (name, 200, TODAY, FAR, "best_before", True) if days == 0
+            else (name, 200, TODAY, _in(days), "estimated_table", False)
+        ]
+
+    def test_two_of_four_chicken_breasts_leave_the_pack_open(self) -> None:
+        row = _row("kuřecí prsa", 600, unit="ks", piece_grams=150, expiration_date=_in(1), date_kind="use_by")
+        assert _cook([row], ("kuřecí prsa", 300))[0] == [("kuřecí prsa", 300, TODAY, _in(1), "use_by", False)]
+
+    def test_no_meat_gets_longer_than_its_figure(self) -> None:
+        storage = shipped_dates().storage
+        times = [row.unopened for row in storage.foods.values() if row.cook_category not in (None, "egg") and row.unopened]
+        assert times
+        assert all((time.high_days() or 0) >= 2 for time in times)
+        assert storage.foods["6254"].cook_category == "minced"  # what minced meat of no known kind reads
+
     def test_a_meal_ticked_off_later_opened_it_on_its_own_day(self) -> None:
         fridge, _ = _cook([_row("olivy", 200)], ("olivy", 60), day=_in(-2))
         assert fridge == [("olivy", 140, _in(-2), _in(12), "estimated_table", False)]

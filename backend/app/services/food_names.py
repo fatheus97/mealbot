@@ -20,7 +20,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col
 
 from app.core.dietary import Allergen
-from app.core.food_key import food_key
+from app.core.food_key import own_key
 from app.core.meal_types import MealType
 from app.core.shelf_names import LANGUAGE_CODE, in_table, shelf_name
 from app.models.db_models import LearnedName
@@ -60,8 +60,8 @@ def _as_kept(name: str) -> str:
 
 def _open(read: Sequence[str], decided: Mapping[str, str]) -> list[str]:
     """The names of a scan the owner has not decided, in any spelling of his."""
-    done = {food_key(name) for name in decided}
-    return list(dict.fromkeys(n for name in read if (n := _as_kept(name)) and food_key(n) not in done))
+    done = {own_key(name) for name in decided}
+    return list(dict.fromkeys(n for name in read if (n := _as_kept(name)) and own_key(n) not in done))
 
 
 async def note_unknown(

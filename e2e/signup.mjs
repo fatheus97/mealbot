@@ -134,13 +134,15 @@ try {
 
   at("four questions about taste, then the three ways in");
   await scan("questions about taste");
+  await button("lehčí jídla").click();
+  await button("Dál").click();
+  await see("Co rádi snídáte?");
   await button("ovesná kaše").click();
   await button("Dál").click();
   await see("Co rádi obědváte?");
   await button("Dál").click();
+  await see("Co rádi večeříte?");
   await page.getByLabel("Něco jiného").fill("bramboráky");
-  await button("Dál").click();
-  await see("Jaké jídlo máte rádi?");
   await button("Hotovo").click();
   await see("Čím začneme?");
   await scan("welcome");

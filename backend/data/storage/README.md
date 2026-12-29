@@ -47,7 +47,7 @@ opened.csv says how long a pack keeps from the day it is opened (docs/opened-pac
 - `fk_id` is a product whose `Refrigerate_After_Opening` is in days or weeks, and the date takes the low end. The loader refuses any other product.
 - A row without `fk_id` needs a `note`. The food goes off once opened, but there is no figure to use: the app then keeps its date and marks it to use soon.
 - Wine, kefir and coconut water are such rows although FoodKeeper times them, because its low end is one day: the food would be past its date the day after. A gate holds every figure to two days or more.
-- Not in the file: food that keeps for months open or closed (ketchup, mustard, jam, soy sauce), food with no pack or one that opening does not change (vegetables, eggs, bread, butter), raw meat and fish, which keep a day or two anyway, and frozen food, whose rest goes back into the freezer. Gates hold the frozen foods, and that no food whose own product has a time in days or weeks once opened is forgotten.
+- Not in the file: food that keeps for months open or closed (ketchup, mustard, jam, soy sauce), food with no pack or one that opening does not change (vegetables, eggs, bread, butter), raw meat and fish, whose figure is the one map.csv already gives them fresh (`FridgeDates.once_opened` reads it there, two days at the least), and frozen food, whose rest goes back into the freezer. Gates hold the frozen foods, and that no food whose own product has a time in days or weeks once opened is forgotten.
 
 ## Sources
 

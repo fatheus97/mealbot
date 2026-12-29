@@ -10,6 +10,7 @@ import { AuthBar } from "./components/AuthBar";
 import { Fridge } from "./components/Fridge";
 import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
+import { NewQuestions } from "./components/NewQuestions";
 import { Welcome } from "./components/Welcome";
 import { RestockDialog } from "./components/RestockDialog";
 import { InstallApp } from "./components/InstallApp";
@@ -216,6 +217,8 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
           panel={shoppingSlot}
         />
         {mainView === "today" && <InstallApp />}
+        {/* On the first run Welcome asks them. */}
+        {mainView === "today" && !firstRun && <NewQuestions />}
       </div>
       <div hidden={!PLANS_VIEWS.includes(view)}>
         {isMobile && <PlanSections view={view} />}

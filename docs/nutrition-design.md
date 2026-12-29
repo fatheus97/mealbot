@@ -230,7 +230,7 @@ Scope of the endpoint: `GET /api/plan/{plan_id}/nutrition` goes through load_pla
 
 ## What the user sees
 
-The Settings form gets a "Show approximate nutrition" checkbox next to "show pieces", default off. While it is off, nothing renders and the nutrition query never runs. The setting's hint says that figures appear on meals created after the weight rule shipped, so older plans look empty for a stated reason rather than looking broken.
+Settings has a "Nutrition" page with a "Show approximate nutrition" switch, default off. In the phone apps the page has a second switch, for Apple Health or Health Connect, and neither needs the other. While it is off, nothing renders and the nutrition query never runs. The setting's hint says that figures appear on meals created after the weight rule shipped, so older plans look empty for a stated reason rather than looking broken.
 
 Meal card (MealCard.tsx header row, after the time badge at :247-254):
 - Complete: "≈ 540 kcal per serving". Partial: "at least 540 kcal per serving". Below the coverage floor: "Not enough data for nutrition". A legacy meal shows nothing.

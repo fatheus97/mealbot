@@ -6,7 +6,7 @@ Food names a scan read and our table lacks, and what people say of a name it gav
 A new table only: no lock on any other, and the old backend never names it.
 
 Revision ID: learned_names_01
-Revises: provider_bill_01
+Revises: questions_seen_01
 Create Date: 2026-12-29
 """
 from collections.abc import Sequence
@@ -16,7 +16,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "learned_names_01"
-down_revision: Union[str, Sequence[str], None] = "provider_bill_01"
+down_revision: Union[str, Sequence[str], None] = "questions_seen_01"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

@@ -12,7 +12,7 @@ from pypdf.errors import PdfReadError
 
 from app.core.errors import LocalizedHTTPException
 from app.core.executors import run_in_parse_executor
-from app.core.food_key import food_key
+from app.core.food_key import food_key, own_key
 from app.core.shelf_names import is_given_up, shelf_name
 from app.llm.client import llm_client
 from app.models.plan_models import (
@@ -183,7 +183,7 @@ def named_as_at_home(
         food_key(name): name for name in reversed(fridge_names)
         if name.lower() in decided or not is_given_up(name, language)
     }
-    by_key = {food_key(name): shelf for name, shelf in decided.items()}
+    by_key = {own_key(name): shelf for name, shelf in decided.items()}
     # Validated again (model_copy would not), so the name gets the same checks;
     # type(item) keeps a FoodPhotoItem's `opened`.
     named = [(item, shelf_name(item.name, item.name_en, language, by_key)) for item in items]
