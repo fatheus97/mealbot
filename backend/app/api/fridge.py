@@ -60,6 +60,7 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import Kitchen
+from app.services.opened_packs import opened_by_hand
 from app.services.planned_food import shown_fridge, stock_for_generation, with_planned
 from app.services.receipt_scanner import (
     MAX_COPIED_TEXT_CHARS,
@@ -212,8 +213,10 @@ async def put_fridge(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     x_fridge_version: str | None = Header(default=None),
+    dates: FridgeDates = Depends(fridge_dates),
 ) -> list[FridgeItemDTO]:
-    """Replace the whole fridge with the client's list. With the version
+    """Replace the whole fridge with the client's list. A row the user has just
+    marked as open is one pack of it (opened_packs.opened_by_hand). With the version
     token of the list it was built from (X-Fridge-Version), refused with 409
     ``fridge_changed`` if anyone wrote the fridge since; without one (an old
     bundle), accepted as before."""
@@ -230,10 +233,13 @@ async def put_fridge(
     expected = expected_version(x_fridge_version, kitchen.household_id, "fridge")
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     await lock_kitchen(session, kitchen)
+    rows = payload
+    if any(row.opened_on is not None for row in payload):
+        rows = opened_by_hand(payload, await get_fridge_items(session, kitchen.household_id), dates)
     saved = await replace_fridge_items(
         session,
         kitchen.household_id,
-        payload,
+        rows,
         commit=False,
         need_to_use_enabled=current_user.need_to_use_enabled,
         expected_version=expected,

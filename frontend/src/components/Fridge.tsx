@@ -16,6 +16,7 @@ import { DateKindHint } from "./DateKindHint";
 import { useI18n } from "../i18n";
 import { arrivedByHistory, cameFrom, currentView, navigate, useView, type View } from "../navigation/view";
 import { isExpired, leftAfterPlans, namesToUseSoon } from "../utils/expiry";
+import { todayISO } from "../utils/planDates";
 import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
@@ -484,11 +485,11 @@ export function Fridge({
       const before = updated[modalState.editIndex];
       // More of it and a later date: a new pack was typed over the open one.
       const isNewPack =
+        !!before.opened_on &&
         values.quantity_grams > before.quantity_grams &&
         (values.expiration_date ?? "") > (before.expiration_date ?? "");
       updated[modalState.editIndex] = {
         ...before,
-        opened_on: isNewPack ? null : before.opened_on,
         name: values.name,
         quantity_grams: values.quantity_grams,
         need_to_use: values.need_to_use,
@@ -496,6 +497,7 @@ export function Fridge({
         date_kind: values.date_kind,
         unit: values.unit,
         piece_grams: values.piece_grams,
+        opened_on: isNewPack || !values.opened ? null : before.opened_on ?? todayISO(),
       };
     } else {
       closeEditor();
@@ -931,6 +933,7 @@ export function Fridge({
                   date_kind: fridge[editIndex].date_kind ?? null,
                   unit: shownUnit(fridge[editIndex].unit, fridge[editIndex].piece_grams),
                   piece_grams: fridge[editIndex].piece_grams ?? null,
+                  opened: !!fridge[editIndex].opened_on,
                 }
               : {
                   name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null,

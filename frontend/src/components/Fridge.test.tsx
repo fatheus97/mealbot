@@ -258,6 +258,41 @@ describe('Fridge', () => {
     localStorage.clear();
   });
 
+  it.each([
+    { what: 'opened', before: null, after: todayISO() },
+    { what: 'closed again', before: todayISO(), after: null },
+  ])('saves a pack $what by hand', async ({ before, after }) => {
+    loginUser();
+    const milk = {
+      name: 'Milk', quantity_grams: 140, need_to_use: false, date_kind: 'estimated_table',
+      expiration_date: addDaysISO(todayISO(), 3), opened_on: before,
+    };
+    mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve([milk]) });
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole('button', { name: /edit milk/i }));
+    const open = screen.getByRole('switch', { name: 'Open pack' });
+    expect(open).toHaveAccessibleDescription(/we shorten its date/);
+    await user.click(open);
+    expect(open).toHaveAccessibleDescription(before ? /The date stays as it is/ : /we shorten its date/);
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const put = mockedAuthFetch.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    const [row] = JSON.parse(String(put[1]!.body)) as { opened_on: string | null }[];
+    expect(row.opened_on).toBe(after);
+  });
+
+  it('does not ask about a new item whether it is open', async () => {
+    loginUser();
+    mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve([]) });
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper: createWrapper() });
+    const add = await screen.findByRole('button', { name: 'Add ingredient' });
+    await waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
+    expect(screen.getByLabelText('Quantity')).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Open pack' })).not.toBeInTheDocument();
+  });
+
   it('shows "Please log in" when no userId', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     expect(screen.getByText(/please log in/i)).toBeInTheDocument();
@@ -598,7 +633,7 @@ describe('Fridge', () => {
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
         method: 'PUT',
-        body: JSON.stringify([{ ...pasta, quantity_grams: 250, unit: 'g', piece_grams: null }]),
+        body: JSON.stringify([{ ...pasta, quantity_grams: 250, unit: 'g', piece_grams: null, opened_on: null }]),
       });
     });
   });
@@ -672,7 +707,7 @@ describe('Fridge', () => {
         method: 'PUT',
         body: JSON.stringify([{
           name: 'Cream', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null,
-          unit: 'g', piece_grams: null,
+          unit: 'g', piece_grams: null, opened_on: null,
         }]),
       });
     });
