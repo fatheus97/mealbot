@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeI18n } from "../i18n";
-import { formatStockAmount, inputValue, inUnit, knownPieceGrams, shownUnit, toGrams } from "./fridgeUnits";
+import { formatStockAmount, inputValue, inUnit, knownPieceGrams, packsText, shownUnit, toGrams } from "./fridgeUnits";
 
 const en = makeI18n("en");
 const cs = makeI18n("cs");
@@ -51,6 +51,22 @@ describe("conversions", () => {
     expect(inputValue(12.5, "g", null)).toBe("12.5");
     expect(inputValue(350, "ks", 60)).toBe("5.8");
     expect(inputValue(360, "ks", 60)).toBe("6");
+  });
+});
+
+describe("packsText", () => {
+  it.each([
+    ["two packs", { quantity_grams: 200, pack_grams: 100 }, "2 × 100 g"],
+    ["packs of a third of a kilo", { quantity_grams: 1000, pack_grams: 1000 / 3 }, "3 × 333 g"],
+    ["cartons", { quantity_grams: 2000, unit: "ml" as const, pack_grams: 1000 }, "2 × 1000 ml"],
+    ["pieces that come several in a pack", { quantity_grams: 500, unit: "ks" as const, piece_grams: 50, pack_grams: 250 }, "2 × 250 g"],
+    ["pieces that are packs", { quantity_grams: 600, unit: "ks" as const, piece_grams: 150, pack_grams: 150 }, null],
+    ["one pack", { quantity_grams: 200, pack_grams: 200 }, null],
+    ["a part of the second pack", { quantity_grams: 150, pack_grams: 100 }, null],
+    ["a size nobody knows", { quantity_grams: 200, pack_grams: null }, null],
+    ["an amount not typed yet", { quantity_grams: NaN, pack_grams: 100 }, null],
+  ])("names %s", (_what, item, text) => {
+    expect(packsText(item, en)).toBe(text);
   });
 });
 

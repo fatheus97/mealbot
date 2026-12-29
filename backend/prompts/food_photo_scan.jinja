@@ -15,6 +15,7 @@ Unit (`unit`, `count`): how a person counts the item at home. It never changes q
 - "ml" for liquids: milk, cream, juice, oil, stock.
 - "g" for everything else: flour, sugar, rice, pasta, meat, cheese, produce in a bag you did not count.
   Examples: 4 apples → quantity_grams: 720, unit: "ks", count: 4; a 1 l carton of milk → quantity_grams: 1000, unit: "ml"; a 1 kg bag of flour → quantity_grams: 1000, unit: "g".
+{% include "_packs.jinja" %}
 
 Opened packages (`opened`):
 - Set `opened` to true when a package is visibly opened or partly used: torn open, rolled or folded down at the top, collapsed, clipped shut, an open jar, or a see-through package that is not full.

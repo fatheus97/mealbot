@@ -35,9 +35,11 @@ _NOISE_GRAMS: Final = 1.0
 def _pack_grams(row: StockItemDTO | ConsumedBatch, dates: FridgeDates) -> float:
     tin, opened = tin_of(row.name), dates.once_opened(row.name)
     several = opened is not None and opened.several
+    sizes = [row.pack_grams] if row.pack_grams else []
     if row.unit == "ks" and row.piece_grams and (tin or (row.piece_grams >= _LIGHTEST_PACK and not several)):
-        return row.piece_grams
-    return tin.grams if tin else _LARGEST_PACK
+        sizes.append(row.piece_grams)
+    # Three tubs in one sleeve: the tub is what is opened.
+    return min(sizes) if sizes else tin.grams if tin else _LARGEST_PACK
 
 
 def left_open(row: StockItemDTO, day: date, dates: FridgeDates) -> StockItemDTO | None:

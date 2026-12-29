@@ -327,6 +327,7 @@ def merge_into_fridge_buckets(
                 unit=merged[key].unit,
                 piece_grams=merged[key].piece_grams,
                 opened_on=merged[key].opened_on,
+                pack_grams=_one_pack(merged[key].pack_grams, item.pack_grams),
             )
         else:
             merged[key] = StockItemDTO(
@@ -338,8 +339,17 @@ def merge_into_fridge_buckets(
                 unit=item.unit,
                 piece_grams=item.piece_grams,
                 opened_on=item.opened_on,
+                pack_grams=item.pack_grams,
             )
     return list(merged.values())
+
+
+def _one_pack(a: float | None, b: float | None) -> float | None:
+    """The pack size of a row two batches share: the one that is known, none
+    when their packs differ."""
+    if a is None or b is None:
+        return a or b
+    return a if abs(a - b) <= 0.02 * a else None
 
 
 async def get_fridge_items(
@@ -375,6 +385,7 @@ async def get_fridge_items(
             unit=cast("FridgeUnit", r.unit),
             piece_grams=r.piece_grams,
             opened_on=r.opened_on,
+            pack_grams=r.pack_grams,
         ))
     return items
 
@@ -444,7 +455,7 @@ async def replace_fridge_items(
     key keeps the stored unit and piece weight, matched by id (a new date keeps
     them: the unit belongs to the food, not the date), else by
     (name, expiration_date) among the unclaimed rows, else grams. And so does
-    ``opened_on``, else a closed pack.
+    ``opened_on``, else a closed pack, and ``pack_grams``, else unknown.
 
     The caller must hold ``lock_kitchen`` for this household in this transaction,
     taken before it read whatever ``items`` was computed from. Writing without
@@ -485,14 +496,14 @@ async def replace_fridge_items(
 
         items = [it.model_copy(update={"need_to_use": _preserved(it)}) for it in items]
 
-    if any(not {"date_kind", "unit", "opened_on"} <= it.model_fields_set for it in items):
+    if any(not {"date_kind", "unit", "opened_on", "pack_grams"} <= it.model_fields_set for it in items):
         stored = await get_fridge_items(session, household_id)
         stored_by_row = {s.id: s for s in stored if s.id is not None}
         # A row the payload already carries by id is not up for a key match: an
         # id-less item beside it is a new batch, and its kind is unknown.
         claimed = {it.id for it in items if it.id is not None}
         kind_by_key: dict[tuple[str, date | None], DateKind | None] = {}
-        # The lowest-id unclaimed row of a key gives its unit and its opened day.
+        # The lowest-id unclaimed row of a key gives its unit, opened day and pack.
         row_by_key: dict[tuple[str, date | None], StockItemDTO] = {}
         for s in sorted(stored, key=lambda s: s.id or 0):
             if s.id in claimed:
@@ -517,6 +528,8 @@ async def replace_fridge_items(
                 update |= {"unit": row.unit if row else "g", "piece_grams": row.piece_grams if row else None}
             if "opened_on" not in it.model_fields_set:
                 update["opened_on"] = row.opened_on if row else None
+            if "pack_grams" not in it.model_fields_set:
+                update["pack_grams"] = row.pack_grams if row else None
             return it.model_copy(update=update) if update else it
 
         items = [_kept(it) for it in items]
@@ -539,6 +552,7 @@ async def replace_fridge_items(
                 unit=it.unit,
                 piece_grams=it.piece_grams,
                 opened_on=it.opened_on,
+                pack_grams=it.pack_grams,
             )
         )
 
@@ -561,6 +575,7 @@ def taken_from(row: StockItemDTO, grams: float, left_open: StockItemDTO | None =
         unit=row.unit,
         piece_grams=row.piece_grams,
         opened_on=row.opened_on,
+        pack_grams=row.pack_grams,
         left_open=left_open,
     )
 

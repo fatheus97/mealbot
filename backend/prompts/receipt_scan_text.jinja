@@ -29,6 +29,7 @@ Rules:
     "Eggs M 10 pcs" → quantity_grams: 600, unit: "ks", count: 10
     "Milk 1L" → quantity_grams: 1000, unit: "ml"
     "1x Rice 1kg" → quantity_grams: 1000, unit: "g"
+{% include "_packs.jinja" %}
 
 {% include "_receipt_names.jinja" %}Item categorization:
 - Classify each item as either "ingredient" or "ready_to_eat":

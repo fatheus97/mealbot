@@ -864,6 +864,9 @@ class StockItem(SQLModel, table=True):
     # or a food that keeps as long either way. expiration_date is already the
     # shorter one an open pack has.
     opened_on: date | None = Field(default=None)
+    # Grams of one pack of this row, when a scan read it: 2 x 100 g is 200 g with
+    # 100 here. NULL is not known, and the size is guessed (opened_packs.py).
+    pack_grams: float | None = Field(default=None)
 
 
 class WasteRecord(SQLModel, table=True):

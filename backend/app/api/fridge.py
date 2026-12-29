@@ -2,7 +2,7 @@ import base64
 import json
 import logging
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Final, Literal
 
 from fastapi import (
     APIRouter,
@@ -367,6 +367,10 @@ async def record_waste(
     return WasteRecordedResponse(recorded=recorded)
 
 
+# Saffron and yeast come in packs of a few grams.
+_SMALLEST_PACK: Final = 5.0
+
+
 def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
     """The unit a scanned row is shown in, and for pieces the grams of one.
     The model only says how it counts the item; the weight is derived here
@@ -380,6 +384,14 @@ def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
         if MIN_PIECE_GRAMS <= piece <= MAX_PIECE_GRAMS:
             return "ks", piece
     return "g", None
+
+
+def _pack_grams(item: ScannedReceiptItem) -> float | None:
+    """The grams of one pack. None for loose food, where the model counts no
+    packs, and for a count that makes a pack too small to be one."""
+    if item.packs is None or item.quantity_grams / item.packs < _SMALLEST_PACK:
+        return None
+    return item.quantity_grams / item.packs
 
 
 def _scanned_item(
@@ -397,16 +409,17 @@ def _scanned_item(
     """
     unit, piece_grams = _scan_unit(item)
     grams = item.quantity_grams
+    pack_grams = _pack_grams(item)
     # A tin is counted in tins and weighed drained, whichever of its two weights
     # the shop printed (app.core.tins).
     tins = bought_tins(item.name, item.name_en, grams, item.count if item.unit == "ks" else None)
     if tins is not None and MIN_PIECE_GRAMS <= tins[1] <= MAX_PIECE_GRAMS:
-        unit, piece_grams = "ks", tins[1]
+        unit, piece_grams, pack_grams = "ks", tins[1], None
         grams = tins[0] * tins[1]
     # A pack prints 53 to 63 g an egg with its shell. A recipe takes EGG_GRAMS, so
     # two eggs cooked are two eggs gone.
     elif piece_grams and 40 <= piece_grams <= 80 and is_egg(item.name_en or item.name):
-        grams, piece_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS)
+        grams, piece_grams, pack_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS), None
     if isinstance(item, FoodPhotoItem) and item.opened:
         opened = dates.once_opened(item.name, item.name_en)
         until = base_date + timedelta(days=opened.days) if opened and opened.days is not None else None
@@ -419,6 +432,7 @@ def _scanned_item(
             date_kind="estimated_table" if until else None,
             opened=True,
             opened_on=base_date,
+            pack_grams=pack_grams,
             unit=unit,
             piece_grams=piece_grams,
             name_en=item.name_en,
@@ -434,6 +448,7 @@ def _scanned_item(
         opened=False,
         unit=unit,
         piece_grams=piece_grams,
+        pack_grams=pack_grams,
         name_en=item.name_en,
     )
 

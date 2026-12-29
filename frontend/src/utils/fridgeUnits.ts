@@ -6,7 +6,7 @@
 // quantity_grams / piece_grams pieces.
 import type { I18n, TranslationKey } from "../i18n";
 import { formatNumber } from "../i18n/localeFormat";
-import type { FridgeUnit, Tin } from "../types";
+import type { FridgeUnit, StockItem, Tin } from "../types";
 import { PIECE_WEIGHTS_G, tinText } from "./pieces";
 
 export const FRIDGE_UNITS: readonly FridgeUnit[] = ["g", "ml", "ks"];
@@ -70,6 +70,19 @@ export function formatStockAmount(
   }
   const n = shown === "ks" ? formatNumber(inUnit(grams, shown, pieceGrams), locale, 1) : String(Math.round(grams));
   return `${n} ${t(UNIT_LABEL[shown])}`;
+}
+
+/** "2 × 100 g" for a row of several whole packs, null for one pack, a part of
+ *  one, a size nobody knows, and pieces that are packs themselves ("4 ks"). */
+export function packsText(
+  item: Pick<StockItem, "quantity_grams" | "unit" | "piece_grams" | "pack_grams">,
+  i18n: Pick<I18n, "t" | "tn" | "locale">,
+): string | null {
+  const pack = item.pack_grams;
+  if (!pack || (item.unit === "ks" && pack === item.piece_grams)) return null;
+  const n = item.quantity_grams / pack;
+  if (!(Math.round(n) >= 2) || Math.abs(n - Math.round(n)) > 0.02) return null;
+  return `${Math.round(n)} × ${formatStockAmount(pack, item.unit === "ml" ? "ml" : "g", null, i18n)}`;
 }
 
 /** The typical weight of one piece when the name IS a key of PIECE_WEIGHTS_G.

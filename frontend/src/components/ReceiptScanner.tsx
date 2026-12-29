@@ -13,7 +13,7 @@ import { useI18n } from "../i18n";
 import { inApp, thisShop } from "../appstore/mealbotStore";
 import { clipboardFile } from "../utils/clipboardFile";
 import { isExpired } from "../utils/expiry";
-import { UNIT_LABEL, formatStockAmount, inputValue, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
+import { UNIT_LABEL, formatStockAmount, inputValue, packsText, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -69,6 +69,7 @@ interface ReviewItem {
   dateKind: DateKind | null;
   // The day of the photo for an opened pack, else null.
   openedOn: string | null;
+  packGrams: number | null;
   // Set for an opened package from a food photo: its full size in grams. The
   // row asks how much is left, and addedQty starts empty until answered.
   packageGrams?: number;
@@ -121,6 +122,7 @@ const toReviewItems = (
       expirationDate: item.expiration_date ?? null,
       dateKind: item.date_kind ?? null,
       openedOn: item.opened_on ?? null,
+      packGrams: item.pack_grams ?? null,
       packageGrams: item.opened ? item.quantity_grams : undefined,
       scan,
       source,
@@ -448,6 +450,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       expiration_date: item.expirationDate,
       date_kind: item.dateKind,
       opened_on: item.openedOn,
+      pack_grams: item.packGrams,
       unit: item.unit,
       piece_grams: item.pieceGrams,
     }));
@@ -704,6 +707,10 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // each field. Not the viewport: Start fresh holds it in a narrower dialog.
   const row = (item: ReviewItem, index: number) => {
     const { isInvalid, isNew, resultLabel } = derive(item);
+    const packs = packsText(
+      { quantity_grams: item.grams, unit: item.unit, piece_grams: item.pieceGrams, pack_grams: item.packGrams },
+      { t, tn, locale },
+    );
     return (
       <li key={index} className={styles.row}>
         <div className={styles.name}>
@@ -733,6 +740,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             </span>
           </label>
           <span className={isNew ? styles.resultNew : styles.result}>{resultLabel}</span>
+          {packs && <span className={ui.tag}>{packs}</span>}
         </div>
         <div>
           <label className={styles.field}>

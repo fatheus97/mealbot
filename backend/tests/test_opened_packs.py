@@ -149,6 +149,53 @@ class TestHowMuchIsOpen:
         assert put_back(left, used, shipped_dates()) == stock
 
 
+class TestAPackOfKnownSize:
+    @pytest.mark.parametrize(
+        ("fields", "taken", "left"),
+        [
+            # 2 x 100 g of cheese: one is opened, the other waits.
+            ({"quantity_grams": 200, "pack_grams": 100}, 60, [(40, TODAY), (100, None)]),
+            ({"quantity_grams": 200, "pack_grams": 100}, 100, [(100, None)]),
+            ({"quantity_grams": 200, "pack_grams": 200}, 100, [(100, TODAY)]),
+            # Three tubs in one sleeve: the tub is the pack.
+            ({"quantity_grams": 210, "unit": "ks", "piece_grams": 70, "pack_grams": 210}, 70, [(140, None)]),
+        ],
+    )
+    def test_only_its_own_rest_is_open(
+        self, fields: dict[str, object], taken: float, left: list[tuple[float, date | None]]
+    ) -> None:
+        fridge, _ = _cook([_row("eidam", 0, **fields)], ("eidam", taken))
+        assert sorted(((g, o) for _, g, o, *_ in fridge), key=lambda r: r[0]) == left
+
+    def test_a_carton_of_coconut_milk_is_no_tin(self) -> None:
+        fridge, _ = _cook([_row("kokosové mléko", 1000, unit="ml", pack_grams=1000)], ("kokosové mléko", 200))
+        assert [(g, o) for _, g, o, *_ in fridge] == [(800, TODAY)]
+
+    @pytest.mark.parametrize(
+        ("mine", "added", "both"), [(100, 100, 100), (None, 100, 100), (100, None, 100), (100, 250, None), (None, None, None)]
+    )
+    def test_a_row_two_buys_share_has_a_size_when_they_agree(
+        self, mine: float | None, added: float | None, both: float | None
+    ) -> None:
+        [row] = merge_into_fridge_buckets([_row("eidam", 200, pack_grams=mine)], [_row("eidam", 500, pack_grams=added)])
+        assert (row.quantity_grams, row.pack_grams) == (700, both)
+
+    async def test_an_older_client_keeps_it_and_a_newer_one_can_clear_it(self, client: AsyncClient) -> None:
+        async def put(row: dict[str, object]) -> dict[str, Any]:
+            resp = await client.put("/api/fridge", json=[row])
+            assert resp.status_code == 200, resp.text
+            stored: dict[str, Any] = resp.json()[0]
+            return stored
+
+        row = await put({"name": "eidam", "quantity_grams": 200, "pack_grams": 100})
+        assert row["pack_grams"] == 100
+        del row["pack_grams"]
+        row = await put({**row, "quantity_grams": 150})
+        assert row["pack_grams"] == 100
+        assert (await put({**row, "pack_grams": None}))["pack_grams"] is None
+        assert (await client.put("/api/fridge", json=[{**row, "pack_grams": 0}])).status_code == 422
+
+
 def _meals_on(
     stock: list[StockItemDTO], pick: random.Random, days: list[int], grams: float | None = None
 ) -> tuple[list[StockItemDTO], list[list[ConsumedBatch]]]:
@@ -195,7 +242,10 @@ class TestUncookInAnyOrder:
     @pytest.mark.parametrize("seed", range(60))
     def test_closed_food_never_gets_a_later_date(self, seed: int) -> None:
         pick = random.Random(seed)
-        stock = [_row("olivy", 500, expiration_date=_in(60)), _row("olivy", 700), _row("olivy", 300, expiration_date=None)]
+        stock = [
+            _row("olivy", 500, expiration_date=_in(60), pack_grams=pick.choice([100, 250, None])),
+            _row("olivy", 700, pack_grams=pick.choice([350, None])), _row("olivy", 300, expiration_date=None),
+        ]
         left, records = _meals_on(stock, pick, [pick.randint(-3, 0) for _ in range(5)])
         pick.shuffle(records)
         for used in records:

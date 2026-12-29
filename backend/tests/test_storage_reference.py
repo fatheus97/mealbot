@@ -30,6 +30,7 @@ from app.core.storage_reference import (
     StorageDataError,
     load_storage,
 )
+from app.services.fridge_dates import _SEVERAL_A_PACK
 
 STORAGE = load_storage()
 NUTRITION = load_reference()
@@ -302,6 +303,9 @@ class TestShippedOpenedPacks:
     def test_the_rows_are_still_there(self) -> None:
         assert len(STORAGE.opened) >= 135
         assert sum(1 for time in STORAGE.opened.values() if time) >= 81
+
+    def test_foods_sold_several_in_a_pack_are_in_the_table(self) -> None:
+        assert STORAGE.opened.keys() >= _SEVERAL_A_PACK
 
     def test_every_figure_is_the_products_own(self) -> None:
         path = DATA_DIR / "opened.csv"
