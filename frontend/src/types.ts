@@ -46,6 +46,8 @@ export interface MealPlanRequest {
   // are optional at the type level (backend defaults them to []).
   diet_types?: DietType[];
   allergens?: Allergen[];
+  // Those of them of which even traces must be avoided (dietBody).
+  traces?: Allergen[];
   diet_type?: DietType | null;
   meals_per_day: number;
   people_count: number;
@@ -230,6 +232,9 @@ export interface MealPlanResponse {
   entry_ids?: (number | null)[][] | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
+  // The allergens somebody it is for must avoid even in traces, as saved now
+  // (TracesNote).
+  traces?: string[];
   // Fridge rows left out of THIS generation because their date had passed.
   // Only a generate or regenerate response carries it; reads say 0.
   past_dated_left_out?: number;
@@ -458,6 +463,7 @@ export interface SingleRecipeRequest {
   meal_type: MealType;
   diet_types?: DietType[];
   allergens?: Allergen[];
+  traces?: Allergen[];
   diet_type?: DietType | null;
   people_count: number;
   taste_preferences: string[];
@@ -1387,6 +1393,8 @@ export interface DietaryProfile {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+  /** Those of the allergens of which even traces must be avoided. */
+  traces?: string[];
   updated_at: string | null;
 }
 
@@ -1394,6 +1402,7 @@ export interface DietaryProfileBody {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+  traces: string[];
 }
 
 /** What moving a meal to the next day of its kind would do (GET .../later). Days are 1-based. */

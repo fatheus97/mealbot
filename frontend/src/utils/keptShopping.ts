@@ -74,7 +74,9 @@ export function readKeptList(): SharedShopping | undefined {
   if (typeof list !== "object" || list === null || !("items" in list && "ticked" in list)) return undefined;
   if (!Array.isArray(list.items) || !Array.isArray(list.ticked)) return undefined;
   const items = list.items.filter(isAmount);
-  return items.length > 0 ? { items, ticked: list.ticked.filter((name) => typeof name === "string") } : undefined;
+  if (items.length === 0) return undefined;
+  const strings = (of: unknown[]) => of.filter((name) => typeof name === "string");
+  return { items, ticked: strings(list.ticked), traces: "traces" in list && Array.isArray(list.traces) ? strings(list.traces) : undefined };
 }
 
 export function dropKeptList(): void {

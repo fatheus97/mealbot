@@ -334,6 +334,21 @@ describe('MealPlanner', () => {
     await waitFor(() => expect(screen.getByText('Porridge')).toBeInTheDocument());
   }
 
+  it('says at each recipe, and in the list of a draft, what must be avoided even in traces', async () => {
+    const line = /^Even traces must be avoided: Peanuts\./;
+    const meal = { name: 'Porridge', meal_type: 'breakfast', ingredients: [{ name: 'oats', quantity_grams: 100 }], steps: ['Cook'] };
+    const plan = { plan_id: 1, start_date: null, confirmed: false, traces: ['peanuts'], days: [{ meals: [meal] }], shopping_list: [] };
+    loginUser();
+    mockedAuthFetch.mockImplementation(sharedServer([], draftListRoute({ 1: [{ name: 'oats', quantity_grams: 100 }] })));
+    const { unmount } = render(<MealPlanner initialPlan={plan} show="shopping" />, { wrapper: createWrapper() });
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    unmount();
+    await generateWith({ traces: ['peanuts'] });
+    expect(screen.queryByText(line)).toBeNull();
+    await openDraftMeal('Porridge');
+    expect(await screen.findByText(line)).toBeInTheDocument();
+  });
+
   it('says how many past-dated fridge items the generation left out', async () => {
     await generateWith({ past_dated_left_out: 2 });
     expect(
@@ -800,7 +815,7 @@ describe('MealPlanner', () => {
     // test's generate call and assert on its (empty-diet) payload.
     mockedAuthFetch.mockReset();
     // Seed the persisted store singleton with a known selection.
-    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['peanuts'] });
+    usePreferencesStore.setState({ dietTypes: ['vegan'], allergens: ['peanuts'], avoidTraces: true });
 
     const planResponse = {
       plan_id: 7,
@@ -832,15 +847,17 @@ describe('MealPlanner', () => {
       const body = JSON.parse(generateCall?.[1]?.body ?? 'null') as {
         diet_types?: unknown;
         allergens?: unknown;
+        traces?: unknown;
         diet_type?: unknown;
       };
       expect(body.diet_types).toEqual(['vegan']);
       expect(body.allergens).toEqual(['peanuts']);
+      expect(body.traces).toEqual(['peanuts']);
       // The multi-select UI no longer sends the legacy scalar — backend reconciles.
       expect(body.diet_type).toBeUndefined();
     } finally {
       // Don't leak the selection into sibling tests that share the store singleton.
-      usePreferencesStore.setState({ dietTypes: [], allergens: [] });
+      usePreferencesStore.setState({ dietTypes: [], allergens: [], avoidTraces: false });
     }
   });
 

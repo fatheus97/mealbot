@@ -606,7 +606,8 @@ class TestMigrationFrozenCopies:
         assert _migration()._clear(raw) == _cleared(raw)
 
     def test_fields_match_the_live_set(self) -> None:
-        assert tuple(_migration()._HEALTH_FIELDS) == HEALTH_FIELDS
+        # traces came later: no older row can hold them.
+        assert tuple(_migration()._HEALTH_FIELDS) == HEALTH_FIELDS[:-1]
 
 
 class TestTelemetryNeverKeepsTheFields:

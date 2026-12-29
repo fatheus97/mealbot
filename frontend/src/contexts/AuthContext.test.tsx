@@ -5,6 +5,7 @@ import { AuthProvider, useAuth, useShowPieces } from './AuthContext';
 import { useUserProfile } from '../hooks/useServerState';
 import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import { useUseUpStore } from '../store/useUseUpStore';
+import { keepList, readKeptList } from '../utils/keptShopping';
 import type { ReactNode } from 'react';
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -385,6 +386,22 @@ describe('AuthContext misc', () => {
     // The last two warn about the saved allergies, now that they may be used.
     for (const key of ['household', 'cookbook', 'mealEntries']) {
       expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] });
+    }
+  });
+
+  it('a change of the health consent leaves no list on the phone that says otherwise', async () => {
+    localStorage.setItem('mealbot_user_id', '7');
+    const profile = { id: 7, email: 'user@test.com', onboarding_completed: true };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+      // The list itself cannot be read now.
+      url.includes('/shopping') ? Response.json({}, { status: 500 }) : Response.json(profile)));
+    const { result } = renderHook(() => useAuth(), { wrapper });
+    const kept = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [], traces: ['peanuts'] };
+    for (const change of ['withdrawHealthConsent', 'grantHealthConsent'] as const) {
+      keepList(kept);
+      expect(readKeptList()).toEqual(kept);
+      await act(() => result.current[change]());
+      expect(readKeptList()).toBeUndefined();
     }
   });
 

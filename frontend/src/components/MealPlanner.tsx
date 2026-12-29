@@ -380,6 +380,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const {
     days, setDays,
     dietTypes, allergens, toggleDietType, toggleAllergen,
+    avoidTraces, setAvoidTraces,
     mealsPerDay, setMealsPerDay,
     peopleCount: byHand, peopleCountFor, setPeopleCount,
     tastePreferences, setTastePreferences,
@@ -484,6 +485,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       ingredients_to_use: ingredientsToUse,
       diet_types: dietTypes,
       allergens,
+      traces: avoidTraces ? allergens : [],
       ...eaterChoice.request,
       meals_per_day: mealsPerDay,
       people_count: peopleCount,
@@ -792,6 +794,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         nutrition={showNutrition ? figuresAt(idx, mealIdx) : null}
         nutritionSource={nutrition?.source ?? null}
         nutritionPending={showNutrition && nutritionLoading}
+        traces={currentPlan.traces}
         cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
         cookPending={cookMutation.isPending}
         favoritePending={favoriteMutation.isPending}
@@ -921,7 +924,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // confirmed plan (Q86). Each has an empty line of its own.
   const shoppingList = draftId !== null ? (
     // A draft's dates are the form's until Confirm saves them, as in PlanDraft.
-    <DraftShoppingList planId={draftId} startDate={startDate || null} />
+    <DraftShoppingList planId={draftId} startDate={startDate || null} traces={currentPlan?.traces} />
   ) : (
     <SharedShoppingList />
   );
@@ -1064,6 +1067,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             allergens={allergens}
             onToggleDiet={toggleDietType}
             onToggleAllergen={toggleAllergen}
+            traces={avoidTraces}
+            onTraces={setAvoidTraces}
             unused={eaterChoice.unusedProfile}
           />
           <MoreWishes summary={t("form.morePlan")}>

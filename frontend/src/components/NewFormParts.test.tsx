@@ -61,6 +61,8 @@ describe('DietChoice, for someone alone whose saved profile does not apply', () 
         allergens={s.allergens}
         onToggleDiet={s.toggleDietType}
         onToggleAllergen={s.toggleAllergen}
+        traces={s.avoidTraces}
+        onTraces={s.setAvoidTraces}
         unused={profile}
       />
     );
@@ -92,6 +94,17 @@ describe('DietChoice, for someone alone whose saved profile does not apply', () 
     expect(add()).toHaveFocus();
     await user.click(add());
     expect(usePreferencesStore.getState().allergens).toEqual(['milk', 'eggs']);
+  });
+
+  it('adds saved traces to an allergy already chosen', async () => {
+    usePreferencesStore.setState({ allergens: ['milk'] });
+    render(<Choice profile={saved({ allergens: ['milk'], traces: ['milk'] })} />);
+    expect(add()).toHaveAttribute('aria-disabled', 'false');
+    await userEvent.click(add());
+    expect(usePreferencesStore.getState()).toMatchObject({ allergens: ['milk'], avoidTraces: true });
+    expect(add()).toHaveAttribute('aria-disabled', 'true');
+    // Said beside the allergy with the chips closed.
+    expect(screen.getByText('Milk / dairy, traces too')).toBeInTheDocument();
   });
 
   it('counts an avoid list alone: an allergy outside the 14 is typed there', () => {
@@ -208,6 +221,8 @@ describe('DietChoice', () => {
         allergens={['peanuts']}
         onToggleDiet={(d) => setDiets((was) => (was.includes(d) ? was.filter((x) => x !== d) : [...was, d]))}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />
     );
   }
@@ -241,7 +256,7 @@ describe('DietChoice', () => {
   it('keeps the sulphite caveat on screen while the chips are closed', async () => {
     const user = userEvent.setup();
     render(
-      <DietChoice dietTypes={[]} allergens={['sulphites']} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} />,
+      <DietChoice dietTypes={[]} allergens={['sulphites']} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} traces={false} onTraces={vi.fn()} />,
     );
     expect(screen.getByRole('button', { name: 'About sulphite screening' })).toBeVisible();
     // Open, the chip carries it, and only once.
@@ -260,7 +275,7 @@ describe('DietChoice', () => {
   });
 
   it('keeps the visible word first in its name, and reads None chosen when empty', () => {
-    render(<DietChoice dietTypes={[]} allergens={[]} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} />);
+    render(<DietChoice dietTypes={[]} allergens={[]} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} traces={false} onTraces={vi.fn()} />);
     const edit = screen.getByRole('button', { name: 'Edit diets and allergies' });
     expect(edit).toHaveTextContent('Edit');
     expect(screen.getByText('None chosen')).toBeInTheDocument();
@@ -269,7 +284,7 @@ describe('DietChoice', () => {
   it('speaks Czech', () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     const { container } = render(
-      <DietChoice dietTypes={[]} allergens={[]} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} />,
+      <DietChoice dietTypes={[]} allergens={[]} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()} traces={false} onTraces={vi.fn()} />,
     );
     expect(screen.getByRole('button', { name: 'Upravit dietu a alergeny' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);

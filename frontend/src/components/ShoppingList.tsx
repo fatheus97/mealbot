@@ -21,6 +21,7 @@ import { addDaysISO, formatISODate, isConfirmed } from "../utils/planDates";
 import type { IngredientAmount, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { ReceiptScanner } from "./ReceiptScanner";
+import { TracesNote } from "./TracesNote";
 import ui from "../theme/ui.module.css";
 import styles from "./ShoppingList.module.css";
 
@@ -188,10 +189,12 @@ function NotLoaded({ failed, retry }: { failed: boolean; retry: () => void }) {
  *  No boxes: nothing of it is bought yet, and a tick here could not follow the
  *  line onto the shared list, whose ticks hold the amount and the meals they
  *  covered. Copy and Share are for taking it along anyway. */
-export function DraftShoppingList({ planId, startDate }: {
+export function DraftShoppingList({ planId, startDate, traces }: {
   planId: number;
   /** The form's date until Confirm saves it, as in PlanDraft. */
   startDate: string | null;
+  /** The draft's own (TracesNote). */
+  traces: string[] | undefined;
 }) {
   const { t, locale } = useI18n();
   const list = useDraftShopping(planId, useTodayISO());
@@ -216,6 +219,7 @@ export function DraftShoppingList({ planId, startDate }: {
         <p role="status" className={styles.note}>{t("shopping.draftNothingToBuy")}</p>
       ) : (
         <>
+          <TracesNote traces={traces} className={styles.note} />
           <Lines items={items} />
           <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
           <CopyShare items={items} />
@@ -449,6 +453,7 @@ export function SharedShoppingList() {
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
+      <TracesNote traces={list.data.traces} className={styles.note} />
       <Lines items={items} tick={{ ticked, onTick: (item, on) => void save(lines([item], on), "one") }} />
       {(waiting || list.noSignal || list.notReadYet) && (
         <p role="status" className={styles.muted}>
