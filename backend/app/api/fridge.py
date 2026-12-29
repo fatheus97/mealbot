@@ -23,9 +23,7 @@ from sqlmodel import col, select
 from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.errors import LocalizedHTTPException
 from app.core.rate_limit import limiter, user_id_key_func
-from app.core.request_context import user_date_var
 from app.core.tins import bought_tins, tin_of
-from app.core.user_today import users_today
 from app.db import get_session
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import Household, MachineGeneration, User
@@ -67,10 +65,9 @@ from app.services.receipt_scanner import (
     extract_items_from_food_photo,
     extract_items_from_pdf,
     extract_items_from_receipt,
-    normalize_item_names,
+    named_as_at_home,
 )
 from app.services.recipe_wording import EGG_GRAMS, is_egg
-from app.services.shopping import shared_shopping_list
 from app.services.stock_meals import meals_at_home
 from app.services.telemetry import (
     record_correction,
@@ -455,28 +452,6 @@ async def get_keep_time(
     )
 
 
-async def _shopping_names(session: AsyncSession, kitchen: Kitchen) -> list[str]:
-    """The household's shopping list as GET /api/shopping works it out, for
-    the receipt prompt's naming hint. A read, so no lock. Best effort: a list
-    that cannot be worked out costs the hint, never the scan."""
-    try:
-        # A savepoint: on Postgres a failed statement aborts the transaction,
-        # which would fail the fridge read and the telemetry commit after it.
-        async with session.begin_nested():
-            shared = await shared_shopping_list(
-                session, kitchen.household_id, users_today(user_date_var.get())
-            )
-    # Broad on purpose, like the telemetry commit below: an optional hint is
-    # never worth failing a scan the user is waiting for.
-    except Exception:
-        logger.exception(
-            "Shopping list unavailable for the receipt hint (household %s); scanning without it",
-            kitchen.household_id,
-        )
-        return []
-    return [item.name for item in shared.items]
-
-
 @router.post("/scan", response_model=ScannedItemsResponse)
 @limiter.limit("5/minute", key_func=user_id_key_func)
 async def scan_receipt(
@@ -537,14 +512,11 @@ async def scan_receipt(
 
     language = app_language(request)
 
-    # A photo of the food shows the food, not a receipt's abbreviations.
-    shopping_names = await _shopping_names(session, kitchen) if source == "receipt" else []
     scan_result: ReceiptScanResponse | FoodPhotoScanResponse
     if is_pdf:
         scan_result = await extract_items_from_pdf(
             pdf_bytes=file_bytes,
             language=language,
-            shopping_names=shopping_names,
         )
     elif source == "food_photo":
         scan_result = await extract_items_from_food_photo(
@@ -557,30 +529,12 @@ async def scan_receipt(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
             language=language,
-            shopping_names=shopping_names,
         )
 
-    # Normalize scanned names against existing fridge items
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
     fridge_items = await get_fridge_items(session, kitchen.household_id)
-    items: list[ScannedReceiptItem]
-    try:
-        items = await normalize_item_names(
-            scan_result.items,
-            [i.name for i in fridge_items],
-        )
-    except HTTPException as exc:
-        if exc.status_code != 502:
-            raise
-        # Normalization only maps scanned names onto names already in the fridge.
-        # Without it a row may read "rýže" next to an existing "rýže basmati";
-        # failing here would throw away the scan the user just waited for.
-        logger.warning(
-            "Scan name normalization unavailable for user %s; keeping raw names",
-            current_user.id,
-        )
-        items = [*scan_result.items]
+    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items])
 
     # Filter out ready_to_eat items if user doesn't track snacks
     if not current_user.track_snacks:
@@ -609,13 +563,10 @@ async def scan_receipt(
                 "method": method,
                 "size_bytes": len(file_bytes),
                 "language": language,
-                # How long the household's list was, never its names: merge
-                # corrections can then be compared with and without one.
-                "shopping_hint": len(shopping_names),
             }
         ),
     )
-    # Token accounting for the scan + normalization call(s), same guarded commit.
+    # Token accounting for the scan call, same guarded commit.
     record_llm_usage(
         session,
         user_id=current_user.id,

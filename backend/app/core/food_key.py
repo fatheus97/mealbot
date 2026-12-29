@@ -68,6 +68,18 @@ _ONE_PURCHASE: Final = frozenset({
     "19600",  # plain yoghurt
     "19860",  # Greek yoghurt
     "26036",  # salmon, fresh
+    "20009",  # carrot
+    "20020",  # courgette
+    "20053",  # aubergine
+    "20039",  # leek
+    "20065",  # kohlrabi
+    "20167",  # Chinese cabbage
+    "19033",  # semi-skimmed milk, which plain "milk" is
+    "19664",  # half-fat tvaroh, which plain "tvaroh" is
+    "19590",  # mozzarella
+    "12120",  # parmesan
+    "17270",  # olive oil
+    "11008",  # ketchup
 })
 
 # One purchase under two names the rules below do not join.

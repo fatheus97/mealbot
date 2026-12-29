@@ -1,0 +1,40 @@
+Names (IMPORTANT):
+- Leave out brands, advertising, farming and origin labels, package sizes, fat percentages and how the shop cut it (slices, cubes, wedge). Keep every word that says which kind of food it is.
+  Examples:
+    "Tomato on the vine" → "tomato"
+    "Free-range chicken thigh fillets" → "chicken thigh"
+    "Organic whole milk 3.5%" → "whole milk"
+    "San Marzano peeled tomatoes 400g" → "canned tomatoes"
+    "Basmati rice long grain" → "basmati rice"
+    "Muesli with nuts and almonds" → "muesli"
+    "Dark soy sauce Kikkoman 250ml" → "dark soy sauce"
+    "Smoked sweet paprika organic" → "smoked paprika"
+- Never put the general word in place of the kind: kinds keep for a different time and are cooked differently. Toast bread is not just bread, dry-cured ham is not ham, smoked salmon is not salmon, sun-dried tomatoes are not tomatoes.
+  Examples:
+{% if language in ("Czech", "Slovak") %}
+    "Toast. chléb celozrnný 500g" → "celozrnný toustový chléb"
+    "Kváskový chléb" → "kváskový chléb"
+    "Jamón Serrano plátky", "Prosciutto crudo", "Schwarzwaldská šunka" → "sušená šunka"
+    "Šunka od kosti", "Pražská šunka" → "šunka"
+    "Uherský salám" → "uherský salám"
+    "Losos uzený plátky" → "uzený losos"
+    "Rajčata sušená v oleji" → "sušená rajčata v oleji"
+    "Jogurt řecký 0%" → "řecký jogurt"
+    "Parmazán klínek" → "parmazán"
+{% else %}
+    "Wholegrain toast 500g" → "whole grain toast bread"
+    "Sourdough loaf" → "sourdough bread"
+    "Jamón Serrano slices", "Prosciutto crudo", "Black Forest ham" → "dry-cured ham"
+    "Ham on the bone", "Prague ham" → "ham"
+    "Hungarian salami" → "hungarian salami"
+    "Smoked salmon slices" → "smoked salmon"
+    "Dried tomatoes in oil" → "sun-dried tomatoes in oil"
+    "Greek yogurt 0%" → "greek yogurt"
+    "Parmesan wedge" → "parmesan"
+{% endif %}
+- Meat: always include the animal AND the cut/form. Never use vague terms like "minced meat" or "ground meat" — specify the animal.
+  Examples:
+    "Hackfleisch gemischt" / "Mixed ground meat" → "ground pork and beef"
+    "Rinderhack" → "ground beef"
+    "Schweineschnitzel" → "pork schnitzel"
+

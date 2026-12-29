@@ -18,12 +18,11 @@ from app.models.db_models import User
 from app.models.plan_models import (
     FoodPhotoItem,
     FoodPhotoScanResponse,
-    NormalizationResponse,
-    NormalizedName,
     ReceiptScanResponse,
     ScannedReceiptItem,
 )
 from app.services.fridge_dates import FridgeDates
+from app.services.receipt_scanner import named_as_at_home
 
 
 # Chicken breast's FoodKeeper days in the SHIPPED table (low end), read from
@@ -55,24 +54,14 @@ def _fake_jpeg(size: int = 1024) -> io.BytesIO:
     return buf
 
 
-async def _passthrough_normalize(
-    scanned_items: list[ScannedReceiptItem],
-    fridge_item_names: list[str],
-    mock: bool = False,
-) -> list[ScannedReceiptItem]:
-    """Passthrough mock: returns items unchanged."""
-    return scanned_items
-
-
 class TestScanEndpoint:
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         return_value=MOCK_SCAN_RESULT,
     )
     async def test_scan_happy_path(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient,
+        self, mock_extract: AsyncMock, client: AsyncClient,
     ) -> None:
         buf = _fake_jpeg()
         resp = await client.post(
@@ -105,7 +94,6 @@ class TestScanEndpoint:
         assert {by_name[n]["date_kind"] for n in ("rice", "chocolate bar")} == {"estimated_ai"}
         mock_extract.assert_awaited_once()
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
@@ -117,7 +105,7 @@ class TestScanEndpoint:
         ),
     )
     async def test_scan_no_purchase_date_defaults_to_today(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient,
+        self, mock_extract: AsyncMock, client: AsyncClient,
     ) -> None:
         buf = _fake_jpeg()
         resp = await client.post(
@@ -146,14 +134,13 @@ class TestScanEndpoint:
         )
         assert resp.status_code == 413
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         side_effect=LocalizedHTTPException(502, "llm_scan_unavailable"),
     )
     async def test_scan_llm_failure(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient,
+        self, mock_extract: AsyncMock, client: AsyncClient,
     ) -> None:
         buf = _fake_jpeg()
         resp = await client.post(
@@ -173,14 +160,13 @@ class TestScanEndpoint:
         )
         assert resp.status_code == 401
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         return_value=ReceiptScanResponse(items=[]),
     )
     async def test_scan_empty_receipt(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient,
+        self, mock_extract: AsyncMock, client: AsyncClient,
     ) -> None:
         buf = _fake_jpeg()
         resp = await client.post(
@@ -196,9 +182,6 @@ class TestScanEndpoint:
             "app.api.fridge.extract_items_from_receipt",
             new_callable=AsyncMock,
             return_value=MOCK_SCAN_RESULT,
-        ), patch(
-            "app.api.fridge.normalize_item_names",
-            side_effect=_passthrough_normalize,
         ):
             buf = io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"\x00" * 100)
             resp = await client.post(
@@ -319,15 +302,13 @@ class TestLLMVisionMock:
 
 
 class TestSnackFiltering:
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         return_value=MOCK_SCAN_RESULT,
     )
     async def test_snacks_included_when_track_snacks_true(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock,
-        client: AsyncClient, test_user: User,
+        self, mock_extract: AsyncMock, client: AsyncClient, test_user: User,
     ) -> None:
         """By default track_snacks=True, so ready_to_eat items are included."""
         buf = _fake_jpeg()
@@ -339,15 +320,13 @@ class TestSnackFiltering:
         names = [item["name"] for item in resp.json()["items"]]
         assert "chocolate bar" in names
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         return_value=MOCK_SCAN_RESULT,
     )
     async def test_snacks_excluded_when_track_snacks_false(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock,
-        client: AsyncClient, test_user: User, db_session: AsyncSession,
+        self, mock_extract: AsyncMock, client: AsyncClient, test_user: User, db_session: AsyncSession,
     ) -> None:
         """When track_snacks=False, ready_to_eat items are filtered out."""
         test_user.track_snacks = False
@@ -404,161 +383,34 @@ class TestScannedReceiptItemValidation:
             ScannedReceiptItem(name="x" * 101, quantity_grams=500, item_type="ingredient", shelf_life_days=3)
 
 
-class TestNormalizedNameValidation:
-    def test_long_normalized_rejected(self) -> None:
-        # Bounded so a hallucinated normalized name can't crash the
-        # ScannedReceiptItem reconstruction in normalize_item_names.
-        with pytest.raises(ValueError):
-            NormalizedName(original="milk", normalized="y" * 101)
-
-    def test_empty_normalized_rejected(self) -> None:
-        with pytest.raises(ValueError):
-            NormalizedName(original="milk", normalized="")
+def _named(*names: str) -> list[ScannedReceiptItem]:
+    return [ScannedReceiptItem(name=n, quantity_grams=100, item_type="ingredient", shelf_life_days=7) for n in names]
 
 
-class TestNameNormalization:
-    """Tests for the normalize_item_names service function."""
-
-    async def test_mock_mode_returns_unchanged(self) -> None:
-        """When llm_mock=True, items are returned as-is."""
-        items = [
-            ScannedReceiptItem(name="ground mixed meat", quantity_grams=500, item_type="ingredient", shelf_life_days=3),
+class TestNamedAsAtHome:
+    def test_what_is_another_food_keeps_the_name_on_the_receipt(self) -> None:
+        """The owner's receipt of 2026-12-29: toast bread became "chléb" and
+        serrano "šunka", because the fridge held a "chléb" and a "šunka"."""
+        bought = [
+            "celozrnný toustový chléb", "kváskový chléb", "sušená šunka", "prosciutto", "uherský salám",
+            "uzený losos", "sušená rajčata v oleji", "řecký jogurt", "parmazán", "mozzarella", "vanilkový cukr",
         ]
-        with patch("app.services.receipt_scanner.settings") as mock_settings:
-            mock_settings.llm_mock = True
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, ["minced meat"])
-        assert len(result) == 1
-        assert result[0].name == "ground mixed meat"
+        at_home = ["chléb", "šunka", "salám", "losos", "rajčata", "jogurt", "sýr", "cukr"]
+        assert [i.name for i in named_as_at_home(_named(*bought), at_home)] == bought
 
-    async def test_normalizes_to_fridge_name(self) -> None:
-        """Scanned 'ground mixed meat' with fridge 'minced meat' → normalized to 'minced meat'."""
-        items = [
-            ScannedReceiptItem(name="ground mixed meat", quantity_grams=500, item_type="ingredient", shelf_life_days=3),
-        ]
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="ground mixed meat", normalized="minced meat"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, ["minced meat"])
-        assert len(result) == 1
-        assert result[0].name == "minced meat"
-        assert result[0].quantity_grams == 500
-        assert result[0].shelf_life_days == 3  # preserved through normalization
+    @pytest.mark.parametrize(("bought", "at_home"), [
+        ("cherry rajčata", "rajčata cherry"),
+        ("sýr eidam", "Eidam"),
+        ("polotučné mléko", "mléko"),
+        ("extra panenský olivový olej", "olivový olej"),
+        ("extra virgin olive oil", "olive oil"),
+        ("lilek", "baklažán"),
+    ])
+    def test_the_same_purchase_joins_its_row(self, bought: str, at_home: str) -> None:
+        assert [i.name for i in named_as_at_home(_named(bought), ["rýže", at_home])] == [at_home]
 
-    async def test_self_dedup_same_canonical(self) -> None:
-        """Multiple scanned synonyms without fridge match → same canonical name."""
-        items = [
-            ScannedReceiptItem(name="minced meat", quantity_grams=300, item_type="ingredient", shelf_life_days=3),
-            ScannedReceiptItem(name="ground meat", quantity_grams=500, item_type="ingredient", shelf_life_days=3),
-        ]
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="minced meat", normalized="minced meat"),
-            NormalizedName(original="ground meat", normalized="minced meat"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, [])
-        assert len(result) == 2
-        assert result[0].name == "minced meat"
-        assert result[1].name == "minced meat"
-
-    async def test_different_items_preserved(self) -> None:
-        """Distinct items like chicken breast vs chicken thigh stay separate."""
-        items = [
-            ScannedReceiptItem(name="chicken breast", quantity_grams=500, item_type="ingredient", shelf_life_days=3),
-            ScannedReceiptItem(name="chicken thigh", quantity_grams=400, item_type="ingredient", shelf_life_days=3),
-        ]
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="chicken breast", normalized="chicken breast"),
-            NormalizedName(original="chicken thigh", normalized="chicken thigh"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, [])
-        assert result[0].name == "chicken breast"
-        assert result[1].name == "chicken thigh"
-
-    async def test_invented_name_is_dropped_keeping_the_scanned_one(self) -> None:
-        """The owner's 2026-12-16 food photo: a Czech account, an empty fridge,
-        and the normalizer turned all 8 Czech names into English ones. A rename
-        may only land on a name that already exists, in the fridge or the scan.
-        """
-        items = [
-            ScannedReceiptItem(name="arašídové máslo", quantity_grams=350, item_type="ingredient", shelf_life_days=180),
-            ScannedReceiptItem(name="med", quantity_grams=500, item_type="ingredient", shelf_life_days=730),
-            ScannedReceiptItem(name="mléko", quantity_grams=1000, item_type="ingredient", shelf_life_days=7),
-        ]
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="arašídové máslo", normalized="peanut butter"),
-            NormalizedName(original="med", normalized="honey"),
-            # A fridge name in another language is still a legitimate match:
-            # mapping onto existing stock is what normalization is for.
-            NormalizedName(original="mléko", normalized="milk"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, ["milk"])
-        assert [r.name for r in result] == ["arašídové máslo", "med", "milk"]
-
-    async def test_case_drift_still_matches_and_keeps_the_existing_spelling(self) -> None:
-        """The fridge merge keys on strip().lower(), so the guard must too: a
-        model answering "milk" for the fridge's "Milk" is a match, not an
-        invention, and the row takes the fridge's own spelling."""
-        items = [
-            ScannedReceiptItem(name="mléko", quantity_grams=1000, item_type="ingredient", shelf_life_days=7),
-        ]
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="mléko", normalized=" milk"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, ["Milk"])
-        assert [r.name for r in result] == ["Milk"]
-
-    async def test_missing_mapping_keeps_original(self) -> None:
-        """If LLM drops an item from its response, original name is preserved."""
-        items = [
-            ScannedReceiptItem(name="chicken breast", quantity_grams=500, item_type="ingredient", shelf_life_days=3),
-            ScannedReceiptItem(name="rice", quantity_grams=1000, item_type="ingredient", shelf_life_days=365),
-        ]
-        # LLM only returns mapping for chicken breast, drops rice
-        mock_response = NormalizationResponse(items=[
-            NormalizedName(original="chicken breast", normalized="chicken breast"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mock_response)
-            from app.services.receipt_scanner import normalize_item_names
-            result = await normalize_item_names(items, [])
-        assert len(result) == 2
-        assert result[0].name == "chicken breast"
-        assert result[1].name == "rice"  # Kept original
-
-    async def test_empty_list_returns_empty(self) -> None:
-        """Empty scanned items list returns empty without calling LLM."""
-        from app.services.receipt_scanner import normalize_item_names
-        with patch("app.services.receipt_scanner.settings") as mock_settings:
-            mock_settings.llm_mock = False
-            result = await normalize_item_names([], ["minced meat"])
-        assert result == []
+    def test_the_first_of_two_rows_at_home_gives_the_name(self) -> None:
+        assert [i.name for i in named_as_at_home(_named("eidam"), ["sýr eidam", "eidam"])] == ["sýr eidam"]
 
 
 def _make_pdf_bytes(text: str, num_pages: int = 1) -> bytes:
@@ -640,14 +492,13 @@ class TestPdfExtractText:
 class TestPdfScanEndpoint:
     """Integration tests for PDF upload via /api/fridge/scan."""
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     @patch(
         "app.api.fridge.extract_items_from_pdf",
         new_callable=AsyncMock,
         return_value=MOCK_SCAN_RESULT,
     )
     async def test_pdf_happy_path(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient,
+        self, mock_extract: AsyncMock, client: AsyncClient,
     ) -> None:
         pdf_bytes = _make_pdf_bytes("Chicken Breast 2x  4.99\n" * 5)
         resp = await client.post(
@@ -659,9 +510,8 @@ class TestPdfScanEndpoint:
         assert len(data) == 3
         mock_extract.assert_awaited_once()
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     async def test_pdf_corrupt_returns_422(
-        self, mock_normalize: AsyncMock, client: AsyncClient,
+        self, client: AsyncClient,
     ) -> None:
         resp = await client.post(
             "/api/fridge/scan",
@@ -669,9 +519,8 @@ class TestPdfScanEndpoint:
         )
         assert resp.status_code == 422
 
-    @patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize)
     async def test_pdf_no_text_returns_422(
-        self, mock_normalize: AsyncMock, client: AsyncClient,
+        self, client: AsyncClient,
     ) -> None:
         writer = PdfWriter()
         writer.add_blank_page(width=612, height=792)
@@ -784,9 +633,7 @@ class TestFoodPhotoScan:
             ]),
         ) as food, patch(
             "app.api.fridge.extract_items_from_receipt", new_callable=AsyncMock,
-        ) as receipt, patch(
-            "app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize,
-        ):
+        ) as receipt:
             resp = await client.post(
                 "/api/fridge/scan?source=food_photo",
                 files={"file": ("food.jpg", _fake_jpeg(), "image/jpeg")},
@@ -844,33 +691,24 @@ class TestFoodPhotoScan:
             "app.api.fridge.extract_items_from_receipt",
             new_callable=AsyncMock,
             return_value=MOCK_SCAN_RESULT,
-        ), patch("app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize):
+        ):
             resp = await client.post(
                 "/api/fridge/scan", files={"file": ("r.jpg", _fake_jpeg(), "image/jpeg")},
             )
         assert resp.status_code == 200
         assert {i["opened"] for i in resp.json()["items"]} == {False}
 
-    async def test_normalization_keeps_opened_flag(self) -> None:
-        from app.services.receipt_scanner import normalize_item_names
-
-        items = [
+    def test_a_rename_keeps_the_rest_of_the_item(self) -> None:
+        [renamed] = named_as_at_home([
             FoodPhotoItem(
                 name="cukr třtinový", name_en="Cane Sugar", quantity_grams=500, item_type="ingredient",
-                shelf_life_days=730, opened=True,
+                shelf_life_days=730, opened=True, unit="ks", count=2,
             ),
-        ]
-        mapping = NormalizationResponse(items=[
-            NormalizedName(original="cukr třtinový", normalized="třtinový cukr"),
-        ])
-        with patch("app.services.receipt_scanner.settings") as mock_settings,              patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mapping)
-            result = await normalize_item_names(items, ["třtinový cukr"])
-        assert len(result) == 1
-        renamed = result[0]
+        ], ["třtinový cukr"])
         assert isinstance(renamed, FoodPhotoItem)
-        assert (renamed.name, renamed.opened, renamed.quantity_grams) == ("třtinový cukr", True, 500)
+        assert (renamed.name, renamed.opened, renamed.quantity_grams, renamed.unit, renamed.count) == (
+            "třtinový cukr", True, 500, "ks", 2,
+        )
         assert renamed.name_en == "cane sugar"  # the table's key survives a rename
 
     async def test_service_renders_food_prompt_with_no_purchase_date(
@@ -907,43 +745,7 @@ class TestFoodPhotoScan:
         assert captured["response_model"] is FoodPhotoScanResponse
 
 
-class TestScanWithoutNormalization:
-    """Name normalization is a second LLM call after the scan itself. When it is
-    unavailable the scan the user already waited for must survive with raw names."""
-
-    async def test_unavailable_normalization_keeps_the_scan(self, client: AsyncClient) -> None:
-        with patch(
-            "app.api.fridge.extract_items_from_receipt",
-            new_callable=AsyncMock,
-            return_value=MOCK_SCAN_RESULT,
-        ), patch(
-            "app.api.fridge.normalize_item_names",
-            new_callable=AsyncMock,
-            side_effect=LocalizedHTTPException(502, "llm_unavailable"),
-        ):
-            resp = await client.post(
-                "/api/fridge/scan", files={"file": ("r.jpg", _fake_jpeg(), "image/jpeg")},
-            )
-        assert resp.status_code == 200
-        names = {i["name"] for i in resp.json()["items"]}
-        assert {"chicken breast", "rice"} <= names
-
-    async def test_other_normalization_errors_still_fail(self, client: AsyncClient) -> None:
-        """Only the chain's 502 is degraded; a config error (500) must stay loud."""
-        with patch(
-            "app.api.fridge.extract_items_from_receipt",
-            new_callable=AsyncMock,
-            return_value=MOCK_SCAN_RESULT,
-        ), patch(
-            "app.api.fridge.normalize_item_names",
-            new_callable=AsyncMock,
-            side_effect=HTTPException(500, "Gemini API key not configured"),
-        ):
-            resp = await client.post(
-                "/api/fridge/scan", files={"file": ("r.jpg", _fake_jpeg(), "image/jpeg")},
-            )
-        assert resp.status_code == 500
-
+class TestScanFailure:
     async def test_scan_failure_reads_in_czech(self, client: AsyncClient) -> None:
         # The SPA sends its picked locale as Accept-Language, and that is the
         # path exercised here.
