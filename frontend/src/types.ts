@@ -1025,6 +1025,19 @@ export interface AdMoneyResponse {
   ads: AdMoneyRow[];
 }
 
+// GET /admin/stats/ai-cost (backend AiCostRow): a month at one AI provider, in crowns.
+export interface AiCostRow {
+  month: string; // its first day, YYYY-MM-DD
+  provider: string;
+  app_czk: number;
+  billed_czk: number | null;
+  billed_on: string | null;
+}
+
+export interface AiCostResponse {
+  rows: AiCostRow[];
+}
+
 // GET /admin/stats/steps (backend PageStepRow): anonymous daily totals.
 export interface PageStepRow {
   day: string; // Prague calendar day, YYYY-MM-DD

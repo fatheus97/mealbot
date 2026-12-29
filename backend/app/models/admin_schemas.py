@@ -150,6 +150,21 @@ class AdMoneyResponse(BaseModel):
     ads: list[AdMoneyRow]
 
 
+class AiCostRow(BaseModel):
+    """One month at one AI provider, in crowns. ``billed_czk`` is what the
+    provider says, null until somebody typed it in (scripts/provider_bill.py)."""
+
+    month: date
+    provider: str
+    app_czk: float
+    billed_czk: float | None
+    billed_on: date | None
+
+
+class AiCostResponse(BaseModel):
+    rows: list[AiCostRow]
+
+
 class PageStepRow(BaseModel):
     """One Prague day, page language and set of link tags: how many times each
     step happened (services/page_steps.py). Totals, never a visit."""
