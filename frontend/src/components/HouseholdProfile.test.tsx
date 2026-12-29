@@ -269,6 +269,17 @@ describe("HouseholdProfile", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("cancel drops the tick for traces too", async () => {
+    setUp(null, authState({ healthConsent: false, healthConsentAt: null }));
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eggs" }));
+    await user.click(screen.getByRole("checkbox", { name: "Avoid traces too" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Fish" }));
+    expect(screen.getByRole("checkbox", { name: "Avoid traces too" })).not.toBeChecked();
+  });
+
   it("puts back what is saved, and says why, when a save is refused", async () => {
     setUp();
     vi.spyOn(api, "saveDietaryProfile").mockRejectedValue(new Error("Consent for this is missing."));
@@ -294,6 +305,25 @@ describe("HouseholdProfile", () => {
     expect(remove).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(pressed("Vegetarian")).toBe(false));
     expect(screen.queryByRole("button", { name: "Remove saved diets and allergies" })).toBeNull();
+  });
+
+  it("a removal takes the tick for traces with it", async () => {
+    setUp();
+    vi.spyOn(api, "deleteDietaryProfile").mockResolvedValue(undefined);
+    vi.spyOn(api, "saveDietaryProfile")
+      .mockImplementation(async (body) => ({ ...body, updated_at: SAVED.updated_at }));
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    const tick = () => screen.getByRole("checkbox", { name: "Avoid traces too" });
+    await screen.findByText(/^Last saved /);
+    await user.click(tick());
+    await screen.findByText("Saved.");
+    expect(tick()).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Remove saved diets and allergies" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(pressed("Vegetarian")).toBe(false));
+    await user.click(screen.getByRole("button", { name: "Fish" }));
+    expect(tick()).not.toBeChecked();
   });
 
   it("offers no removal when nothing is saved", async () => {

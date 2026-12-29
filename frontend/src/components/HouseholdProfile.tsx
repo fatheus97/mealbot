@@ -103,6 +103,7 @@ export function HouseholdProfile() {
     try {
       await remove.mutateAsync(copy);
       setDraft(null);
+      setKeptTraces(false);
       setConfirmingRemove(false);
       setSaved(false);
     } catch (err) {
@@ -147,7 +148,10 @@ export function HouseholdProfile() {
         <div>
           <button
             type="button"
-            onClick={() => setDraft(saving ? sent.current : null)}
+            onClick={() => {
+              setDraft(saving ? sent.current : null);
+              setKeptTraces(false);
+            }}
             className={ui.secondary}
           >
             {t("household.cancel")}

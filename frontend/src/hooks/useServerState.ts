@@ -693,6 +693,9 @@ function readShoppingAgain(queryClient: QueryClient) {
  *  a shop without a signal. */
 export function refreshShopping(queryClient: QueryClient) {
   dropKeptList();
+  // A read that left before the change: nobody watches it, so the one below
+  // would wait for its answer and keep that.
+  void queryClient.cancelQueries({ queryKey: sharedShoppingKey });
   const read = readShoppingAgain(queryClient);
   // The same changes make a past meal cooked, or its plan finished or gone.
   void queryClient.invalidateQueries({ queryKey: ['pastMeals'] });

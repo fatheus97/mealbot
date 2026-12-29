@@ -815,6 +815,26 @@ describe('the shared shopping list follows the meals, the fridge and the staples
     expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps no answer to a read that left before the change', async () => {
+    const before = { items: [{ name: 'old', quantity_grams: 1 }], ticked: [], traces: ['peanuts'] };
+    const after = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [], traces: [] };
+    window.localStorage.setItem('mealbot_user_id', '1');
+    let answer = () => {};
+    let reads = 0;
+    mockedAuthFetch.mockReset().mockImplementation((url: string) => {
+      if (!url.startsWith('/shopping?')) return Promise.resolve(ok([]));
+      reads += 1;
+      return reads > 1 ? Promise.resolve(ok(after)) : new Promise((resolve) => { answer = () => resolve(ok(before)); });
+    });
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => { useReadShoppingAtStart(1); return useUpdateStaples(); }, { wrapper });
+    await waitFor(() => expect(reads).toBe(1));
+    act(() => result.current.mutate({ userId: 1, items: [], token: null } as never));
+    await waitFor(() => expect(readKeptList()).toEqual(after));
+    await act(async () => { answer(); await Promise.resolve(); });
+    expect(readKeptList()).toEqual(after);
+  });
+
   it('is read in a browser without AbortSignal.timeout, as Safari before 16 is', async () => {
     const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
     window.localStorage.setItem('mealbot_user_id', '1');
