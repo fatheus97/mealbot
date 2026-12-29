@@ -621,6 +621,9 @@ export const en = {
   // Settings. The examples are one list each, separated by ", ", and need not
   // match between the languages: each names what its readers really eat. Taps
   // are saved as these words and go to the model.
+  "tastes.newTitle": "Your taste",
+  "tastes.close": "Close",
+  "tastes.newLead": "We didn't ask you this when you signed up. You don't have to answer, and you can change it any time in Preferences.",
   "tastes.step": "Your taste, {n} of {total}",
   "tastes.lead": "Pick what you like or add your own. Mealbot will cook it now and then, and add dishes in the same spirit.",
   "tastes.breakfasts.title": "What do you like for breakfast?",
@@ -632,9 +635,9 @@ export const en = {
   "tastes.dinners.title": "What do you like for dinner?",
   "tastes.dinners.examples":
     "pizza, roasted vegetables, curry, burgers, omelettes, soup, salads, pasta bake, tacos, baked potatoes",
-  "tastes.likes.title": "What kind of food do you like?",
+  "tastes.likes.title": "Which cuisines do you like?",
   "tastes.likes.examples":
-    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
+    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, French, Greek, lighter meals, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
   "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",

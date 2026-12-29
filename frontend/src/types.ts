@@ -852,6 +852,8 @@ export interface UserProfile extends BillingProfile {
   default_day_layout: MealType[] | null;
   /** null = never said. Optional: an older payload has none. */
   tastes?: Tastes | null;
+  /** Which version of the first-run questions they have had (utils/tastes.ts). */
+  questions_seen?: number;
   /** The plan of the subscription on record (server: UserRead.subscription_plan),
    *  null without one. Optional: an older payload names no plan. */
   subscription_plan?: BillingPlan | null;

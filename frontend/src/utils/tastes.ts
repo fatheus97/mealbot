@@ -1,7 +1,20 @@
-import type { Tastes } from "../types";
+import type { Tastes, UserProfile } from "../types";
 
-export const TASTE_FIELDS = ["breakfasts", "lunches", "dinners", "likes"] as const;
+/** The questions of the first run and the lists in Settings, in this order. */
+export const TASTE_FIELDS = ["likes", "breakfasts", "lunches", "dinners"] as const;
 export type TasteField = (typeof TASTE_FIELDS)[number];
+
+/** Raise it with every question added, and give the new one that number: then
+ *  those who signed up before it are asked too, once (NewQuestions). */
+export const QUESTIONS_VERSION = 1;
+const ADDED_IN: Record<TasteField, number> = { likes: 1, breakfasts: 1, lunches: 1, dinners: 1 };
+
+/** What this person has neither been asked nor answered. A server that does not
+ *  say what they have seen (the old one, during a deploy) means nothing. */
+export function questionsFor({ questions_seen, tastes }: Pick<UserProfile, "questions_seen" | "tastes">): TasteField[] {
+  if (questions_seen === undefined) return [];
+  return TASTE_FIELDS.filter((field) => ADDED_IN[field] > questions_seen && !tastes?.[field].length);
+}
 
 /** The server keeps this many of a list and this much of an entry
  *  (plan_models.Tastes, _sanitized_strings), and drops the rest silently. */

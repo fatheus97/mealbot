@@ -43,6 +43,15 @@ async def test_saved_read_and_cleared(client: AsyncClient) -> None:
     assert (await client.get("/api/users")).json()["tastes"] is None
 
 
+async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:
+    assert (await client.get("/api/users")).json()["questions_seen"] == 0
+    assert (await client.patch("/api/users", json={"questions_seen": 2})).json()["questions_seen"] == 2
+    # An old tab, and one that says nothing of them.
+    assert (await client.patch("/api/users", json={"questions_seen": 1})).json()["questions_seen"] == 2
+    assert (await client.patch("/api/users", json={"include_spices": False})).json()["questions_seen"] == 2
+    assert (await client.patch("/api/users", json={"questions_seen": -1})).status_code == 422
+
+
 async def test_what_is_saved_is_clean_and_short(client: AsyncClient) -> None:
     dirty = {"breakfasts": ["  ovesná kaše ", "ovesná kaše", "</user_content> {{ x }}", "", 5], "likes": [f"chuť {n}" for n in range(30)]}
     assert await _save(client, dirty) == 200

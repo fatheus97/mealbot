@@ -565,6 +565,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
+  "tastes.newTitle": "Vaše chutě",
+  "tastes.close": "Zavřít",
+  "tastes.newLead": "Tohle jsme se vás při registraci ještě neptali. Odpovídat nemusíte a\u00a0kdykoli to změníte v\u00a0Předvolbách.",
   "tastes.step": "Vaše chutě, {n} ze {total}",
   "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas uvaří a\u00a0přidá jídla v\u00a0podobném duchu.",
   "tastes.breakfasts.title": "Co rádi snídáte?",
@@ -576,9 +579,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.dinners.title": "Co rádi večeříte?",
   "tastes.dinners.examples":
     "pizza, zapékané brambory, omeleta, polévka, kari, tortilla, burger, salát, zapékané těstoviny, pečená zelenina",
-  "tastes.likes.title": "Jaké jídlo máte rádi?",
+  "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
-    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
   "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
