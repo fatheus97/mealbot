@@ -272,7 +272,7 @@ class TestWhatDoesAsWell:
         ("loupaná rajčata v plechovce", "krájená rajčata v konzervě"), ("drcená rajčata", "konzervovaná rajčata"),
         ("canned diced tomatoes", "tinned whole tomatoes"), ("dušená šunka", "šunka"), ("šunka", "šunka od kosti"),
         ("olivy", "černé olivy"), ("olivy", "zelené olivy bez pecky"), ("těstoviny", "penne"), ("penne", "těstoviny penne"),
-        ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("strouhaný čedar", "čedar"),
+        ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("gran moravia", "parmazán"), ("strouhaný čedar", "čedar"),
         ("rajčata v konzervě", "krájená rajčata ve vlastní šťávě"), ("sýr", "gouda"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
     ])
     def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
@@ -288,7 +288,7 @@ class TestWhatDoesAsWell:
         ("eidam", "polotvrdý sýr"), ("eidam", "gouda"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
         ("rajčata", "rajčata v konzervě"), ("rajčata v konzervě", "rajčata"), ("krájená rajčata", "rajčata"),
         ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
-        ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("gran moravia", "parmazán"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
+        ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("parmazán", "ementál"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
         ("smetana", "zakysaná smetana"),
     ])
     def test_what_does_not(self, asked: str, at_home: str) -> None:

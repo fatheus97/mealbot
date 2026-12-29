@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useId, useCallback } from "react";
+import { useState, useRef, useEffect, useEffectEvent, useId, useCallback } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
@@ -11,7 +11,7 @@ import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import { useI18n } from "../i18n";
 import { inApp, thisShop } from "../appstore/mealbotStore";
-import { clipboardFile } from "../utils/clipboardFile";
+import { clipboardFile, pastedFile } from "../utils/clipboardFile";
 import { isExpired } from "../utils/expiry";
 import { UNIT_LABEL, formatStockAmount, inputValue, packsText, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
@@ -369,18 +369,18 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     setState(scanCount > 0 ? "review" : "idle");
   };
 
-  const scanClipboard = async () => {
+  const scanClipboard = async (read: () => Promise<File | null>) => {
     if (refused()) return;
     setPasting(true);
     setErrorMessage("");
     try {
-      const file = await clipboardFile();
+      const file = await read();
       // Left the screen while the browser was asking.
       if (!mountedRef.current || !activeRef.current) return;
       if (!file) {
         fail(t("receipt.clipboardEmpty"));
-      } else if (file.type === "text/plain") {
-        // Text is never a photo of food.
+      } else if (!file.type.startsWith("image/")) {
+        // Neither text nor a PDF is ever a photo of food.
         setSource("receipt");
         void handleScan(file, "receipt");
       } else {
@@ -539,6 +539,20 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // Source, file and camera: always on top, for the first scan and the next.
   const acquiring = cameraOpening || pasting;
   const busy = scanMutation.isPending || acquiring || confirming;
+  const pasteAnywhere = useEffectEvent((e: ClipboardEvent) => {
+    const at = e.target instanceof Element ? e.target : null;
+    const data = e.clipboardData;
+    // Another field's own paste, or a dialog's (the feedback form takes pictures).
+    if (!data || busy || state === "camera" || e.defaultPrevented || at?.closest("dialog, [role=dialog]")) return;
+    if (data.files.length === 0 && at?.matches("textarea, [contenteditable], input:not([type=radio], [type=file])")) return;
+    e.preventDefault();
+    void scanClipboard(() => pastedFile(data));
+  });
+  useEffect(() => {
+    if (!active) return;
+    document.addEventListener("paste", pasteAnywhere);
+    return () => document.removeEventListener("paste", pasteAnywhere);
+  }, [active]);
   const scanPickers = (
     <>
       <div className={styles.source}>
@@ -573,7 +587,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           </button>
         )}
         {clipboardSupported && (
-          <button type="button" onClick={() => void scanClipboard()} disabled={busy} className={ui.secondary}>
+          <button type="button" onClick={() => void scanClipboard(clipboardFile)} disabled={busy} className={ui.secondary}>
             {pasting ? t("receipt.clipboardReading") : t("receipt.fromClipboard")}
           </button>
         )}

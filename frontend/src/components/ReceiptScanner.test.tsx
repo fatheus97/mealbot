@@ -1359,6 +1359,44 @@ describe('from the clipboard', () => {
     expect(mockedScanReceipt).not.toHaveBeenCalled();
   });
 
+  const paste = (at: Element, { files = [], text = '' }: { files?: File[]; text?: string }) =>
+    fireEvent.paste(at, { clipboardData: { files, getData: () => text } });
+  const pdf = new File(['%PDF'], 'order.pdf', { type: 'application/pdf' });
+
+  it('scans a PDF pasted with the keyboard as a receipt, whatever is chosen', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(screen.getByLabelText('Food photo'));
+    paste(document.activeElement!, { files: [pdf] }); // the radio has the focus
+    const { file, source } = await scanned();
+    expect([file, source]).toEqual([pdf, 'receipt']);
+    expect(await screen.findByDisplayValue('milk')).toBeInTheDocument();
+  });
+
+  it('scans pasted text, but leaves a paste into a field or a dialog alone', async () => {
+    renderWithProviders(<><ReceiptScanner currentFridge={[]} /><input aria-label="other" /><div role="dialog"><button>ok</button></div></>);
+    expect(paste(screen.getByLabelText('other'), { text: 'milk' })).toBe(true);
+    expect(paste(screen.getByRole('button', { name: 'ok' }), { files: [pdf] })).toBe(true);
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+    // On the button for the source, where the keyboard leaves the focus. Taken: the page does nothing else with it.
+    expect(paste(screen.getByLabelText('Receipt'), { text: ' 2x milk ' })).toBe(false);
+    expect(await (await scanned()).file.text()).toBe('2x milk');
+  });
+
+  it('scans nothing pasted while a scan runs or on another screen', async () => {
+    mockedScanReceipt.mockReturnValue(new Promise(() => {}));
+    const { rerender } = renderWithProviders(<ReceiptScanner currentFridge={[]} active={false} />);
+    expect(paste(document.body, { files: [pdf] })).toBe(true); // not taken from the screen that is on
+    await act(async () => {});
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+    rerender(<ReceiptScanner currentFridge={[]} />);
+    paste(document.body, { files: [pdf] });
+    await scanned();
+    paste(document.body, { files: [pdf] });
+    await act(async () => {});
+    expect(mockedScanReceipt).toHaveBeenCalledTimes(1);
+  });
+
   it('is not offered where it cannot work: an old browser, our Android app', () => {
     clipboard();
     vi.mocked(inApp).mockReturnValue(true);
