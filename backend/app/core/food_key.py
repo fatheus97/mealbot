@@ -111,16 +111,26 @@ _WORDS: Final = {
     "granulated sýr cheese": "same",
 }
 
+# Shapes that do for plain "těstoviny" and are always dried when a name says no more.
+# Not tagliatelle or fettuccine: they are often made with egg, and the name does
+# not say so.
+_PASTA: Final = (
+    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
+    "macaroni", "spaghetti",
+)
 # Foods no word is dropped from: "fresh pasta" is not "pasta" although the
 # table has pasta raw, "chopped tomatoes" may be a tin, and "sladká paprika"
 # the vegetable or the spice.
-_EVERY_WORD_COUNTS: Final = ("těstoviny", "nudle", "gnocchi", "pasta", "noodle", "rajče", "tomato", "paprika")
+_EVERY_WORD_COUNTS: Final = ("těstoviny", "nudle", "gnocchi", "pasta", "noodle", "rajče", "tomato", "paprika",
+                             *_PASTA, "fettuccine", "lasagne")
 
 _CANNED: Final = ("plechovka", "plechovce", "plechovky", "konzervovaná", "konzervované", "konzervovaný",
                   "sterilovaná", "sterilované", "sterilovaný")
 _IRREGULAR: Final = {
     "rajčata": "rajče", "vajíčko": "vejce", "vajíčka": "vejce", "vajec": "vejce", "prso": "prsa",
     "majeránka": "majoránka", "majránka": "majoránka",
+    # Their Czech stem is the English word "pork".
+    **dict.fromkeys(("porek", "porky", "porku", "porkem"), "leek"),
     **dict.fromkeys(_CANNED, "konzerva"),
 }
 # "cizrna v konzervě" and "cizrna z konzervy".
@@ -244,12 +254,6 @@ _TINNED_TOMATOES: Final = tuple(
 ) + ("loupaná rajčata", "celá loupaná rajčata", "drcená rajčata", "peeled tomatoes", "crushed tomatoes") + tuple(
     f"{tin} {how}tomatoes" for tin in ("canned", "tinned")
     for how in ("", "whole ", "whole peeled ", "peeled ", "plum ", "chopped ", "diced ", "crushed ")
-)
-# Not tagliatelle or fettuccine: they are often made with egg, and the name does
-# not say so.
-_PASTA: Final = (
-    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
-    "macaroni", "spaghetti",
 )
 _EDAM: Final = (
     "eidam", "eidam 20%", "eidam 30%", "eidam 40%", "eidam 45%", "eidamský sýr", "eidam (plátky)", "plátky eidamu",

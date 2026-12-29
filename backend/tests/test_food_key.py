@@ -126,7 +126,7 @@ class TestOneFood:
         ("parmazán", "strouhaný parmazán", "parmigiano reggiano"),
         ("kečup", "jemný kečup", "ketchup"),
         ("lilek", "baklažán"),
-        ("pór", "pórek"),
+        ("pór", "pórek", "pórku", "leek", "leeks"),
         ("mrkev", "karotka", "baby karotka"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
@@ -156,6 +156,11 @@ class TestOneFood:
         ("kmín", "římský kmín"),
         ("těstoviny", "čerstvé těstoviny", "bezlepkové těstoviny"),
         ("pasta", "fresh pasta", "paste"),
+        ("spaghetti", "fresh spaghetti", "dried spaghetti"),
+        ("špagety", "čerstvé špagety"),
+        ("fettuccine", "fresh fettuccine"),
+        ("pláty na lasagne", "čerstvé pláty na lasagne"),
+        ("pork", "leek"),  # "pórek" without its ending
         ("celery", "celer"),
         ("noodles", "wheat noodles"),
         ("sladká paprika", "mletá sladká paprika"),
