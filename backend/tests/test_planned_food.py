@@ -300,6 +300,17 @@ class TestAFoodThatDoesForAnother:
         )
         assert {i.name: i.quantity_grams for i in kept} == {"parmazán": 300, "tvrdý sýr": 0}
 
+    def test_the_forecast_leaves_it_to_the_meal_that_asks_for_it(self) -> None:
+        stock = [
+            StockItemDTO(id=1, name="parmazán", quantity_grams=100), StockItemDTO(id=2, name="čedar", quantity_grams=100),
+        ]
+        hard, parmesan = _meal(("tvrdý sýr", 100)), _meal(("parmazán", 100))
+        assert [i.quantity_grams for i in left_after(stock, [hard, parmesan], TODAY)] == [0, 0]
+        assert [i.quantity_grams for i in left_after(stock, [hard], TODAY, [parmesan])] == [100, 0]
+        assert [i.quantity_grams for i in left_after(stock, [hard], TODAY)] == [0, 100]
+        # The one that has eaten its own asks for nothing any more.
+        assert [i.quantity_grams for i in left_after(stock[:1], [_meal(("parmazán", 50)), _meal(("tvrdý sýr", 50))], TODAY)] == [0]
+
     def test_moving_a_meal_past_the_date_of_what_it_would_take(self) -> None:
         stock = [
             StockItemDTO(name="parmazán", quantity_grams=100, expiration_date=SOON),

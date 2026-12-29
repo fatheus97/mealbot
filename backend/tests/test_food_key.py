@@ -326,6 +326,16 @@ class TestWhatDoesAsWell:
             group_and_sort_fridge(fridge), [*asked, IngredientAmount(name="strouhaný parmazán", quantity_grams=100)]
         )
         assert [b.quantity_grams for b in used] == pytest.approx([20, 100])
+        # But not twice: what this recipe took by name is no longer spoken for.
+        used = allocate_fifo(
+            group_and_sort_fridge([StockItemDTO(name="parmazán", quantity_grams=200)]),
+            [IngredientAmount(name="parmazán", quantity_grams=100), *asked],
+        )
+        assert [b.quantity_grams for b in used] == pytest.approx([100, 100])
+        # Over all its rows together.
+        two = [StockItemDTO(name="parmazán", quantity_grams=60), StockItemDTO(name="parmazán", quantity_grams=60)]
+        used = allocate_fifo(group_and_sort_fridge(two), asked, spoken_for={parmesan: 50.0})
+        assert sum(b.quantity_grams for b in used) == pytest.approx(70)
 
     def test_the_food_itself_goes_first_and_the_rest_fills_up(self) -> None:
         fridge = _stock(gouda=200, polotvrdý_sýr=50, eidam=60)

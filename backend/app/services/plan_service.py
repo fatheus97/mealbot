@@ -254,7 +254,7 @@ async def use_food(
         [] if meal.is_leftover else [i for i in meal.ingredients if not i.is_spice],
         day=day,
         dates=shipped_dates(),
-        spoken_for=await asked_by_name(session, household_id, but=entry.id),
+        spoken_for=await asked_by_name(session, household_id),
     )
     entry.consumed_snapshot_json = _USED.dump_json(used).decode()
     session.add(entry)

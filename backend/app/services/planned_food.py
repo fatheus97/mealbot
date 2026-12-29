@@ -154,13 +154,12 @@ def food_needs(recipe: PlannedMeal) -> dict[str, float]:
     return needs
 
 
-async def asked_by_name(
-    session: AsyncSession, household_id: HouseholdId, but: int | None = None
-) -> dict[str, float]:
-    """The grams the meals ahead, without the entry ``but``, ask for of each
-    food, by food_key: what a cook now must not take for another food."""
+async def asked_by_name(session: AsyncSession, household_id: HouseholdId) -> dict[str, float]:
+    """The grams the meals ahead ask for of each food, by food_key: what a cook
+    now must not take for another food. The meal being cooked is none of them
+    any more (cooked_at)."""
     ahead = await meals_ahead(session, household_id, users_today(user_date_var.get()))
-    return _all_needs(a.meal for a in ahead if a.entry_id != but)
+    return _all_needs(a.meal for a in ahead)
 
 
 def _all_needs(meals: Iterable[PlannedMeal]) -> dict[str, float]:
