@@ -202,7 +202,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny, kterým se vyhnout), používal ke generování a kontrole jídelníčků a receptů pro mě a pro lidi, pro které vařím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je členům mé domácnosti. Tyto údaje mohou vypovídat o zdraví nebo náboženském vyznání mém i těchto lidí. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
   "healthConsent.privacyLink": "Zásadách ochrany osobních údajů",
   "healthConsent.note":
-    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení.",
+    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení a ne pro lidi, u kterých jste nějaká uložili.",
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
@@ -214,7 +214,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
-    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte, věkovou skupinu nejmladšího dítěte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
   "aiAsk.sentScan": "účtenky, fotky a\u00a0zkopírovaný text, které skenujete",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
@@ -521,9 +521,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.google.added":
     "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
   "settings.healthConsent.givenOn":
-    "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vyhnutí, které zadáte pro sebe a pro lidi, pro které vaříte.",
   "settings.healthConsent.given":
-    "Souhlasili jste se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Souhlasili jste se zpracováním typů stravy, alergií a surovin k vyhnutí, které zadáte pro sebe a pro lidi, pro které vaříte.",
   "settings.healthConsent.none":
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
   "settings.healthConsent.withdraw": "Odvolat souhlas",

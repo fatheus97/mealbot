@@ -195,7 +195,9 @@
         Vaše předvolby vaření (země, jazyk, jednotky, zda zahrnovat koření), obsah vaší
         lednice a zásoby ve spíži, vaše jídelníčky a recepty, kdy jste jídlo označili jako
         uvařené a co jste odškrtli v nákupním seznamu. Pokud si to v Nastavení zapnete, i to, jak
-        dopadlo jídlo z lednice: jestli jste ho snědli, vyhodili, nebo jestli bylo i po datu ještě dobré. Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
+        dopadlo jídlo z lednice: jestli jste ho snědli, vyhodili, nebo jestli bylo i po datu ještě dobré. Pokud si
+        uložíte lidi, pro které vaříte, i jejich jména a u dítěte měsíc a rok narození (viz níže „Lidé,
+        pro které vaříte“). Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
         vyhnout, poznámky), ukládáme přesně tak, jak jste je napsali. Údaje o zdraví prosím
         uvádějte jen v polích pro typy stravy, alergie a suroviny, kterým se chcete vyhnout, na
         která se vztahuje váš souhlas (viz níže), nikoli v chuťových preferencích, poznámkách ani
@@ -226,8 +228,9 @@
         Můžete si uložit lidi, pro které vaříte a kteří nemají účet, například děti nebo hosty: jméno
         (stačí přezdívka), u dítěte měsíc a rok narození a jejich typy stravy, alergie a suroviny,
         kterým se mají vyhnout. Podle měsíce narození vynecháváme jídla, která se pro dítě v daném věku
-        nehodí, a počítáme, kolik uvařit. Google a OpenAI dostanou věkovou skupinu a to, čemu se člověk
-        má vyhnout, nikdy jméno ani měsíc narození.
+        nehodí, a počítáme, kolik uvařit. Google a OpenAI dostanou věkovou skupinu nejmladšího
+        dítěte, které jí, a v jednom seznamu to, čemu se mají vyhnout všichni, kdo jedí. Jména ani měsíc
+        narození nedostanou nikdy.
       </p>
       <p>
         Čemu se má někdo vyhnout, ukládejte jen s jeho souhlasem, nebo pokud jste jeho rodič či zákonný
@@ -333,8 +336,9 @@
       </p>
       <p>
         Uchováváme také kopii toho, co jsme AI poslali a co nám vrátila, spolu s vašimi případnými úpravami
-        jejího výstupu, abychom viděli, kde AI chybuje. Tato kopie neobsahuje vaše typy stravy,
-        alergie ani suroviny, kterým se chcete vyhnout: před uložením je odstraníme. V aplikaci ji
+        jejího výstupu, abychom viděli, kde AI chybuje. Tato kopie neobsahuje typy stravy,
+        alergie ani suroviny, kterým se vy nebo jiní lidé chcete vyhnout: před uložením je odstraníme.
+        Když jí i dítě, zůstává v ní věková skupina nejmladšího. V aplikaci ji
         nelze vypnout, ale můžete proti ní vznést námitku (viz níže).
       </p>
       <p>
@@ -359,12 +363,14 @@
           a někdy do <strong>API společnosti OpenAI</strong>. Tento
           požadavek obsahuje vaše <strong>deklarované alergeny, vaše typy stravy</strong> (včetně
           halal, košer, diabetické, low-FODMAP a dětské stravy), volný text se surovinami,
-          kterým se chcete vyhnout, chuťové preference, velikost domácnosti, obsah
+          kterým se chcete vyhnout, chuťové preference, počet lidí, kteří jedí, obsah
           lednice a názvy jídel z vašich posledních jídelníčků, aby nový nabídl jiná. Obsahuje
           i vaši zemi, jazyk a jednotky, délku a rozvržení jídelníčku, co chcete spotřebovat,
           a pokud měníte jen část jídelníčku, i jídla, která v něm už jsou. Když nám řeknete, že
           vám v receptu něco chybí, posíláme i ten recept, co v něm chybí, a zásoby vaší spíže,
-          abyste se dozvěděli, čím to nahradit.
+          abyste se dozvěděli, čím to nahradit. Když s vámi jedí další lidé, je v požadavku v jednom
+          seznamu to, čemu se máte vyhnout vy i oni, bez údaje, koho se to týká, a věková skupina
+          nejmladšího dítěte.
         </p>
         <p>
           <strong>Nepředáváme s ním vaši e-mailovou adresu, jméno ani žádný identifikátor účtu.</strong>
@@ -515,7 +521,7 @@
       </p>
       <p>
         <strong>Připojení.</strong> Když se k domácnosti připojíte, vaše jídelníčky, které nikdy
-        nebyly potvrzené, se smažou a ostatní jídelníčky s recepty, kuchařka, lednice a zásoby spíže se stanou
+        nebyly potvrzené, se smažou a ostatní jídelníčky s recepty, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, se stanou
         součástí její sdílené kuchyně: každý člen je vidí a může měnit a zůstanou domácnosti, i když
         odejdete. Vaše uložené typy stravy, alergie a předvolby zůstávají vaše.
       </p>
@@ -529,21 +535,20 @@
         tento jídelníček, a když nějaký najde, upozorní ho na to. Bez vašeho platného souhlasu ostatní
         členové vidí jen to, že nějaké máte uložené, ne jaké, a pro nové jídelníčky se tyto údaje
         nepoužívají. Když souhlas odvoláte, vaše typy stravy a alergie uložené v Nastavení se smažou,
-        stejně jako ty, které jste uložili lidem, pro které vaříte, a každý sdílený jídelníček sestavený s vašimi typy stravy a alergiemi přijde o všechny údaje
+        stejně jako ty, které jste uložili lidem, pro které vaříte, a každý sdílený jídelníček sestavený s kterýmikoli z nich přijde o všechny údaje
         o stravě a alergiích, i o ty ostatních členů; jídla v něm zůstanou.
       </p>
       <p>
         <strong>Lidé, pro které vaříte.</strong> Každý člen vidí lidi uložené v domácnosti i s jejich
         jménem a věkem a může je upravit nebo smazat. Čemu se člověk má vyhnout, se ostatním zobrazuje
-        a pro jídelníčky používá, jen dokud platí souhlas člena, který to uložil naposledy. Když se
-        k domácnosti připojíte, lidé, které máte uložené, přejdou s vámi.
+        a pro jídelníčky používá, jen dokud platí souhlas člena, který to uložil naposledy.
       </p>
       <p>
         <strong>Odchod.</strong> Když odejdete, přejdete do vlastní domácnosti a vezmete si s sebou
         své uložené typy stravy, alergie a předvolby. Sdílená kuchyň zůstává ostatním. Typy stravy
         a alergie, které jste uložili v Nastavení, se odstraní z jídelníčků, které jste sdíleli, a ty
         ostatním dál fungují; jídelníček, do kterého jste přidali typy stravy nebo alergie jen pro
-        něj, přijde o všechny údaje o stravě a alergiích a bude u něj uvedeno, že o ně přišel. Platí
+        něj, nebo který vznikl podle toho, co jste uložili o někom, pro koho vaříte, přijde o všechny údaje o stravě a alergiích a bude u něj uvedeno, že o ně přišel. Platí
         to i pro jídelníčky, které jste si přinesli, když jste se připojili. Vaše jídelníčky,
         které nikdy nebyly potvrzené, se smažou, stejně jako pozvánky, které jste poslali. Vyberete si,
         kteří z lidí, pro které vaříte, půjdou s vámi. Jejich jméno a věk zůstanou i v domácnosti, ze

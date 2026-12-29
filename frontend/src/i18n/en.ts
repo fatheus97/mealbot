@@ -247,7 +247,7 @@ export const en = {
     "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the people I cook for, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of my household. This information can reveal my health or religion, or theirs. I can withdraw this consent at any time in Settings. More in the {privacy}.",
   "healthConsent.privacyLink": "Privacy Policy",
   "healthConsent.note":
-    "Only enter other people's needs if they agree, or if you are their parent or guardian. Without this consent you can still generate plans, just without these restrictions.",
+    "Only enter other people's needs if they agree, or if you are their parent or guardian. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
@@ -260,7 +260,7 @@ export const en = {
     "The AI writes your meal plans and recipes, reads the receipts and food photos you scan, and sorts your feedback.",
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
-    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, the names of the dishes in your recent plans, and when something in a recipe is missing, that recipe and your pantry staples",
+    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for, the age group of the youngest child and what is in your fridge, the names of the dishes in your recent plans, and when something in a recipe is missing, that recipe and your pantry staples",
   "aiAsk.sentScan": "the receipts, photos and copied text you scan",
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
@@ -574,9 +574,9 @@ export const en = {
   "phoneHealth.google.added":
     "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
   "settings.healthConsent.givenOn":
-    "On {date} you consented to Mealbot processing your diets, allergies and ingredients to avoid.",
+    "On {date} you consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter for yourself and the people you cook for.",
   "settings.healthConsent.given":
-    "You consented to Mealbot processing your diets, allergies and ingredients to avoid.",
+    "You consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter for yourself and the people you cook for.",
   "settings.healthConsent.none":
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
   "settings.healthConsent.withdraw": "Withdraw consent",

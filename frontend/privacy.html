@@ -185,7 +185,9 @@
         Your cooking preferences (country, language, units, whether to include spices), your
         fridge contents and pantry staples, your meal plans and recipes, when you marked a
         meal as cooked, and what you ticked on the shopping list. If you turn it on in Settings,
-        also what became of food in your fridge: eaten, thrown out, or still fine past its date. Free-text fields you fill in — taste preferences, ingredients to avoid,
+        also what became of food in your fridge: eaten, thrown out, or still fine past its date. If you
+        save the people you cook for, also their names and a child's month and year of birth (see "People
+        you cook for" below). Free-text fields you fill in — taste preferences, ingredients to avoid,
         notes — are stored as you wrote them. Please put health details only in the diet,
         allergy and ingredients-to-avoid fields, which your consent covers (see below), not in
         taste preferences, notes or fridge items.
@@ -216,7 +218,8 @@
         a name (a nickname is enough), for a child the month and year of birth, and their diets,
         allergies and ingredients to avoid. We use the month of birth to leave out food that is not
         suitable for a child of that age and to work out how much to cook. Google and OpenAI get the
-        age group and what the person has to avoid, never the name or the month of birth.
+        age group of the youngest child who eats and, in one list, what everybody who eats has to
+        avoid. They never get the names or the month of birth.
       </p>
       <p>
         Only save what somebody has to avoid if they agree, or if you are their parent or guardian or
@@ -320,7 +323,8 @@
       <p>
         We also keep a copy of what was sent to the AI and what it returned, plus any edits you
         make to its output, so we can tell where the AI gets things wrong. This copy leaves out
-        your diets, allergies and ingredients to avoid: we remove them before saving it. There is
+        diets, allergies and ingredients to avoid, yours and other people's: we remove them before
+        saving it. When a child eats too, the age group of the youngest stays in it. There is
         no switch for it in the app, but you can object to it (see below).
       </p>
       <p>
@@ -345,13 +349,15 @@
           sometimes to <strong>OpenAI's API</strong>. That request includes your
           <strong>declared allergens, your diet types</strong> (including
           halal, kosher, diabetic, low-FODMAP and baby-food), your free-text
-          ingredients-to-avoid, your taste preferences, your household size, your fridge
+          ingredients-to-avoid, your taste preferences, how many people eat, your fridge
           contents and the names of the dishes in your recent plans, so that the new plan
           offers others. It also includes your country, language and units, the length and
           layout of the plan, what you asked to use up, and the dishes already in the plan
           when you change only a part of it. When you tell us that something in a recipe is
           missing, we send that recipe, what is missing and your pantry staples as well, so that
-          you hear what to use instead.
+          you hear what to use instead. When other people eat with you, the request holds what all of
+          you have to avoid in one list, without saying who it is about, and the age group of the
+          youngest child.
         </p>
         <p>
           <strong>We do not send your email address, your name, or any account identifier with it.</strong>
@@ -498,7 +504,7 @@
       <p>
         <strong>Joining.</strong> When you join a household, your plans that were never confirmed
         are deleted, and your other plans and recipes, your cookbook, fridge and pantry staples
-        become part of its shared kitchen: every member can see and change them, and they stay with
+        and the people you cook for become part of its shared kitchen: every member can see and change them, and they stay with
         the household if you leave. Your saved diets and allergies and your preferences stay yours.
       </p>
       <p>
@@ -511,21 +517,20 @@
         that plan alone, and warns them when it finds one. Without your current consent, the other
         members see only that you have saved some, not what they are, and they are not used for new
         plans. If you withdraw your consent, your diets and allergies saved in Settings are deleted,
-        with those you saved for the people you cook for, and every shared plan made with your diets and allergies loses all of its diet and allergy
+        with those you saved for the people you cook for, and every shared plan made with any of them loses all of its diet and allergy
         details, the other members' included, while its meals stay.
       </p>
       <p>
         <strong>The people you cook for.</strong> Every member sees the people saved in the household,
         with their names and ages, and can change or delete them. What a person has to avoid is shown
         to the others and used for plans only while the member who saved it last has a current consent.
-        When you join a household, the people you saved come with you.
       </p>
       <p>
         <strong>Leaving.</strong> When you leave, you move to a household of your own and take your
         saved diets and allergies and your preferences with you. The shared kitchen stays with the
         others. The diets and allergies you saved in Settings are removed from the plans you shared,
         which keep working for the others; a plan where you added diets or allergies for that plan
-        alone loses all of its diet and allergy details, and says so. That includes plans you brought
+        alone, or that was made with what you saved for somebody you cook for, loses all of its diet and allergy details, and says so. That includes plans you brought
         along when you joined. Your plans that were never confirmed are deleted, and so are the
         invites you sent. You choose which of the people you cook for come with you. Their names and
         ages stay in the household you leave too, but what they have to avoid goes with you if you
