@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { DietarySelector } from './DietarySelector';
+import type { Allergen } from '../constants/dietary';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 
@@ -18,6 +19,8 @@ describe('DietarySelector', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
         disclaimer={false}
       />,
     );
@@ -35,6 +38,8 @@ describe('DietarySelector', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getByText('Diety (lze kombinovat)')).toBeInTheDocument();
@@ -55,6 +60,8 @@ describe('DietarySelector', () => {
           allergens={[]}
           onToggleDiet={vi.fn()}
           onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
         />,
       );
       const text = container.textContent ?? '';
@@ -71,6 +78,8 @@ describe('DietarySelector', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getByRole('button', { name: 'Vegan' })).toBeInTheDocument();
@@ -88,6 +97,8 @@ describe('DietarySelector', () => {
         allergens={['milk']}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getByRole('button', { name: 'Vegan' })).toHaveAttribute('aria-pressed', 'true');
@@ -106,6 +117,8 @@ describe('DietarySelector', () => {
         allergens={[]}
         onToggleDiet={onToggleDiet}
         onToggleAllergen={onToggleAllergen}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Gluten-free' }));
@@ -115,6 +128,24 @@ describe('DietarySelector', () => {
     expect(onToggleAllergen).not.toHaveBeenCalledWith('gluten_free');
   });
 
+  it('offers traces once an allergy is chosen, and says what the tick does and does not do', async () => {
+    const onTraces = vi.fn();
+    const chips = (allergens: Allergen[]) => (
+      <DietarySelector
+        dietTypes={[]} allergens={allergens} onToggleDiet={vi.fn()} onToggleAllergen={vi.fn()}
+        traces={false} onTraces={onTraces}
+      />
+    );
+    const { rerender } = render(chips([]));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    rerender(chips(['peanuts']));
+    const tick = screen.getByRole('checkbox', { name: 'Avoid traces too' });
+    expect(tick).not.toBeChecked();
+    expect(tick).toHaveAccessibleDescription(/cannot see traces.*check the label/);
+    await userEvent.click(tick);
+    expect(onTraces).toHaveBeenCalledWith(true);
+  });
+
   it('disables chips when disabled', () => {
     render(
       <DietarySelector
@@ -122,6 +153,8 @@ describe('DietarySelector', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
         disabled
       />,
     );
@@ -141,6 +174,8 @@ describe('sulphites disclosure', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getByRole('button', { name: 'Sulphites' })).toBeInTheDocument();
@@ -154,6 +189,8 @@ describe('sulphites disclosure', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
 
@@ -174,6 +211,8 @@ describe('sulphites disclosure', () => {
         allergens={[]}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getAllByRole('button', { name: /more information|about .* screening/i }))
@@ -189,6 +228,8 @@ describe('sulphites disclosure', () => {
         allergens={['sulphites']}
         onToggleDiet={vi.fn()}
         onToggleAllergen={vi.fn()}
+        traces={false}
+        onTraces={vi.fn()}
       />,
     );
     expect(screen.getByText(/not a guarantee/i)).toBeInTheDocument();

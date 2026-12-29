@@ -21,10 +21,10 @@ from app.core.user_today import users_today
 from app.models.db_models import HouseholdPerson, PersonDiet, User
 from app.models.people_schemas import MAX_PEOPLE, PersonBody, PersonDietBody, PersonRead
 from app.models.plan_models import DietaryProfileRead
-from app.services.health_consent import HealthEntry, _lock_people, has_health_consent
+from app.services.health_consent import HealthEntry, _lock_people, has_health_consent, kept_traces
 from app.services.kitchen import HouseholdId, Kitchen, household_people, person_diets
 
-_LISTS = {"diet_types", "allergens", "avoid_ingredients"}
+_LISTS = {"diet_types", "allergens", "avoid_ingredients", "traces"}
 
 
 async def load_person(session: AsyncSession, kitchen: Kitchen, person_id: int) -> HouseholdPerson:
@@ -46,6 +46,7 @@ def diet_read(diet: PersonDiet) -> DietaryProfileRead:
         diet_types=list(diet.diet_types),
         allergens=list(diet.allergens),
         avoid_ingredients=list(diet.avoid_ingredients),
+        traces=list(diet.traces),
         updated_at=diet.updated_at,
     )
 
@@ -137,6 +138,7 @@ async def save_diet(
         saved is not None and not _may_see(kitchen.user_id, *saved)
     ):
         raise LocalizedHTTPException(status.HTTP_409_CONFLICT, "person_changed")
+    lists["traces"] = kept_traces(lists["traces"], lists["allergens"], saved[0].traces if saved else [])
     now = datetime.now(UTC)
     diet = saved[0] if saved else PersonDiet(person_id=person.id, **lists)
     diet.entered_by_user_id = kitchen.user_id
@@ -144,6 +146,7 @@ async def save_diet(
     diet.diet_types = lists["diet_types"]
     diet.allergens = lists["allergens"]
     diet.avoid_ingredients = lists["avoid_ingredients"]
+    diet.traces = lists["traces"]
     diet.updated_at = now
     session.add(diet)
     await session.flush()
@@ -203,6 +206,7 @@ async def part_with_people(
                     diet_types=list(diet.diet_types),
                     allergens=list(diet.allergens),
                     avoid_ingredients=list(diet.avoid_ingredients),
+                    traces=list(diet.traces),
                     updated_at=diet.updated_at,
                 )
             )

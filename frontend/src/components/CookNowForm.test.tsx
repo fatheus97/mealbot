@@ -643,7 +643,10 @@ describe('CookNowForm', () => {
     vi.mocked(fetchHousehold).mockResolvedValue({
       members: [
         { id: 1, email: 'me@example.com', profile: null, needs_consent: false },
-        { id: 2, email: 'partner@example.com', profile: null, needs_consent: false },
+        {
+          id: 2, email: 'partner@example.com', needs_consent: false,
+          profile: { diet_types: [], allergens: ['eggs'], avoid_ingredients: [], traces: ['eggs'], updated_at: null },
+        },
       ],
       invites: [],
       max_members: 6,
@@ -659,12 +662,20 @@ describe('CookNowForm', () => {
     await user.click(await screen.findByRole('button', { name: /generate recipe/i }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
     expect(mockedGenerate.mock.calls[0][0].eaters).toBeUndefined();
+    // Saved about the partner, who eats it too.
+    expect(await screen.findByText(/^Even traces must be avoided: Eggs\./)).toBeInTheDocument();
+    // Unticked since, for a plan: this recipe was still made for them.
+    act(() => usePreferencesStore.setState({ leftOut: ['m2'] }));
+    expect(screen.getByText(/^Even traces must be avoided: Eggs\./)).toBeInTheDocument();
+    act(() => usePreferencesStore.setState({ leftOut: [] }));
 
     await user.click(screen.getByRole('button', { name: 'New recipe' }));
     await user.click(screen.getByLabelText('partner@example.com'));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
     expect(mockedGenerate.mock.calls[1][0].eaters).toEqual([1]);
+    expect(await screen.findByText('Bowl')).toBeInTheDocument();
+    expect(screen.queryByText(/^Even traces/)).toBeNull();
   });
 
   it('asks for your consent when your own saved data needs it, and not once you untick yourself', async () => {
@@ -719,12 +730,16 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('button', { name: 'Edit diets and allergies' }));
     await user.click(screen.getByRole('button', { name: 'Vegan' }));
     await user.click(screen.getByRole('button', { name: 'Peanuts' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Avoid traces too' }));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
 
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(1));
     const call = mockedGenerate.mock.calls[0][0];
     expect(call.diet_types).toEqual(['vegan']);
     expect(call.allergens).toEqual(['peanuts']);
+    expect(call.traces).toEqual(['peanuts']);
+    expect(await screen.findByText(/^Even traces must be avoided: Peanuts\./)).toBeInTheDocument();
+    act(() => usePreferencesStore.getState().reset());
     // The multi-select UI no longer sends the legacy scalar — backend reconciles.
     expect(call.diet_type).toBeUndefined();
   });

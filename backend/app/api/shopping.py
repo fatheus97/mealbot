@@ -45,7 +45,7 @@ async def get_shopping_list(
     # skew one answer; the next read (focus, or the confirm's refetch) is right.
     shared = await shared_shopping_list(session, kitchen.household_id, users_today(today or user_date_var.get()))
     ticks = await stored_ticks(session, kitchen.household_id)
-    return shared_response(shared, live_ticks(shared, ticks))
+    return await shared_response(session, current_user, shared, live_ticks(shared, ticks))
 
 
 # PUT /api/shopping/ticks
@@ -70,11 +70,12 @@ async def tick_shopping_list(
     before = live_ticks(shared, await stored_ticks(session, kitchen.household_id))
     ticks = live_ticks(shared, apply_lines(shared, before, body.lines))
     await save_ticks(session, kitchen.household_id, shared, ticks)
+    response = await shared_response(session, current_user, shared, ticks)
     await session.commit()
-    response = shared_response(shared, ticks)
     return SharedTickResult(
         items=response.items,
         ticked=response.ticked,
+        traces=response.traces,
         changed=[
             i.name
             for i in shared.items

@@ -120,7 +120,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
           ? tn("people.months", months)
           : tn("people.years", Math.floor(months / 12));
 
-  const { dietTypes, allergens, avoid } = dietDraft(person.diet);
+  const { dietTypes, allergens, avoid, traces } = dietDraft(person.diet);
   const lines = person.diet_hidden
     ? [t("people.hidden")]
     : person.diet === null
@@ -130,7 +130,7 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
             t("eaters.summaryDiets", { list: dietTypes.map((d) => t(`diet.${d}` as const)).join(", ") }),
           allergens.length > 0 &&
             t("eaters.summaryAllergies", {
-              list: allergens.map((a) => t(`allergen.${a}` as const)).join(", "),
+              list: [...allergens.map((a) => t(`allergen.${a}` as const)), ...(traces ? [t("diet.tracesToo")] : [])].join(", "),
             }),
           avoid.length > 0 && t("eaters.summaryAvoid", { list: avoid.join(", ") }),
         ].filter((line) => line !== false);
@@ -394,6 +394,8 @@ function PersonForm({ person, people, onClose }: {
             allergens={diet.allergens}
             onToggleDiet={(d) => edit({ ...diet, dietTypes: toggled(diet.dietTypes, d) })}
             onToggleAllergen={(a) => edit({ ...diet, allergens: toggled(diet.allergens, a) })}
+            traces={diet.traces}
+            onTraces={(traces) => edit({ ...diet, traces })}
           />
           <label htmlFor={`${id}-avoid`} className={styles.strong}>
             {t("cookNow.avoid")}

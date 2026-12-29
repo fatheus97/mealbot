@@ -61,11 +61,32 @@ describe("HouseholdProfile", () => {
     await user.click(screen.getByRole("button", { name: "Eggs" }));
 
     expect(save).toHaveBeenCalledWith(
-      { diet_types: ["vegetarian"], allergens: ["milk", "eggs"], avoid_ingredients: ["coriander"] },
+      { diet_types: ["vegetarian"], allergens: ["milk", "eggs"], avoid_ingredients: ["coriander"], traces: [] },
       expect.anything(),
     );
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(pressed("Eggs")).toBe(true);
+  });
+
+  it("saves traces for every allergy there is, also one chosen later", async () => {
+    setUp();
+    const save = vi.spyOn(api, "saveDietaryProfile")
+      .mockImplementation(async (body) => ({ ...body, updated_at: SAVED.updated_at }));
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    await screen.findByText(/^Last saved /);
+    await user.click(screen.getByRole("checkbox", { name: "Avoid traces too" }));
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ traces: ["milk"] }), expect.anything()));
+    await user.click(screen.getByRole("button", { name: "Eggs" }));
+    await waitFor(() =>
+      expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ traces: ["milk", "eggs"] }), expect.anything()),
+    );
+    // A slip put right: with no allergy left for a moment, the tick is not lost.
+    for (const name of ["Milk / dairy", "Eggs", "Fish"]) {
+      await user.click(screen.getByRole("button", { name }));
+      expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    }
+    expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ allergens: ["fish"], traces: ["fish"] }), expect.anything());
   });
 
   it("saves an ingredient to avoid once it is added", async () => {
@@ -103,7 +124,7 @@ describe("HouseholdProfile", () => {
 
     await user.click(await screen.findByRole("button", { name: "Milk / dairy" }));
 
-    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /i consent/i })).toBeInTheDocument();
     expect(pressed("Milk / dairy")).toBe(true);
     expect(save).not.toHaveBeenCalled();
 
@@ -113,7 +134,7 @@ describe("HouseholdProfile", () => {
 
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith(
-        { diet_types: [], allergens: ["milk"], avoid_ingredients: [] },
+        { diet_types: [], allergens: ["milk"], avoid_ingredients: [], traces: [] },
         expect.anything(),
       ),
     );
@@ -141,7 +162,7 @@ describe("HouseholdProfile", () => {
 
     expect(save).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledWith(
-      { diet_types: [], allergens: [], avoid_ingredients: [] },
+      { diet_types: [], allergens: [], avoid_ingredients: [], traces: [] },
       expect.anything(),
     );
   });
@@ -223,7 +244,7 @@ describe("HouseholdProfile", () => {
       await act(async () => answers[0]());
       await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
       expect(save).toHaveBeenLastCalledWith(
-        { diet_types: ["vegan"], allergens: [], avoid_ingredients: [] },
+        { diet_types: ["vegan"], allergens: [], avoid_ingredients: [], traces: [] },
         expect.anything(),
       );
       await act(async () => answers[1]());
@@ -244,8 +265,19 @@ describe("HouseholdProfile", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(pressed("Eggs")).toBe(false);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /i consent/i })).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("cancel drops the tick for traces too", async () => {
+    setUp(null, authState({ healthConsent: false, healthConsentAt: null }));
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Eggs" }));
+    await user.click(screen.getByRole("checkbox", { name: "Avoid traces too" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Fish" }));
+    expect(screen.getByRole("checkbox", { name: "Avoid traces too" })).not.toBeChecked();
   });
 
   it("puts back what is saved, and says why, when a save is refused", async () => {
@@ -273,6 +305,25 @@ describe("HouseholdProfile", () => {
     expect(remove).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(pressed("Vegetarian")).toBe(false));
     expect(screen.queryByRole("button", { name: "Remove saved diets and allergies" })).toBeNull();
+  });
+
+  it("a removal takes the tick for traces with it", async () => {
+    setUp();
+    vi.spyOn(api, "deleteDietaryProfile").mockResolvedValue(undefined);
+    vi.spyOn(api, "saveDietaryProfile")
+      .mockImplementation(async (body) => ({ ...body, updated_at: SAVED.updated_at }));
+    renderWithProviders(<HouseholdProfile />);
+    const user = userEvent.setup();
+    const tick = () => screen.getByRole("checkbox", { name: "Avoid traces too" });
+    await screen.findByText(/^Last saved /);
+    await user.click(tick());
+    await screen.findByText("Saved.");
+    expect(tick()).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Remove saved diets and allergies" }));
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(pressed("Vegetarian")).toBe(false));
+    await user.click(screen.getByRole("button", { name: "Fish" }));
+    expect(tick()).not.toBeChecked();
   });
 
   it("offers no removal when nothing is saved", async () => {

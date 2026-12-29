@@ -102,6 +102,7 @@ from app.services.health_consent import (
     resolve_eaters,
     saved_about_its_people,
     stored_request_json,
+    traces_to_avoid,
     with_saved_now,
 )
 from app.services.kitchen import (
@@ -212,7 +213,9 @@ def content_version(response_json: str) -> str:
     return hashlib.sha256(response_json.encode()).hexdigest()[:16]
 
 
-def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
+async def _with_row(
+    session: AsyncSession, user: User, response: MealPlanResponse, plan: MealPlan
+) -> MealPlanResponse:
     """The plan as the API answers it: what its row holds, over the inert copy
     in response_json. Every endpoint that answers a plan goes through here: the
     planner shows whichever answer came last, so one that left a field out would
@@ -222,6 +225,7 @@ def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     response.confirmed = plan.confirmed_at is not None
     response.finished_at = plan.finished_at
     response.content_version = content_version(plan.response_json)
+    response.traces = await traces_to_avoid(session, user, [plan])
     return response
 
 
@@ -507,7 +511,7 @@ async def get_plan_detail(
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
 
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, current_user, plan_obj, plan)
 
 
 @router.get("/{plan_id}/nutrition", response_model=PlanNutrition)
@@ -714,7 +718,7 @@ async def repeat_plan_endpoint(
     try:
         copy = await repeat_plan(
             session, current_user, plan, payload.start_date, payload,
-            payload.diet_types, payload.allergens,
+            payload.diet_types, payload.allergens, payload.traces,
         )
     except PlanNotRepeatableError as exc:
         # A Cook Now recipe, not a week. See repeat_plan for why this is a
@@ -746,7 +750,7 @@ async def repeat_plan_endpoint(
     await session.commit()
     await session.refresh(copy)
 
-    return _with_row(MealPlanResponse.model_validate_json(copy.response_json), copy)
+    return await _with_row(session, current_user, MealPlanResponse.model_validate_json(copy.response_json), copy)
 
 
 # DELETE /api/plan/{plan_id}
@@ -969,7 +973,7 @@ async def plan_meals_for_user(
     # After response_json was serialized, so the stored copy keeps 0.
     response_obj.past_dated_left_out = past_dated_left_out
 
-    return _with_row(response_obj, plan)
+    return await _with_row(session, current_user, response_obj, plan)
 
 
 async def _asked_for(session: AsyncSession, current_user: User, plan: MealPlan) -> tuple[MealPlanRequest, MealPlanResponse]:
@@ -1075,7 +1079,7 @@ async def regenerate_plan(
     # 4) If all meals are frozen, return existing plan unchanged
     total_meals = sum(len(d.meals) for d in original_resp.days)
     if len(frozen_set) >= total_meals:
-        return _with_row(original_resp, plan)
+        return await _with_row(session, current_user, original_resp, plan)
 
     # 5) Re-load current fridge from DB, past-dated food left out (as for a new plan)
     remaining_ingredients, past_dated_left_out = await stock_for_generation(
@@ -1321,7 +1325,7 @@ async def regenerate_plan(
 
     # After serializing response_json above, so the stored copy keeps its inert
     # placeholders; before the commit, while the row's attributes are loaded.
-    _with_row(response_obj, plan)
+    await _with_row(session, current_user, response_obj, plan)
     response_obj.past_dated_left_out = past_dated_left_out
 
     # Telemetry: a regenerate replaces response_json, so it is a *new* machine
@@ -1468,7 +1472,8 @@ async def add_meal(
 async def _to_replace(
     session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
 ) -> MealEntry:
-    """The row of a meal another one may take the place of."""
+    """The row of a meal another one may take the place of. Refuses only where
+    something would be lost; which meals show the button is the screen's choice."""
     entry = (await session.execute(select(MealEntry).where(
         col(MealEntry.meal_plan_id) == plan_id,
         col(MealEntry.day_index) == day + 1,
@@ -1497,7 +1502,7 @@ async def _meal_added(
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, user, plan_obj, plan)
 
 
 # POST /api/plan/{plan_id}/confirm
@@ -1768,7 +1773,7 @@ async def move_meal(
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, current_user, plan_obj, plan)
 
 
 # POST /api/plan/past-meals/cook

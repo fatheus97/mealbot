@@ -1160,6 +1160,12 @@ class PlanHealth(SQLModel, table=True):
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    # Those of the allergens of which even traces matter. Never screened, nothing
+    # shows them: the recipe and the shopping list say to read the label.
+    # The default is for the release before this column, still running at the deploy.
+    traces: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
 
 
 class HouseholdInvite(SQLModel, table=True):
@@ -1211,6 +1217,9 @@ class DietaryProfile(SQLModel, table=True):
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    traces: list[str] = Field(  # as PlanHealth.traces
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         nullable=False,
@@ -1264,6 +1273,9 @@ class PersonDiet(SQLModel, table=True):
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    traces: list[str] = Field(  # as PlanHealth.traces
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
     # Every save sends back the one it started from (services.people.save_diet).
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),

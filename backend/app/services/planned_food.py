@@ -63,6 +63,7 @@ _OPEN_PACK_MATTERS: Final = timedelta(days=30)
 @dataclass(frozen=True)
 class MealAhead:
     entry_id: int
+    plan_id: int
     meal: PlannedMeal
     options: PlanOptions
 
@@ -109,7 +110,7 @@ async def meals_ahead(
         except ValidationError:
             logger.exception("Meal entry %s has unreadable meal_json; it claims no food", entry.id)
             continue
-        meals.append(MealAhead(entry_id=entry.id, meal=meal, options=plan))
+        meals.append(MealAhead(entry_id=entry.id, plan_id=entry.meal_plan_id, meal=meal, options=plan))
     return meals
 
 

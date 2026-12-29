@@ -171,8 +171,16 @@ so already.
 
 - **Must not contain** is every allergy today, and stays the default.
 - **Traces too** is a tick beside it. The app cannot see traces or how a product was made, so it promises nothing:
-  the shopping list and the recipe get one line, "Somebody here must avoid even traces of peanuts. Check the label
-  of everything packaged." It goes to `planhealth` with the rest, because the list is built from the plans.
+  the shopping list and the recipe get one line, "Even traces must be avoided: Peanuts. Check the label of everything
+  packaged." It never says whose allergy it is.
+  - One tick for all of a person's allergies. It is stored as the list `traces` (some of `allergens`) in
+    `dietaryprofile`, `persondiet` and `planhealth`, so with several people eating the line names only what somebody
+    ticked. It is not part of what the model is asked, and no check reads it.
+  - The line is worked out on every read (`health_consent.traces_to_avoid`): what the plan was made with, and what is
+    saved about its people by now. Unticked later, a plan made with it keeps saying so. A plan that lost its health data
+    says what is saved in the household.
+  - Not there: the cookbook (a recipe there is for nobody in particular), cooking mode, and the text that Copy and Share
+    send, because that leaves the household.
 - **Weaker (owner).** There is no "mild allergy" that lets some of it through: how the next reaction goes is not
   ours to guess. What does depend on the amount is an intolerance. Lactose is a diet for anybody and has nothing
   to do with saved people, so it is a row of its own in the ROADMAP.
@@ -254,7 +262,7 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 3. **The texts and the switch.** The consent label with its new version, the privacy policy. This is the last change
    before the switch, because on that day everybody with diets is asked again. `PEOPLE_ENABLED` has no effect until the
    texts are there, the same lock households had (`HOUSEHOLD_CONSENT_VERSION`).
-4. **Traces.**
+4. **Traces.** Built 2026-12-29.
 5. **One dish with the child's share.** After the trial above.
 
 **Turned on (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live

@@ -114,6 +114,7 @@ class TestSaving:
             "diet_types": ["vegan", "keto"],
             "allergens": ["milk", "eggs"],
             "avoid_ingredients": ["peanuts", "celery root"],
+            "traces": [],
         }
         assert {k: v for k, v in saved.json().items() if k != "updated_at"} == want
         assert saved.json()["updated_at"] is not None
@@ -220,4 +221,4 @@ class TestRemoval:
         await self._saved(client, monkeypatch)
         _forget(db_session)
         exported = (await client.get("/api/users/export")).json()["dietary_profile"]
-        assert {k: v for k, v in exported.items() if k != "updated_at"} == PROFILE
+        assert {k: v for k, v in exported.items() if k != "updated_at"} == {**PROFILE, "traces": []}

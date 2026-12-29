@@ -130,6 +130,14 @@ describe("EaterPicker", () => {
     expect(screen.getByTestId("unused")).toHaveTextContent("null");
   });
 
+  it("names the traces of those who are ticked", async () => {
+    setUp([ME, { ...PARTNER, profile: profile({ allergens: ["eggs", "milk"], traces: ["eggs", "milk"] }) }]);
+    renderWithProviders(<Harness />);
+    expect(await screen.findByText("Traces too: Eggs, Milk / dairy")).toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("partner@example.com"));
+    expect(screen.queryByText(/Traces too/)).toBeNull();
+  });
+
   it("asks for nothing while households are off", () => {
     const fetched = setUp([ME, PARTNER], authState({ householdsEnabled: false }));
     renderWithProviders(<Harness />);
