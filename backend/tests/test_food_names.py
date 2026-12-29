@@ -103,9 +103,9 @@ class TestWhatAScanKeeps:
         assert body["generation_id"] is not None
 
     async def test_a_name_the_column_would_refuse(self, client: AsyncClient, db_session: AsyncSession) -> None:
-        body = await _scan(client, "kozí\0 rohy", "İ" * 100)
-        assert body["question"] == {"index": 0, "read": "kozí\0 rohy"}
-        assert set(await _rows(db_session)) == {"kozí rohy", ("İ" * 100).lower()[:100]}
+        body = await _scan(client, "neznámá\0 věc", "İ" * 100)
+        assert body["question"] == {"index": 0, "read": "neznámá\0 věc"}
+        assert set(await _rows(db_session)) == {"neznámá věc", ("İ" * 100).lower()[:100]}
 
 
 class TestTheOneQuestion:
