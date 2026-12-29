@@ -98,11 +98,14 @@ describe('the worker that opens the app without a signal', () => {
   });
 
   it.each([['takes', undefined], ['refuses', new TypeError('No such rule')]])('is always asked first, and still installs where the browser %s that rule', async (_what, refusal) => {
-    const addRoutes = vi.fn(async () => { if (refusal) throw refusal; });
+    const addRoutes = vi.fn<(rule: { condition: { urlPattern: URLPattern }; source: string }) => Promise<void>>(async () => { if (refusal) throw refusal; });
     b = browser();
     b.deploy('one');
     await b.install({ addRoutes });
-    expect(addRoutes).toHaveBeenCalledWith({ condition: { urlPattern: new URLPattern({}) }, source: 'fetch-event' });
+    const [{ condition, source }] = addRoutes.mock.calls[0];
+    expect(source).toBe('fetch-event');
+    // Two patterns always compare equal, so ask it.
+    for (const path of ['/app', '/app/shopping?a=b', '/assets/app-one.js']) expect(condition.urlPattern.test(`https://trymealbot.com${path}`)).toBe(true);
     b.net.signal = false;
     expect(await b.ask('/app')?.text).toBe(html('one'));
   });

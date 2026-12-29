@@ -36,7 +36,7 @@ afterEach(() =>
 describe("TermsUpdateBanner", () => {
   it("shows the server's summary and the English documents", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     expect(screen.getByText(/changed our privacy policy and terms/i)).toBeInTheDocument();
     expect(screen.getByText(UPDATE.summary.en!)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
@@ -46,7 +46,7 @@ describe("TermsUpdateBanner", () => {
   it("speaks Czech and links the Czech editions in a Czech UI", () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     expect(screen.getByText(UPDATE.summary.cs!)).toBeInTheDocument();
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([
       "/cs/privacy",
@@ -60,21 +60,36 @@ describe("TermsUpdateBanner", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(
       authState({ termsUpdate: { version: "v", summary: { en: "English only." } } }),
     );
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     expect(screen.getByText("English only.")).toBeInTheDocument();
   });
 
   it("offers no way to dismiss it other than agreeing", () => {
     // The point of the notice: it stays until the server has recorded "I agree".
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["I agree"]);
+  });
+
+  it("is only its headline on the other screens, one tap from the rest", async () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
+    const { rerender } = renderWithProviders(<TermsUpdateBanner open={false} />);
+    const headline = screen.getByText(/changed our privacy policy and terms/i);
+    expect(headline).toBeVisible();
+    expect(screen.getByText(UPDATE.summary.en!)).not.toBeVisible();
+    await userEvent.click(headline);
+    expect(screen.getByRole("button", { name: "I agree" })).toBeVisible();
+    // Today has it open, and the next screen starts with the headline again.
+    rerender(<TermsUpdateBanner open />);
+    expect(screen.getByText(UPDATE.summary.en!)).toBeVisible();
+    rerender(<TermsUpdateBanner open={false} />);
+    expect(screen.getByText(UPDATE.summary.en!)).not.toBeVisible();
   });
 
   it("records agreement to the version it showed", async () => {
     const state = authState();
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(state);
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     expect(state.acceptTerms).toHaveBeenCalledWith("2026-11-01");
   });
@@ -83,7 +98,7 @@ describe("TermsUpdateBanner", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(
       authState({ acceptTerms: vi.fn().mockRejectedValue(new TermsVersionStaleError()) }),
     );
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/changed again/i);
   });
@@ -92,7 +107,7 @@ describe("TermsUpdateBanner", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(
       authState({ acceptTerms: vi.fn().mockRejectedValue(new Error("network")) }),
     );
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     await userEvent.click(screen.getByRole("button", { name: "I agree" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/try again/i);
     expect(screen.getByRole("button", { name: "I agree" })).toBeEnabled();
@@ -100,7 +115,7 @@ describe("TermsUpdateBanner", () => {
 
   it("sits on the neutral banner skin, with its agree button the primary one", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState());
-    renderWithProviders(<TermsUpdateBanner />);
+    renderWithProviders(<TermsUpdateBanner open />);
     const banner = screen.getByRole("region", { name: /changed our privacy policy/i });
     expect(banner).toHaveClass(ui.bannerPlain);
     expect(screen.getByRole("button", { name: /i agree/i })).toHaveClass(ui.primary);
@@ -120,13 +135,13 @@ describe("TermsUpdateBanner", () => {
 
   it("renders NOTHING when no change is due", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ termsUpdate: null }));
-    const { container } = renderWithProviders(<TermsUpdateBanner />);
+    const { container } = renderWithProviders(<TermsUpdateBanner open />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders NOTHING when logged out", () => {
     vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ userId: null }));
-    const { container } = renderWithProviders(<TermsUpdateBanner />);
+    const { container } = renderWithProviders(<TermsUpdateBanner open />);
     expect(container).toBeEmptyDOMElement();
   });
 });

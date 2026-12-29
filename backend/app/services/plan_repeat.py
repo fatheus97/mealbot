@@ -175,7 +175,8 @@ def _with_own(entries: list[HealthEntry], new: HealthEntry) -> list[HealthEntry]
             own = replace(
                 entry,
                 diet_types=[*entry.diet_types, *new.diet_types],
-                allergens=[*entry.allergens, *new.allergens],
+                allergens=list(dict.fromkeys([*entry.allergens, *new.allergens])),
+                traces=list(dict.fromkeys([*entry.traces, *new.traces])),
             )
             return [*entries[:i], own, *entries[i + 1 :]]
     return [*entries, new]
@@ -189,6 +190,7 @@ async def repeat_plan(
     who: WhoEats | None = None,
     diet_types: Sequence[DietType] = (),
     allergens: Sequence[Allergen] = (),
+    traces: Sequence[Allergen] = (),
 ) -> MealPlan:
     """Build and stage a new MealPlan copying ``source``'s meals. Caller commits.
 
@@ -261,7 +263,8 @@ async def repeat_plan(
         require_health_consent(user, added)
         new = HealthEntry.typed_by(kitchen.user_id, added)
         _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
-        entries = _with_own(entries, new)
+        even = [a.value for a in traces]
+        entries = _with_own(_with_own(entries, new), HealthEntry(kitchen.user_id, None, [], even, [], traces=even))
         written_for_the_age = True
     else:
         entries = for_eaters.entries

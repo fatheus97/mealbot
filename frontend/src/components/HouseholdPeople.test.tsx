@@ -98,13 +98,16 @@ describe("HouseholdPeople", () => {
         household={household([
           person(),
           person({ id: 2, name: "Max", diet: null }),
+          person({ id: 5, name: "Ben", diet: { ...EGGS, traces: ["eggs"] } }),
           person({ id: 3, name: "Grandma", diet: { ...EGGS, diet_types: [], allergens: [], avoid_ingredients: [] } }),
           person({ id: 4, name: "Eva", diet: null, diet_hidden: true }),
         ])}
       />,
     );
-    const [ella, max, grandma, eva] = screen.getAllByRole("listitem");
+    const [ella, max, ben, grandma, eva] = screen.getAllByRole("listitem");
     expect(ella).toHaveTextContent(/Vegetarian.*Eggs.*okra/);
+    expect(ella).not.toHaveTextContent("traces");
+    expect(ben).toHaveTextContent("Allergies: Eggs, traces too");
     expect(max).toHaveTextContent("Fill in what they must avoid.");
     expect(grandma).toHaveTextContent("No diets or allergies.");
     expect(eva).toHaveTextContent("Another member filled in");
@@ -156,6 +159,7 @@ describe("HouseholdPeople", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(add).not.toHaveBeenCalled(); // "nothing to avoid" is an answer too, and needs your word
     await user.click(screen.getByRole("button", { name: "Eggs" }));
+    await user.click(screen.getByRole("checkbox", { name: "Avoid traces too" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(add).not.toHaveBeenCalled(); // not vouched for yet
     await user.click(screen.getByRole("checkbox", { name: /parent or guardian/ }));
@@ -164,7 +168,7 @@ describe("HouseholdPeople", () => {
     expect(add.mock.calls[0][0]).toEqual({ name: "Ella", born: `${new Date().getFullYear() - 1}-05-01` });
     expect(diet.mock.calls[0].slice(0, 2)).toEqual([
       7,
-      { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], vouched: true, updated_at: null },
+      { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], traces: ["eggs"], vouched: true, updated_at: null },
     ]);
     expect(await screen.findByRole("button", { name: "Add somebody" })).toBeInTheDocument();
   });
@@ -224,7 +228,7 @@ describe("HouseholdPeople", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Edit Ella" }));
     await user.click(screen.getByRole("checkbox", { name: /agreed/ }));
-    await user.type(screen.getByLabelText(/avoid/i, { selector: "input" }), "kiwi");
+    await user.type(screen.getByLabelText("Ingredients to avoid"), "kiwi");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.savePersonDiet).toHaveBeenCalled());
     expect(vi.mocked(api.savePersonDiet).mock.calls[0][1].avoid_ingredients).toEqual(["okra", "kiwi"]);
@@ -298,7 +302,7 @@ describe("HouseholdPeople", () => {
     const again = vi.spyOn(queryClient, "invalidateQueries");
     await user.type(card().getByLabelText("Name"), " B");
     await user.click(card().getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(again.mock.calls.map(([f]) => f?.queryKey?.[0])).toEqual(["cookbook", "mealEntries", "household"]));
+    await waitFor(() => expect(again.mock.calls.map(([f]) => f?.queryKey?.[0])).toEqual(expect.arrayContaining(["cookbook", "mealEntries", "openPlan", "sharedShopping", "household"])));
   });
 
   it("asks for your consent also when you only vouch for an allergy again", async () => {

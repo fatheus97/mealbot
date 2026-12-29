@@ -8,6 +8,7 @@ import { DietarySelector } from "./DietarySelector";
 import { InfoHint } from "./InfoHint";
 import type { Allergen, DietaryProfile, DietType } from "../types";
 import ui from "../theme/ui.module.css";
+import { tracesOf } from "../utils/dietDraft";
 import newForm from "./NewForm.module.css";
 
 /**
@@ -108,8 +109,9 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
  *  what is already chosen. */
 function UnusedProfile({ saved }: { saved: DietaryProfile }) {
   const { t } = useI18n();
-  const { dietTypes, allergens, avoidIngredients, toggleDietType, toggleAllergen, setAvoidIngredients } =
-    usePreferencesStore();
+  const {
+    dietTypes, allergens, avoidTraces, avoidIngredients, toggleDietType, toggleAllergen, setAvoidTraces, setAvoidIngredients,
+  } = usePreferencesStore();
   const diets = saved.diet_types.filter(isDiet);
   const allergies = saved.allergens.filter(isAllergen);
   if (diets.length + allergies.length + saved.avoid_ingredients.length === 0) return null;
@@ -118,9 +120,11 @@ function UnusedProfile({ saved }: { saved: DietaryProfile }) {
   const moreDiets = diets.filter((d) => !dietTypes.includes(d));
   const moreAllergies = allergies.filter((a) => !allergens.includes(a));
   const moreAvoid = saved.avoid_ingredients.filter((i) => !avoid.includes(i));
+  const moreTraces = !avoidTraces && tracesOf([saved]).length > 0;
   const add = () => {
     moreDiets.forEach((d) => toggleDietType(d));
     moreAllergies.forEach((a) => toggleAllergen(a));
+    if (moreTraces) setAvoidTraces(true);
     // Stops at the field's own limit, as typing does: the server would cut
     // the rest without a word, while here the button stays on.
     setAvoidIngredients([...avoid, ...moreAvoid].slice(0, FIELD_LIMITS.avoidIngredients).join(", "));
@@ -132,7 +136,7 @@ function UnusedProfile({ saved }: { saved: DietaryProfile }) {
       <button
         type="button"
         className={newForm.link}
-        aria-disabled={moreDiets.length + moreAllergies.length + moreAvoid.length === 0}
+        aria-disabled={moreDiets.length + moreAllergies.length + moreAvoid.length === 0 && !moreTraces}
         onClick={add}
       >
         {t("form.savedAdd")}
@@ -145,11 +149,14 @@ function UnusedProfile({ saved }: { saved: DietaryProfile }) {
  *  chips. The chips stay mounted while closed, so nothing chosen is lost. The
  *  screening disclaimer and the sulphite caveat never hide behind Edit: the
  *  choice may come from an earlier visit, and Generate is right below. */
-export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllergen, unused }: {
+export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllergen, traces, onTraces, unused }: {
   dietTypes: DietType[];
   allergens: Allergen[];
   onToggleDiet: (diet: DietType) => void;
   onToggleAllergen: (allergen: Allergen) => void;
+  /** Even traces of the allergens matter. */
+  traces: boolean;
+  onTraces: (next: boolean) => void;
   /** useEaterChoice's unusedProfile. */
   unused?: DietaryProfile | null;
 }) {
@@ -159,6 +166,7 @@ export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllerge
   const chosen = [
     ...dietTypes.map((d) => t(`diet.${d}` as const)),
     ...allergens.map((a) => t(`allergen.${a}` as const)),
+    ...(traces && allergens.length > 0 ? [t("diet.tracesToo")] : []),
   ];
   return (
     <div className={newForm.block}>
@@ -195,6 +203,8 @@ export function DietChoice({ dietTypes, allergens, onToggleDiet, onToggleAllerge
           allergens={allergens}
           onToggleDiet={onToggleDiet}
           onToggleAllergen={onToggleAllergen}
+          traces={traces}
+          onTraces={onTraces}
           disclaimer={false}
         />
       </div>

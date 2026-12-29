@@ -737,7 +737,7 @@ describe("PlanCatalog — repeat this week", () => {
 
   describe("with diets and allergies set in the planner", () => {
     const setUp = (healthConsent: boolean) => {
-      usePreferencesStore.setState({ dietTypes: ["baby_food"], allergens: ["tree_nuts"] });
+      usePreferencesStore.setState({ dietTypes: ["baby_food"], allergens: ["tree_nuts"], avoidTraces: true });
       vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
         userId: 1,
         healthConsent,
@@ -761,7 +761,7 @@ describe("PlanCatalog — repeat this week", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent("Nut roast may not fit.");
       expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/1/repeat", {
         method: "POST",
-        body: JSON.stringify({ start_date: null, diet_types: ["baby_food"], allergens: ["tree_nuts"] }),
+        body: JSON.stringify({ start_date: null, diet_types: ["baby_food"], allergens: ["tree_nuts"], traces: ["tree_nuts"] }),
       });
     });
 

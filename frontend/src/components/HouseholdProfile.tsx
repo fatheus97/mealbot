@@ -45,7 +45,12 @@ export function HouseholdProfile() {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const shown = draft ?? dietDraft(profile);
+  // The tick for traces while no allergy is left to save it with: one switched
+  // off and another on must not lose it.
+  const [keptTraces, setKeptTraces] = useState(false);
+
+  const saves = dietDraft(profile);
+  const shown = draft ?? { ...saves, traces: saves.traces || (saves.allergens.length === 0 && keptTraces) };
   // Waiting for consent: health data that may not be sent yet, whether or not
   // an earlier change is still being saved.
   const held = draft !== null && carriesHealthData(draft) && !healthConsent;
@@ -75,6 +80,7 @@ export function HouseholdProfile() {
 
   const edit = (next: DietDraft) => {
     setDraft(next);
+    setKeptTraces(next.traces);
     setSaved(false);
     if (carriesHealthData(next) && !healthConsent) return;
     persist(next);
@@ -97,6 +103,7 @@ export function HouseholdProfile() {
     try {
       await remove.mutateAsync(copy);
       setDraft(null);
+      setKeptTraces(false);
       setConfirmingRemove(false);
       setSaved(false);
     } catch (err) {
@@ -120,6 +127,8 @@ export function HouseholdProfile() {
         allergens={shown.allergens}
         onToggleDiet={(d) => edit({ ...shown, dietTypes: toggled(shown.dietTypes, d) })}
         onToggleAllergen={(a) => edit({ ...shown, allergens: toggled(shown.allergens, a) })}
+        traces={shown.traces}
+        onTraces={(traces) => edit({ ...shown, traces })}
       />
       <label htmlFor="household-profile-avoid" className={styles.strong}>
         {t("cookNow.avoid")}
@@ -139,7 +148,10 @@ export function HouseholdProfile() {
         <div>
           <button
             type="button"
-            onClick={() => setDraft(saving ? sent.current : null)}
+            onClick={() => {
+              setDraft(saving ? sent.current : null);
+              setKeptTraces(false);
+            }}
             className={ui.secondary}
           >
             {t("household.cancel")}

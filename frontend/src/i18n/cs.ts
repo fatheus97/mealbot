@@ -388,6 +388,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "eaters.summaryTitleRepeat": "Jejich uložené diety a alergie, pro které se kopie vytvoří:",
   "eaters.summaryDiets": "Diety: {list}",
   "eaters.summaryAllergies": "Alergie: {list}",
+  "eaters.summaryTraces": "I stopy: {list}",
   "eaters.summaryAvoid": "Vynechat: {list}",
   "eaters.summaryNone": "Zaškrtnutí lidé nemají uložené žádné diety ani alergie.",
   "eaters.babyFood": "Dětská strava platí pro každé jídlo a pro všechny, kdo jedí, ne jen pro jednoho člověka.",
@@ -700,6 +701,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Recepty kontrolujeme proti vámi zvoleným alergenům a jejich běžným derivátům — je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
   "diet.sectionDiets": "Diety (lze kombinovat)",
   "diet.sectionAllergies": "Alergeny, kterým se vyhnout",
+  "diet.traces": "Vyhnout se i stopám",
+  "diet.tracesNote":
+    "Stopy alergenů Mealbot nevidí. Když tohle zapnete, recept i nákupní seznam vám připomenou, abyste u všeho baleného zkontrolovali etiketu.",
+  "diet.tracesToo": "i stopy",
+  "diet.tracesLine": "Vyhněte se i stopám: {list}. U všeho baleného zkontrolujte etiketu.",
   "diet.sulphiteHintLabel": "O kontrole siřičitanů",
   "diet.sulphiteHintText":
     "Se siřičitany zacházíme jinak. Umělé inteligenci říkáme, aby se jim vyhnula, ale na rozdíl od ostatních 13 alergenů neprobíhá žádná následná automatická kontrola. Jestli se siřičitany musí uvádět, závisí na tom, kolik jich zůstane v hotovém výrobku, což z receptu spočítat nelze. Etikety na víně, octu a sušeném ovoci si zkontrolujte sami.",

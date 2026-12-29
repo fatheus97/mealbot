@@ -197,6 +197,15 @@ describe("MealCard", () => {
       expect(screen.queryByRole("switch", { name: "Add to cookbook" })).toBeNull();
     });
 
+    it("says to read the labels where even traces must be avoided, but not at leftovers", () => {
+      const note = /^Even traces must be avoided: Peanuts\. Check the label/;
+      const { unmount } = renderCard({ traces: ["peanuts"], entry: ENTRY, isConfirmed: true });
+      expect(screen.getByText(note)).toBeInTheDocument();
+      unmount();
+      renderCard({ traces: ["peanuts"], meal: { ...MEAL, leftover_of: { day_index: 0, meal_index: 0 } } });
+      expect(screen.queryByText(note)).toBeNull();
+    });
+
     it("disables the cook toggle while either direction is in flight", () => {
       renderCard({ isConfirmed: true, entry: ENTRY, cookTogglePending: true });
       expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeDisabled();

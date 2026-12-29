@@ -43,7 +43,7 @@ export function EaterPicker({
   // Someone always stays ticked: "cooking for nobody" is never what an
   // unticking click meant, and it would be checked against nobody's allergies.
   const lastOne = ticked.length === 1 ? ticked[0].key : null;
-  const { diets, allergens, avoid, babyFood } = savedAbout(ticked, t);
+  const { diets, allergens, avoid, traces, babyFood } = savedAbout(ticked, t);
   const stopped = ticked.filter((e) => e.stops !== null);
   const nothing = diets.length === 0 && allergens.length === 0 && avoid.length === 0;
   const baby = babyFood || ticked.some(isBaby);
@@ -92,6 +92,11 @@ export function EaterPicker({
             <p className={styles.line}>{t(purpose === "repeat" ? "eaters.summaryTitleRepeat" : "eaters.summaryTitle")}</p>
             {diets.length > 0 && <p className={styles.line}>{t("eaters.summaryDiets", { list: diets.join(", ") })}</p>}
             {allergens.length > 0 && <p className={styles.line}>{t("eaters.summaryAllergies", { list: allergens.join(", ") })}</p>}
+            {traces.length > 0 && (
+              <p className={styles.line}>
+                {t("eaters.summaryTraces", { list: traces.map((a) => t(`allergen.${a}` as const)).join(", ") })}
+              </p>
+            )}
             {avoid.length > 0 && <p className={styles.line}>{t("eaters.summaryAvoid", { list: avoid.join(", ") })}</p>}
           </>
         )}

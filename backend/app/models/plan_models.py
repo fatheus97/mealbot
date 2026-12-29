@@ -524,6 +524,9 @@ class MealPlanRequest(WhoEats):
         max_length=_MAX_ALLERGENS,
         description="EU-14 major allergens the user must avoid (hard constraint).",
     )
+    # Those of the allergens of which even traces matter (PlanHealth.traces). The
+    # model is not told: neither it nor a check can see a trace.
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     # Server-set: True once diets, allergens and ingredients to avoid were
     # removed from this STORED request (consent withdrawn or never given; see
     # app.services.health_consent). Regenerating such a plan would ask the
@@ -658,6 +661,7 @@ class MealPlanRequest(WhoEats):
             self.diet_type, self.diet_types,
         )
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -836,6 +840,8 @@ class SharedShoppingList(BaseModel):
     rows without normalising anything."""
     ticked: list[str]
     items: list[ShoppingListItem]
+    # As MealPlanResponse.traces, for all of those plans.
+    traces: list[Allergen]
 
 
 class SharedTickResult(SharedShoppingList):
@@ -1304,6 +1310,9 @@ class MealPlanResponse(BaseModel):
     # write can say which one the person saw. Stamped the same way; the stored
     # copy says null.
     content_version: str | None = None
+    # What somebody it is for must avoid even in traces (health_consent.
+    # traces_to_avoid), read on every answer. Health data: never in the stored copy.
+    traces: list[Allergen] = Field(default_factory=list)
     # The MealEntry of every meal, day by day as in `days`; null for a draft,
     # which has none. Stamped the same way.
     entry_ids: list[list[int | None]] | None = None
@@ -1515,6 +1524,7 @@ class PlanRepeatRequest(WhoEats):
     # Missing means nothing new to check (plan_repeat.repeat_plan).
     diet_types: list[DietType] = Field(default_factory=list, max_length=_MAX_DIET_TYPES)
     allergens: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
 
     @field_validator("start_date")
     @classmethod
@@ -1525,6 +1535,7 @@ class PlanRepeatRequest(WhoEats):
     def _dedup(self) -> PlanRepeatRequest:
         self.diet_types = _dedup_preserve_order(self.diet_types)
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -1865,6 +1876,7 @@ class SingleRecipeRequest(WhoEats):
         max_length=_MAX_ALLERGENS,
         description="EU-14 major allergens the user must avoid (hard constraint).",
     )
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     people_count: int = Field(ge=1, le=10, default=2)
     taste_preferences: list[str] = Field(default_factory=list, max_length=20)
     avoid_ingredients: list[str] = Field(default_factory=list, max_length=50)
@@ -1895,6 +1907,7 @@ class SingleRecipeRequest(WhoEats):
             self.diet_type, self.diet_types,
         )
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -2193,6 +2206,9 @@ class DietaryProfileBody(BaseModel):
     diet_types: list[DietType] = Field(default_factory=list, max_length=_MAX_DIET_TYPES)
     allergens: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     avoid_ingredients: list[str] = Field(default_factory=list, max_length=50)
+    # Missing from a screen that does not know it yet, which must not untick it
+    # (kept_traces). DELETE the None after 2027-01-31.
+    traces: list[Allergen] | None = Field(default=None, max_length=_MAX_ALLERGENS)
 
     @field_validator(*_PROFILE_SANITIZED_FIELDS, mode="before")
     @classmethod
@@ -2204,6 +2220,8 @@ class DietaryProfileBody(BaseModel):
         self.diet_types = _dedup_preserve_order(self.diet_types)
         self.allergens = _dedup_preserve_order(self.allergens)
         self.avoid_ingredients = _dedup_preserve_order(self.avoid_ingredients)
+        if self.traces is not None:
+            self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -2215,6 +2233,7 @@ class DietaryProfileRead(BaseModel):
     diet_types: list[str]
     allergens: list[str]
     avoid_ingredients: list[str]
+    traces: list[str]
     updated_at: datetime | None
 
 

@@ -166,7 +166,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
   const banners = (
     <>
       {!welcomeShown && <EmailVerificationBanner />}
-      <TermsUpdateBanner />
+      <TermsUpdateBanner open={mainView === "today"} />
       {userId && <SubscriptionBanner inSettings={view === "account"} />}
     </>
   );

@@ -4,7 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import type { I18n } from "../i18n";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { DietaryProfile, HouseholdMember, HouseholdPerson } from "../types";
-import { carriesHealthData, dietDraft, toggled } from "../utils/dietDraft";
+import { carriesHealthData, dietDraft, toggled, tracesOf } from "../utils/dietDraft";
 import { monthsOld } from "../utils/personAge";
 import { useHousehold } from "./useServerState";
 
@@ -100,6 +100,7 @@ export function savedAbout(eaters: Eater[], t: I18n["t"]) {
     diets: diets.map((d) => t(`diet.${d}` as const)),
     allergens: union((p) => p.allergens).filter(isAllergen).map((a) => t(`allergen.${a}` as const)),
     avoid: union((p) => p.avoid_ingredients),
+    traces: tracesOf(eaters.map((e) => e.profile)),
   };
 }
 

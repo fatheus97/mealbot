@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { InfoHint } from "./InfoHint";
 
 import { ALLERGENS, DIET_TYPES } from "../constants/dietary";
@@ -19,6 +20,9 @@ interface Props {
   allergens: Allergen[];
   onToggleDiet: (diet: DietType) => void;
   onToggleAllergen: (allergen: Allergen) => void;
+  /** Even traces of the allergens matter. */
+  traces: boolean;
+  onTraces: (next: boolean) => void;
   disabled?: boolean;
   /** False when the caller shows the disclaimer itself, outside a panel
    *  that may be closed (DietChoice). */
@@ -59,10 +63,13 @@ export function DietarySelector({
   allergens,
   onToggleDiet,
   onToggleAllergen,
+  traces,
+  onTraces,
   disabled,
   disclaimer = true,
 }: Props) {
   const { t } = useI18n();
+  const tracesNoteId = useId();
   return (
     <div className={styles.groups}>
       <div className={styles.group}>
@@ -117,6 +124,21 @@ export function DietarySelector({
             );
           })}
         </div>
+        {allergens.length > 0 && (
+          <>
+            <label className={styles.traces}>
+              <input
+                type="checkbox"
+                checked={traces}
+                onChange={(e) => onTraces(e.target.checked)}
+                disabled={disabled}
+                aria-describedby={tracesNoteId}
+              />
+              {t("diet.traces")}
+            </label>
+            <p id={tracesNoteId} className={styles.disclaimer}>{t("diet.tracesNote")}</p>
+          </>
+        )}
         {/* Transparency, never a guarantee — mirrors the backend liability rule
             (docs/dietary-reference.md Part 4). Never say "safe". */}
         {disclaimer && (
