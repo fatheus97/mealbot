@@ -49,7 +49,7 @@ from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, tidy_wording
 from app.services.stock_meals import makes_a_main, not_enough_for
-from app.services.tastes import Favourite, favourites_for
+from app.services.tastes import Favourite, cuisines_of, favourites_for
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
@@ -254,6 +254,7 @@ def render_day_prompt(
     return _prompts_env.get_template("meal_plan.jinja").render(
         **req.model_dump(),
         youngest=req.youngest,
+        cuisines=cuisines_of(req),
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),
@@ -574,6 +575,7 @@ async def generate_partial_day(
             user_prompt=_prompts_env.get_template("meal_plan_partial.jinja").render(
                 **req.model_dump(),
                 youngest=req.youngest,
+                cuisines=cuisines_of(req),
                 dietary_context_lines=resolve_dietary_context(
                     req.diet_types, req.allergens,
                 ).prompt_lines(),

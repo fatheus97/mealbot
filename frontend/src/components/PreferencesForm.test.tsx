@@ -139,7 +139,7 @@ describe('PreferencesForm', () => {
   it('shows correct description for traditional variability', () => {
     render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
-    expect(screen.getByText(/classic dishes/i)).toBeInTheDocument();
+    expect(screen.getByText(/well-known dishes of your country/i)).toBeInTheDocument();
   });
 
   it('shows correct description for experimental variability', async () => {
