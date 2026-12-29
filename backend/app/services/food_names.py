@@ -12,7 +12,7 @@ The name of a food and nothing about who bought it: no account, household or sca
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
-from typing import TYPE_CHECKING, Final, NamedTuple
+from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -32,17 +32,10 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 #: Enough people said so; nobody is asked about this name again.
-ENOUGH_ANSWERS: Final = 3
+# ponytail: one, so that nobody is asked the same twice while few people scan.
+ENOUGH_ANSWERS: Final = 1
 #: A name nobody decided and no scan has seen for this long goes.
 FORGET_DAYS: Final = 365
-
-
-class Question(NamedTuple):
-    """The one name of a scan a person is asked about: ``read`` became ``shelf``,
-    or is new to us and stays as it is (the two are equal)."""
-
-    read: str
-    shelf: str
 
 
 async def decided_names(session: AsyncSession, language: str) -> dict[str, str]:
@@ -89,9 +82,10 @@ async def note_unknown(
 
 async def question_for(
     session: AsyncSession, language: str, read: Sequence[str], decided: Mapping[str, str]
-) -> Question | None:
-    """The name of this scan it is most use to ask about: one nobody knows before
+) -> int | None:
+    """Which name of this scan it is most use to ask about: one nobody knows before
     one our table changed, the most seen first. None once everything is settled."""
+    place = {name.strip().lower(): i for i, name in reversed(list(enumerate(read)))}
     lang = LANGUAGE_CODE.get(language)
     names = _open(read, decided)
     if lang is None or not names:
@@ -104,10 +98,8 @@ async def question_for(
     asked = [n for n in names if known.get(n, (0, 0))[1] < ENOUGH_ANSWERS]
     unknown = [n for n in asked if not in_table(n, language)]
     if unknown:
-        best = max(unknown, key=lambda n: known.get(n, (0, 0))[0])
-        return Question(best, best)
-    renamed = next((n for n in asked if shelf_name(n, None, language) != n), None)
-    return Question(renamed, shelf_name(renamed, None, language)) if renamed else None
+        return place[max(unknown, key=lambda n: known.get(n, (0, 0))[0])]
+    return next((place[n] for n in asked if shelf_name(n, None, language) != n), None)
 
 
 async def count_answer(session: AsyncSession, language: str, name: str, *, good: bool, today: date) -> None:

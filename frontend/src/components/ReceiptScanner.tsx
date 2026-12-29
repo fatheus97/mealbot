@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useEffectEvent, useId, useCallback } from "react";
 import type { ChangeEvent, ReactNode } from "react";
+import { answerNameQuestion } from "../api";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
@@ -77,6 +78,8 @@ interface ReviewItem {
   // "also in another scan" flag and the group it is listed under.
   scan: number;
   source: ScanSource;
+  // The one row of a scan we ask about: what the scan read and what it became.
+  asked?: { read: string; name: string; good?: boolean };
 }
 
 // Quick answers to "how much is left?" for an opened package. "Almost nothing"
@@ -409,6 +412,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       });
       const id = scanResponse.generation_id;
       const items = toReviewItems(scanResponse.items, currentFridge, scanCount + 1, as);
+      const asked = scanResponse.question && items[scanResponse.question.index];
+      if (asked) asked.asked = { read: scanResponse.question!.read, name: asked.name };
 
       setReviewItems((prev) => (adding ? [...prev, ...items] : items));
       setGenerationIds((prev) => [...(adding ? prev : []), id]);
@@ -700,6 +705,40 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       </div>
     );
   };
+  // "Did we name it right?", at one row of a scan at most. The buttons stay after
+  // the answer, so the focus does, and a renamed row is an answer of its own.
+  const namePrompt = (item: ReviewItem, index: number) => {
+    const { asked } = item;
+    if (!asked || (item.name !== asked.name && asked.good === undefined)) return null;
+    const answer = (good: boolean) => {
+      if (asked.good !== undefined) return;
+      void answerNameQuestion(asked.read, good);
+      setReviewItems((prev) => prev.map((row, i) => (i === index ? { ...row, asked: { ...asked, good } } : row)));
+    };
+    return (
+      <div className={styles.left}>
+        <span>
+          {asked.read.toLowerCase() === asked.name.toLowerCase()
+            ? t("receipt.nameNew", { name: asked.name })
+            : t("receipt.nameChanged", { read: asked.read, name: asked.name })}
+        </span>
+        {([[true, "receipt.nameYes"], [false, "receipt.nameNo"]] as const).map(([good, label]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => answer(good)}
+            aria-pressed={asked.good === good}
+            className={styles.leftChoice}
+          >
+            {t(label)}
+          </button>
+        ))}
+        <span role="status">
+          {asked.good !== undefined && t(asked.good ? "receipt.nameThanks" : "receipt.nameThanksNo")}
+        </span>
+      </div>
+    );
+  };
   // Which estimate a row's date is: the intro hint explains the dates in
   // general, this says per row whether the table or the AI set it. A retyped
   // date and a pack with no date have no kind and show nothing.
@@ -787,6 +826,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           ×
         </button>
         {leftPrompt(item, index)}
+        {namePrompt(item, index)}
       </li>
     );
   };

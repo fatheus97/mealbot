@@ -616,8 +616,8 @@ async def scan_receipt(
     try:
         read_names = [item.name for item in read]
         await note_unknown(session, language, read_names, decided, today)
-        if asked := await question_for(session, language, read_names, decided):
-            question = NameQuestion(read=asked.read, shelf=asked.shelf)
+        if (index := await question_for(session, language, read_names, decided)) is not None:
+            question = NameQuestion(index=index, read=read_names[index])
         await session.commit()
         generation_id = gen.id if gen is not None else None
     except Exception:

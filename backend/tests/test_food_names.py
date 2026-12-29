@@ -92,24 +92,25 @@ class TestWhatAScanKeeps:
 class TestTheOneQuestion:
     async def test_a_new_name_first_then_one_we_changed(self, client: AsyncClient) -> None:
         body = await _scan(client, "grana padano", NEW, "parmazán")
-        assert body["question"] == {"read": NEW, "shelf": NEW}
-        body = await _scan(client, "parmazán", "grana padano")
-        assert body["question"] == {"read": "grana padano", "shelf": "tvrdý sýr italského typu"}
+        assert body["question"] == {"index": 1, "read": NEW}
+        body = await _scan(client, "parmazán", "Grana Padano")
+        assert body["question"] == {"index": 1, "read": "Grana Padano"}
+        assert body["items"][1]["name"] == "tvrdý sýr italského typu"  # type: ignore[index]
         assert (await _scan(client, "parmazán"))["question"] is None
 
     async def test_the_most_seen_new_name(self, client: AsyncClient) -> None:
         await _scan(client, "druhá neznámá věc")
         body = await _scan(client, "první neznámá věc", "druhá neznámá věc")
-        assert body["question"] == {"read": "druhá neznámá věc", "shelf": "druhá neznámá věc"}
+        assert body["question"] == {"index": 1, "read": "druhá neznámá věc"}
 
     async def test_not_after_enough_answers(self, client: AsyncClient, db_session: AsyncSession) -> None:
         await _scan(client, NEW)
         for name in (NEW, "grana padano"):
-            for i in range(ENOUGH_ANSWERS):
-                resp = await client.post("/api/fridge/name-answer", json={"name": name, "good": i > 0}, headers=CZECH)
+            for good in [True] * ENOUGH_ANSWERS + [False]:
+                resp = await client.post("/api/fridge/name-answer", json={"name": name, "good": good}, headers=CZECH)
                 assert resp.status_code == 204
         rows = await _rows(db_session)
-        assert {n: (r.seen, r.good, r.bad) for n, r in rows.items()} == {NEW: (1, 2, 1), "grana padano": (0, 2, 1)}
+        assert {n: (r.seen, r.good, r.bad) for n, r in rows.items()} == {NEW: (1, 1, 1), "grana padano": (0, 1, 1)}
         assert (await _scan(client, NEW, "grana padano"))["question"] is None
 
     async def test_an_answer_about_anything_else_is_dropped(self, client: AsyncClient, db_session: AsyncSession) -> None:

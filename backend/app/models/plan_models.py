@@ -1841,9 +1841,10 @@ class KeepTimeResponse(BaseModel):
 
 
 class NameQuestion(BaseModel):
-    """``read`` became ``shelf``. Equal: a name we do not know yet, kept as it is."""
+    """Is ``items[index]`` named right? ``read`` is what the scan read; it became
+    the item's name, or is still it when we do not know the food yet."""
+    index: int
     read: str
-    shelf: str
 
 
 class ScannedItemsResponse(BaseModel):

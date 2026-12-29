@@ -28,6 +28,7 @@ import type {
   FunnelStatsResponse,
   AdMoneyResponse,
   AiCostResponse,
+  FoodNamesResponse,
   PageStepsResponse,
   FavoriteRecipeRequest,
   InviteCreateRequest,
@@ -991,6 +992,18 @@ export async function changePassword(
 
 // --- Access requests (admin triage of the public landing form) ---
 
+export async function fetchFoodNames(): Promise<FoodNamesResponse> {
+  const res = await authFetch("/admin/food-names");
+  if (!res.ok) throw new Error(`Admin food names failed: ${res.status}`);
+  return res.json();
+}
+
+/** What the fridge calls a name from now on; null: it is no food. */
+export async function decideFoodName(id: number, shelf: string | null): Promise<void> {
+  const res = await authFetch(`/admin/food-names/${id}`, { method: "PATCH", body: JSON.stringify({ shelf }) });
+  if (!res.ok) throw new Error(await adminErrorDetail(res, "Could not save the name"));
+}
+
 export async function fetchAccessRequests(
   status?: AccessRequestStatus,
 ): Promise<AccessRequestListResponse> {
@@ -1185,6 +1198,15 @@ export async function fetchRestockStatus(): Promise<RestockStatus> {
 
 /** Either answer to the prompt. A failure shows nothing: the prompt is already
  *  closed and stays closed for the session. */
+/** Whether a scan named a food right. Only counted, so a failure is nobody's problem. */
+export async function answerNameQuestion(name: string, good: boolean): Promise<void> {
+  try {
+    await authFetch("/fridge/name-answer", { method: "POST", body: JSON.stringify({ name, good }) });
+  } catch {
+    // Offline: the next scan asks again.
+  }
+}
+
 export async function answerRestockPrompt(): Promise<RestockStatus> {
   const res = await authFetch("/fridge/restock/answer", { method: "POST" });
   if (!res.ok) throw new Error(`Restock answer failed: ${res.status}`);

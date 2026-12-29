@@ -7,9 +7,10 @@ A scan reads names as a shop prints them. A recipe asks for food the way a perso
 ## How a name is found
 
 1. The model reads the name from the receipt or the photo, in the language of the app, with an English one beside it.
-2. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`food_key`).
-3. A name the table does not have stays as the model gave it.
-4. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
+2. What the owner decided in the admin goes first (`learnedname`, below).
+3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`food_key`).
+4. A name the table does not have stays as the model gave it.
+5. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
 
 Names a person types are never changed. They are only read by the table when a recipe is checked for allergens (`edit_warnings`): "horalky" are peanut wafers.
 
@@ -32,9 +33,18 @@ A row `x,x` says that somebody looked at the name and it is right as it is.
 
 `tests/test_shelf_names.py` reads the whole table on every pull request: no new name hides an allergen or a food a diet leaves out, turns frozen into fresh, or is another food in the nutrition table; every new name is final and has a row of its own; two spellings of one food get one name.
 
-The first 6,083 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 wrong or doubtful, and those are corrected. No person has read the list.
+The first 6,083 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 renames wrong or doubtful; 3,296 are left after their corrections and the checks above. No person has read the list.
+
+## Names the table does not know
+
+`app/services/food_names.py`, table `learnedname`: the name of a food, its language, how often scans read it, how many people said the name is right or wrong, and the owner's decision. No account, household or scan stands with it. A name nobody decided and no scan has read for a year goes.
+
+- **At a scan** every name that neither the table nor the owner knows is kept or counted. The person sees it as the model gave it.
+- **One question.** At most one row of a scan asks whether its name is right: a name we do not know, the most seen first, else one the table changed. After one answer nobody is asked about that name again. The answer is counted and changes nothing by itself. The server takes answers only for names it could have asked about, so nobody can fill the list with words.
+- **The queue** is the admin tab "Food names": names people called wrong first, then the most seen. The owner writes what the fridge should call the food, keeps it as it is, or says it is no food. That works from the next scan on, in every kitchen and in any spelling of the name, and goes before the table. A name that would hide an allergen of the old one is refused.
+
+Decided names that prove right belong into `shelf.csv`, where the tests read them. The tab shows them to nobody but the owner; a session works only with names seen in at least three households.
 
 ## Not built yet
 
 - The scan does not return the words printed on the receipt, only the name the model made of them. With both, the table could answer before the model generalises.
-- A name the table does not know should be kept with the model's answer, marked as not verified, and go to a queue in the admin. A person who scans gets at most one question per scan, and one answer alone changes nothing for anybody else. This needs a sentence on the privacy page first.
