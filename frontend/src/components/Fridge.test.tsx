@@ -190,6 +190,71 @@ describe('Fridge', () => {
     localStorage.clear();
   });
 
+  it('says which pack is open, and that its date is the one of an open pack', async () => {
+    localStorage.setItem('mealbot_user_id', '1');
+    const olives = { name: 'Olives', need_to_use: false, date_kind: 'estimated_table' };
+    mockedAuthFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve([
+          { ...olives, quantity_grams: 140, expiration_date: addDaysISO(todayISO(), 14), opened_on: todayISO() },
+          { ...olives, quantity_grams: 200, expiration_date: addDaysISO(todayISO(), 400), opened_on: null },
+          { name: 'Yogurt', quantity_grams: 150, need_to_use: true, expiration_date: null, opened_on: todayISO() },
+          { name: 'Rice', quantity_grams: 500, need_to_use: false, expiration_date: null },
+        ]),
+    });
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper: createWrapper() });
+
+    const olivesRow = (await screen.findByRole('button', { name: /^Olives, / })).closest('li')!;
+    expect(within(olivesRow).getByText('opened')).toBeInTheDocument();
+    const yogurt = screen.getByText('Yogurt').closest('li')!;
+    expect(within(yogurt).getByText('opened')).toBeInTheDocument();
+    expect(within(yogurt).getByText('use soon')).toBeInTheDocument();
+    expect(within(screen.getByText('Rice').closest('li')!).queryByText('opened')).not.toBeInTheDocument();
+
+    // Its two packs: the open one says so, and why it goes off first.
+    await user.click(screen.getByRole('button', { name: /^Olives, / }));
+    const [open, closed] = within(olivesRow).getAllByRole('listitem');
+    expect(within(open).getByText('opened')).toBeInTheDocument();
+    expect(within(closed).queryByText('opened')).not.toBeInTheDocument();
+    await user.click(within(open).getByRole('button', { name: 'About this date' }));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/This pack is open/);
+    await user.keyboard('{Escape}');
+    await user.click(within(closed).getByRole('button', { name: 'About this date' }));
+    expect(screen.getByRole('tooltip')).not.toHaveTextContent(/This pack is open/);
+    localStorage.clear();
+  });
+
+  it.each([
+    { what: 'a new pack typed over an open one', grams: '500', date: 60, opened: false },
+    { what: 'an amount set right', grams: '150', date: null, opened: true },
+    { what: 'a later date for what is left', grams: '100', date: 60, opened: true },
+  ])('knows whether the pack is still open after $what', async ({ grams, date, opened }) => {
+    localStorage.setItem('mealbot_user_id', '1');
+    const milk = {
+      name: 'Milk', quantity_grams: 140, need_to_use: false, date_kind: 'estimated_table',
+      expiration_date: addDaysISO(todayISO(), 3), opened_on: todayISO(),
+    };
+    mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve([milk]) });
+    const user = userEvent.setup();
+    render(<Fridge />, { wrapper: createWrapper() });
+    await user.click(await screen.findByRole('button', { name: /edit milk/i }));
+    const amount = screen.getByLabelText('Quantity');
+    await user.clear(amount);
+    await user.type(amount, grams);
+    if (date !== null) {
+      const day = document.querySelector('input[type="date"]')!;
+      fireEvent.change(day, { target: { value: addDaysISO(todayISO(), date) } });
+    }
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    const put = mockedAuthFetch.mock.calls.find(([, init]) => init?.method === 'PUT')!;
+    const [row] = JSON.parse(String(put[1]!.body)) as { opened_on: string | null }[];
+    expect(row.opened_on).toBe(opened ? todayISO() : null);
+    localStorage.clear();
+  });
+
   it('shows "Please log in" when no userId', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     expect(screen.getByText(/please log in/i)).toBeInTheDocument();
@@ -401,7 +466,7 @@ describe('Fridge', () => {
         method: 'PUT',
         body: JSON.stringify([{
           name: 'Butter', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null,
-          unit: 'g', piece_grams: null,
+          unit: 'g', piece_grams: null, opened_on: null,
         }]),
       });
     });
@@ -557,7 +622,7 @@ describe('Fridge', () => {
         body: JSON.stringify([
           {
             name: 'Rice', quantity_grams: 100, need_to_use: false, expiration_date: '2099-05-01', date_kind: 'best_before',
-            unit: 'g', piece_grams: null,
+            unit: 'g', piece_grams: null, opened_on: null,
           },
         ]),
       });
@@ -1118,7 +1183,7 @@ describe('Fridge — changed on another device', () => {
     // Only what was typed, never the old list with it.
     const [rows] = vi.mocked(mergeFridgeItems).mock.calls[0];
     expect(rows.map((r) => Object.keys(r).sort())).toEqual([
-      ['date_kind', 'expiration_date', 'name', 'need_to_use', 'piece_grams', 'quantity_grams', 'unit'],
+      ['date_kind', 'expiration_date', 'name', 'need_to_use', 'opened_on', 'piece_grams', 'quantity_grams', 'unit'],
     ]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

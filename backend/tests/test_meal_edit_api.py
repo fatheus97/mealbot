@@ -468,7 +468,8 @@ class TestAnEditAndTheFridge:
         meal = (await client.get(f"/api/plan/{plan_id}")).json()["days"][0]["meals"][0]
         assert [i["name"] for i in meal["ingredients"]] == [nfc]
         await self._cook(client, plan_id)
-        assert await self._fridge(client) == {(nfc, None): 500}
+        # The pack is open now, so it keeps the 5 days of an open one.
+        assert await self._fridge(client) == {(nfc, (TODAY + timedelta(days=5)).isoformat()): 500}
 
     @pytest.mark.parametrize("edited", [100, 450])
     async def test_uncooking_an_edited_meal_puts_back_what_its_cook_used(

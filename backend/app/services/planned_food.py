@@ -186,8 +186,9 @@ def as_said(
     """``stock`` with exactly ``said`` of the food ``name``, and how many grams
     of it the list had too much (below 0: too little).
 
-    What is too much goes from the earliest date first, as if it had been eaten.
-    What is too little joins the earliest date, or makes a row without one; not
+    What is too much goes from an open pack, then from the earliest date first,
+    as if it had been eaten. What is too little joins the earliest closed row,
+    an open one when there is no other, or makes a row without a date; not
     while a row past its date may be the very food they counted, and that row
     stays. Counted pieces weigh in the fridge what they weigh in the recipe, so
     that "4" stays 4 there and is as much as the recipe takes."""
@@ -195,7 +196,7 @@ def as_said(
     mine = [n for n, row in enumerate(rows) if food_key(row.name) == food_key(name) and row.quantity_grams > 0]
     fresh = sorted(
         (n for n in mine if (rows[n].expiration_date or today) >= today),
-        key=lambda n: rows[n].expiration_date or date.max,
+        key=lambda n: (rows[n].opened_on is None, rows[n].expiration_date or date.max),
     )
     piece = said.grams / said.pieces if said.pieces else None
     if piece:
@@ -211,8 +212,8 @@ def as_said(
             name=name, quantity_grams=said.grams, unit="ks" if piece else "g", piece_grams=piece,
         ))
     elif too_much < 0 and len(fresh) == len(mine):
-        row = rows[fresh[0]]
-        rows[fresh[0]] = row.model_copy(update={"quantity_grams": row.quantity_grams - too_much})
+        n = next((n for n in fresh if rows[n].opened_on is None), fresh[0])
+        rows[n] = rows[n].model_copy(update={"quantity_grams": rows[n].quantity_grams - too_much})
     left = max(too_much, 0.0)
     for n in fresh:
         drop = min(left, rows[n].quantity_grams)

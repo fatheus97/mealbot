@@ -829,8 +829,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     const [rows, ids] = vi.mocked(mergeFridgeItems).mock.calls[0];
     expect(rows).toEqual([
-      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
-      { name: 'rice', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
     ]);
     expect(ids).toEqual([]);
     // The list reads again: what reached the fridge is off it.
@@ -1025,7 +1025,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 55 },
+      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'ks', piece_grams: 55 },
     ]);
   });
 
@@ -1052,8 +1052,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: dated, date_kind: 'estimated_table', unit: 'g', piece_grams: null },
-      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: dated, date_kind: 'estimated_table', opened_on: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
     ]);
   });
 
@@ -1069,7 +1069,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'canned beans', quantity_grams: 480, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 240 },
+      { name: 'canned beans', quantity_grams: 480, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'ks', piece_grams: 240 },
     ]);
   });
 
@@ -1100,7 +1100,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
     ]);
   });
 

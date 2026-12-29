@@ -24,6 +24,7 @@ from app.core.storage_reference import (
     DATA_DIR,
     FOODKEEPER_FILE,
     MAP_COLUMNS,
+    OPENED_COLUMNS,
     RULE_COLUMNS,
     FridgeTime,
     StorageDataError,
@@ -239,9 +240,9 @@ class TestShippedFridgeTimes:
         assert checked >= 15  # apples, citrus, herbs... still have a pantry time to compare
 
     def test_a_cupboard_pack_gets_no_fridge_time(self) -> None:
-        """A can, a jar or UHT milk keeps in the cupboard until opened, and v1
-        shows no after-opening times (design, owner decision 1). Such a row names
-        its product under the after-opening field, which the loader reads as no time."""
+        """A can, a jar or UHT milk keeps in the cupboard until opened. Such a
+        row names its product under the after-opening field, which the loader
+        reads as no time for the closed pack."""
         packs = 0
         for row in STORAGE.foods.values():
             product = PRODUCTS.get(row.fk_id, {})
@@ -295,6 +296,59 @@ class TestShippedFridgeTimes:
         assert (row.unopened.low_days() if row.unopened else None) == days
 
 
+class TestShippedOpenedPacks:
+    """opened.csv: which packs go off sooner once they are opened, and how soon."""
+
+    def test_the_rows_are_still_there(self) -> None:
+        assert len(STORAGE.opened) >= 135
+        assert sum(1 for time in STORAGE.opened.values() if time) >= 81
+
+    def test_every_figure_is_the_products_own(self) -> None:
+        path = DATA_DIR / "opened.csv"
+        with path.open(encoding="utf-8", newline="") as handle:
+            rows = [r for r in csv.DictReader(handle) if r["fk_id"]]
+        for row in rows:
+            time = STORAGE.opened[row["food"]]
+            assert time is not None
+            assert time.low_days() == _low_days(PRODUCTS[row["fk_id"]], AFTER_OPENING), row
+            # A single day would put the food out of the plans the day after.
+            assert (time.low_days() or 0) >= 2, row
+
+    def test_no_product_of_the_map_is_forgotten(self) -> None:
+        """A food whose own FoodKeeper product has days or weeks once opened is
+        in the file, with them or with a note saying why not."""
+        timed = {
+            r.food for r in STORAGE.foods.values()
+            if r.fk_id and PRODUCTS[r.fk_id].get(f"{AFTER_OPENING}_Metric") in ("Days", "Weeks")
+        }
+        assert len(timed) >= 25
+        assert timed - STORAGE.opened.keys() == set()
+
+    def test_a_food_kept_frozen_is_not_in_it(self) -> None:
+        """Half a frozen bag goes back into the freezer, not off within days."""
+        with (DATA_DIR.parent / "nutrition" / "aliases.csv").open(encoding="utf-8", newline="") as handle:
+            frozen = {r["food"] for r in csv.DictReader(handle) if FROZEN.search(r["key"])}
+        assert frozen & STORAGE.opened.keys() == set()
+
+    @pytest.mark.parametrize(("food", "days"), [
+        ("13184", 14),  # olives
+        ("25621", 7),  # hummus
+        ("20511", 3),  # canned beans
+        ("12729", 21),  # edam
+        ("28900", 3),  # ham
+        ("19590", None),  # mozzarella: no figure
+        ("19865", None),  # kefir: a figure of one day
+    ])
+    def test_spot_checks(self, food: str, days: int | None) -> None:
+        time = STORAGE.opened[food]
+        assert (time.low_days() if time else None) == days
+
+    @pytest.mark.parametrize("food", ["9436", "20034", "22000", "16400", "31024", "36017"])
+    def test_flour_onion_eggs_butter_jam_and_raw_meat_are_not_in_it(self, food: str) -> None:
+        assert food in STORAGE.foods
+        assert food not in STORAGE.opened
+
+
 class TestCookRules:
     def test_each_rule_once_in_file_order(self) -> None:
         rules = STORAGE.cook_rules(["fish", "egg", None, "poultry", "poultry", "whole_cut"])
@@ -312,16 +366,25 @@ FK_PRODUCT: list[dict[str, object]] = [
 ]
 
 
+def _once_opened(unit: str) -> list[dict[str, object]]:
+    return [
+        *FK_PRODUCT,
+        {f"{AFTER_OPENING}_Min": 3.0}, {f"{AFTER_OPENING}_Max": 4.0}, {f"{AFTER_OPENING}_Metric": unit},
+    ]
+
+
 def _foodkeeper(*products: list[dict[str, object]]) -> str:
     return json.dumps({"sheets": [{"name": "Version", "data": []}, {"name": "Product", "data": list(products)}]})
 
 
 def _write(
-    tmp: Path, rules: list[str], foods: list[str], keys: tuple[str, ...] = (), foodkeeper: str | None = None
+    tmp: Path, rules: list[str], foods: list[str], keys: tuple[str, ...] = (), foodkeeper: str | None = None,
+    opened: tuple[str, ...] = (),
 ) -> Path:
     (tmp / "rules.csv").write_text("\n".join([",".join(RULE_COLUMNS), *rules]) + "\n", encoding="utf-8")
     (tmp / "map.csv").write_text("\n".join([",".join(MAP_COLUMNS), *foods]) + "\n", encoding="utf-8")
     (tmp / "cook_keys.csv").write_text("\n".join([",".join(COOK_KEY_COLUMNS), *keys]) + "\n", encoding="utf-8")
+    (tmp / "opened.csv").write_text("\n".join([",".join(OPENED_COLUMNS), *opened]) + "\n", encoding="utf-8")
     (tmp / FOODKEEPER_FILE).write_text(_foodkeeper(FK_PRODUCT) if foodkeeper is None else foodkeeper, encoding="utf-8")
     return tmp
 
@@ -361,15 +424,29 @@ class TestLoaderRefuses:
         assert loaded.foods["2"].unopened == FridgeTime("Chicken, whole", None, None, "Package use-by date")
 
     def test_an_after_opening_field_gives_no_unopened_time(self, tmp_path: Path) -> None:
-        opened: list[dict[str, object]] = [
-            *FK_PRODUCT,
-            {"Refrigerate_After_Opening_Min": 3.0},
-            {"Refrigerate_After_Opening_Max": 4.0},
-            {"Refrigerate_After_Opening_Metric": "Days"},
-        ]
         food = "2,113,Refrigerate_After_Opening,none,curated,"
-        loaded = load_storage(_write(tmp_path, [RULE], [food], foodkeeper=_foodkeeper(opened)))
+        loaded = load_storage(_write(tmp_path, [RULE], [food], foodkeeper=_foodkeeper(_once_opened("Days"))))
         assert loaded.foods["2"].unopened is None
+
+    def test_an_opened_row_reads_its_product_or_says_why_not(self, tmp_path: Path) -> None:
+        loaded = load_storage(_write(
+            tmp_path, [RULE], [FOOD, "2,,,none,curated,"], foodkeeper=_foodkeeper(_once_opened("Days")),
+            opened=("1,113,", "2,,no figure"),
+        ))
+        assert loaded.opened == {"1": FridgeTime("Chicken, whole", 3, 4, "Days"), "2": None}
+
+    @pytest.mark.parametrize(("opened", "unit"), [
+        (("1,113,",), "Months"),  # says nothing day-precise
+        (("1,114,",), "Days"),  # a product the file does not have
+        (("1,,",), "Days"),  # neither a figure nor a reason
+        (("3,113,",), "Days"),  # not a food of map.csv
+        (("1,113,", "1,113,"), "Days"),
+    ])
+    def test_a_bad_opened_row(self, tmp_path: Path, opened: tuple[str, ...], unit: str) -> None:
+        with pytest.raises(StorageDataError, match=r"opened\.csv"):
+            load_storage(_write(
+                tmp_path, [RULE], [FOOD], foodkeeper=_foodkeeper(_once_opened(unit)), opened=opened,
+            ))
 
     @pytest.mark.parametrize("food", [
         "2,114,DOP_Refrigerate,none,curated,",  # a product the file does not have

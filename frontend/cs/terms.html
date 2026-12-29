@@ -482,8 +482,15 @@
         Mealbot přiřadí k produktu americké tabulky USDA FoodKeeper (verze 128 z roku 2018,
         volné dílo) s dobou v lednici ve dnech nebo týdnech, je odhadem spodní hranice této
         doby. U ostatních potravin a u balení, o kterém AI usoudí, že vydrží mnohem déle
-        (například mražené nebo konzervované), datum odhadne AI. Otevřené balení na fotce
-        potravin datum nedostane a místo toho se označí jako „spotřebovat brzy“. Když přidáte
+        (například mražené nebo konzervované), datum odhadne AI. Když jídlo, které označíte
+        jako uvařené, spotřebuje jen část balení, počítá Mealbot zbytek jako otevřený, pokud ví,
+        že se potravina po otevření kazí dřív. Když neví, jak velké balení bylo, počítá jako jedno
+        balení nejvýš 1 kg. Datum je pak spodní hranice doby, kterou FoodKeeper pro
+        tuto potravinu, nebo pro nejbližší, kterou uvádí, stanoví po otevření, a nikdy není
+        pozdější než datum, které měla předtím.
+        Pokud FoodKeeper neuvádí dobu, kterou by Mealbot mohl použít, datum zůstane a potravina se
+        označí jako „spotřebovat brzy“. Stejně se označí i otevřené balení na fotce potravin, které
+        dostane datum, jen když pro něj FoodKeeper uvádí dobu po otevření. Když přidáte
         potravinu ručně bez data z obalu, Mealbot navrhne datum z tabulky USDA FoodKeeper
         stejným způsobem, pokud potravinu přiřadí, a vy ho můžete změnit. Takový návrh nikdy
         nepochází od AI.

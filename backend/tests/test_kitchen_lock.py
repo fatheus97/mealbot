@@ -115,12 +115,8 @@ async def kitchen(
     rv = Rendezvous()
     try:
         # get_fridge_items in plan_service is where a cook (and taking out what
-        # is missing) reads the fridge to rewrite it, restore_consumed_batches is
-        # an uncook's; get_fridge_items in the fridge router is Merge's read.
-        monkeypatch.setattr(
-            "app.services.plan_service.restore_consumed_batches",
-            _held(rv, fridge_service.restore_consumed_batches),
-        )
+        # is missing, and an uncook) reads the fridge to rewrite it; in the fridge
+        # router it is Merge's read.
         monkeypatch.setattr(
             "app.services.plan_service.get_fridge_items",
             _held(rv, fridge_service.get_fridge_items),

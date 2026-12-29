@@ -177,8 +177,8 @@ describe('ReceiptScanner', () => {
       mockedScanReceipt.mockResolvedValue({
         generation_id: 4,
         items: [
-          // As the server sends an opened pack: no date, marked use soon.
-          { name: 'cane sugar', quantity_grams: 500, need_to_use: true, item_type: 'ingredient' as const, opened: true },
+          // As the server sends an opened pack: the day of the photo, marked use soon.
+          { name: 'cane sugar', quantity_grams: 500, need_to_use: true, item_type: 'ingredient' as const, opened: true, opened_on: '2026-12-29' },
           { name: 'penne', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const },
         ],
       });
@@ -208,10 +208,30 @@ describe('ReceiptScanner', () => {
 
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       await waitFor(() => expect(mockedMergeFridge).toHaveBeenCalledTimes(1));
-      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean }>;
+      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean; opened_on: string | null }>;
       expect(merged.map((i) => [i.name, i.quantity_grams])).toEqual([['cane sugar', 30], ['penne', 500]]);
-      // The use-soon flag the server set on the opened pack reaches the fridge.
-      expect(merged.map((i) => i.need_to_use)).toEqual([true, false]);
+      // What the server said of the opened pack reaches the fridge.
+      expect(merged.map((i) => [i.need_to_use, i.opened_on])).toEqual([[true, '2026-12-29'], [false, null]]);
+    });
+
+    it("adds an opened pack to the fridge's opened one, never to a closed one of the same date", async () => {
+      const olives = { name: 'olives', need_to_use: false, expiration_date: '2027-01-12', date_kind: 'estimated_table' as const };
+      const opened = { ...olives, quantity_grams: 200, item_type: 'ingredient' as const, opened: true, opened_on: '2026-12-29' };
+      mockedScanReceipt.mockResolvedValue({ generation_id: 4, items: [opened] });
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ReceiptScanner
+          currentFridge={[{ ...olives, quantity_grams: 700 }, { ...olives, quantity_grams: 40, opened_on: '2026-12-29' }]}
+        />,
+      );
+      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
+      await user.click(await screen.findByRole('button', { name: 'Item 1: ½ left' }));
+
+      expect(screen.getByText(/140/)).toBeInTheDocument();
+      expect(screen.queryByText(/800/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'About this date' }));
+      expect(screen.getByRole('tooltip')).toHaveTextContent(/This pack is open/);
     });
 
     it('a camera capture in food photo mode is scanned as a food photo', async () => {
@@ -365,7 +385,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
       expect(screen.getByText(/items added to fridge/i)).toBeInTheDocument();
     });
@@ -390,7 +410,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
       ], [], expect.anything());
     });
   });
@@ -416,8 +436,8 @@ describe('ReceiptScanner', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toEqual([
       [
-        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
-        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
       ],
       [],
     ]);
@@ -566,7 +586,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });
@@ -689,8 +709,8 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', unit: 'g', piece_grams: null },
-        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });

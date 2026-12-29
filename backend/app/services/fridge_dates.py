@@ -5,26 +5,48 @@ order as a recipe line, services/nutrition.py ``item_key``) to a nutrition
 food, and that food's map.csv row to its FoodKeeper fridge time. Only the
 food id crosses over: no nutrient figure is read, so the fridge path stays
 clear of the Open Food Facts values the importer guard in test_nutrition.py
-keeps display-only. The fridge endpoints import this module and its
-dependency, never the nutrition modules themselves.
+keeps display-only. The fridge endpoints and the cooks (opened_packs) import
+this module, never the nutrition modules themselves.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Literal
+from typing import Final, Literal, NamedTuple
 
 from fastapi import Depends
 
 from app.core.nutrition_reference import NutritionReference, nutrition_reference
 from app.core.storage_reference import FridgeTime, StorageReference, storage_reference
+from app.core.tins import tin_of
 from app.models.plan_models import DateKind, KeepTime
 from app.services.nutrition import item_key
 
 #: A scan's own guess longer than this many times the table's long end means
 #: the pack is not the fresh food the table times (scan_date).
 STATE_FACTOR = 3
+
+#: Read for a tin whose name leads to no tinned food ("cizrna (konzerva)", and
+#: "canned chickpeas" to the dried ones): canned beans, the shortest of the tins.
+_ANY_TIN: Final = "20511"
+
+#: Counted in pieces, slices or sheets, sold several in a pack: tortillas,
+#: rollmops, frankfurters, raclette, filo and bread dumplings.
+_SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134", "12749", "51550", "off:houskovy-knedlik"})
+
+_CUT: Final = re.compile(r"strouhan|plát[kc]|nastrouh|grated|shredded|slice", re.IGNORECASE)
+_BLOCK_OF_CHEESE_DAYS: Final = 21
+
+
+class Opened(NamedTuple):
+    """A food whose pack goes off sooner once it is opened. ``days`` is how
+    soon, the low end; None when FoodKeeper has no figure for it. ``several``:
+    a pack holds several pieces."""
+
+    days: int | None
+    several: bool = False
 
 
 @dataclass(frozen=True)
@@ -53,6 +75,29 @@ class FridgeDates:
         if english is not None and self._unopened(english[1].id) != time:
             return None
         return time
+
+    def once_opened(self, name: str, name_en: str | None = None) -> Opened | None:
+        """What opening its pack does to a food of this name; None when it
+        keeps as long either way, or is not sold in a pack. A stored row has no
+        language, so the Czech index is read first and then the English one: no
+        name of opened.csv is another food in the other."""
+        hit = (
+            self.ref.lookup("cs", name)
+            or self.ref.lookup("en", name)
+            or (self.ref.lookup("en", name_en) if name_en else None)
+        )
+        food = hit[1].id if hit is not None else None
+        if food not in self.storage.opened:
+            food = _ANY_TIN if tin_of(name, name_en) else None
+        if food is None or food not in self.storage.opened:
+            return None
+        time = self.storage.opened[food]
+        days = time.low_days() if time is not None else None
+        # The weeks of a hard cheese are for a block. FoodKeeper lists shredded
+        # and grated cheese apart, with no time once opened.
+        if days == _BLOCK_OF_CHEESE_DAYS and _CUT.search(name):
+            days = None
+        return Opened(days, food in _SEVERAL_A_PACK)
 
     def _unopened(self, food: str) -> FridgeTime | None:
         row = self.storage.foods.get(food)
@@ -108,3 +153,8 @@ def fridge_dates(
     """FastAPI dependency. Both tables are cached loads, and tests override
     either one through app.dependency_overrides."""
     return FridgeDates(ref, storage)
+
+
+def shipped_dates() -> FridgeDates:
+    """The same for a cook, which has no request to take them from."""
+    return FridgeDates(nutrition_reference(), storage_reference())

@@ -1129,6 +1129,8 @@ export const en = {
   "storage.kindHintLabel": "About this date",
   "storage.kindHintTable":
     "An estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge. The date on the pack always wins.",
+  "storage.kindHintOpened":
+    "This pack is open. The date is an estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge, once opened if the table says so. What the pack says always wins.",
   "storage.kindHintAi": "Estimated by AI, not read from the pack. The date on the pack always wins.",
   // The manual-add prefill. Read with tn(key, high, { low }); a range always
   // has high of 2 or more, so its _one forms exist only for the type.
@@ -1375,6 +1377,7 @@ export const en = {
   "fridge.sortQty": "Qty",
   "fridge.sortExpires": "Date",
   "fridge.useSoon": "use soon",
+  "fridge.opened": "opened",
   // The right panel's + on a use-soon row while a New form is on screen (B6);
   // a toggle, so the label stays and aria-pressed says it is in.
   "fridge.addToPlan": "Add {name} to the ingredients to use up",
@@ -1535,7 +1538,7 @@ export const en = {
   // No prompt reads a printed date.
   "receipt.expiresHintLabel": "About these dates",
   "receipt.expiresHint":
-    "Dates are estimates, not read from the package. When Mealbot matches a food to USDA FoodKeeper (US) and the table gives a fridge time in days or weeks, the date is the short end of that time. Any other food, or a pack AI judges to keep far longer, such as a frozen one, gets an AI estimate. Both count from the receipt's date, or from today. An opened package gets no date and is marked use soon. Correct a date if the package says otherwise.",
+    "Dates are estimates, not read from the package. When Mealbot matches a food to USDA FoodKeeper (US) and the table gives a fridge time in days or weeks, the date is the short end of that time. Any other food, or a pack AI judges to keep far longer, such as a frozen one, gets an AI estimate. Both count from the receipt's date, or from today. An opened package is marked use soon, and gets a date only if the table has a time for it once opened. Correct a date if the package says otherwise.",
   "receipt.noItems": "No food items found in receipt.",
   "receipt.qty": "Qty",
   "receipt.expires": "Date",
@@ -1575,7 +1578,7 @@ export const en = {
   "receipt.sourceReceipt": "Receipt",
   "receipt.sourceFoodPhoto": "Food photo",
   "receipt.foodPhotoHintLabel": "About food photos",
-  "receipt.foodPhotoHint": "Take a photo of the food itself: a shelf, a shopping bag, or a single package. Amounts are estimates, so check them. For an opened package you will be asked how much is left. It gets no date and is marked use soon.",
+  "receipt.foodPhotoHint": "Take a photo of the food itself: a shelf, a shopping bag, or a single package. Amounts are estimates, so check them. For an opened package you will be asked how much is left, and it is marked use soon.",
   "receipt.selectFoodPhoto": "Select a photo of your food",
   "receipt.scanningFoodPhoto": "Looking at your photo... This may take a few seconds.",
   "receipt.noItemsFoodPhoto": "No food found in the photo.",

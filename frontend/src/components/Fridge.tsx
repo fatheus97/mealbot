@@ -473,13 +473,21 @@ export function Fridge({
         date_kind: values.date_kind,
         unit: values.unit,
         piece_grams: values.piece_grams,
+        // Said, so a save under way cannot lend it another row's opened day.
+        opened_on: null,
         _editId: assignId(),
       };
       updated = [...fridge, added];
     } else if (modalState?.mode === "edit" && modalState.editIndex !== null) {
       updated = [...fridge];
+      const before = updated[modalState.editIndex];
+      // More of it and a later date: a new pack was typed over the open one.
+      const isNewPack =
+        values.quantity_grams > before.quantity_grams &&
+        (values.expiration_date ?? "") > (before.expiration_date ?? "");
       updated[modalState.editIndex] = {
-        ...updated[modalState.editIndex],
+        ...before,
+        opened_on: isNewPack ? null : before.opened_on,
         name: values.name,
         quantity_grams: values.quantity_grams,
         need_to_use: values.need_to_use,
@@ -626,16 +634,20 @@ export function Fridge({
       default: return plain;
     }
   };
-  const dateHint = (item: StockItem) => (item.expiration_date ? <DateKindHint kind={item.date_kind} /> : null);
+  const dateHint = (item: StockItem) => (item.expiration_date ? <DateKindHint kind={item.date_kind} opened={!!item.opened_on} /> : null);
 
   // Past-dated food is out of planning until the user re-dates it, so it says
   // so instead of "use soon", which would contradict it.
-  const tag = (expired: boolean, useSoon: boolean) =>
-    expired ? (
-      <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
-    ) : needToUseEnabled && useSoon ? (
-      <span className={ui.tag}>{t("fridge.useSoon")}</span>
-    ) : null;
+  const tags = (batches: StockItem[]) => (
+    <>
+      {batches.some((b) => b.opened_on) && <span className={ui.tag}>{t("fridge.opened")}</span>}
+      {batches.some(isExpired) ? (
+        <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
+      ) : needToUseEnabled && batches.some((b) => b.need_to_use) ? (
+        <span className={ui.tag}>{t("fridge.useSoon")}</span>
+      ) : null}
+    </>
+  );
 
   // The panel's "+" on a use-soon row while a New form is on screen: one
   // toggle, so the focus stays on it as it turns to the added tick.
@@ -703,7 +715,7 @@ export function Fridge({
             {dateHint(item)}
           </span>
           {planLine(plannedOf(item), (grams) => amountOf(item, grams), item.quantity_grams)}
-          {tag(isExpired(item), item.need_to_use)}
+          {tags([item])}
         </p>
         {add}
         {!showsLeft && (
@@ -721,7 +733,6 @@ export function Fridge({
   const groupRow = (group: GroupedItem) => {
     const open = expandedGroups.has(group.key);
     const batches = group.flatIndices.map((i) => fridge[i]);
-    const useSoon = batches.some((b) => !isExpired(b) && b.need_to_use);
     const add = plusButton(group.displayName, namesToUseSoon(batches).length > 0);
     const left = group.totalQuantity - group.plannedQuantity;
     const amount = groupAmount(group, showsLeft ? left : group.totalQuantity);
@@ -747,7 +758,7 @@ export function Fridge({
               {group.earliestExpiration && ` · ${t("fridge.earliest", { date: formatISODate(group.earliestExpiration, locale) })}`}
             </span>
             {planLine(group.plannedQuantity, (grams) => groupAmount(group, grams), group.totalQuantity)}
-            {tag(batches.some(isExpired), useSoon)}
+            {tags(batches)}
           </p>
           {add}
           {!showsLeft && (

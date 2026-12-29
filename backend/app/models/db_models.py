@@ -860,6 +860,10 @@ class StockItem(SQLModel, table=True):
     unit: str = Field(default="g", sa_column_kwargs={"server_default": "g"}, nullable=False)
     # Grams of one piece, set only when unit is "ks" (StockItemDTO checks it).
     piece_grams: float | None = Field(default=None)
+    # The day the pack was opened (docs/opened-packs.md). NULL is a closed pack,
+    # or a food that keeps as long either way. expiration_date is already the
+    # shorter one an open pack has.
+    opened_on: date | None = Field(default=None)
 
 
 class WasteRecord(SQLModel, table=True):
