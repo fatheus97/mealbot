@@ -48,11 +48,12 @@ from typing import Protocol, Self
 
 from fastapi import status
 from pydantic import BaseModel
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete, select
 
 from app.core.ages import AgeBand, age_band, months_old, youngest_of
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.errors import LocalizedHTTPException
 from app.core.legal import HEALTH_CONSENT_VERSION
@@ -332,6 +333,10 @@ class Eaters:
 
     entries: list[HealthEntry]
     youngest: AgeBand | None
+    #: False while somebody has no entry here: their consent lapsed, or nobody has
+    #: said what they must avoid. What is checked against ``entries`` is then not
+    #: checked for them, and whoever reads the result has to be told.
+    complete: bool = True
 
 
 async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bool) -> Eaters | None:
@@ -360,7 +365,9 @@ async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bo
     kitchen = Kitchen.of(user)
     members = await household_members(session, kitchen) if households_enabled() else [user]
     saved = {p.id: p for p in await household_people(session, kitchen.household_id) if p.id is not None}
-    if len(members) < 2 and not saved and not who.people:
+    # A list names people, also an empty one: a form still open after the last saved
+    # person was deleted elsewhere means "only me", with what is saved about me.
+    if len(members) < 2 and not saved and who.people is None:
         return None
     by_id = {m.id: m for m in members if m.id is not None}
     wanted = list(by_id) if who.eaters is None else list(dict.fromkeys(who.eaters))
@@ -381,10 +388,19 @@ async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bo
     # everybody is not what they asked for: its allergies count, its age does not,
     # and it stops no plan by being unknown.
     babies = set() if named else {p for p, band in bands.items() if band == AgeBand.BABY}
-    entries += await _person_entries(
-        session, user, [saved[p] for p in bands], strict=strict, may_be_unknown=babies
+    entries += [
+        # About nobody by name, or the plan would later be taken for the baby's
+        # (_saved_now).
+        replace(entry, subject_person_id=None) if entry.subject_person_id in babies else entry
+        for entry in await _person_entries(
+            session, user, [saved[p] for p in bands], strict=strict, may_be_unknown=babies
+        )
+    ]
+    return Eaters(
+        entries,
+        youngest_of({band for p, band in bands.items() if p not in babies}),
+        complete=len(entries) == len(by_id.keys() & {*wanted}) + len(bands),
     )
-    return Eaters(entries, youngest_of({band for p, band in bands.items() if p not in babies}))
 
 
 async def _person_entries(
@@ -550,15 +566,30 @@ async def eater_entries(
     return replace(saved, entries=[typed, *saved.entries])
 
 
-async def saved_in_the_household(
-    session: AsyncSession, user: User
-) -> tuple[list[Allergen], AgeBand | None]:
-    """The allergies saved in ``user``'s household and the youngest child in it, to
-    warn about in a recipe that was made for nobody in particular (the cookbook).
-    Neither for someone alone, like everywhere else. Refuses nothing: someone
-    whose consent lapsed is left out."""
-    everybody = await _eaters(session, user, WhoEats(), strict=False)
-    return (_allergens_of(everybody.entries), everybody.youngest) if everybody else ([], None)
+@dataclass(frozen=True)
+class ToWarnAbout:
+    """What a finished recipe is read for: allergies, those of a gluten-free or
+    dairy-free diet among them, and the youngest child."""
+
+    allergens: list[Allergen]
+    youngest: AgeBand | None
+    #: Eaters.complete.
+    complete: bool = True
+
+    @classmethod
+    def of(cls, eaters: Eaters) -> Self:
+        diets, allergens, _ = merge_entries(eaters.entries)
+        return cls(
+            with_diet_allergens(map(Allergen, allergens), map(DietType, diets)), eaters.youngest, eaters.complete
+        )
+
+
+async def saved_in_the_household(session: AsyncSession, user: User) -> ToWarnAbout:
+    """What is saved in ``user``'s household, to warn about in a recipe that was made
+    for nobody in particular (the cookbook). Nothing for someone alone, like
+    everywhere else. Refuses nothing: someone whose consent lapsed is left out, and
+    ``complete`` says so."""
+    return ToWarnAbout.of(await _eaters(session, user, WhoEats(), strict=False) or Eaters([], None))
 
 
 async def require_contributor_consent(
@@ -621,20 +652,18 @@ async def with_saved_now(
     })
 
 
-async def saved_about_its_people(
-    session: AsyncSession, user: User, plan: MealPlan
-) -> tuple[list[Allergen], AgeBand | None]:
-    """The allergies saved now about ``plan``'s people and the youngest child among
-    them (_saved_now), for the warning after an edit. Refuses nothing: someone whose consent lapsed is left out."""
+async def saved_about_its_people(session: AsyncSession, user: User, plan: MealPlan) -> ToWarnAbout:
+    """What is saved now about ``plan``'s people (_saved_now), for the warning after
+    an edit. Refuses nothing, as saved_in_the_household, and is the same for a plan
+    that lost its diets and allergies: one member's withdrawal takes every row, and
+    then nothing says any more whom the plan is for. The others' allergies are
+    still saved."""
     if plan.id is None:
         raise ValueError("saved_about_its_people needs a persisted plan")
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    now = await _saved_now(session, user, rows, strict=False)
-    return _allergens_of(now.entries), now.youngest
-
-
-def _allergens_of(entries: Sequence[HealthEntry]) -> list[Allergen]:
-    return [Allergen(a) for a in dict.fromkeys(a for entry in entries for a in entry.allergens)]
+    if _says_removed(json.loads(merged_request_json(plan, rows))):
+        return await saved_in_the_household(session, user)
+    return ToWarnAbout.of(await _saved_now(session, user, rows, strict=False))
 
 
 async def _saved_now(
@@ -643,21 +672,25 @@ async def _saved_now(
     """What is saved today about everybody ``rows`` are about, also about the one
     who is alone by now: this plan was made with their profile, and the other
     person leaving must not take their allergy out of it. Somebody nobody says
-    anything about any more adds nothing: the plan keeps what it was made with."""
+    anything about any more is refused like in a new plan (``strict``)."""
     kitchen = Kitchen.of(user)
     entries: list[HealthEntry] = []
+    eaters: dict[int, User] = {}
     if (about := {row.subject_user_id for row in rows} - {None}) and households_enabled():
         members = await household_members(session, kitchen)
         eaters = {m.id: m for m in members if m.id is not None and m.id in about}
         entries += await _saved_entries(session, user, eaters, strict=strict)
-    if not (about := {row.subject_person_id for row in rows} - {None}):
-        return Eaters(entries, None)
-    people = [p for p in await household_people(session, kitchen.household_id) if p.id in about]
-    entries += await _person_entries(session, user, people, strict=strict, may_be_unknown=about)
+    people: list[HouseholdPerson] = []
+    if about := {row.subject_person_id for row in rows} - {None}:
+        people = [p for p in await household_people(session, kitchen.household_id) if p.id in about]
+        entries += await _person_entries(session, user, people, strict=strict)
     today = users_today(user_date_var.get())
-    # A plan made with a baby's rules has them stored. A baby here without them
-    # was never chosen (_eaters).
-    return Eaters(entries, youngest_of({age_band(p.born, today) for p in people} - {AgeBand.BABY}))
+    # A baby too: a month of birth corrected since makes the plan a baby's.
+    return Eaters(
+        entries,
+        youngest_of({age_band(p.born, today) for p in people}),
+        complete=len(entries) == len(eaters) + len(people),
+    )
 
 
 async def plan_health_rows(
@@ -802,7 +835,15 @@ async def request_to_store(
     data = request.model_dump(mode="json")
     data.update(diet_type=None, diet_types=[], allergens=[], avoid_ingredients=[])
     kept = () if _says_removed(data) else tuple(entries)
-    present, consenting = await _lock_people(session, kitchen, kept)
+    saver = HealthEntry(kitchen.user_id, None, [], [], [])
+    present, consenting = await _lock_people(session, kitchen, [saver, *kept])
+    # Whoever said a child has nothing to avoid may have left since the generation
+    # began. The plan is still for that child (_hand_over).
+    kept = tuple(
+        replace(e, entered_by_user_id=kitchen.user_id)
+        if _only_says_who(e) and e.entered_by_user_id not in present else e
+        for e in kept
+    )
     if all(
         e.entered_by_user_id in consenting and e.people() <= present
         for e in kept
@@ -815,6 +856,40 @@ async def request_to_store(
         named, kept = kept, ()
     data[CONTRIBUTORS] = list(dict.fromkeys(e.entered_by_user_id for e in named if e.carries()))
     return StoredRequest(request_json=json.dumps(data), entries=kept)
+
+
+def _only_says_who(entry: HealthEntry) -> bool:
+    """An entry about somebody without an account that holds no health data: all it
+    says is that the plan is for them, which an allergy saved later needs
+    (_saved_now)."""
+    return entry.subject_person_id is not None and not entry.carries()
+
+
+async def _hand_over(
+    session: AsyncSession, user_id: int, rows: Sequence[PlanHealth]
+) -> None:
+    """The rows ``user_id`` entered that only say who a plan is for go to another
+    member of the household before theirs are deleted. Staged; none left, none
+    moved."""
+    theirs = [
+        row for row in rows if row.entered_by_user_id == user_id and _only_says_who(HealthEntry.of(row))
+    ]
+    if not theirs:
+        return
+    heir = await session.scalar(
+        select(func.min(col(User.id))).where(
+            col(User.household_id).in_(
+                select(col(MealPlan.household_id)).where(col(MealPlan.id) == theirs[0].meal_plan_id)
+            ),
+            col(User.id) != user_id,
+        )
+    )
+    if heir is None:
+        return
+    for row in theirs:
+        row.entered_by_user_id = heir
+        session.add(row)
+    await session.flush()
 
 
 async def _lock_people(
@@ -1047,6 +1122,7 @@ async def forget_before_delete(session: AsyncSession, user_id: int) -> int:
                 removed.add(plan.id)
     if removed:
         await session.execute(delete(PlanHealth).where(col(PlanHealth.meal_plan_id).in_(removed)))
+    await _hand_over(session, user_id, [r for plan_id, rs in rows.items() if plan_id not in removed for r in rs])
     return len(removed)
 
 
@@ -1139,7 +1215,8 @@ async def remove_leaver_health(
       marked removed, and all its rows go, because removed wins in every reader.
     - A blob that still carries the data itself is covered by the consent of the
       member who generated the plan, so it goes the same way (see withdraw).
-    - A row carrying nothing just goes.
+    - A row carrying nothing just goes, unless it says that the plan is for
+      somebody without an account (_hand_over).
     """
     rows = (
         await session.execute(
@@ -1181,6 +1258,8 @@ async def remove_leaver_health(
     if removed:
         await session.execute(delete(PlanHealth).where(col(PlanHealth.meal_plan_id).in_(removed)))
     kept = [row for row in rows if row.meal_plan_id not in removed]
+    await _hand_over(session, user_id, kept)
+    kept = [row for row in kept if user_id in (row.entered_by_user_id, row.subject_user_id)]
     if not kept:
         return len(removed)
     await session.execute(delete(PlanHealth).where(col(PlanHealth.id).in_([r.id for r in kept])))

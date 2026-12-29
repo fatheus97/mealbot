@@ -119,11 +119,11 @@ async def list_cookbook(
         else:
             skipped += 1
 
-    allergens, youngest = await saved_in_the_household(session, current_user)
-    if allergens or youngest:
+    saved = await saved_in_the_household(session, current_user)
+    if saved.allergens or saved.youngest:
         # 50 long recipes take about half a second: off the event loop.
         found = await asyncio.to_thread(
-            lambda: [edit_warnings(i, allergens) + child_warnings(i, youngest) for i in items]
+            lambda: [edit_warnings(i, saved.allergens) + child_warnings(i, saved.youngest) for i in items]
         )
         for item, warnings in zip(items, found, strict=True):
             item.allergen_warnings = warnings

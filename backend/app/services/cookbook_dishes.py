@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlmodel import col
 
-from app.core.ages import SMALL_CHILD, UNDER_THREE
+from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
 from app.core.diet_foods import allergens_of, is_off_the_diet
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
@@ -108,6 +108,7 @@ def _wishes(req: MealPlanRequest | None) -> set[tuple[str, str]]:
         # Little salt, nothing hot, no ham: asked of the model, read by no check.
         *((("child", "under five"),) if req.youngest in SMALL_CHILD else ()),
         *((("child", "under three"),) if req.youngest in UNDER_THREE else ()),
+        *((("child", "baby"),) if req.youngest == AgeBand.BABY else ()),
         *(("avoid", food) for food in map(_plain, req.avoid_ingredients)),
         *(("wish", wish) for wish in map(_plain, req.taste_preferences) if not _CUISINE.fullmatch(wish)),
         # The only allergen that no check of a recipe finds (allergen_screen).

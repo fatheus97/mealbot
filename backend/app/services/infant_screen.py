@@ -55,6 +55,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
+from app.core.diet_foods import is_not_for_the_age
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, render
 from app.models.plan_models import CookbookItem, PlannedMeal
@@ -87,6 +88,9 @@ class InfantRule(StrEnum):
     CHOKING = "choking"
     MILK_AS_DRINK = "milk_as_drink"
     RAW_MEAT_OR_FISH = "raw_meat_or_fish"
+    #: By its Czech name alone (diet_foods.is_not_for_the_age): the English one the
+    #: model gave says less, "sausages" for "párky".
+    BY_ITS_CZECH_NAME = "by_its_czech_name"
 
 
 #: Human labels for the fail-closed message. Never say "unsafe" — we withheld a
@@ -102,6 +106,7 @@ RULE_LABELS: dict[InfantRule, str] = {
     InfantRule.CHOKING: "choking hazards",
     InfantRule.MILK_AS_DRINK: "cow's milk as a drink",
     InfantRule.RAW_MEAT_OR_FISH: "raw or undercooked meat or fish",
+    InfantRule.BY_ITS_CZECH_NAME: "food that is not for this age",
 }
 _RULE_LABELS_CS: dict[InfantRule, str] = {
     InfantRule.BOTULISM: "med",
@@ -114,6 +119,7 @@ _RULE_LABELS_CS: dict[InfantRule, str] = {
     InfantRule.CHOKING: "sousta, která mohou zaskočit",
     InfantRule.MILK_AS_DRINK: "kravské mléko jako nápoj",
     InfantRule.RAW_MEAT_OR_FISH: "syrové nebo nedopečené maso či ryby",
+    InfantRule.BY_ITS_CZECH_NAME: "jídlo, které se pro tento věk nehodí",
 }
 
 #: Nuts by their own names: bare ``nut`` reaches none of them ("walnut", "cashew").
@@ -411,10 +417,11 @@ def screen_meals_for_infant(
     Returns all violations; empty means the day passed. The caller treats any
     violation as reject-and-regenerate, and fails closed after the retries.
 
-    Non-English plans screen ``name_en`` ONLY — not the localized name, unlike
-    the allergen screen. See ``screenable_names``: this deny list holds short
-    common tokens (``ham``, ``msg``, ``caper``, ``nut``) that collide with
-    ordinary words in other languages, and an infant over-flag is not free.
+    Non-English plans screen ``name_en`` against these English lists, not the
+    localized name, unlike the allergen screen. See ``screenable_names``: they hold
+    short common tokens (``ham``, ``msg``, ``caper``, ``nut``) that collide with
+    ordinary words in other languages, and an infant over-flag is not free. The
+    localized name has a Czech list of its own, the one a typed word is read by.
     """
     if youngest is None:
         return []
@@ -441,6 +448,7 @@ def screen_meals_for_infant(
                     )
                 )
                 continue
+            before = len(violations)
             for rule, terms in deny.items():
                 safe = _SAFE.get(rule, frozenset())
                 for candidate in candidates:
@@ -455,6 +463,15 @@ def screen_meals_for_infant(
                             )
                         )
                         break
+            if len(violations) == before and not english and is_not_for_the_age(ing.name, youngest):
+                violations.append(
+                    InfantViolation(
+                        meal_name=meal.name,
+                        ingredient=ing.name,
+                        rule=InfantRule.BY_ITS_CZECH_NAME,
+                        matched_term=ing.name.casefold(),
+                    )
+                )
 
         # Steps, same as the allergen screen: an unlisted hazard can enter only
         # through the method ("drizzle with honey"). Never UNSCREENABLE — there

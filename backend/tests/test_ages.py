@@ -79,7 +79,7 @@ def test_the_younger_the_stricter() -> None:
         assert older.keys() <= younger.keys()
         assert all(terms <= younger[rule] for rule, terms in older.items())
     assert all(terms for band in bands for terms in band.values())
-    assert set(bands[0]) == set(InfantRule)
+    assert set(bands[0]) == set(InfantRule) - {InfantRule.BY_ITS_CZECH_NAME}  # a list of its own, diet_foods
 
 
 @pytest.mark.parametrize("youngest", EVERYBODY)
