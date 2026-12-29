@@ -10,7 +10,8 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from app.core.ages import AgeBand
-from app.models.plan_models import MealPlanRequest
+from app.core.food_words import same_food
+from app.models.plan_models import MealPlanRequest, TriedDish
 
 #: How many of the single meals are one of the dishes named. The others follow
 #: the kinds of food liked, or three favourites would be all somebody ever eats.
@@ -27,27 +28,33 @@ class Favourite(NamedTuple):
 
 
 def favourites_for(
-    req: MealPlanRequest, slots: Sequence[str], *, not_again: Sequence[str] = ()
+    req: MealPlanRequest, slots: Sequence[str], *, instead_of: Sequence[TriedDish] = ()
 ) -> dict[str, Favourite]:
     """What ``slots`` (meal types) are: a favourite dish that was not
-    cooked lately (``past_meals``) nor just sent back (``not_again``), or a kind
-    of food liked. One slot always gets one, of several about a third do.
+    cooked lately (``past_meals``), or a kind of food liked. One slot always gets
+    one, of several about a third do. In place of a dish somebody turned down
+    only a kind: of a dish nobody here knows what it is made of, and "goulash"
+    after beef with mushrooms would be beef once more.
     Nothing when this request has a wish of its own, or may use
     only what is in the fridge, or is for an infant."""
     asked = req.taste_preferences or req.ingredients_to_use or req.stock_only
     if req.tastes is None or asked or req.youngest == AgeBand.BABY:
         return {}
-    seen = " | ".join([*req.past_meals, *not_again]).lower()
+    seen = " | ".join(req.past_meals).lower()
+    turned_down = [dish.foods[0] for dish in instead_of if dish.foods]
+    likes = [like for like in req.tastes.likes if not any(same_food(like, food) for food in turned_down)]
     picks: dict[str, Favourite] = {}
     for slot in dict.fromkeys(slots):
         if len(slots) > 1 and random.random() >= PICKED_SHARE:
             continue
         taken = {pick.name for pick in picks.values()}
-        dishes = [d for d in req.tastes.dishes_for(slot) if d.lower() not in seen and d not in taken]
+        dishes = [
+            d for d in req.tastes.dishes_for(slot) if not instead_of and d.lower() not in seen and d not in taken
+        ]
         if dishes and random.random() < DISH_SHARE:
             picks[slot] = Favourite(random.choice(dishes), True)
-        elif req.tastes.likes:
-            picks[slot] = Favourite(random.choice(req.tastes.likes), False)
+        elif likes:
+            picks[slot] = Favourite(random.choice(likes), False)
     return picks
 
 

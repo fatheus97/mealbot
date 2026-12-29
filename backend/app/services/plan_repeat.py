@@ -288,7 +288,8 @@ async def repeat_plan(
     for day in original.days:
         for meal in day.meals:
             # Said of the fridge and the cookbook of that week.
-            meal.from_home = meal.home_asked = meal.from_cookbook = False
+            meal.from_home = meal.home_asked = meal.from_cookbook = meal.added = False
+            meal.tried = []
             # The screen above looks for allergens only.
             meal.as_generated = meal.as_generated and same_wishes
     label_free_from_products(

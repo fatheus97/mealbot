@@ -7,6 +7,7 @@ import { lackingMeal } from "../constants/mealTypes";
 import { useLocaleStore } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import type { MealPlanResponse } from "../types";
+import { AddMeal } from "./AddMeal";
 import { PlanDay } from "./PlanDay";
 
 vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), authFetch: vi.fn() }));
@@ -51,6 +52,25 @@ describe("a meal added to a day", () => {
     const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(path).toBe("/plan/7/days/1/meals");
     expect(JSON.parse(String(init?.body))).toEqual({ meal_type: "soup", content_version: "v1" });
+  });
+
+  it("tries another one in the place of a meal and says which", async () => {
+    const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[1, 9], [3]] };
+    fetched.mockImplementation(async () => answer(now));
+    const onAdded = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AddMeal plan={PLAN} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText(/in place of "Soup", different from what it has suggested here so far/)).toBeInTheDocument();
+    // It keeps its kind.
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now));
+    const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
+    expect(path).toBe("/plan/7/days/0/meals");
+    expect(JSON.parse(String(init?.body))).toEqual({ meal_type: "hot_dinner", content_version: "v1", instead_of: 1 });
   });
 
   it("stays open with the reason when it did not work", async () => {
