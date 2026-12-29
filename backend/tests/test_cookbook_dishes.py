@@ -134,6 +134,7 @@ class TestWhoEatsNow:
         {"diet_types": ["vegetarian"]}, {"diet_types": ["low_fodmap"]}, {"diet_types": ["vegan", "diabetic"]},
         {"diet_types": ["baby_food"]}, {"avoid_ingredients": ["ryby"]}, {"allergens": ["sulphites"]},
         {"taste_preferences": ["Večeře do 20 minut"]}, {"child_age": "1_year"}, {"child_age": "3_4_years"},
+        {"child_age": "6_11_months"},
     ])
     def test_it_was_written_for_what_they_ask_now(self, wishes: dict[str, object]) -> None:
         """No list of words knows that a trout is a fish; the model that wrote it did."""
