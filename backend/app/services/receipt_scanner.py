@@ -176,7 +176,7 @@ def named_as_at_home(
     what is the same: a model asked to match the names made toast bread
     "chléb", prosciutto "šunka" and smoked salmon "losos" as soon as the fridge
     held those. Every other food keeps the name read from the receipt."""
-    known = {food_key(name): name for name in reversed(fridge_names) if not is_given_up(name)}
+    known = {food_key(name): name for name in reversed(fridge_names) if not is_given_up(name, language)}
     # Validated again (model_copy would not), so the name gets the same checks;
     # type(item) keeps a FoodPhotoItem's `opened`.
     named = [(item, shelf_name(item.name, item.name_en, language)) for item in items]

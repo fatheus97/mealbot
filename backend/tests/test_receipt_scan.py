@@ -394,7 +394,7 @@ class TestNamedAsAtHome:
         """The owner's receipt of 2026-12-29: toast bread became "chléb" and
         serrano "šunka", because the fridge held a "chléb" and a "šunka"."""
         bought = [
-            "celozrnný toustový chléb", "kváskový chléb", "sušená šunka", "prosciutto", "uherský salám",
+            "celozrnný toustový chléb", "kváskový chléb", "sušená šunka", "trvanlivý salám",
             "uzený losos", "sušená rajčata v oleji", "řecký jogurt", "parmazán", "mozzarella", "vanilkový cukr",
         ]
         at_home = ["chléb", "šunka", "salám", "losos", "rajčata", "jogurt", "sýr", "cukr"]

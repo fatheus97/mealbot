@@ -171,7 +171,7 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("treska tmavá", "fish"),
         ("mazanec", "cereals_with_gluten eggs milk"),
         ("světlý ležák", "cereals_with_gluten"),
-        ("obalované filé", "cereals_with_gluten"),
+        ("obalované filé", "cereals_with_gluten fish"),
         ("kukuřičné vločky", "cereals_with_gluten"),
         ("kukuřičné lupínky", "cereals_with_gluten"),
         ("tzatziki", "milk"),
@@ -201,7 +201,10 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("žlutá kari pasta", "crustaceans"),
         ("kimči", "crustaceans fish"),
         ("XO omáčka", "crustaceans molluscs"),
-        ("kecap manis", "soybeans"),
+        ("kecap manis", "cereals_with_gluten soybeans"),
+        # the words of the names table: "arašídové oplatky", "sójová omáčka"
+        ("Horalky", "cereals_with_gluten peanuts"),
+        ("kikkoman", "cereals_with_gluten soybeans"),
         ("veganské mleté", "soybeans"),
         # an accent sent as a character of its own, as some keyboards do
         (unicodedata.normalize("NFD", "máslo"), "milk"),
