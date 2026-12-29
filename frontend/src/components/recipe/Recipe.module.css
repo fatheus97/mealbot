@@ -43,7 +43,9 @@
 }
 
 .stepNo {
-  flex: 0 0 24px;
+  /* As wide as its two digits: a phone set to large text would break them. */
+  flex: 0 0 auto;
+  min-width: 24px;
   font-weight: 700;
   color: var(--primary-text);
 }
