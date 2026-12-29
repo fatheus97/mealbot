@@ -31,8 +31,21 @@ export async function clipboardFile(): Promise<File | null> {
   }
   for (const item of items) {
     if (!item.types.includes("text/plain")) continue;
-    const text = (await (await item.getType("text/plain")).text()).trim();
-    if (text) return new File([text], "clipboard.txt", { type: "text/plain" });
+    const text = asText(await (await item.getType("text/plain")).text());
+    if (text) return text;
   }
   return null;
+}
+
+const asText = (copied: string) => {
+  const text = copied.trim();
+  return text ? new File([text], "clipboard.txt", { type: "text/plain" }) : null;
+};
+
+/** The same for a paste with the keyboard, the only way a browser hands over a
+ *  copied PDF. Reads `data` at once: it is empty after the event. */
+export async function pastedFile(data: DataTransfer): Promise<File | null> {
+  const file = [...data.files].find((f) => f.type === "application/pdf" || f.type.startsWith("image/"));
+  if (!file) return asText(data.getData("text/plain"));
+  return file.type === "application/pdf" ? file : asJpeg(file);
 }

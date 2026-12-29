@@ -1436,7 +1436,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.selectFile": "Vyberte obrázek účtenky nebo PDF",
   "receipt.fromClipboard": "Ze schránky",
   "receipt.clipboardReading": "Čtu schránku…",
-  "receipt.clipboardEmpty": "Ve schránce není obrázek ani text. Nejdřív zkopírujte snímek obrazovky nebo text objednávky.",
+  "receipt.clipboardEmpty": "Ve schránce není obrázek ani text. Nejdřív zkopírujte snímek obrazovky nebo text objednávky. PDF na počítači vložte klávesami Ctrl+V, jinak ho vyberte jako soubor.",
   "receipt.clipboardFailed": "Schránku se nepodařilo přečíst. Povolte vložení, nebo vyberte soubor.",
   "receipt.openingCamera": "Otevírám fotoaparát…",
   "receipt.cameraPreview": "Náhled fotoaparátu",
