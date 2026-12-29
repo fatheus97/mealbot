@@ -70,7 +70,8 @@ class TestSharedHousehold:
         await _member(db_session, test_user.household_id, "partner", profile=PARTNER)
         plan_id = await _plan(client, db_session)
         await _withdraw(client)
-        assert await _edit(client, db_session, plan_id) == ([], True)
+        # Whom the plan was for is gone with it. The partner's allergy is not.
+        assert await _edit(client, db_session, plan_id) == (["milk"], True)
 
     async def test_after_a_contributors_account_went_the_edit_says_so(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

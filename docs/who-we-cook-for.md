@@ -64,7 +64,8 @@ which was fine while only the owner of a profile could write it. Here two parent
 profile of their own still has one. SET NULL would turn the row into a one-off entry, which a repeat copies
 for ever. A number that points at nobody says what happened: this was about a person who has been deleted.
 It also cannot fail a paid generation when the person is deleted while it runs. Every ticked person gets a
-row, also an empty one, so the plan knows who it is for.
+row, also an empty one, so the plan knows who it is for. A baby that counts although nobody chose it ("Age"
+below) has its number there with a minus.
 
 Deleting a person says: "Plans you already have keep what they were made with."
 
@@ -187,11 +188,19 @@ so already.
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
   year up. With a person nobody filled in, it gets a refusal that names them; a baby nobody filled in stops nothing,
-  because it was never chosen.
+  because it was never chosen. The allergies of a baby nobody chose count too, also those saved after the plan was made, but
+  the plan does not become baby food. An empty list of people means "only me", with what I have saved.
 - The server takes the age from the month of birth, whatever the request says. Under six months nobody can be ticked.
 - **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
   what its people have saved now to what the plan was made with, and keeps the stricter of the two ages. A repeat replaces the rows of members and saved
-  people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
+  people by today's, keeps real one-off entries, and checks the copied meals against the ages too. A plan that was not
+  made for a baby is never copied for one: a check of single foods cannot tell that a dish is baby food. For the same
+  reason a baby gets no dish from the cookbook that was not written for one.
+- **Who was at the table is never forgotten.** When a member leaves or deletes the account, an entry of theirs that
+  only says a child was eating goes to another member, so the plan still knows of the child's age. An entry with a diet
+  or an allergy is deleted, and the plan then says its details are gone.
+- **What could not be looked at is said.** Somebody whose diet is unknown, or whose consent has lapsed, stops a later
+  meal of the plan, and an edited meal comes back marked as not fully checked.
 - **The cookbook.** A saved recipe shows the warning that an edited meal shows, against everybody saved in the
   household (a baby's age aside), because nobody is ticked there.
 - **How many.** The number of people follows the ticks: a baby 0, a child under seven half a portion, everybody else
