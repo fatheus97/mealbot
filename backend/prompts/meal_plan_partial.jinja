@@ -101,7 +101,7 @@ Rules about variety:
     make the meals clearly different in style and other ingredients:
   EXAMPLE: chicken salad vs chicken curry vs chicken stir-fry are fine
 {% if variability == "traditional" and country%}
-— Prefer classic, traditional dishes and familiar flavour profiles typical for {{ country }} and it's region.
+— Prefer classic, traditional dishes and familiar flavour profiles typical for {{ country }} and its region{% if cuisines %}, and as well those of a cuisine this person likes (<user_content type="cuisines">{{ cuisines | join(", ") }}</user_content>): such a dish is made the way it is known, with its own seasoning{% endif %}.
     Avoid heavy fusion or novelty for novelty's sake.
 {% elif variability == "traditional"%}
 — Prefer classic, traditional dishes and familiar flavour profiles. Avoid heavy fusion or novelty for novelty's sake.

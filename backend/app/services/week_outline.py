@@ -63,6 +63,7 @@ from app.services.stock_meals import (
     not_enough_for,
     portion_grams,
 )
+from app.services.tastes import deal_cuisines, is_cuisine
 
 logger = logging.getLogger(__name__)
 
@@ -642,10 +643,14 @@ def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
     spares: Sequence[Slot] = (), from_home: bool = False, bought: Collection[Slot] = (),
 ) -> str:
+    # What is at home decides about a dish made only of that.
+    cuisines = {} if from_home else deal_cuisines(req, [s.number for s in slots if s.meal_type in MAIN_MEALS])
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
         youngest=req.youngest,
         tastes=req.tastes,
+        cuisines=cuisines,
+        likes=[like for like in req.tastes.likes if not (cuisines and is_cuisine(like))] if req.tastes else [],
         days=days,
         slots=slots,
         spares=spares,

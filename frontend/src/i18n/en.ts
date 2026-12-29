@@ -676,7 +676,7 @@ export const en = {
   "prefs.cuisineStyle": "Cuisine Style",
   "prefs.traditional": "Traditional",
   "prefs.experimental": "Experimental",
-  "prefs.traditionalHint": "Classic dishes typical for your country",
+  "prefs.traditionalHint": "Well-known dishes of your country and of the cuisines you like",
   "prefs.experimentalHint": "Creative combinations, fusion cuisine, and novel techniques",
 
   "prefs.units": "Units in recipe steps",
