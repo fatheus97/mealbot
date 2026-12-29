@@ -262,7 +262,7 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 3. **The texts and the switch.** The consent label with its new version, the privacy policy. This is the last change
    before the switch, because on that day everybody with diets is asked again. `PEOPLE_ENABLED` has no effect until the
    texts are there, the same lock households had (`HOUSEHOLD_CONSENT_VERSION`).
-4. **Traces.**
+4. **Traces.** Built 2026-12-29.
 5. **One dish with the child's share.** After the trial above.
 
 **Turned on (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live
