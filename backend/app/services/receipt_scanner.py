@@ -13,6 +13,7 @@ from pypdf.errors import PdfReadError
 from app.core.errors import LocalizedHTTPException
 from app.core.executors import run_in_parse_executor
 from app.core.food_key import food_key
+from app.core.shelf_names import shelf_name
 from app.llm.client import llm_client
 from app.models.plan_models import (
     FoodPhotoScanResponse,
@@ -166,16 +167,23 @@ async def extract_items_from_text(receipt_text: str, language: str = "English") 
     )
 
 
-def named_as_at_home(items: Sequence[ScannedReceiptItem], fridge_names: Sequence[str]) -> list[ScannedReceiptItem]:
-    """A scanned food under the name the fridge has for the same purchase, so
-    that "cherry rajčata" joins the row "rajčata cherry". food_key alone says
+def named_as_at_home(
+    items: Sequence[ScannedReceiptItem], fridge_names: Sequence[str], language: str
+) -> list[ScannedReceiptItem]:
+    """A scanned food under its name from our table (core/shelf_names.py), then
+    under the name the fridge has for the same purchase, so that "cherry
+    rajčata" joins the row "rajčata cherry". food_key alone says
     what is the same: a model asked to match the names made toast bread
     "chléb", prosciutto "šunka" and smoked salmon "losos" as soon as the fridge
-    held those. Every other food keeps the name read from the receipt."""
-    known = {food_key(name): name for name in reversed(fridge_names)}
+    held those. Every other food keeps the name read from the receipt. A row
+    the table would call something else gives no name: it was saved before."""
+    known = {
+        food_key(name): name for name in reversed(fridge_names) if shelf_name(name, None, language) == name
+    }
     # Validated again (model_copy would not), so the name gets the same checks;
     # type(item) keeps a FoodPhotoItem's `opened`.
+    named = [(item, shelf_name(item.name, item.name_en, language)) for item in items]
     return [
-        type(item).model_validate({**item.model_dump(), "name": known.get(food_key(item.name), item.name)})
-        for item in items
+        type(item).model_validate({**item.model_dump(), "name": known.get(food_key(name), name)})
+        for item, name in named
     ]

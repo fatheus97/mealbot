@@ -58,7 +58,7 @@ _MILK: Final = re.compile(r"\b(?:ml[eéi]{1,2}k|milk|nápoj|drink)", re.IGNORECA
 #: Goes into dishes of every kind, and no dish is built on it: broth, and the
 #: cheese grated over the plate, which has more protein than the bacon under it.
 _FOR_TASTE: Final = re.compile(
-    r"\b(?:v[ýy]var\w*|buj[oó]n\w*|broth|stock|parm\w*|grana|pecorino)\b", re.IGNORECASE,
+    r"\b(?:v[ýy]var\w*|buj[oó]n\w*|broth|stock|parm\w*|grana?|pecorino|italsk\w+ typ\w*|italian-style)\b", re.IGNORECASE,
 )
 #: Nobody plans more than a week of eight meals a day.
 _MOST_MEALS: Final = 56

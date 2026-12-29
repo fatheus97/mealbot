@@ -571,7 +571,7 @@ async def scan_receipt(
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
     fridge_items = await get_fridge_items(session, kitchen.household_id)
-    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items])
+    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items], language)
 
     # Filter out ready_to_eat items if user doesn't track snacks
     if not current_user.track_snacks:
