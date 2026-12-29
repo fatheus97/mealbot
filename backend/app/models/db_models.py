@@ -1904,6 +1904,17 @@ class PageStepCount(SQLModel, table=True):
     count: int = Field(nullable=False)
 
 
+class ProviderBill(SQLModel, table=True):
+    """What an AI provider says a month cost so far, all keys of ours together
+    (app.services.ai_costs). Typed in with app.scripts.provider_bill: Google has
+    no API for it. What the app did not use of it are our own tests."""
+
+    month: date = Field(primary_key=True)  # its first day
+    provider: str = Field(primary_key=True, max_length=20)  # as LlmUsage.provider
+    czk: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
+    read_on: date = Field(nullable=False)
+
+
 class LearnedFood(SQLModel, table=True):
     """An ingredient name the reviewed nutrition table lacks, and the row of
     Ciqual a nightly job matched it to (services/learned_foods.py,

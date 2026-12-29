@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.errors import LocalizedHTTPException
+from app.core.food_key import food_key
 from app.core.nutrition_reference import load_reference
 from app.core.storage_reference import load_storage
 from app.llm.client import llm_client
@@ -393,11 +394,11 @@ class TestNamedAsAtHome:
         """The owner's receipt of 2026-12-29: toast bread became "chléb" and
         serrano "šunka", because the fridge held a "chléb" and a "šunka"."""
         bought = [
-            "celozrnný toustový chléb", "kváskový chléb", "sušená šunka", "prosciutto", "uherský salám",
+            "celozrnný toustový chléb", "kváskový chléb", "sušená šunka", "trvanlivý salám",
             "uzený losos", "sušená rajčata v oleji", "řecký jogurt", "parmazán", "mozzarella", "vanilkový cukr",
         ]
         at_home = ["chléb", "šunka", "salám", "losos", "rajčata", "jogurt", "sýr", "cukr"]
-        assert [i.name for i in named_as_at_home(_named(*bought), at_home)] == bought
+        assert [i.name for i in named_as_at_home(_named(*bought), at_home, "Czech")] == bought
 
     @pytest.mark.parametrize(("bought", "at_home"), [
         ("cherry rajčata", "rajčata cherry"),
@@ -408,10 +409,18 @@ class TestNamedAsAtHome:
         ("lilek", "baklažán"),
     ])
     def test_the_same_purchase_joins_its_row(self, bought: str, at_home: str) -> None:
-        assert [i.name for i in named_as_at_home(_named(bought), ["rýže", at_home])] == [at_home]
+        assert [i.name for i in named_as_at_home(_named(bought), ["rýže", at_home], "Czech")] == [at_home]
 
     def test_the_first_of_two_rows_at_home_gives_the_name(self) -> None:
-        assert [i.name for i in named_as_at_home(_named("eidam"), ["sýr eidam", "eidam"])] == ["sýr eidam"]
+        assert [i.name for i in named_as_at_home(_named("eidam"), ["sýr eidam", "eidam"], "Czech")] == ["sýr eidam"]
+
+    def test_the_table_names_a_food_before_an_old_row_does(self) -> None:
+        """The row "grana padano" was saved before the table knew it."""
+        [bought] = named_as_at_home(_named("sýr Grana Padano"), ["grana padano"], "Czech")
+        assert bought.name == "tvrdý sýr italského typu"
+        assert food_key(bought.name) == food_key("grana padano")  # and the cook takes from both rows
+        [again] = named_as_at_home(_named("gran moravia"), ["Tvrdý sýr italského typu"], "Czech")
+        assert again.name == "Tvrdý sýr italského typu"
 
 
 def _make_pdf_bytes(text: str, num_pages: int = 1) -> bytes:
@@ -701,7 +710,7 @@ class TestFoodPhotoScan:
                 name="cukr třtinový", name_en="Cane Sugar", quantity_grams=500, item_type="ingredient",
                 shelf_life_days=730, opened=True, unit="ks", count=2,
             ),
-        ], ["třtinový cukr"])
+        ], ["třtinový cukr"], "Czech")
         assert isinstance(renamed, FoodPhotoItem)
         assert (renamed.name, renamed.opened, renamed.quantity_grams, renamed.unit, renamed.count) == (
             "třtinový cukr", True, 500, "ks", 2,

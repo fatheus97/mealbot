@@ -11,6 +11,7 @@ import { FeedbackPanel } from "./FeedbackPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
+import { AiCostPanel } from "./AiCostPanel";
 import { PageStepsPanel } from "./PageStepsPanel";
 import { Tabs } from "./Tabs";
 import { tabButtonId, tabPanelId, type TabDef } from "./tabIds";
@@ -25,6 +26,7 @@ import {
   fetchAdminActivity,
   fetchAdminFunnel,
   fetchAdminAds,
+  fetchAdminAiCost,
   fetchAdminSteps,
   fetchAdminOverview,
   fetchAdminRevenue,
@@ -185,6 +187,12 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     enabled: isAdmin,
   });
 
+  const aiCost = useQuery({
+    queryKey: ["admin", "aiCost"],
+    queryFn: fetchAdminAiCost,
+    enabled: isAdmin,
+  });
+
   const backButton = (
     <button
       onClick={onExit}
@@ -306,6 +314,20 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                   </>
                 )}
               </QueryState>
+
+              <Section
+                title="AI costs"
+                hint={
+                  <InfoHint
+                    label="About AI costs"
+                    text="In crowns, months in UTC. The app is worked out from its own calls at list prices, so it is a little under the bill. Billed is what the provider's page says for all our keys, typed in by hand on the day under it. Our tests are the difference; a question mark means that nobody has typed the bill in yet."
+                  />
+                }
+              >
+                <QueryState isLoading={aiCost.isLoading} error={aiCost.error}>
+                  {aiCost.data && <AiCostPanel rows={aiCost.data.rows} />}
+                </QueryState>
+              </Section>
 
               <Section
                 title="Before sign-up, last 30 days"
