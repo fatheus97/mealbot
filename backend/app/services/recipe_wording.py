@@ -19,12 +19,18 @@ The case after an amount: "300 g vepřová kýta" (amount_case.py).
 Broken letters. The model now and then gets the first of a letter's two bytes
 wrong and writes "asijsk©" for "asijské": 7 of 418 single recipes, 2026-12-28,
 in their names and ingredients alone.
+
+Tins. "Přidejte 200 g bílých fazolí v nálevu" leaves open whether the liquid goes
+in too (the owner, cooking, 2026-12-29). The weight is what is left without it, so
+a recipe that never says to drain them gets the sentence where they are first
+used, and "v nálevu" goes from the steps.
 """
 
 import re
 from collections.abc import Iterable
 from typing import Final
 
+from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
@@ -169,6 +175,47 @@ def _dry_meat(step: str) -> str:
     return _MEAT_WASHED.sub(r"\g<meat> osušte", _WASHED_MEAT.sub(_dried, step))
 
 
+WORDING: Final = 1
+
+# Food in a tin that is weighed drained: how its steps mention it, and the sentence
+# for it. Tuna is drained, not rinsed.
+_CZECH_TINS: Final = (
+    (re.compile(r"\bfazol", re.I), "Fazole z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bcizrn", re.I), "Cizrnu z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bčočk", re.I), "Čočku z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bluštěnin", re.I), "Luštěniny z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bhráš", re.I), "Hrášek z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bhrách|\bhrach", re.I), "Hrách z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bkukuři", re.I), "Kukuřici z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\btuňák", re.I), "Tuňáka z plechovky slijte."),
+)
+_ENGLISH_TINS: Final = (
+    (re.compile(r"\b(?:butter)?beans?\b", re.I), "Drain and rinse the canned beans."),
+    (re.compile(r"\b(?:chickpea|garbanzo)s?\b", re.I), "Drain and rinse the canned chickpeas."),
+    (re.compile(r"\blentils?\b", re.I), "Drain and rinse the canned lentils."),
+    (re.compile(r"\bpeas?\b", re.I), "Drain and rinse the canned peas."),
+    (re.compile(r"\b(?:sweet)?corn\b", re.I), "Drain and rinse the canned sweetcorn."),
+    (re.compile(r"\btuna\b", re.I), "Drain the canned tuna."),
+)
+# "(240 g po slití)" and "(240 g drained)" give the weight and ask for nothing.
+_DRAINED: Final = re.compile(
+    r"\b(?:slijt|slejt|slít\b|slit[éáýo]|sceď|scezen|okap|propláchn|opláchn)|\bdrain(?:ed(?! ?\)))?\b|\brins(?:e|ed)\b", re.I
+)
+_IN_BRINE: Final = re.compile(r" ve? (?:slaném |vlastním )?nálevu\b| in (?:salted water|brine)\b", re.I)
+
+
+def _drain_tins(meal: PlannedMeal, tins: tuple[tuple[re.Pattern[str], str], ...]) -> None:
+    """Say once, at the step that first uses it, that a tin is drained."""
+    drained = [ing.name for ing in meal.ingredients if (tin := tin_of(ing.name, ing.name_en)) and tin.drained]
+    if not drained:
+        return
+    meal.steps = [_IN_BRINE.sub("", step) for step in meal.steps]
+    for food, sentence in tins:
+        uses = [i for i, step in enumerate(meal.steps) if food.search(step)]
+        if uses and any(food.search(name) for name in drained) and not any(_DRAINED.search(meal.steps[i]) for i in uses):
+            meal.steps[uses[0]] = f"{sentence} {meal.steps[uses[0]]}"
+
+
 def _czech(step: str) -> str:
     step = _dry_meat(_MISSPELT.sub(_spelt, step))
     # The case first: "2 g sůl" goes by the spoon only as "soli".
@@ -189,9 +236,26 @@ def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
             if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
                 ing.quantity_grams = float(EGG_GRAMS * count)
                 ing.canonical_name = "egg"  # what the lists count pieces by
-        text = " ".join(meal.steps)
-        if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
-            meal.steps = [_czech(step) for step in meal.steps]
-            meal.name = _MISSPELT.sub(_spelt, meal.name)
-        elif re.search(r"\b(?:the|until|with)\b", text):
-            meal.steps = [_english(step) for step in meal.steps]
+        _tidy_steps(meal)
+
+
+def with_tidy_steps(meal: PlannedMeal) -> PlannedMeal:
+    """The same for the steps of a recipe stored before ``PlannedMeal.wording``, as a
+    copy: what was sent is still compared with what was generated. The amounts
+    stay, the shopping list and the fridge went by them."""
+    if meal.wording is None:
+        meal = meal.model_copy()
+        _tidy_steps(meal)
+    return meal
+
+
+def _tidy_steps(meal: PlannedMeal) -> None:
+    text = " ".join(meal.steps)
+    if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
+        meal.steps = [_czech(step) for step in meal.steps]
+        meal.name = _MISSPELT.sub(_spelt, meal.name)
+        _drain_tins(meal, _CZECH_TINS)
+    elif re.search(r"\b(?:the|until|with)\b", text):
+        meal.steps = [_english(step) for step in meal.steps]
+        _drain_tins(meal, _ENGLISH_TINS)
+    meal.wording = WORDING

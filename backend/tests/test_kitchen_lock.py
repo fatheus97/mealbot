@@ -724,6 +724,7 @@ class TestAWriteSaysWhichPlanItSaw:
             "from_cookbook": True,
             "as_generated": True,
             "day_slot": "5 dinner 1",
+            "wording": 1,
         })
         # Apart, because a leftover has no ingredients.
         leftover = PlannedMeal.model_validate({

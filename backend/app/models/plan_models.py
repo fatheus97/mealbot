@@ -1033,6 +1033,10 @@ class PlannedMeal(GeneratedMeal):
     # the server; an edit ends it, and so does repeating the plan for more
     # diets or foods to avoid. False on recipes from before this field.
     as_generated: bool = False
+    # The steps went through services/recipe_wording.py, or a person wrote them.
+    # None on recipes from before this field: tidied when their plan or the
+    # cookbook is read, and once written back never again.
+    wording: int | None = Field(default=None, ge=1)
     # Which meal of its day this is ("dinner"), written down when a meal of the
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
@@ -1309,6 +1313,16 @@ class MealPlanResponse(BaseModel):
         if any(day - ref.day_index > 1 for day, ref in links) or len(set(sources)) < len(sources):
             for _, ref in links:
                 ref.storage = "freezer"
+        return self
+
+    @model_validator(mode="after")
+    def _old_steps_say_what_new_ones_do(self) -> MealPlanResponse:
+        """Spoons, eggs and draining a tin, also in a plan stored before those rules."""
+        # Here, because it reads the models of this module.
+        from app.services.recipe_wording import with_tidy_steps
+
+        for day in self.days:
+            day.meals = [with_tidy_steps(meal) for meal in day.meals]
         return self
 
 

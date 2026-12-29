@@ -71,6 +71,19 @@ class TestCookbookList:
         assert body["total"] == 0
         assert body["items"] == []
 
+    async def test_an_old_recipe_is_worded_like_a_new_one(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+    ) -> None:
+        entry = await db_session.get(MealEntry, await _seed_favorite(db_session, test_user))
+        assert entry is not None
+        entry.meal_json = entry.meal_json.replace("chicken breast", "canned chickpeas").replace(
+            "Dice chicken", "Fry the chickpeas with 5 g salt",
+        )
+        await db_session.flush()
+
+        item = (await client.get("/api/cookbook", headers=auth_headers)).json()["items"][0]
+        assert item["steps"][0] == "Drain and rinse the canned chickpeas. Fry the chickpeas with 1 teaspoon of salt"
+
     async def test_lists_only_favorites(
         self, client: AsyncClient, auth_headers: dict[str, str],
         db_session: AsyncSession, test_user: User,
