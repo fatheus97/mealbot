@@ -6,11 +6,19 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.food_key import food_key
 from app.core.request_context import user_date_var
 from app.models.db_models import StockItem, User
 from app.models.plan_models import PlannedMeal, StockItemDTO
 from app.services.kitchen import Kitchen
-from app.services.planned_food import left_after, meals_ahead, stock_for_generation
+from app.services.plan_service import without_missing
+from app.services.planned_food import (
+    AtHome,
+    left_after,
+    meals_ahead,
+    spoils_by_waiting,
+    stock_for_generation,
+)
 from tests.test_household_kitchen import _user
 from tests.test_shared_shopping import TODAY, _fridge, _leftover, _meal, _plan
 
@@ -235,3 +243,79 @@ class TestMealsNobodyMarked:
         await db_session.refresh(stranger)  # its household is made by a trigger
         await _plan(db_session, stranger, [[_meal(("eggs", 1))]], start=OLD)
         assert await self._ask(client) == []
+
+
+class TestAFoodThatDoesForAnother:
+    """food_key.does_as_well: Parmesan for "tvrdý sýr", as long as no other meal
+    asks for the Parmesan."""
+
+    @staticmethod
+    async def _bought(client: AsyncClient) -> dict[str, float]:
+        return {i["name"]: i["quantity_grams"] for i in (await client.get("/api/shopping")).json()["items"]}
+
+    @staticmethod
+    async def _at_home(client: AsyncClient) -> list[tuple[str, float, float]]:
+        """Without the date, which is a new one for a pack a cook has opened."""
+        return sorted((name, grams, planned) for name, _, grams, planned in await _shown(client))
+
+    async def test_the_cook_leaves_what_a_later_meal_asks_for(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        monday, _ = await _plan(db_session, test_user, [[_meal(("tvrdý sýr", 100))], [_meal(("parmazán", 100))]])
+        await _fridge(db_session, test_user, "parmazán", 130)
+        assert await self._bought(client) == {"tvrdý sýr": 70}
+        assert await self._at_home(client) == [("parmazán", 130, 130)]
+
+        cooked = await client.post(f"/api/plan/{monday.meal_plan_id}/meals/{monday.id}/cook")
+        assert cooked.status_code == 200, cooked.text
+        assert await self._at_home(client) == [("parmazán", 100, 100)]
+        assert await self._bought(client) == {}
+
+        back = await client.post(f"/api/plan/{monday.meal_plan_id}/meals/{monday.id}/uncook")
+        assert back.status_code == 200, back.text
+        assert await self._at_home(client) == [("parmazán", 130, 130)]
+
+    async def test_cook_now_leaves_it_too(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _plan(db_session, test_user, [[_meal(("parmazán", 100))]])
+        await _fridge(db_session, test_user, "parmazán", 130)
+        recipe = _meal(("tvrdý sýr", 100)).model_dump(mode="json")
+        resp = await client.post(
+            "/api/recipe/cook", json={"meal_type": recipe["meal_type"], "people_count": 2, "recipe": recipe}
+        )
+        assert resp.status_code == 200, resp.text
+        assert await self._at_home(client) == [("parmazán", 100, 100)]
+
+    async def test_there_is_none_of_it_says_nothing_about_the_other(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        recipe = _meal(("tvrdý sýr", 100))
+        [entry] = await _plan(db_session, test_user, [[recipe]])
+        await _fridge(db_session, test_user, "parmazán", 300)
+        await _fridge(db_session, test_user, "tvrdý sýr", 20)
+        assert entry.id is not None
+        _, kept = await without_missing(
+            db_session, Kitchen.of(test_user).household_id, entry.id, recipe, {food_key("tvrdý sýr"): AtHome()}
+        )
+        assert {i.name: i.quantity_grams for i in kept} == {"parmazán": 300, "tvrdý sýr": 0}
+
+    def test_the_forecast_leaves_it_to_the_meal_that_asks_for_it(self) -> None:
+        stock = [
+            StockItemDTO(id=1, name="parmazán", quantity_grams=100), StockItemDTO(id=2, name="čedar", quantity_grams=100),
+        ]
+        hard, parmesan = _meal(("tvrdý sýr", 100)), _meal(("parmazán", 100))
+        assert [i.quantity_grams for i in left_after(stock, [hard, parmesan], TODAY)] == [0, 0]
+        assert [i.quantity_grams for i in left_after(stock, [hard], TODAY, [parmesan])] == [100, 0]
+        assert [i.quantity_grams for i in left_after(stock, [hard], TODAY)] == [0, 100]
+        # The one that has eaten its own asks for nothing any more.
+        assert [i.quantity_grams for i in left_after(stock[:1], [_meal(("parmazán", 50)), _meal(("tvrdý sýr", 50))], TODAY)] == [0]
+
+    def test_moving_a_meal_past_the_date_of_what_it_would_take(self) -> None:
+        stock = [
+            StockItemDTO(name="parmazán", quantity_grams=100, expiration_date=SOON),
+            StockItemDTO(name="čedar", quantity_grams=60, expiration_date=LATE),
+        ]
+        meal = _meal(("tvrdý sýr", 100))
+        assert spoils_by_waiting(meal, stock, TODAY, LATE) == ["tvrdý sýr"]
+        assert spoils_by_waiting(meal, stock, TODAY, SOON) == []

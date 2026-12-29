@@ -73,7 +73,7 @@ from app.services.missing_ingredient import (
 from app.services.opened_packs import cook_from
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_service import persist_meal_entries, recent_dishes
-from app.services.planned_food import stock_for_generation
+from app.services.planned_food import asked_by_name, stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.tastes import recent_without
 from app.services.telemetry import (
@@ -490,6 +490,7 @@ async def cook_recipe(
         day=users_today(user_date_var.get()),
         dates=shipped_dates(),
         skip_dated_before=date.today(),
+        spoken_for=await asked_by_name(session, kitchen.household_id),
     )
 
     await replace_fridge_items(session, kitchen.household_id, final_state, commit=False)

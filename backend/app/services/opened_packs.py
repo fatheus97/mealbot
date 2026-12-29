@@ -7,7 +7,7 @@ FoodKeeper gives an open one. From there everything that reads the date (what
 to use soon, what a new plan may count on) works as for any other food.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, timedelta
 from typing import Final
 
@@ -112,12 +112,13 @@ def cook_from(
     day: date,
     dates: FridgeDates,
     skip_dated_before: date | None = None,
+    spoken_for: Mapping[str, float] | None = None,
 ) -> tuple[list[StockItemDTO], list[ConsumedBatch]]:
     """The fridge after a cook of ``day`` took ``ingredients`` out of
     ``by_name`` (allocate_fifo), and what it took, one entry a row, so an uncook
     can put it back."""
     before = [(row, row.quantity_grams) for rows in by_name.values() for row in rows]
-    allocate_fifo(by_name, ingredients, skip_dated_before=skip_dated_before)
+    allocate_fifo(by_name, ingredients, skip_dated_before=skip_dated_before, day=day, spoken_for=spoken_for)
     fridge: list[StockItemDTO] = []
     used: list[ConsumedBatch] = []
     for row, had in before:
