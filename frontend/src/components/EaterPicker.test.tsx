@@ -3,13 +3,14 @@ import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/test-utils";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
-import { EaterPicker } from "./EaterPicker";
-import { useEaterChoice } from "../hooks/useEaterChoice";
+import { EaterPicker, NotCookedFor, WhoEats } from "./EaterPicker";
+import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
+import { usePreferencesStore } from "../store/usePreferencesStore";
 import { FEEDBACK_PRIVATE_ATTR } from "../feedback/context";
 import * as AuthCtx from "../contexts/AuthContext";
 import * as api from "../api";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
-import type { AuthState, DietaryProfile, Household, HouseholdMember } from "../types";
+import type { AuthState, DietaryProfile, Household, HouseholdMember, HouseholdPerson } from "../types";
 
 function authState(over: Partial<AuthState> = {}): AuthState {
   return { userId: 1, householdsEnabled: true, ...over } as unknown as AuthState;
@@ -35,23 +36,43 @@ const THIRD: HouseholdMember = { id: 3, email: "third@example.com", profile: nul
 // What the server sends for a member whose consent lapsed: no profile.
 const LAPSED: HouseholdMember = { ...PARTNER, profile: null, needs_consent: true };
 
-function household(members: HouseholdMember[]): Household {
-  return { members, invites: [], max_members: 6, max_live_invites: 3 };
+/** The month of birth of a child exactly this many months old today, counted
+ *  from the last day of it. */
+function bornMonthsAgo(months: number): string {
+  const now = new Date();
+  const born = new Date(now.getFullYear(), now.getMonth() - months - 1, 1);
+  return `${born.getFullYear()}-${String(born.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function person(id: number, name: string, over: Partial<HouseholdPerson> = {}): HouseholdPerson {
+  return { id, name, born: null, diet: profile(), diet_hidden: false, diet_yours: true, ...over };
+}
+const MAX = person(5, "Max", { born: bornMonthsAgo(40), diet: profile({ allergens: ["eggs"] }) });
+const ELLA = person(6, "Ella", { born: bornMonthsAgo(8), diet: profile({ allergens: ["milk"] }) });
+const GRANDMA = person(7, "Grandma");
+
+function household(members: HouseholdMember[], people?: HouseholdPerson[]): Household {
+  return { members, people, invites: [], max_members: 6, max_live_invites: 3 };
 }
 
 /** The picker plus what the form would send, as JSON. */
 function Harness() {
   const choice = useEaterChoice();
+  const byHand = usePreferencesStore();
   return (
     <>
       <EaterPicker choice={choice} />
-      <output data-testid="sent">{JSON.stringify(choice.eaters)}</output>
+      <NotCookedFor choice={choice} />
+      <output data-testid="sent">{JSON.stringify(choice.request)}</output>
+      <output data-testid="count">{headCount(choice, byHand.peopleCount, byHand.peopleCountFor)}</output>
+      <button onClick={() => byHand.setPeopleCount(8, choice.who)}>cook for eight</button>
       <output data-testid="you-need-consent">{String(choice.youNeedConsent)}</output>
       <output data-testid="unused">{JSON.stringify(choice.unusedProfile)}</output>
     </>
   );
 }
-const sent = () => JSON.parse(screen.getByTestId("sent").textContent ?? "") as number[] | null;
+const sent = () => JSON.parse(screen.getByTestId("sent").textContent ?? "") as { eaters?: number[]; people?: number[] };
+const count = () => Number(screen.getByTestId("count").textContent);
 
 /** Without the harness's JSON outputs, which are not UI text. */
 function EaterPickerOnly() {
@@ -61,12 +82,15 @@ function RepeatPickerOnly() {
   return <EaterPicker choice={useEaterChoice()} purpose="repeat" />;
 }
 
-function setUp(members: HouseholdMember[] = [ME, PARTNER], state: AuthState = authState()) {
+function setUp(members: HouseholdMember[] = [ME, PARTNER], state: AuthState = authState(), people?: HouseholdPerson[]) {
   vi.spyOn(AuthCtx, "useAuth").mockReturnValue(state);
-  return vi.spyOn(api, "fetchHousehold").mockResolvedValue(household(members));
+  return vi.spyOn(api, "fetchHousehold").mockResolvedValue(household(members, people));
 }
 
-beforeEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.restoreAllMocks();
+  usePreferencesStore.getState().reset();
+});
 afterEach(() => act(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false })));
 
 describe("EaterPicker", () => {
@@ -79,7 +103,7 @@ describe("EaterPicker", () => {
       await fetched.mock.results[0].value;
     });
     expect(screen.queryByText("Who's eating")).toBeNull();
-    expect(sent()).toBeNull();
+    expect(sent()).toEqual({});
   });
 
   it("hands the form your saved profile when you are alone, the one case it does not apply", async () => {
@@ -120,7 +144,7 @@ describe("EaterPicker", () => {
     expect(screen.getByText("Diets: Vegetarian")).toBeInTheDocument();
     expect(screen.getByText("Allergies: Milk / dairy, Eggs")).toBeInTheDocument();
     expect(screen.getByText("Avoid: coriander")).toBeInTheDocument();
-    expect(sent()).toBeNull();
+    expect(sent()).toEqual({});
   });
 
   it("keeps the members, the summary and their notes out of a feedback report", async () => {
@@ -139,9 +163,9 @@ describe("EaterPicker", () => {
     renderWithProviders(<Harness />);
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("partner@example.com"));
-    expect(sent()).toEqual([1]);
+    expect(sent()).toEqual({ eaters: [1] });
     expect(screen.getByText("Allergies: Milk / dairy")).toBeInTheDocument();
-    expect(screen.queryByText(/coriander/)).toBeNull();
+    expect(screen.queryByText(/^Avoid:/)).toBeNull();
   });
 
   it("goes back to everyone, which sends nothing, once all are ticked again", async () => {
@@ -151,7 +175,7 @@ describe("EaterPicker", () => {
     const partner = await screen.findByLabelText("partner@example.com");
     await user.click(partner);
     await user.click(partner);
-    expect(sent()).toBeNull();
+    expect(sent()).toEqual({});
   });
 
   it("always keeps someone ticked, so a plan is never checked against nobody", async () => {
@@ -160,13 +184,13 @@ describe("EaterPicker", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("partner@example.com"));
     await user.click(screen.getByLabelText("third@example.com"));
-    expect(sent()).toEqual([1]);
+    expect(sent()).toEqual({ eaters: [1] });
 
     const me = screen.getByLabelText("me@example.com (you)");
     expect(me).toBeDisabled();
     await user.click(me);
     expect(me).toBeChecked();
-    expect(sent()).toEqual([1]);
+    expect(sent()).toEqual({ eaters: [1] });
 
     // Ticking someone back frees you again.
     await user.click(screen.getByLabelText("partner@example.com"));
@@ -178,17 +202,17 @@ describe("EaterPicker", () => {
     const { queryClient } = renderWithProviders(<Harness />);
     const user = userEvent.setup();
     await user.click(await screen.findByLabelText("third@example.com"));
-    expect(sent()).toEqual([1, 2]);
+    expect(sent()).toEqual({ eaters: [1, 2] });
 
     // The partner leaves from their phone; the household reloads without them.
     fetched.mockResolvedValue(household([ME, THIRD]));
     await act(() => queryClient.invalidateQueries({ queryKey: ["household"] }));
     await vi.waitFor(() => expect(screen.queryByLabelText("partner@example.com")).toBeNull());
 
-    expect(sent()).toEqual([1]);
+    expect(sent()).toEqual({ eaters: [1] });
     // Ticking the one left out is everyone again, so nothing is sent.
     await user.click(screen.getByLabelText("third@example.com"));
-    expect(sent()).toBeNull();
+    expect(sent()).toEqual({});
   });
 
   it("says so when nobody ticked has anything saved", async () => {
@@ -268,3 +292,179 @@ describe("EaterPicker", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 });
+
+describe("children and guests without an account", () => {
+  const box = (name: string) => screen.getByLabelText(name);
+
+  it("counts somebody you added from then on, and your own saved profile with them", async () => {
+    setUp([ME], authState(), [MAX]);
+    renderWithProviders(<Harness />);
+    expect(await screen.findByLabelText("Max")).toBeChecked();
+    expect(box("me@example.com (you)")).toBeChecked();
+    expect(screen.getByText("Allergies: Milk / dairy, Eggs")).toBeInTheDocument();
+    expect(screen.getByText(/what a child under 5 should not get/)).toBeInTheDocument();
+    expect(sent()).toEqual({});
+    expect(screen.getByTestId("unused")).toHaveTextContent("null");
+  });
+
+  it("remembers whom you unticked, and says so beside Generate", async () => {
+    setUp([ME], authState(), [MAX, GRANDMA]);
+    const { unmount } = renderWithProviders(<Harness />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText("Max"));
+    await user.click(box("Grandma"));
+    expect(sent()).toEqual({ people: [] });
+    // Grandma has nothing to avoid: leaving her out changes no food.
+    expect(screen.getByText("Not cooking for: Max (Eggs).")).toBeInTheDocument();
+    expect(screen.queryByText(/child under 5/)).toBeNull();
+    unmount();
+
+    renderWithProviders(<Harness />);
+    expect(await screen.findByLabelText("Max")).not.toBeChecked();
+    await user.click(box("Max"));
+    expect(sent()).toEqual({ people: [5] });
+    expect(screen.queryByText(/Not cooking for/)).toBeNull();
+  });
+
+  it("cooks for the child alone, and never for nobody", async () => {
+    const fetched = setUp([ME], authState(), [MAX]);
+    const { queryClient } = renderWithProviders(<Harness />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByLabelText("me@example.com (you)"));
+    // Everybody saved is ticked, but no list beside `eaters: []` is refused.
+    expect(sent()).toEqual({ eaters: [], people: [5] });
+    expect(box("Max")).toBeDisabled();
+
+    // Max is deleted on another phone, and only a guest is left beside you.
+    fetched.mockResolvedValue(household([ME], [ELLA]));
+    await act(() => queryClient.invalidateQueries({ queryKey: ["household"] }));
+    await screen.findByLabelText("Ella");
+    expect(box("me@example.com (you)")).toBeChecked();
+    expect(sent()).toEqual({ people: [] });
+  });
+
+  it("leaves a baby out until it is ticked by hand, and always says which", async () => {
+    setUp([ME], authState(), [ELLA]);
+    const { unmount } = renderWithProviders(<Harness />);
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText("Ella")).not.toBeChecked();
+    expect(screen.getByText("Ella: tick a baby and everything is cooked as baby food, for everyone.")).toBeInTheDocument();
+    expect(screen.getByText("Not cooking for: Ella (Milk / dairy).")).toBeInTheDocument();
+    // Without a list the server would count what she must avoid.
+    expect(sent()).toEqual({ people: [] });
+
+    await user.click(box("Ella"));
+    // Named although everybody is ticked: with no list her age would not count.
+    expect(sent()).toEqual({ people: [6] });
+    expect(screen.getByText(/Baby food applies to every meal/)).toBeInTheDocument();
+    expect(screen.queryByText(/tick a baby/)).toBeNull();
+    unmount();
+
+    renderWithProviders(<Harness />);
+    expect(await screen.findByLabelText("Ella")).not.toBeChecked();
+  });
+
+  it("ends the baby's exception on the first birthday, and offers nobody under six months", async () => {
+    setUp([ME], authState(), [
+      person(6, "Ella", { born: bornMonthsAgo(12) }),
+      person(8, "Tom", { born: bornMonthsAgo(5), diet: null }),
+    ]);
+    renderWithProviders(<Harness />);
+    expect(await screen.findByLabelText("Ella")).toBeChecked();
+    expect(box("Tom")).toBeDisabled();
+    expect(box("Tom")).not.toBeChecked();
+    expect(screen.getByText("Tom: we don't plan meals for a baby under six months.")).toBeInTheDocument();
+    expect(sent()).toEqual({ people: [6] });
+  });
+
+  it("says beforehand whom the server would refuse to cook for, and what helps", async () => {
+    setUp([ME], authState(), [
+      person(5, "Max", { diet: null }),
+      person(6, "Eva", { diet: null, diet_hidden: true, diet_yours: false }),
+      person(7, "Grandma", { diet: null, diet_hidden: true }),
+    ]);
+    renderWithProviders(<Harness />);
+    const user = userEvent.setup();
+    expect(await screen.findByText(/^Max: nobody has filled in/)).toBeInTheDocument();
+    expect(screen.getByText(/^Eva: the member who filled in/)).toBeInTheDocument();
+    expect(screen.getByText(/^Grandma: what you saved is used only with your consent/)).toBeInTheDocument();
+    expect(screen.getByTestId("you-need-consent")).toHaveTextContent("true");
+    await user.click(box("Grandma"));
+    expect(screen.getByTestId("you-need-consent")).toHaveTextContent("false");
+    // Something is saved there, although nobody may see what.
+    expect(screen.getByText("Not cooking for: Grandma.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [[], 1], [[12], 2], [[12, 83], 2], [[84], 2], [[8], 1], [[40, 40, 40], 3], [Array(12).fill(200), 10],
+  ] as [number[], number][])("counts you with children of %j months as %i", async (ages, people) => {
+    setUp([ME, ...(ages.length === 0 ? [PARTNER] : [])], authState(), ages.map((m, i) => person(i + 5, `child ${i}`, { born: bornMonthsAgo(m) })));
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText("me@example.com (you)");
+    if (ages.length === 0) await userEvent.setup().click(box("partner@example.com"));
+    expect(count()).toBe(people);
+  });
+
+  it("keeps a number set by hand for the same people only", async () => {
+    setUp([ME, PARTNER], authState(), [MAX]);
+    const { unmount } = renderWithProviders(<Harness />);
+    const user = userEvent.setup();
+    await screen.findByLabelText("Max");
+    expect(count()).toBe(3);
+    await user.click(screen.getByText("cook for eight"));
+    expect(count()).toBe(8);
+    unmount();
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText("Max");
+    expect(count()).toBe(8);
+    await user.click(box("Max"));
+    expect(count()).toBe(2);
+    await user.click(box("Max"));
+    expect(count()).toBe(8);
+  });
+
+  it("keeps names, notes and what they avoid out of a feedback report", async () => {
+    setUp([ME], authState(), [person(5, "Max", { diet: null }), ELLA]);
+    renderWithProviders(<Harness />);
+    await screen.findByLabelText("Max");
+    for (const text of [/^Max: nobody/, /^Ella: tick/, /^Not cooking for/]) {
+      expect(screen.getByText(text).closest(`[${FEEDBACK_PRIVATE_ATTR}]`)).not.toBeNull();
+    }
+  });
+
+  it("leads to the people in Settings while they can be saved, also before there is anybody", async () => {
+    setUp([ME], authState({ peopleEnabled: true }));
+    const { unmount } = renderWithProviders(<Picker />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Children and guests you cook for" }));
+    expect(window.location.pathname).toBe("/app/settings/household");
+    unmount();
+    window.history.replaceState(null, "", "/");
+
+    setUp([ME, PARTNER], authState(), [MAX]);
+    renderWithProviders(<Picker />);
+    expect(await screen.findByLabelText("Max")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Children and guests/ })).toBeNull();
+  });
+
+  it("is all Czech", async () => {
+    setUp([ME], authState({ peopleEnabled: true }), [
+      { ...MAX, name: "Tomáš" }, { ...ELLA, name: "Eliška" }, person(8, "Eva", { diet: null }),
+      person(9, "Jan", { born: bornMonthsAgo(2) }), person(10, "Babi", { diet: null, diet_hidden: true, diet_yours: false }),
+      person(11, "Honza", { diet: null, diet_hidden: true }),
+    ]);
+    act(() => useLocaleStore.setState({ locale: "cs", explicit: true }));
+    renderWithProviders(<Picker />);
+    expect(await screen.findByText("Nevaří se pro: Eliška (Mléko).")).toBeInTheDocument();
+    expect(untranslatedEnglishIn(document.body)).toEqual([]);
+  });
+});
+
+function Picker() {
+  const choice = useEaterChoice();
+  return (
+    <>
+      <WhoEats choice={choice} />
+      <NotCookedFor choice={choice} />
+    </>
+  );
+}

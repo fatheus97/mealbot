@@ -376,11 +376,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
   "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
-  "eaters.hintLabel": "Jak se vaří pro sdílenou domácnost",
+  "eaters.hintLabel": "Jak se vaří pro víc lidí",
   "eaters.hint":
-    "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Každý si své nastavuje v Nastavení. Zaškrtnutý vždy zůstane aspoň jeden člověk.",
+    "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
   "eaters.hintRepeat":
-    "Opakovaný jídelníček se zkopíruje pro všechny, kdo jsou tu zaškrtnutí. Jeho jídla se zkontrolují podle jejich uložených alergií a dětské stravy, a pokud některé nevyhovuje, kopie se odmítne. Každý si své nastavuje v Nastavení. Zaškrtnutý vždy zůstane aspoň jeden člověk.",
+    "Opakovaný jídelníček se zkopíruje pro všechny, kdo jsou tu zaškrtnutí. Jeho jídla se zkontrolují podle jejich uložených alergií a dětské stravy, a pokud některé nevyhovuje, kopie se odmítne. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
   "eaters.you": "{email} (vy)",
   "eaters.summaryTitle": "Jejich uložené diety a alergie, přidané k tomu, co vyberete níže:",
   "eaters.summaryTitleRepeat": "Jejich uložené diety a alergie, pro které se kopie vytvoří:",
@@ -389,6 +389,18 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "eaters.summaryAvoid": "Vynechat: {list}",
   "eaters.summaryNone": "Zaškrtnutí lidé nemají uložené žádné diety ani alergie.",
   "eaters.babyFood": "Dětská strava platí pro každé jídlo a pro všechny, kdo jedí, ne jen pro jednoho člověka.",
+  "eaters.smallChild": "Jídlo se kontroluje i podle toho, co nemá dostat dítě do pěti let, třeba celé ořechy.",
+  "eaters.baby": "{name}: když zaškrtnete miminko, uvaří se všechno jako dětská strava, pro všechny.",
+  "eaters.babyRepeat": "{name}: když zaškrtnete miminko, půjde zkopírovat jen jídelníček s dětskou stravou.",
+  "eaters.tooYoung": "{name}: pro dítě mladší než půl roku jídla neplánujeme.",
+  "eaters.unknown":
+    "{name}: zatím nikdo nevyplnil, čemu se vyhnout. Doplňte to v Nastavení v části Domácnost, nebo zrušte zaškrtnutí.",
+  "eaters.needsYourConsentFor":
+    "{name}: co jste tu uložili, se použije jen s vaším souhlasem. Zaškrtněte políčko se souhlasem níže, nebo zrušte zaškrtnutí u této osoby.",
+  "eaters.needsConsentFor":
+    "{name}: kdo vyplnil, čemu se vyhnout, zatím nepotvrdil souhlas s použitím. Zrušte zaškrtnutí, nebo požádejte o potvrzení v Nastavení.",
+  "eaters.people": "Děti a hosté, pro které vaříte",
+  "eaters.notCookedFor": "Nevaří se pro: {list}.",
   "eaters.needsYourConsent":
     "Vaše uložené diety a alergie se použijí jen s vaším souhlasem: zaškrtněte políčko se souhlasem níže, nebo zrušte zaškrtnutí u sebe a vařte bez nich.",
   "eaters.needsConsent":
@@ -435,7 +447,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileTitle": "Vaše uložené diety a alergie",
   "household.profileHintLabel": "K čemu slouží uložené diety a alergie",
   "household.profileHint":
-    "Plány pro sdílenou domácnost se vaří pro všechny, kdo jedí, s uloženými dietami, alergiemi a surovinami k vynechání každého z nich. Ostatní v domácnosti vidí, co si tu uložíte. Dokud jste v domácnosti sami, počítá se jen to, co zadáte před generováním.",
+    "Plány pro sdílenou domácnost se vaří pro všechny, kdo jedí, s uloženými dietami, alergiemi a surovinami k vynechání každého z nich. Ostatní v domácnosti vidí, co si tu uložíte. Dokud vaříte jen pro sebe, počítá se jen to, co zadáte před generováním.",
   "household.profileSaving": "Ukládám…",
   "household.profileSaved": "Uloženo.",
   "household.profileSavedOn": "Naposledy uloženo {date}.",

@@ -14,9 +14,15 @@ import { setMobileViewport } from "../test/test-utils";
 import { CookTimerProvider } from "../contexts/CookTimerContext";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 
+// How many eat follows from the household (headCount); alone here.
+vi.mock("../contexts/AuthContext", async (original) => ({
+  ...(await original<typeof import("../contexts/AuthContext")>()),
+  useAuth: () => ({ userId: 1, householdsEnabled: false }),
+}));
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
   cookRecipe: vi.fn(),
+  fetchHousehold: vi.fn(),
   fetchCookTemperatures: vi.fn(),
 }));
 

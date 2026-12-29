@@ -80,16 +80,16 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const deleteMutation = useDeletePlan();
   const rescheduleMutation = useReschedulePlan();
   const repeatMutation = useRepeatPlan();
-  // Shared households: who a repeated plan is copied for (EaterPicker).
+  // Who a repeated plan is copied for (EaterPicker).
   const eaterChoice = useEaterChoice();
-  // Alone, the copy is checked against the planner's form: an allergy added
-  // since the plan was made. The server ignores it in a shared household.
+  // Cooking only for yourself, the copy is checked against the planner's form: an
+  // allergy added since the plan was made. The server ignores it otherwise.
   const { dietTypes, allergens } = usePreferencesStore();
   const formCarries = dietTypes.length + allergens.length > 0;
   // What the copy is checked against needs your consent, as in the planner:
   // your own saved data while you are eating, or that form while you are
   // alone. The server refuses the repeat without it.
-  const needsConsent = eaterChoice.youNeedConsent || (eaterChoice.members.length === 0 && formCarries);
+  const needsConsent = eaterChoice.youNeedConsent || (eaterChoice.all.length === 0 && formCarries);
   const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
   const names = usePlanNames(plans);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -126,7 +126,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       const copy = await repeatMutation.mutateAsync({
         planId: summary.id,
         startDate,
-        eaters: eaterChoice.eaters,
+        who: eaterChoice.request,
         now: formCarries && healthConsent ? { diet_types: dietTypes, allergens } : undefined,
       });
       onOpenPlan(copy);
@@ -327,7 +327,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           // this list does not say.
           message={
             deleteBody(planPendingDelete) +
-            (eaterChoice.members.length > 1
+            (eaterChoice.all.filter((e) => !e.isPerson).length > 1
               ? ` ${t(planPendingDelete.status === "draft" ? "plans.deleteSharedDraft" : "plans.deleteShared")}`
               : "")
           }

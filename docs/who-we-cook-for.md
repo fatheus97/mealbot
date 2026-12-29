@@ -1,7 +1,7 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2
-on the server: the age rules and who eats. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2:
+the age rules, who eats, and since 2026-12-29 the picker in the forms. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -182,7 +182,7 @@ so already.
   on your own saved profile counts too, as in a shared household. The form says so the first time.
 - The device remembers only the people you **unticked yourself**. A new person starts ticked, and a lost memory
   means everybody. An untick for one evening must not become a habit nobody sees, so above the button it always
-  says "Not counted: Max (eggs)" for anyone left out who has something saved.
+  says "Not cooking for: Max (Eggs)" for anyone left out who has something saved.
 - A baby under one year starts unticked until slice 5, with the reason next to it: "Tick Ella and the whole plan is
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
@@ -194,11 +194,12 @@ so already.
   people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
 - **The cookbook.** A saved recipe shows the warning that an edited meal shows, against everybody saved in the
   household (a baby's age aside), because nobody is ticked there.
-- Places that take "one account" for "one eater", all to be replaced by one function on the server and one hook:
-  `_eater_profiles` in `health_consent.py`, the edit notice in `plan.py`, the "alone" path in `plan_repeat.py`,
-  `CookNowForm.tsx` (it skips the allergy check of an edit), `PlanCatalog.tsx`, `MealPlanner.tsx`,
-  `EaterPicker.tsx`, `useEaterChoice.ts`. On the server that is done (`_eaters` in `health_consent.py`), and a plan for
-  the child alone can be sent (`WhoEats`).
+- **How many.** The number of people follows the ticks: a baby 0, a child under seven half a portion, everybody else
+  one, rounded up. That is our starting estimate, not a figure from a source. A number set by hand stays while the
+  same people are ticked.
+- One place on each side says who eats: `_eaters` in `health_consent.py` and `useEaterChoice.ts`. A plan for the child
+  alone can be sent (`WhoEats`). A repeat from the list of plans, the check of an edited recipe and the servings in the
+  cookbook ask the same hook.
 
 ## One dish, with the child's share taken out
 

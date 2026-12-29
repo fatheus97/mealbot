@@ -28,9 +28,9 @@ import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { DayLayoutEditor } from "./DayLayoutEditor";
 import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
-import { EaterPicker } from "./EaterPicker";
+import { NotCookedFor, WhoEats } from "./EaterPicker";
 import { EndedPlanNotice } from "./EndedPlanNotice";
-import { useEaterChoice } from "../hooks/useEaterChoice";
+import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { HomeMeals } from "./HomeMeals";
@@ -125,7 +125,7 @@ interface MealPlannerProps {
 
 export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopping, spot = null, asked = null, show = "all", empty, panel = null }: MealPlannerProps) {
   const { userId, healthConsent, onboardingCompleted } = useAuth();
-  // Shared households: who this plan is for (EaterPicker).
+  // Who this plan is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const { t, tn, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -378,12 +378,13 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     days, setDays,
     dietTypes, allergens, toggleDietType, toggleAllergen,
     mealsPerDay, setMealsPerDay,
-    peopleCount, setPeopleCount,
+    peopleCount: byHand, peopleCountFor, setPeopleCount,
     tastePreferences, setTastePreferences,
     avoidIngredients, setAvoidIngredients,
     stockOnly, setStockOnly,
     mode, setMode,
   } = usePreferencesStore();
+  const peopleCount = headCount(eaterChoice, byHand, peopleCountFor);
 
   // When the user opens an existing plan (initialPlan passed in), force the
   // Plan Ahead tab so the rendered plan view is visible — a Cook Now tab
@@ -467,7 +468,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // they are sent (HealthConsentCheckbox; the server 403s without it).
   const carriesHealthData =
     dietTypes.length > 0 || allergens.length > 0 || parseList(avoidIngredients).length > 0;
-  // Your own saved profile needs it too when you are eating (EaterPicker).
+  // So does what you saved about whoever is ticked, yourself included (EaterPicker).
   const needsConsent = carriesHealthData || eaterChoice.youNeedConsent;
 
   const handleGenerate = () => {
@@ -480,7 +481,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       ingredients_to_use: ingredientsToUse,
       diet_types: dietTypes,
       allergens,
-      ...(eaterChoice.eaters !== null && { eaters: eaterChoice.eaters }),
+      ...eaterChoice.request,
       meals_per_day: mealsPerDay,
       people_count: peopleCount,
       past_meals: [],
@@ -973,7 +974,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             value={peopleCount}
             min={1}
             max={10}
-            onChange={setPeopleCount}
+            onChange={(count) => setPeopleCount(count, eaterChoice.who)}
             fewerLabel={t("form.fewerPeople")}
             moreLabel={t("form.morePeople")}
           />
@@ -1019,11 +1020,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               })}
             </div>
           )}
-          {eaterChoice.members.length > 1 && (
-            <div className={newForm.block}>
-              <EaterPicker choice={eaterChoice} />
-            </div>
-          )}
+          <WhoEats choice={eaterChoice} />
         </div>
 
         <div className={newForm.column}>
@@ -1105,6 +1102,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
 
       <div className={newForm.footer}>
         <HealthConsentCheckbox active={needsConsent} />
+        <NotCookedFor choice={eaterChoice} />
         {/* The server deletes the drafts this account holds when it saves the
             new plan (clear_unconfirmed_plans); the list holds exactly those. */}
         {plans.some((p) => p.status === "draft") && <p className={newForm.note}>{t("planner.replacesDraft")}</p>}

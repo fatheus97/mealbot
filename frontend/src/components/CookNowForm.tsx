@@ -36,8 +36,8 @@ import { TastesLink } from "./Tastes";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import card from "./MealCard.module.css";
-import { EaterPicker } from "./EaterPicker";
-import { useEaterChoice } from "../hooks/useEaterChoice";
+import { NotCookedFor, WhoEats } from "./EaterPicker";
+import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
@@ -69,7 +69,7 @@ export function CookNowForm() {
   const noteId = useId();
   const mealTypeLabel = useMealTypeLabel();
   const { userId, healthConsent } = useAuth();
-  // Shared households: who this recipe is for (EaterPicker).
+  // Who this recipe is for (EaterPicker).
   const eaterChoice = useEaterChoice();
   const isMobile = useIsMobile();
   const isWide = useIsWide();
@@ -92,7 +92,9 @@ export function CookNowForm() {
   // left out of this recipe without a word.
   const { dietTypes, allergens, toggleDietType, toggleAllergen, avoidIngredients, setAvoidIngredients } =
     usePreferencesStore();
-  const [peopleCount, setPeopleCount] = useState(2);
+  // Set by hand, and for whom (headCount).
+  const [byHand, setByHand] = useState<{ count: number; who: string | null }>({ count: 2, who: null });
+  const peopleCount = headCount(eaterChoice, byHand.count, byHand.who);
   const [tastePreferences, setTastePreferences] = useState("");
   const [note, setNote] = useState("");
   const [stockOnly, setStockOnly] = useState(false);
@@ -176,7 +178,7 @@ export function CookNowForm() {
     ingredients_to_use: ingredientsToUse,
     stock_only: stockOnly,
     note: note.trim() ? note.trim() : null,
-    ...(eaterChoice.eaters !== null && { eaters: eaterChoice.eaters }),
+    ...eaterChoice.request,
   });
 
   const handleGenerate = () => {
@@ -230,9 +232,9 @@ export function CookNowForm() {
   const checkForAllergens = (updated: PlannedMeal) => {
     // Nothing to check against, and "not checked" would alarm for nothing.
     if (!pendingRequest) return;
-    const { meal_type, diet_types, allergens, eaters } = pendingRequest;
-    if (!allergens?.length && !diet_types?.length && eaterChoice.members.length < 2) return;
-    checkEditMutation.mutate({ meal_type, diet_types, allergens, eaters, recipe: updated });
+    const { meal_type, diet_types, allergens, eaters, people } = pendingRequest;
+    if (!allergens?.length && !diet_types?.length && eaterChoice.all.length === 0) return;
+    checkEditMutation.mutate({ meal_type, diet_types, allergens, eaters, people, recipe: updated });
   };
 
   const handleCook = () => {
@@ -350,15 +352,11 @@ export function CookNowForm() {
                 value={peopleCount}
                 min={1}
                 max={10}
-                onChange={setPeopleCount}
+                onChange={(count) => setByHand({ count, who: eaterChoice.who })}
                 fewerLabel={t("form.fewerPeople")}
                 moreLabel={t("form.morePeople")}
               />
-              {eaterChoice.members.length > 1 && (
-                <div className={newForm.block}>
-                  <EaterPicker choice={eaterChoice} />
-                </div>
-              )}
+              <WhoEats choice={eaterChoice} />
             </div>
 
             <div className={newForm.column}>
@@ -443,6 +441,7 @@ export function CookNowForm() {
 
           <div className={newForm.footer}>
             <HealthConsentCheckbox active={needsConsent} id="health-consent-cook" />
+            <NotCookedFor choice={eaterChoice} />
             <button
               ref={generateRef}
               type="button"

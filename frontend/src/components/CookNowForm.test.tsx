@@ -994,12 +994,13 @@ describe('an edited Cook now recipe', () => {
   };
   const check = vi.mocked(checkEditedRecipe);
 
-  async function edit(locale: 'en' | 'cs' = 'en') {
+  async function edit(locale: 'en' | 'cs' = 'en', untick?: string) {
     loginUser();
-    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: Boolean(untick) } as unknown as AuthState);
     useLocaleStore.setState({ locale, explicit: true });
     mockedGenerate.mockResolvedValue({ recipe, generation_id: 7 });
     render(<CookNowForm />, { wrapper: createWrapper() });
+    if (untick) await userEvent.click(await screen.findByLabelText(untick));
     await userEvent.click(screen.getByRole('button', { name: locale === 'cs' ? 'Vytvořit recept' : 'Generate recipe' }));
     await userEvent.click(await screen.findByRole('button', { name: locale === 'cs' ? 'Upravit' : 'Edit' }));
     const name = screen.getByDisplayValue('rice');
@@ -1048,6 +1049,22 @@ describe('an edited Cook now recipe', () => {
     expect(alert).toHaveTextContent('Kontrola se nepovedla');
     expect(untranslatedEnglishIn(alert)).toEqual([]);
     expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
+  });
+
+  it('is checked for a child without an account although the form names no allergy', async () => {
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [{ id: 1, email: 'me@example.com', profile: null, needs_consent: false }],
+      people: [5, 6].map((id) => ({
+        id, name: `Child ${id}`, born: '2020-01-01', diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: [], avoid_ingredients: [], updated_at: null },
+      })),
+      invites: [], max_members: 6, max_live_invites: 3,
+    });
+    check.mockResolvedValue([{ allergen: 'child', label: 'Not for a child this young', ingredient: 'cream', source: 'ingredient' }]);
+    await edit('en', 'Child 6');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not for the youngest child who eats this:');
+    expect(mockedGenerate.mock.lastCall?.[0]).toMatchObject({ people: [5] });
+    expect(check.mock.calls[0][0]).toMatchObject({ people: [5] });
   });
 
   it('asks nothing when the recipe was made for no allergy', async () => {
