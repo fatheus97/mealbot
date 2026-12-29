@@ -365,6 +365,8 @@ class TestPromptContent:
             (["dinner"], {}, {"eggs", "rice"}, "minced beef, feta"),
             # A whole day still has to use it up.
             (["lunch", "dinner"], {}, {"minced beef", "eggs", "rice"}, "feta"),
+            # So does a draft with one meal a day, each written by itself.
+            (["dinner"], {"one_of_many": True}, {"minced beef", "eggs", "rice"}, "feta"),
             (["dinner"], {"ingredients_to_use": ["Minced beef"]}, {"minced beef", "eggs", "rice"}, "feta"),
             # Asked for in other words than the fridge has it.
             (["dinner"], {"ingredients_to_use": ["beef"]}, {"minced beef", "eggs", "rice"}, "feta"),
@@ -394,6 +396,7 @@ class TestPromptContent:
         await generate_partial_day(
             _make_request().model_copy(update={"stock_items": stock, **more}), frozen_meals=[], slots_to_generate=slots,
             replaced_meals=[TriedDish(name="Meatballs", foods=["minced beef", "rice"]), TriedDish(name="Bake", foods=["feta", "eggs"])],
+            one_of_many="one_of_many" in more,
         )
         prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
         # What is at home stays at home for the check of what the dish needs.
