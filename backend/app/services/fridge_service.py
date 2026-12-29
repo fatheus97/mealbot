@@ -7,7 +7,8 @@ functions; tests import the pure helpers directly.
 """
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import chain
@@ -20,7 +21,7 @@ from sqlmodel import col, delete, select
 
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import Household, StockItem, User, WasteRecord
@@ -580,38 +581,56 @@ def taken_from(row: StockItemDTO, grams: float, left_open: StockItemDTO | None =
     )
 
 
+def _past(batch: StockItemDTO, day: date | None) -> bool:
+    return day is not None and batch.expiration_date is not None and batch.expiration_date < day
+
+
 def allocate_fifo(
     batches_by_name: dict[str, list[StockItemDTO]],
     ingredients: list[IngredientAmount],
     *,
     skip_dated_before: date | None = None,
+    day: date | None = None,
+    spoken_for: Mapping[str, float] | None = None,
 ) -> list[ConsumedBatch]:
     """Deduct `ingredients` from `batches_by_name` in-place (FIFO: earliest expiration first)
     and return the per-batch debits actually applied. Caller owns the dict and is responsible
     for the initial sort and final flattening.
+
+    What does as well (food_key.does_as_well) is taken when the food itself runs
+    out, and before it when it is open and the food is not. Never when it is past
+    its date on `day`, and only what nobody asks for by name: this recipe, or the
+    grams of each food in `spoken_for` (planned_food.asked_by_name).
 
     Batches dated before `skip_dated_before` are never touched: the meal was
     generated without them (planned_food.stock_for_generation), so the user is
     still to check them in the Fridge. They stay in the dict, so the flattened
     write keeps them."""
     allocations: list[ConsumedBatch] = []
+    day = day or skip_dated_before
+    named = defaultdict(float, spoken_for or {})
     for ing in ingredients:
-        batches = batches_by_name.get(food_key(ing.name), [])
-        if not batches:
-            continue
+        named[food_key(ing.name)] += ing.quantity_grams
+    for ing in ingredients:
+        key = food_key(ing.name)
+        named[key] -= ing.quantity_grams
+        batches = [
+            (key, batch) for batch in batches_by_name.get(key, []) if not _past(batch, skip_dated_before)
+        ] + [
+            (other, batch) for other in does_as_well(key)
+            for batch in batches_by_name.get(other, []) if not _past(batch, day)
+        ]
+        spare = {
+            other: sum(batch.quantity_grams for k, batch in batches if k == other) - named[other]
+            for other in does_as_well(key)
+        }
         remaining = ing.quantity_grams
-        for batch in batches:
-            if remaining <= 0:
-                break
-            if batch.quantity_grams <= 0:
+        for k, batch in sorted(batches, key=lambda b: (_past(b[1], day), b[1].opened_on is None)):
+            deducted = min(remaining, batch.quantity_grams, spare.get(k, remaining))
+            if deducted <= 0:
                 continue
-            if (
-                skip_dated_before is not None
-                and batch.expiration_date is not None
-                and batch.expiration_date < skip_dated_before
-            ):
-                continue
-            deducted = min(remaining, batch.quantity_grams)
+            if k in spare:
+                spare[k] -= deducted
             batch.quantity_grams = batch.quantity_grams - deducted
             remaining -= deducted
             allocations.append(taken_from(batch, deducted))

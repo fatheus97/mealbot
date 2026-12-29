@@ -339,6 +339,7 @@ class TestShippedOpenedPacks:
         ("25621", 7),  # hummus
         ("20511", 3),  # canned beans
         ("12729", 21),  # edam
+        ("12100", 21),  # hard cheese, no particular one
         ("28900", 3),  # ham
         ("19590", None),  # mozzarella: no figure
         ("19865", None),  # kefir: a figure of one day

@@ -81,7 +81,9 @@ from app.services.plan_shift import Position, rearranged
 from app.services.planned_food import (
     AtHome,
     as_said,
+    asked_by_name,
     food_needs,
+    grams_for,
     in_date_grams,
     left_after,
     meals_ahead,
@@ -252,6 +254,7 @@ async def use_food(
         [] if meal.is_leftover else [i for i in meal.ingredients if not i.is_spice],
         day=day,
         dates=shipped_dates(),
+        spoken_for=await asked_by_name(session, household_id),
     )
     entry.consumed_snapshot_json = _USED.dump_json(used).decode()
     session.add(entry)
@@ -287,7 +290,8 @@ async def without_missing(
     ``recipe`` says. Reads only.
 
     None of a food (0): the list was wrong where it covered all the meal needs
-    of it, so what is left of it after the meals before this one goes. A food
+    of it, so what is left of it after the meals before this one goes, and only
+    of it: Parmesan stays when there is no "hard cheese". A food
     the meal was short of stays: the rest is on the shopping list, not bought
     yet. A past day's meal is being cooked now, before all the others.
 
@@ -297,13 +301,14 @@ async def without_missing(
     before = [a.meal for a in takewhile(lambda a: a.entry_id != entry_id, ahead)]
     if len(before) == len(ahead):  # a past day's meal
         before = []
+    later = [recipe, *(a.meal for a in ahead[len(before):] if a.entry_id != entry_id)]
     needs = food_needs(recipe)
     stock = await get_fridge_items(session, household_id)
-    rest = left_after(stock, before, today)
+    rest = left_after(stock, before, today, later)
     has = in_date_grams(rest, today)
     wrong = {
         key for key, said in at_home.items()
-        if not said.grams and key in needs and has.get(key, 0.0) >= needs[key] - _GRAMS_EPSILON
+        if not said.grams and key in needs and grams_for(has, key) >= needs[key] - _GRAMS_EPSILON
     }
     kept = [
         row.model_copy(update={"quantity_grams": row.quantity_grams - over.quantity_grams})
