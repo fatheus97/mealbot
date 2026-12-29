@@ -107,8 +107,9 @@ These are also what Apple's review needs to see (4.2 below).
   that must use it are named there too, without saying whether a nutrition app is one of them. It needs
   a D-U-N-S number (free, up to 30 days), the extract from the trade register and an ID card. The number,
   the name, the address, the phone and the email are public on Google Play. Google does not say
-  whether a sole trader gets through: if not, the personal way below is the fallback, with a new
-  account and another 25 USD.
+  whether a sole trader gets through. This one did: the D-U-N-S number took a day after the request, and
+  the account was open and verified on 2026-12-29, a day after the documents were sent. So the 12
+  testers below are not needed.
   https://support.google.com/googleplay/android-developer/answer/13634885 and
   https://support.google.com/googleplay/android-developer/answer/13628312. The type cannot be changed
   later (https://support.google.com/googleplay/android-developer/answer/14177239, written for older
@@ -310,7 +311,9 @@ one.
 ## Android
 
 The shell is in `mobile/android` (2026-12-23) and works in an emulator: `mobile/README.md` says what
-it does and how to run the check. The site hides Stripe in every phone app. The subscription is
+it does and how to run the check. Since 2026-12-29 the signed build is in Google Play's internal test and
+runs on a real phone (Android 14, web view 150). There it did not start without a connection, which the
+emulator with its older web view had not shown (#1115, fixed). The site hides Stripe in every phone app. The subscription is
 Google's there, and until the `GOOGLE_PLAY_*` settings are filled in the dialog says that it cannot be
 bought in the app right now.
 
@@ -321,9 +324,9 @@ Left before it can go to Google Play:
 - The declaration in Play Console for writing meals to Health Connect, and the privacy policy naming
   Health Connect. The code is in (`MealHealth.java`). It works from Android 14, where Health Connect is
   a part of the phone; an older phone writes nothing and shows nothing.
-- The owner's Play Console account (an organization one, "Google Play" above) and the listing.
-- Our upload key. The signed build is there (`android-release.yml`), mobile/README.md says how the key is
-  made.
+- The listing (docs/play-store-page.md), and the steps under "Set up in Play Console" below. The account,
+  the upload key and the signed build (`android-release.yml`) are there.
+- On the real phone: a cooking timer with the display off, the camera, larger text.
 
 ### Google Play subscriptions on the server
 
