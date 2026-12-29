@@ -556,10 +556,10 @@ def deal_home(
             for food in rows if not is_milk(food)
         )
         most = min(_CHOICE, max(2, int(portions / ahead_of)))
-        # The ones with a date first, then the ones offered least.
+        # The urgent and the open ones first, then the ones offered least.
         parts = {}
         for food in sorted(rows, key=lambda food: (
-            not any(r.need_to_use for r in rows[food]), times[food], _last_day(rows[food][0], len(week)),
+            not any(r.need_to_use or r.opened_on for r in rows[food]), times[food], _last_day(rows[food][0], len(week)),
         )):
             has = sum(row.quantity_grams for row in rows[food])
             full = eaters * portion_grams(food, language)
@@ -606,8 +606,8 @@ def day_share(
     """The request and the planned dishes for one day's call.
 
     Only this day's wanted foods are asked for, and a fridge food marked urgent
-    is not urgent yet while its day is still ahead, or the first day would cook
-    it all. None instead of the dishes when the day got no title at all: its
+    or open is neither yet while its day is still ahead, or the first day would
+    cook it all. None instead of the dishes when the day got no title at all: its
     call then works as without an outline, with this day's share of the foods."""
     given = week[day]
     ahead = {food for later in week[day + 1:] for food in later.foods} - given.foods
@@ -615,7 +615,7 @@ def day_share(
         req.model_copy(update={
             "ingredients_to_use": [f for f in req.ingredients_to_use if _key(f) in given.foods],
             "stock_items": [
-                s.model_copy(update={"need_to_use": False}) if _key(s.name) in ahead else s
+                s.model_copy(update={"need_to_use": False, "opened_on": None}) if _key(s.name) in ahead else s
                 for s in req.stock_items
             ],
         }),
@@ -640,7 +640,7 @@ def split_fridge(
     after its date. The days ``supplied`` have their food already and get none
     that another day can take."""
     parts: list[list[StockItemDTO]] = [[] for _ in week]
-    for item in sorted(stock, key=lambda s: _last_day(s, len(week))):
+    for item in sorted(stock, key=lambda s: min(_last_day(s, len(week)), len(week))):
         in_time = range(max(1, min(_last_day(item, len(week)), len(week))))
         good = [d for d in in_time if d not in supplied] or in_time
         takers = [d for d in good if _key(item.name) in week[d].foods]
@@ -720,7 +720,7 @@ def render_outline_prompt(
             (s, _last_day(s, days),
              main_dishes(s.name, s.quantity_grams, req.people_count, req.language) if from_home or bought else None)
             for s in stock
-        ), key=lambda row: row[1]),
+        ), key=lambda row: min(row[1], days)),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
 

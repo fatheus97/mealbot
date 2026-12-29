@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.request_context import user_date_var
-from app.models.db_models import User
+from app.models.db_models import StockItem, User
 from app.models.plan_models import PlannedMeal, StockItemDTO
 from app.services.kitchen import Kitchen
 from app.services.planned_food import left_after, meals_ahead, stock_for_generation
@@ -116,6 +116,24 @@ class TestWhatIsLeft:
         stock, left_out = await stock_for_generation(db_session, Kitchen.of(test_user).household_id, True)
         assert [(i.name, i.quantity_grams, i.expiration_date) for i in stock] == [("carrots", 450, LATE)]
         assert left_out == 1
+
+    @pytest.mark.parametrize(("use_soon", "seen"), [
+        (True, [("feta", True), ("olives", True), ("carrots", False), ("ketchup", False)]),
+        (False, [("carrots", False), ("olives", False), ("ketchup", False), ("feta", False)]),
+    ])
+    async def test_open_packs_come_first(
+        self, test_user: User, db_session: AsyncSession, use_soon: bool, seen: list[tuple[str, bool]]
+    ) -> None:
+        today = date.today()
+        for name, opened, days in [("carrots", None, 9), ("olives", 1, 13), ("ketchup", 9, 170), ("feta", 3, 4)]:
+            db_session.add(StockItem(
+                household_id=Kitchen.of(test_user).household_id, name=name, quantity_grams=100,
+                expiration_date=today + timedelta(days=days),
+                opened_on=today - timedelta(days=opened) if opened else None,
+            ))
+        await db_session.commit()
+        stock, _ = await stock_for_generation(db_session, Kitchen.of(test_user).household_id, use_soon)
+        assert [(i.name, i.opened_on is not None) for i in stock] == seen
 
     async def test_one_day_for_the_dates_and_the_meals(
         self, test_user: User, db_session: AsyncSession

@@ -13,28 +13,7 @@ User context:
 — Recipe style preference: {{ variability or "traditional" }}
 — Include spices/seasonings in shopping list: {{ "yes" if include_spices else "no" }}
 — Measurement preference (steps only): {% if measurement_system == "none" %}no preference — use what is normal for the language/country above{% else %}{{ measurement_system or "metric" }}{% endif %}
-— URGENT ingredients (need_to_use=true) - these are at risk of going to waste soon:
-{% set urgent_ings = (stock_items | selectattr("need_to_use", "equalto", True) | list) if stock_items else [] %}
-<user_content type="urgent_stock">
-{% if urgent_ings %}
-    {% for ing in urgent_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g{{ ing | counted(czech) }}
-    {% endfor %}
-{% else %}
-    — none
-{% endif %}
-</user_content>
-— NON-URGENT ingredients (need_to_use=false) - these are available in stock:
-{% set stock_ings  = (stock_items | rejectattr("need_to_use", "equalto", True) | list) if stock_items else [] %}
-<user_content type="stock">
-{% if stock_ings %}
-    {% for ing in stock_ings %}
-        — {{ ing.name }}: {{ ing.quantity_grams }} g{{ ing | counted(czech) }}
-    {% endfor %}
-{% else %}
-  — none
-{% endif %}
-</user_content>
+{% include "_stock.jinja" %}
 {% set pulse_names = (stock_items or []) | map(attribute="name") | list %}
 {% include "_dried_pulses.jinja" %}
 — Taste preferences: <user_content type="taste_preferences">{{ taste_preferences | join(", ") or "none specified" }}</user_content> {% if frozen_meals or replaced_meals %}(for choosing and seasoning the dishes; these words do not go into meal names){% endif %}
@@ -87,15 +66,15 @@ Your priorities, IN THIS ORDER, are:
 4) USE PRIORITY INGREDIENTS. For each item in "Priority ingredients to use this run", build a meal around it or feature it prominently. Treat with urgency equal to or higher than URGENT stock items.
 5) DIFFER FROM THE REJECTED MEALS above. The user already saw those dishes and asked for replacements — do not return anything that is the rejected dish in a different outfit. Shift the main protein, cuisine, or cooking technique.
 {% if stock_only %}
-6) STOCK-ONLY MODE: You MUST use ONLY ingredients from the fridge lists above (URGENT + NON-URGENT), each under the name it has there and in no larger amount than there is{% if staples %}, and where the dish needs it a little of <user_content type="staples">{{ staples | join(", ") }}</user_content>{% endif %}. Water, salt, pepper and dried spices are at home as well. Do NOT introduce ANY other ingredients. If you cannot make a full meal, make a simpler one with what is available, and name it by what is in it. Never add items to buy.
-7) Use URGENT stock ingredients so nothing goes to waste.
+6) STOCK-ONLY MODE: You MUST use ONLY ingredients from the fridge lists above (URGENT, OPEN and NON-URGENT), each under the name it has there and in no larger amount than there is{% if staples %}, and where the dish needs it a little of <user_content type="staples">{{ staples | join(", ") }}</user_content>{% endif %}. Water, salt, pepper and dried spices are at home as well. Do NOT introduce ANY other ingredients. If you cannot make a full meal, make a simpler one with what is available, and name it by what is in it. Never add items to buy.
+7) Use URGENT and OPEN stock ingredients so nothing goes to waste.
 8) Keep meals realistic and simple enough for a home cook.
 9) Optimise for variety and creativity, i.e. avoid past meals, same ingredients, and similarity between meals in this plan.
 10) Complement the locked meals — avoid using the same main ingredients or similar flavour profiles.
 11) Use NON-URGENT stock ingredients.
 {% else %}
 6) Keep meals realistic, delicious, and simple for a home cook. Use ANY ingredients you need — you are NOT limited to stock.
-7) Prefer URGENT stock ingredients where they fit naturally. Never force them into a recipe.
+7) Prefer URGENT and OPEN stock ingredients where they fit naturally. Never force them into a recipe.
 8) Variety and creativity: avoid past meals, repeated ingredients, and samey flavour profiles — but NEVER at the expense of priorities 1–5.
 9) Complement the locked meals — avoid using the same main ingredients or similar flavour profiles.
 10) Use NON-URGENT stock ingredients when they make sense.

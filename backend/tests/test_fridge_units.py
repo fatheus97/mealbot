@@ -354,6 +354,7 @@ class TestScan:
             ({"name": "eidam", "quantity_grams": 200, "packs": 1}, 200),
             ({"name": "banana", "quantity_grams": 864}, None),
             # A count nobody means, and one that is no count.
+            ({"name": "eidam", "quantity_grams": 200, "packs": 40}, 5),
             ({"name": "eidam", "quantity_grams": 200, "packs": 90}, None),
             ({"name": "eidam", "quantity_grams": 200, "packs": "two"}, None),
             ({"name": "eidam", "quantity_grams": 200, "packs": 0}, None),
@@ -415,6 +416,28 @@ class TestMealPlanPrompt:
             "— milk: 1000.0 g",
             "— rice: 500.0 g",
         ]
+
+    @pytest.mark.parametrize("template", ["meal_plan.jinja", "meal_plan_partial.jinja"])
+    def test_open_food_has_its_own_list(self, template: str) -> None:
+        today = date.today()
+        stock = [
+            StockItemDTO(name="olives", quantity_grams=130, opened_on=today),
+            StockItemDTO(name="feta", quantity_grams=80, opened_on=today, need_to_use=True),
+            StockItemDTO(name="rice", quantity_grams=500),
+        ]
+
+        def lists(items: list[StockItemDTO]) -> dict[str, list[str]]:
+            req = MealPlanRequest(meals_per_day=1, people_count=2, stock_items=items)
+            out = _prompts_env.get_template(template).render(
+                **req.model_dump(), youngest=None, frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
+            )
+            return {
+                kind: re.findall(r"— (\w+)", rows)
+                for kind, rows in re.findall(r'<user_content type="(\w*stock)">(.*?)</user_content>', out, re.S)
+            }
+
+        assert lists(stock) == {"urgent_stock": ["feta"], "open_stock": ["olives"], "stock": ["rice"]}
+        assert lists(stock[2:]) == {"urgent_stock": ["none"], "stock": ["rice"]}
 
     def test_the_simulated_fridge_keeps_the_unit(self) -> None:
         meal = PlannedMeal(

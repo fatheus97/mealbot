@@ -1,0 +1,18 @@
+{% macro foods(kind, rows) %}
+<user_content type="{{ kind }}">
+{% for ing in rows %}
+    — {{ ing.name }}: {{ ing.quantity_grams }} g{{ ing | counted(czech) }}
+{% else %}
+    — none
+{% endfor %}
+</user_content>
+{%- endmacro %}
+{% set stock = stock_items or [] %}{% set calm = stock | rejectattr("need_to_use") | list %}
+— URGENT ingredients (need_to_use=true) - these are at risk of going to waste soon:
+{{ foods("urgent_stock", stock | selectattr("need_to_use") | list) }}
+{% if calm | selectattr("opened_on") | list %}
+— OPEN ingredients (NON-URGENT, but the pack is open already and keeps only for a while):
+{{ foods("open_stock", calm | selectattr("opened_on") | list) }}
+{% endif %}
+— NON-URGENT ingredients (need_to_use=false) - these are available in stock:
+{{ foods("stock", calm | rejectattr("opened_on") | list) }}
