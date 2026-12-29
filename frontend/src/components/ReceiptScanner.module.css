@@ -74,7 +74,11 @@
   gap: 8px;
 }
 
-.pickers > button,
+/* On a phone the two short ones share a row over the file. */
+.pickers > button {
+  flex: 1 1 130px;
+}
+
 .pickers > .file {
   flex: 1 1 180px;
 }

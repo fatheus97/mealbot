@@ -203,6 +203,7 @@ ErrorKey = Literal[
     # ── Receipt scanning (app/services/receipt_scanner.py) ─────────────────
     "receipt_pdf_unreadable",
     "receipt_pdf_no_text",
+    "receipt_text_length",  # $maximum
     "receipt_pdf_timeout",
     # ── LLM provider chain (app/llm/client.py) ─────────────────────────────
     "llm_unavailable",
@@ -569,6 +570,9 @@ _EN: Final[dict[str, str]] = {
     ),
     "upload_file_too_large": (
         "File too large ($size bytes). Maximum is $maximum bytes."
+    ),
+    "receipt_text_length": (
+        "The text is empty or longer than $maximum characters. Copy only the part with the food."
     ),
     "food_photo_needs_image": (
         "A food photo must be a JPEG or PNG image. Scan PDF receipts as a receipt."
@@ -973,6 +977,9 @@ _CS: Final[dict[str, str]] = {
     ),
     "upload_file_too_large": (
         "Soubor je příliš velký ($size bajtů). Maximum je $maximum bajtů."
+    ),
+    "receipt_text_length": (
+        "Text je prázdný nebo delší než $maximum znaků. Zkopírujte jen část s potravinami."
     ),
     "food_photo_needs_image": (
         "Fotka jídla musí být obrázek JPEG nebo PNG. PDF účtenku naskenujte "

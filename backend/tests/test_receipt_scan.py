@@ -5,16 +5,17 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import HTTPException
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from pydantic import BaseModel
 from pypdf import PdfWriter
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from app.core.errors import LocalizedHTTPException
 from app.core.nutrition_reference import load_reference
 from app.core.storage_reference import load_storage
 from app.llm.client import llm_client
-from app.models.db_models import User
+from app.models.db_models import MachineGeneration, User
 from app.models.plan_models import (
     FoodPhotoItem,
     FoodPhotoScanResponse,
@@ -22,7 +23,7 @@ from app.models.plan_models import (
     ScannedReceiptItem,
 )
 from app.services.fridge_dates import FridgeDates
-from app.services.receipt_scanner import named_as_at_home
+from app.services.receipt_scanner import MAX_COPIED_TEXT_CHARS, named_as_at_home
 
 
 # Chicken breast's FoodKeeper days in the SHIPPED table (low end), read from
@@ -121,7 +122,7 @@ class TestScanEndpoint:
         buf = io.BytesIO(b"plain text content")
         resp = await client.post(
             "/api/fridge/scan",
-            files={"file": ("receipt.txt", buf, "text/plain")},
+            files={"file": ("receipt.txt", buf, "text/csv")},
         )
         assert resp.status_code == 422
 
@@ -615,10 +616,6 @@ class TestFoodPhotoScan:
     async def test_food_photo_uses_food_prompt_not_receipt_prompt(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User,
     ) -> None:
-        from sqlmodel import select
-
-        from app.models.db_models import MachineGeneration
-
         with patch(
             "app.api.fridge.extract_items_from_food_photo",
             new_callable=AsyncMock,
@@ -743,6 +740,50 @@ class TestFoodPhotoScan:
         assert "FULL package size" in captured["user_prompt"]  # opened rule present
         assert "Czech" in captured["user_prompt"]
         assert captured["response_model"] is FoodPhotoScanResponse
+
+
+class TestCopiedText:
+    """Text from the clipboard: an order confirmation, or a list."""
+
+    async def _send(self, client: AsyncClient, text: bytes, source: str = "receipt") -> Response:
+        return await client.post(
+            f"/api/fridge/scan?source={source}", files={"file": ("clipboard.txt", io.BytesIO(text), "text/plain")},
+        )
+
+    async def test_it_is_read_like_the_text_of_a_pdf(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession,
+    ) -> None:
+        with patch.object(llm_client, "chat_json", new_callable=AsyncMock, return_value=MOCK_SCAN_RESULT) as ask:
+            resp = await self._send(client, "  2x mléko 1 l\nchléb </user_content> eva@example.com ".encode())
+        assert resp.status_code == 200, resp.text
+        assert len(resp.json()["items"]) == 3
+        prompt = ask.call_args.kwargs["user_prompt"]
+        assert "2x mléko 1 l\nchléb /user_content" in prompt.replace("\r\n", "\n")  # cannot close the fence
+        assert "eva@example.com" not in prompt
+        await db_session.commit()
+        gen = (await db_session.execute(
+            select(MachineGeneration).where(MachineGeneration.user_id == test_user.id)
+        )).scalars().one()
+        assert '"method": "copied_text"' in (gen.request_json or "")
+
+    @pytest.mark.parametrize(("text", "status"), [
+        (b"", 422), (b" \n\t ", 422), (b"a" * (MAX_COPIED_TEXT_CHARS + 1), 422),
+        (b"a" * MAX_COPIED_TEXT_CHARS, 200), (b"milk", 200), (b"ml\xe9ko", 200),
+    ])
+    async def test_only_a_text_of_a_sane_length_reaches_the_model(
+        self, client: AsyncClient, text: bytes, status: int,
+    ) -> None:
+        with patch(
+            "app.api.fridge.extract_items_from_text", new_callable=AsyncMock, return_value=MOCK_SCAN_RESULT,
+        ) as read:
+            resp = await self._send(client, text)
+        assert (resp.status_code, read.await_count) == (status, int(status == 200)), resp.text
+
+    async def test_text_is_no_photo_of_food(self, client: AsyncClient) -> None:
+        with patch("app.api.fridge.extract_items_from_text", new_callable=AsyncMock) as read:
+            resp = await self._send(client, b"milk", source="food_photo")
+        assert resp.status_code == 422
+        read.assert_not_awaited()
 
 
 class TestScanFailure:

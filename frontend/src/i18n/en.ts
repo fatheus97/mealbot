@@ -261,7 +261,7 @@ export const en = {
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
     "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, the names of the dishes in your recent plans, and when something in a recipe is missing, that recipe and your pantry staples",
-  "aiAsk.sentScan": "the receipts and photos themselves, the names of the food in your fridge, and with a receipt also the items on your shopping list",
+  "aiAsk.sentScan": "the receipts, photos and copied text you scan",
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
   "aiAsk.identity": "We never add your name or email address.",
@@ -1518,6 +1518,10 @@ export const en = {
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.selectFile": "Select receipt image or PDF",
+  "receipt.fromClipboard": "From the clipboard",
+  "receipt.clipboardReading": "Reading the clipboard…",
+  "receipt.clipboardEmpty": "There is no picture or text in the clipboard. Copy a screenshot or the text of an order first.",
+  "receipt.clipboardFailed": "Couldn't read the clipboard. Allow pasting, or choose a file instead.",
   "receipt.openingCamera": "Opening camera…",
   "receipt.cameraPreview": "Camera preview",
   "receipt.waitingForCamera": "Waiting for the camera…",
