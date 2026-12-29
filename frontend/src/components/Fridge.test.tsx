@@ -199,7 +199,7 @@ describe('Fridge', () => {
       json: () =>
         Promise.resolve([
           { ...olives, quantity_grams: 140, expiration_date: addDaysISO(todayISO(), 14), opened_on: todayISO() },
-          { ...olives, quantity_grams: 200, expiration_date: addDaysISO(todayISO(), 400), opened_on: null },
+          { ...olives, quantity_grams: 200, expiration_date: addDaysISO(todayISO(), 400), opened_on: null, pack_grams: 100 },
           { name: 'Yogurt', quantity_grams: 150, need_to_use: true, expiration_date: null, opened_on: todayISO() },
           { name: 'Rice', quantity_grams: 500, need_to_use: false, expiration_date: null },
         ]),
@@ -219,6 +219,9 @@ describe('Fridge', () => {
     const [open, closed] = within(olivesRow).getAllByRole('listitem');
     expect(within(open).getByText('opened')).toBeInTheDocument();
     expect(within(closed).queryByText('opened')).not.toBeInTheDocument();
+    // Two packs of 100 g were bought.
+    expect(within(closed).getByText('2 × 100 g')).toBeInTheDocument();
+    expect(within(open).queryByText(/ × /)).not.toBeInTheDocument();
     await user.click(within(open).getByRole('button', { name: 'About this date' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/This pack is open/);
     await user.keyboard('{Escape}');
@@ -466,7 +469,7 @@ describe('Fridge', () => {
         method: 'PUT',
         body: JSON.stringify([{
           name: 'Butter', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null,
-          unit: 'g', piece_grams: null, opened_on: null,
+          unit: 'g', piece_grams: null, opened_on: null, pack_grams: null,
         }]),
       });
     });
@@ -622,7 +625,7 @@ describe('Fridge', () => {
         body: JSON.stringify([
           {
             name: 'Rice', quantity_grams: 100, need_to_use: false, expiration_date: '2099-05-01', date_kind: 'best_before',
-            unit: 'g', piece_grams: null, opened_on: null,
+            unit: 'g', piece_grams: null, opened_on: null, pack_grams: null,
           },
         ]),
       });
@@ -1183,7 +1186,7 @@ describe('Fridge — changed on another device', () => {
     // Only what was typed, never the old list with it.
     const [rows] = vi.mocked(mergeFridgeItems).mock.calls[0];
     expect(rows.map((r) => Object.keys(r).sort())).toEqual([
-      ['date_kind', 'expiration_date', 'name', 'need_to_use', 'opened_on', 'piece_grams', 'quantity_grams', 'unit'],
+      ['date_kind', 'expiration_date', 'name', 'need_to_use', 'opened_on', 'pack_grams', 'piece_grams', 'quantity_grams', 'unit'],
     ]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

@@ -19,7 +19,7 @@ import { isExpired, leftAfterPlans, namesToUseSoon } from "../utils/expiry";
 import { formatISODate } from "../utils/planDates";
 import { chipKey, useUseUpStore } from "../store/useUseUpStore";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
-import { formatStockAmount, shownUnit } from "../utils/fridgeUnits";
+import { formatStockAmount, packsText, shownUnit } from "../utils/fridgeUnits";
 import { useTodayISO } from "../hooks/useTodayISO";
 import ui from "../theme/ui.module.css";
 import styles from "./Fridge.module.css";
@@ -475,6 +475,7 @@ export function Fridge({
         piece_grams: values.piece_grams,
         // Said, so a save under way cannot lend it another row's opened day.
         opened_on: null,
+        pack_grams: null,
         _editId: assignId(),
       };
       updated = [...fridge, added];
@@ -638,8 +639,11 @@ export function Fridge({
 
   // Past-dated food is out of planning until the user re-dates it, so it says
   // so instead of "use soon", which would contradict it.
-  const tags = (batches: StockItem[]) => (
+  const tags = (batches: StockItem[]) => {
+    const packs = batches.length === 1 ? packsText(batches[0], { t, tn, locale }) : null;
+    return (
     <>
+      {packs && <span className={ui.tag}>{packs}</span>}
       {batches.some((b) => b.opened_on) && <span className={ui.tag}>{t("fridge.opened")}</span>}
       {batches.some(isExpired) ? (
         <span className={`${ui.tag} ${styles.past}`}>{t("receipt.pastDate")}</span>
@@ -647,7 +651,8 @@ export function Fridge({
         <span className={ui.tag}>{t("fridge.useSoon")}</span>
       ) : null}
     </>
-  );
+    );
+  };
 
   // The panel's "+" on a use-soon row while a New form is on screen: one
   // toggle, so the focus stays on it as it turns to the added tick.

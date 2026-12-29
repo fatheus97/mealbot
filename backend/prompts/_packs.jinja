@@ -1,0 +1,13 @@
+- Also give `packs`: how many separate packs the total is made of. Two packs are opened one after the other, so 2 x 100 g is not one pack of 200 g. 1 for a single pack. Leave it out for loose food sold by weight or by the piece.
+  Examples:
+{% if language in ("Czech", "Slovak") %}
+    "Eidam plátky 100g" bought 2x → quantity_grams: 200, packs: 2
+    "Tvaroh 250 g   3 x 24,90" → quantity_grams: 750, packs: 3
+    "Mléko 1l" → quantity_grams: 1000, packs: 1
+    "Banány 0,864 kg" → quantity_grams: 864, no packs
+{% else %}
+    "Edam slices 100g" bought 2x → quantity_grams: 200, packs: 2
+    "Quark 250 g   3 x 1.19" → quantity_grams: 750, packs: 3
+    "Milk 1L" → quantity_grams: 1000, packs: 1
+    "Bananas 0.864 kg" → quantity_grams: 864, no packs
+{% endif %}

@@ -179,7 +179,7 @@ describe('ReceiptScanner', () => {
         items: [
           // As the server sends an opened pack: the day of the photo, marked use soon.
           { name: 'cane sugar', quantity_grams: 500, need_to_use: true, item_type: 'ingredient' as const, opened: true, opened_on: '2026-12-29' },
-          { name: 'penne', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const },
+          { name: 'penne', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const, pack_grams: 250 },
         ],
       });
       mockedMergeFridge.mockResolvedValue([]);
@@ -189,6 +189,8 @@ describe('ReceiptScanner', () => {
       await user.click(screen.getByRole('radio', { name: /food photo/i }));
       await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
 
+      // Two packs are said in the row, so a misread shows.
+      expect(await screen.findByText('2 × 250 g')).toBeInTheDocument();
       expect(await screen.findByText(/opened package \(500 g\)\. how much is left\?/i)).toBeInTheDocument();
       // The opened row starts empty (no full-bag guess); the sealed one is prefilled.
       expect(screen.getAllByDisplayValue('500')).toHaveLength(1);
@@ -208,7 +210,8 @@ describe('ReceiptScanner', () => {
 
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       await waitFor(() => expect(mockedMergeFridge).toHaveBeenCalledTimes(1));
-      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean; opened_on: string | null }>;
+      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean; opened_on: string | null; pack_grams: number | null }>;
+      expect(merged.map((i) => i.pack_grams)).toEqual([null, 250]);
       expect(merged.map((i) => [i.name, i.quantity_grams])).toEqual([['cane sugar', 30], ['penne', 500]]);
       // What the server said of the opened pack reaches the fridge.
       expect(merged.map((i) => [i.need_to_use, i.opened_on])).toEqual([[true, '2026-12-29'], [false, null]]);
@@ -385,7 +388,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
       expect(screen.getByText(/items added to fridge/i)).toBeInTheDocument();
     });
@@ -410,7 +413,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [], expect.anything());
     });
   });
@@ -436,8 +439,8 @@ describe('ReceiptScanner', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toEqual([
       [
-        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
-        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ],
       [],
     ]);
@@ -586,7 +589,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });
@@ -709,8 +712,8 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', opened_on: null, unit: 'g', piece_grams: null },
-        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, opened_on: null, unit: 'g', piece_grams: null },
+        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });

@@ -277,6 +277,9 @@ class StockItemDTO(BaseModel):
     # The day the pack was opened, None for a closed one (docs/opened-packs.md).
     # A missing key keeps the stored day on PUT, like date_kind.
     opened_on: date | None = None
+    # Grams of one pack of the row, None when nobody knows. A missing key keeps
+    # the stored size on PUT.
+    pack_grams: float | None = Field(default=None, ge=1, allow_inf_nan=False)
     # StockItem.id, round-tripped GET -> edit -> PUT so fridge_service can match
     # an incoming item back to the row it came from even if name/expiration_date
     # (its only other identity) changed in the same edit — see
@@ -874,6 +877,7 @@ class ConsumedBatch(BaseModel):
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
     opened_on: date | None = None
+    pack_grams: float | None = None
     # What the cook left in a pack it opened, as the row it made of it: an
     # uncook closes that pack again (opened_packs.put_back).
     left_open: StockItemDTO | None = None
@@ -1681,6 +1685,11 @@ class ScannedReceiptItem(BaseModel):
         description="'ks' for items counted in pieces (with count), 'ml' for liquids, else 'g'",
     )
     count: int | None = Field(default=None, description="Number of pieces, only with unit 'ks'")
+    # 2 x 100 g is opened a pack at a time (docs/opened-packs.md). Optional and
+    # lenient like count: without it the pack size stays unknown.
+    packs: int | None = Field(
+        default=None, description="Number of separate packs quantity_grams is made of, none for loose food",
+    )
 
     @field_validator("unit", mode="before")
     @classmethod
@@ -1688,7 +1697,7 @@ class ScannedReceiptItem(BaseModel):
         unit = v.strip().lower() if isinstance(v, str) else v
         return unit if unit in ("g", "ml", "ks") else None
 
-    @field_validator("count", mode="before")
+    @field_validator("count", "packs", mode="before")
     @classmethod
     def _lenient_count(cls, v: object) -> object:
         # bool is an int in Python; a float like 6.0 is a fine count.
@@ -1765,6 +1774,8 @@ class ScannedItemDTO(BaseModel):
     # grams of one piece, "ml", or "g". Defaults so stored scan output parses.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    # Grams of one pack, when the scan could count them.
+    pack_grams: float | None = None
     # Only for `tin`: a name that does not say "canned" itself. Never sent.
     name_en: str | None = Field(default=None, exclude=True)
 
