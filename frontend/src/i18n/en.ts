@@ -247,7 +247,7 @@ export const en = {
     "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the people I cook for, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of my household. This information can reveal my health or religion, or theirs. I can withdraw this consent at any time in Settings. More in the {privacy}.",
   "healthConsent.privacyLink": "Privacy Policy",
   "healthConsent.note":
-    "Only enter other people's needs if they agree, or if you are their parent or guardian. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
+    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
@@ -265,7 +265,7 @@ export const en = {
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
   "aiAsk.identity": "We never add your name or email address.",
-  "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
+  "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only with a separate consent: yours, or that of the member of your household who saved them.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
   "aiAsk.more": "More in the {privacy}.",
   "aiAsk.more.privacyLink": "Privacy Policy",
@@ -483,9 +483,9 @@ export const en = {
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
+    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinInvited":
-    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
+    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
@@ -556,7 +556,7 @@ export const en = {
   "people.save": "Save",
   "people.along": "Who comes with you?",
   "people.alongNote":
-    "What you filled in about them leaves with you, even if they stay. What others filled in stays here. Names and ages stay here too.",
+    "What you filled in about them goes with those you take along and is deleted for the others. What others filled in stays here. Names and ages stay here too.",
   // Apple Health and Health Connect, only in the phone apps.
   "phoneHealth.apple.title": "Apple Health",
   "phoneHealth.google.title": "Health Connect",
