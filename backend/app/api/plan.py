@@ -93,6 +93,7 @@ from app.services.fridge_service import (
 )
 from app.services.health_consent import (
     CONTRIBUTORS,
+    ToWarnAbout,
     merged_request_json,
     plan_health_rows,
     request_to_store,
@@ -134,6 +135,7 @@ from app.services.nutrition import plan_nutrition, reads_czech_first, recipe_key
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_repeat import (
     PlanHealthDataRemovedError,
+    PlanNotForABabyError,
     PlanNotRepeatableError,
     PlanRepeatError,
     PlanUnsafeForEatersError,
@@ -720,6 +722,8 @@ async def repeat_plan_endpoint(
         raise LocalizedHTTPException(422, "plan_repeat_not_repeatable") from exc
     except PlanHealthDataRemovedError as exc:
         raise LocalizedHTTPException(409, "plan_repeat_health_data_removed") from exc
+    except PlanNotForABabyError as exc:
+        raise LocalizedHTTPException(409, "plan_repeat_not_for_a_baby") from exc
     except PlanUnsafeForEatersError as exc:
         if exc.meal is None:
             raise LocalizedHTTPException(
@@ -1887,7 +1891,7 @@ async def _edit_unchecked(
 
 
 def _screen_edited_meal(
-    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: tuple[list[Allergen], AgeBand | None]
+    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: ToWarnAbout
 ) -> list[AllergenWarning]:
     """Re-screen a user-edited meal against the allergens and the youngest child
     the PLAN was built for, and those saved about its people since (``saved_now``).
@@ -1902,21 +1906,19 @@ def _screen_edited_meal(
     the edit payload cannot tamper with it.
 
     Never raises: a plan whose request_json predates a schema change must still
-    be editable. A screen we cannot run degrades to no warning, which is exactly
-    the behaviour before this existed.
+    be editable. What is saved now is still read then.
     """
     try:
         original = MealPlanRequest.model_validate_json(request_json)
     except ValidationError:
         logger.warning(
-            "Could not parse request_json for plan %d — skipping edit screen", plan.id
+            "Could not parse request_json for plan %d, edit screened for what is saved now only", plan.id
         )
-        return []
+        original = MealPlanRequest()
 
-    allergens, youngest = saved_now
     return [
-        *edit_warnings(meal, with_diet_allergens([*original.allergens, *allergens], original.diet_types)),
-        *child_warnings(meal, youngest_of({original.youngest, youngest})),
+        *edit_warnings(meal, with_diet_allergens([*original.allergens, *saved_now.allergens], original.diet_types)),
+        *child_warnings(meal, youngest_of({original.youngest, saved_now.youngest})),
     ]
 
 
@@ -2300,7 +2302,8 @@ async def edit_meal(
     response = MealEditResponse(
         **updated_meal.model_dump(),
         allergen_warnings=_screen_edited_meal(updated_meal, plan, stored_request, saved_now),
-        health_data_removed=unchecked,
+        # Not checked for everybody either way: this notice says so.
+        health_data_removed=unchecked or not saved_now.complete,
         content_version=content_version(plan.response_json),
         previous_content_version=previous_version,
     )
@@ -2367,15 +2370,16 @@ async def _saved_since(
     """What has been saved about the people of a plan since it was made: allergies,
     and a younger child than it knew of. Without what it was made for: its meals
     were written around that, and an edit that brings one back warns by itself."""
-    allergens, youngest = await saved_about_its_people(session, user, plan)
-    if not allergens and youngest is None:
+    saved = await saved_about_its_people(session, user, plan)
+    if not saved.allergens and saved.youngest is None:
         return [], None
     try:
         request = MealPlanRequest.model_validate_json(await stored_request_json(session, plan))
     except ValidationError:
-        return allergens, youngest
-    younger = youngest_of({request.youngest, youngest})
-    return [a for a in allergens if a not in request.allergens], None if younger == request.youngest else younger
+        return saved.allergens, saved.youngest
+    younger = youngest_of({request.youngest, saved.youngest})
+    known = with_diet_allergens(request.allergens, request.diet_types)
+    return [a for a in saved.allergens if a not in known], None if younger == request.youngest else younger
 
 
 def _stored_meal_warnings(

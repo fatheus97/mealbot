@@ -1,14 +1,16 @@
 """Saving the people a household cooks for who have no account
 (docs/who-we-cook-for.md). They are read with the household (GET /api/household).
 
-Adding and changing somebody is behind PEOPLE_ENABLED, a 404 while it is off.
-Deleting never is: a switch turned off again must not strand a child's data."""
+Adding somebody is behind PEOPLE_ENABLED, a 404 while it is off. Changing and
+deleting them is not: whoever is saved still counts for every plan with the switch
+turned off again, so a new allergy or a wrong month of birth must be correctable."""
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
+from app.core.legal import people_consent_ready
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
 from app.models.db_models import User
@@ -29,8 +31,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/household/people", tags=["household"])
 
 
-def _require_flag() -> None:
-    if not people_enabled():
+def _require(allowed: bool) -> None:
+    if not allowed:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
@@ -43,7 +45,7 @@ async def create_person(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PersonRead:
-    _require_flag()
+    _require(people_enabled())
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
     person = await add_person(session, kitchen, body)
@@ -63,7 +65,7 @@ async def update_person(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PersonRead:
-    _require_flag()
+    _require(people_consent_ready())
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
     person = await load_person(session, kitchen, person_id)
@@ -84,7 +86,7 @@ async def save_person_diet(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> PersonRead:
-    _require_flag()
+    _require(people_consent_ready())
     kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
     person = await load_person(session, kitchen, person_id)

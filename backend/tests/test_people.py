@@ -83,6 +83,20 @@ class TestTheSwitch:
         monkeypatch.setattr(settings, "households_enabled", False)
         assert people_enabled() is False
 
+    async def test_turned_off_again_whoever_is_saved_can_be_corrected(
+        self, client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """They still count for every plan (health_consent._eaters)."""
+        person_id = await _add(client, "Ella", NOTHING)
+        monkeypatch.setattr(settings, "people_enabled", False)
+        assert (await client.post(URL, json={"name": "Max", "born": None})).status_code == 404
+        renamed = await client.put(f"{URL}/{person_id}", json={"name": "Ela", "born": "2024-05-01"})
+        assert renamed.status_code == 200, renamed.text
+        saved = await client.put(
+            f"{URL}/{person_id}/diet", json={**EGGS, "updated_at": renamed.json()["diet"]["updated_at"]}
+        )
+        assert saved.status_code == 200, saved.text
+
 
 class TestThePerson:
     async def test_the_day_of_birth_is_not_kept(self, client: AsyncClient, test_user: User) -> None:

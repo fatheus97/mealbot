@@ -9,6 +9,7 @@ Two corpora, for opposite reasons:
 """
 import pytest
 
+from app.core.ages import AgeBand
 from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
@@ -161,6 +162,34 @@ class TestLanguage:
             steps=["cook"],
         )
         assert screen_meals_for_infant([meal], language="tr") == []
+
+
+    @pytest.mark.parametrize(("name", "name_en"), [
+        ("párky", "sausages"), ("vídeňské párky", "wieners"), ("hermelín", "white mold cheese"), ("niva", "niva cheese"),
+        ("tatarák", "raw minced beef"), ("špekáčky", "sausages"), ("vuřty", "sausages"), ("debrecínky", "sausages"),
+        ("sýr s bílou plísní", "white cheese"), ("sýr s modrou plísní na povrchu", "soft cheese"),
+    ])
+    def test_a_czech_name_says_more_than_its_translation(self, name: str, name_en: str) -> None:
+        meal = PlannedMeal(
+            name="Oběd", meal_type=MealType.MAIN_COURSE, steps=["Uvařte."],
+            ingredients=[IngredientAmount(name=name, quantity_grams=100, name_en=name_en)],
+        )
+        hits = screen_meals_for_infant([meal], language="Czech", youngest=AgeBand.THREE_AND_FOUR)
+        assert [h.ingredient for h in hits] == [name]
+        assert "pro tento věk nehodí" in InfantScreenError(hits, AgeBand.THREE_AND_FOUR).user_detail("cs")
+        assert screen_meals_for_infant([meal], language="Czech", youngest=AgeBand.SCHOOL) == []
+
+    @pytest.mark.parametrize(("name", "name_en"), [
+        ("mandlová pasta", "almond butter"), ("mandle mleté", "ground almonds"), ("kukuřice cukrová", "sweetcorn"),
+        ("jogurt bez přidaných cukrů", "plain yoghurt"), ("máslo z kešu", "cashew butter"), ("hrášek cukrový", "sugar snap peas"),
+        ("uzená paprika", "smoked paprika"), ("muškátový ořech", "nutmeg"), ("kokosový oříšek", "coconut"),
+    ])
+    def test_a_czech_name_refuses_no_food_a_baby_should_get(self, name: str, name_en: str) -> None:
+        meal = PlannedMeal(
+            name="Kaše", meal_type=MealType.MAIN_COURSE, steps=["Uvařte a rozmačkejte."],
+            ingredients=[IngredientAmount(name=name, quantity_grams=20, name_en=name_en)],
+        )
+        assert screen_meals_for_infant([meal], language="Czech") == []
 
 
 class TestUserMessage:
