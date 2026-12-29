@@ -4,10 +4,10 @@ import type { Tastes, UserProfile } from "../types";
 export const TASTE_FIELDS = ["likes", "breakfasts", "lunches", "dinners"] as const;
 export type TasteField = (typeof TASTE_FIELDS)[number];
 
-/** Raise it with every question added, and give the new one that number: then
- *  those who signed up before it are asked too, once (NewQuestions). */
-export const QUESTIONS_VERSION = 1;
+/** Give a new question the next number: then those who signed up before it are
+ *  asked too, once (NewQuestions). */
 const ADDED_IN: Record<TasteField, number> = { likes: 1, breakfasts: 1, lunches: 1, dinners: 1 };
+export const QUESTIONS_VERSION = Math.max(...Object.values(ADDED_IN));
 
 /** What this person has neither been asked nor answered. A server that does not
  *  say what they have seen (the old one, during a deploy) means nothing. */
