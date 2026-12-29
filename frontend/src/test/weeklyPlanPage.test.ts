@@ -212,7 +212,7 @@ describe("the text and the invitation", () => {
     expect(mainText.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
     const note = clean(doc.getElementById("cta-note"));
     expect(note).toContain("4,99 € měsíčně, nebo 35,88 € za rok");
-    expect(note).toContain("Kartu zadáte na začátku");
+    expect(note).toContain("Kartu zadáte až po registraci, při spuštění zkušební doby");
     // What cta.ts rewrites when registration closes.
     for (const id of ["access", "access-heading", "access-intro", "access-form"]) expect(doc.getElementById(id), id).not.toBeNull();
   });

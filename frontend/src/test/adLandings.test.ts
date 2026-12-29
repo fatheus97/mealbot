@@ -124,7 +124,7 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     // "Free" is said on the button only, in the ad's words, with the price after
     // the trial right below it. The trial takes a card, so the page says that too.
     expect(text.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
-    expect(text.replace(/&nbsp;/g, " ")).toContain("Potom 4,99 € měsíčně. Zrušit můžete kdykoli.");
+    expect(text.replace(/&nbsp;/g, " ")).toContain("Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99 € měsíčně, zrušit můžete kdykoli.");
     expect(text).toContain("Kartu zadáte na začátku");
     expect(text).not.toMatch(/bez (platební )?karty/i);
     for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
