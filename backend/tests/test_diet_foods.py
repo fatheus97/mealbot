@@ -85,7 +85,8 @@ def test_less_usual_names_are_known(diets: list[DietType], names: str) -> None:
 
 def test_smooth_and_ground_nuts_are_for_infants() -> None:
     names = """arašídové máslo | mandlové máslo | mleté mandle | mleté vlašské ořechy | mandlová mouka | cukrový hrášek | muškátový oříšek |
-        jablečné pyré bez cukru | nesolené máslo"""
+        jablečné pyré bez cukru | nesolené máslo | mandlová pasta | mandle mleté | máslo z kešu | mandlová moučka | kokosový oříšek |
+        kukuřice cukrová | hrášek cukrový | jogurt bez přidaných cukrů | muškátový ořech"""
     assert [n for n in _names(names) if not _may(n, DietType.BABY_FOOD)] == []
 
 
