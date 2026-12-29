@@ -11,7 +11,7 @@ import { stubLocationReload } from "../test/location";
 import { setMobileViewport } from "../test/media";
 import type { MealPlanResponse } from "../types";
 import { ConflictError } from "../utils/httpError";
-import { todayISO } from "../utils/planDates";
+import { addDaysISO, todayISO } from "../utils/planDates";
 import { MealPlanner } from "./MealPlanner";
 import { FloatingTimers } from "./recipe/FloatingTimers";
 
@@ -280,19 +280,20 @@ describe("a meal that moves to another place in the plan", () => {
 
   it("tries another dish in the place of an added one, also when it moved meanwhile", async () => {
     const added = { ...stew, added: true };
+    // A dish of its own has an entry of its own: the dialog's meal is gone before it closes.
+    const answered = { ...AFTER, content_version: "v3", days: [AFTER.days[0], { meals: [{ ...meal("Curry"), added: true }] }], entry_ids: [[12, 13], [21]] };
     const put = vi.fn();
     const usual = vi.mocked(authFetch).getMockImplementation()!;
     vi.mocked(authFetch).mockImplementation(async (url, init) => {
       if (init?.method === "POST" && url.includes("/days/")) {
         put(url, JSON.parse(String(init.body)));
-        return answer(200, { ...AFTER, content_version: "v3", days: [AFTER.days[0], { meals: [{ ...meal("Curry"), added: true }] }] });
+        return answer(200, answered);
       }
       const res = await usual(url, init);
       if (url !== `/plan/${ID}`) return res;
       const plan = await res.json() as typeof BEFORE;
       return answer(200, { ...plan, days: plan.days.map((d) => ({ meals: d.meals.map((m) => (m.name === "Stew" ? added : m)) })) });
     });
-    localStorage.setItem(`cookmode:${ID}:11`, JSON.stringify({ step: 1 }));
     await show(true, { ...BEFORE, days: [{ meals: [added, soup, pie] }] });
     await userEvent.click(await within(card()).findByRole("button", { name: "Try another one" }));
     await partnerMovesStew();
@@ -300,21 +301,35 @@ describe("a meal that moves to another place in the plan", () => {
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
     expect(await screen.findByText("In your plan instead: Curry")).toBeInTheDocument();
     expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, { meal_type: "dinner", content_version: "v2", instead_of: 0 });
-    // It would open the new recipe at the step reached in the old one.
-    expect(localStorage.getItem(`cookmode:${ID}:11`)).toBeNull();
+    expect(screen.queryByText(/in place of/)).not.toBeInTheDocument();
     // Soup was planned with the rest: it has its own ways out.
     expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
   });
 
-  it("does not offer another dish for a starred one", async () => {
-    const starred = { ...BEFORE, days: [{ meals: [{ ...stew, added: true }, soup, pie] }] };
+  it("keeps the recipe somebody cooks while another phone swaps the dish", async () => {
+    const curry = { ...BEFORE, content_version: "v2", days: [{ meals: [meal("Curry"), soup, pie] }], entry_ids: [[21, 12, 13]] };
+    await show();
+    await userEvent.click(within(card()).getByRole("button", { name: "Start cooking" }));
+    const usual = vi.mocked(authFetch).getMockImplementation()!;
+    vi.mocked(authFetch).mockImplementation(async (url, init) => {
+      const res = await usual(url, init);
+      return url === `/plan/${ID}` ? answer(200, curry) : res;
+    });
+    await partnerMovesStew();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Stir Stew.");
+  });
+
+  it.each([["starred", 0], ["of a day that is over", -1]])("does not offer another dish for one %s", async (_what, since) => {
+    const start_date = addDaysISO(today, since);
+    const starred = { ...BEFORE, start_date, days: [{ meals: [{ ...stew, added: true }, soup, pie] }] };
     const usual = vi.mocked(authFetch).getMockImplementation()!;
     vi.mocked(authFetch).mockImplementation(async (url, init) => {
       if (url === `/plan/${ID}`) return answer(200, starred);
-      if (url.endsWith("/meals")) return answer(200, entriesNow().map((e) => ({ ...e, is_favorite: true })));
+      if (url.endsWith("/meals")) return answer(200, entriesNow().map((e) => ({ ...e, is_favorite: since === 0 })));
       return usual(url, init);
     });
-    await show(true, starred);
+    await show(since === 0, starred);
+    await within(card()).findByRole("button", { name: "Something's missing" });
     // Its entry is the only copy the cookbook has.
     expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
   });

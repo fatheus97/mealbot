@@ -172,7 +172,7 @@ from app.services.planned_food import (
     stock_for_generation,
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
-from app.services.shopping import draft_shopping_list
+from app.services.shopping import draft_shopping_list, hand_ticks_over
 from app.services.stock_meals import helping_grams, turned_down
 from app.services.telemetry import (
     latest_generation_id,
@@ -1179,12 +1179,13 @@ async def regenerate_plan(
                         # the raw enum values, not "MealType.SNACK".
                         [day.meals[i].meal_type.value for i in indices],
                         replaced_meals=replaced,
+                        one_of_many=total_meals - len(frozen_set) > 1,
                         staples=[name for name in staple_keys if may_be_eaten(name, original_req)],
                     )
                 # New meals fill their slots, frozen ones stay where they are.
                 for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
                     new_meal.home_asked = day.meals[idx].home_asked
-                    new_meal.day_slot = day.meals[idx].day_slot
+                    new_meal.day_slot, new_meal.added = day.meals[idx].day_slot, day.meals[idx].added
                     new_meal.tried = turned_down(day.meals[idx], original_req.language)
                     merged_meals[idx] = new_meal
                 new_only = [merged_meals[i] for i in indices]
@@ -1432,9 +1433,18 @@ async def add_meal(
         meal.day_slot, meal.added = before.day_slot, before.added
         there[body.instead_of] = meal
         plan.response_json = plan_obj.model_dump_json()
-        # The same row, as after an edit: the shopping list counts by it.
-        old.name, old.meal_type, old.meal_json, old.embedding = meal.name, meal.meal_type, meal.model_dump_json(), None
-        session.add_all([plan, old])
+        # A row of its own: whoever cooks or stars the old dish on another phone
+        # has its id, and must not get this one.
+        new = MealEntry(
+            household_id=kitchen.household_id, meal_plan_id=plan_id, day_index=old.day_index, meal_index=old.meal_index,
+            name=meal.name, meal_type=meal.meal_type, meal_json=meal.model_dump_json(), consumed_snapshot_json="[]",
+        )
+        gone = old.id
+        await session.delete(old)
+        session.add_all([plan, new])
+        await session.flush()
+        if gone is not None and new.id is not None:
+            await hand_ticks_over(session, kitchen.household_id, gone, new.id)
         return await _meal_added(session, current_user, plan, plan_obj, body, usages)
     entries = list((
         await session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))

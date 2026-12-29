@@ -699,6 +699,8 @@ class TestPlanRegenerate:
         call = mock_partial.await_args
         assert call is not None
         assert [d.name for d in call.kwargs["replaced_meals"]] == ["Original Dinner", "Replacement Dinner"]
+        # Of several meals written again one can use up what has to be, whatever day it is on.
+        assert [c.kwargs["one_of_many"] for c in mock_partial.await_args_list] == [True, False]
         # past_meals on the request also carries the rejected names so the
         # long-term-history block reinforces the signal.
         day_req = mock_partial.await_args_list[0].args[0]

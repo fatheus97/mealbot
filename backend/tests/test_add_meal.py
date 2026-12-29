@@ -9,7 +9,7 @@ from sqlmodel import col, select
 
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
-from app.models.db_models import LlmUsage, MealEntry, MealPlan, StockItem, User
+from app.models.db_models import Household, LlmUsage, MealEntry, MealPlan, StockItem, User
 from app.models.plan_models import (
     IngredientAmount,
     LeftoverRef,
@@ -18,6 +18,8 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
+from app.services.kitchen import Kitchen
+from app.services.shopping import stored_ticks
 from app.services.stock_meals import turned_down
 from tests.test_move_meal_api import _days, _meal, _running
 
@@ -176,6 +178,11 @@ async def test_another_one_in_its_place_is_none_of_the_earlier(
     assert [m["name"] for m in first.json()["days"][1]["meals"]] == ["Curry", "Risotto", "Chicken"]
     entry = first.json()["entry_ids"][1][1]
     assert [m["added"] for m in first.json()["days"][1]["meals"]] == [False, True, False]
+    slot = first.json()["days"][1]["meals"][1]["day_slot"]
+    household = await db_session.get(Household, test_user.household_id)
+    assert household is not None
+    household.shopping_ticks = {"rýže": {"missing_grams": 50, "meals": {str(entry): 50}}}
+    await db_session.commit()
 
     names = ["Omelette", "Curry soup", "Schnitzel"]
     for n, name in enumerate(names):
@@ -189,16 +196,34 @@ async def test_another_one_in_its_place_is_none_of_the_earlier(
         assert [m.name for m in beside] == ["Curry", "Chicken"]
         # Its food is free for the one that takes its place.
         assert n or "mushrooms" in [i.name for i in asked.stock_items]
-        # The same row, which the shopping list counts by.
-        assert resp.json()["entry_ids"][1][1] == entry
+        # A row of its own: a phone that shows the old dish must not cook this one.
+        old, entry = entry, resp.json()["entry_ids"][1][1]
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{old}/cook")).status_code == 404
+        # What is in the basket for the old dish is there for the new one.
+        ticks = await stored_ticks(db_session, Kitchen.of(test_user).household_id)
+        assert ticks["rýže"].meals == {entry: 50}
     assert model.await_args is not None and model.await_args.kwargs["replaced_meals"][0].foods == ["mushrooms"]
 
     row = await db_session.get(MealEntry, entry, populate_existing=True)
     assert row is not None and (row.name, row.meal_index) == ("Schnitzel", 2)
     stored = PlannedMeal.model_validate_json(row.meal_json)
-    assert (stored.added, [d.name for d in stored.tried]) == (True, ["Risotto", "Omelette", "Curry soup"])
+    assert (stored.added, stored.day_slot) == (True, slot)
+    assert [d.name for d in stored.tried] == ["Risotto", "Omelette", "Curry soup"]
     listed = [i["name"] for i in (await client.get("/api/shopping")).json()["items"]]
     assert "food 2" in listed and not {"mushrooms", "food 0", "food 1"} & {*listed}
+
+    # Back to a draft and written once more, it is still an added one. A copy of the plan is not.
+    assert (await client.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
+    model = AsyncMock(return_value=SingleDayResponse(meals=[_meal("Pancakes", MealType.LUNCH)]))
+    locked = [{"day_index": d, "meal_index": m} for d, day in enumerate(await _days(client, plan_id)) for m in range(len(day))]
+    locked.remove({"day_index": 1, "meal_index": 1})
+    with patch("app.api.plan.generate_partial_day", model):
+        again = await client.post(f"/api/plan/{plan_id}/regenerate", json={"frozen_meals": locked})
+    assert [(m["name"], m["added"]) for m in again.json()["days"][1]["meals"]] == [
+        ("Curry", False), ("Pancakes", True), ("Chicken", False),
+    ]
+    copy = (await client.post(f"/api/plan/{plan_id}/repeat", json={})).json()["days"][1]["meals"][1]
+    assert (copy["name"], copy["added"], copy["tried"]) == ("Pancakes", False, [])
 
 
 async def test_a_meal_somebody_counts_on_is_not_replaced(
@@ -224,11 +249,21 @@ async def test_a_meal_somebody_counts_on_is_not_replaced(
     assert await _days(client, plan_id) == before
 
 
+async def test_a_full_day_can_still_have_another_one(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    plan_id, _ = await _plan(db_session, test_user)
+    with patch("app.api.plan.MAX_MEALS_A_DAY", 2):
+        assert (await _add(client, plan_id, 0))[0].status_code == 409
+        assert (await _add(client, plan_id, 0, instead_of=1))[0].status_code == 200
+    assert (await _days(client, plan_id))[0] == ["Goulash", "Risotto"]
+
+
 def test_only_the_last_tries_are_remembered() -> None:
     meal = _meal("0", MealType.LUNCH)
-    for n in range(1, 12):
+    for n in range(1, 23):
         meal = _meal(str(n), MealType.LUNCH).model_copy(update={"tried": turned_down(meal, None)})
-    assert [d.name for d in meal.tried] == [str(n) for n in range(3, 11)]
+    assert [d.name for d in meal.tried] == [str(n) for n in range(2, 22)]
 
 
 @pytest.mark.parametrize("foods, first", [
@@ -238,6 +273,8 @@ def test_only_the_last_tries_are_remembered() -> None:
     ({"špagety": 200, "rajčatová passata": 400}, "špagety"),
     ({"mléko": 800, "ovesné vločky": 120, "banány": 200}, "ovesné vločky"),
     ({"olivový olej": 30}, None),
+    # Grated over the plate, and with more protein than what is under it.
+    ({"špagety": 200, "parmezán": 60, "vejce": 120, "slanina": 100}, "slanina"),
 ])
 def test_what_a_dish_is_built_on_comes_first(foods: dict[str, float], first: str | None) -> None:
     meal = _meal("Jídlo", MealType.LUNCH).model_copy(update={

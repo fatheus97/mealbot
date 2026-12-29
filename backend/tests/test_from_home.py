@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from app.api.recipe import _stamp_from_generation
 from app.core.config import settings
 from app.core.dietary import Allergen
+from app.core.food_words import said_at
 from app.core.meal_types import MealType
 from app.llm.client import llm_client
 from app.models.db_models import User
@@ -32,7 +33,6 @@ from app.services import week_outline
 from app.services.meal_planner import HomeDay, _kept_to_home, render_day_prompt, settle_from_home
 from app.services.week_outline import (
     OutlineDay,
-    _said_at,
     briefs_at_once,
     deal_home,
     draft_from_home,
@@ -196,7 +196,7 @@ class TestDealHome:
     ("vejce", "Omeleta z vajec", False), ("chicken breast", "Chickpea curry", False),
 ])
 def test_a_title_names_a_food_in_any_form(food: str, title: str, said: bool) -> None:
-    assert (_said_at(food, title) is not None) is said
+    assert (said_at(food, title) is not None) is said
 
 
 @pytest.mark.parametrize(("food", "title", "said"), [
@@ -208,7 +208,7 @@ def test_a_title_names_a_food_in_any_form(food: str, title: str, said: bool) -> 
     ("mleté maso (směs hovězího a vepřového)", "Hovězí guláš", False), ("kuřecí prsa", "Kuskus se zeleninou", False),
 ])
 def test_a_food_the_outline_lists_is_found_by_another_word_too(food: str, title: str, said: bool) -> None:
-    assert (_said_at(food, title, listed=True) is not None) is said
+    assert (said_at(food, title, listed=True) is not None) is said
 
 
 @pytest.mark.parametrize(("food", "ok"), [

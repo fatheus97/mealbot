@@ -55,7 +55,7 @@ describe("a meal added to a day", () => {
   });
 
   it("tries another one in the place of a meal and says which", async () => {
-    const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]] };
+    const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[1, 9], [3]] };
     fetched.mockImplementation(async () => answer(now));
     const onAdded = vi.fn();
     render(
@@ -63,7 +63,7 @@ describe("a meal added to a day", () => {
         <AddMeal plan={PLAN} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/in place of "Soup", different from everything it has suggested here so far/)).toBeInTheDocument();
+    expect(screen.getByText(/in place of "Soup", different from what it has suggested here so far/)).toBeInTheDocument();
     // It keeps its kind.
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));

@@ -43,7 +43,7 @@ import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
-import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -817,8 +817,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         isToday={planDayIndex(currentPlan.start_date, today, currentPlan.days.length) === idx}
         onMove={planId && entry && !meal.leftover_of
           ? () => setMoving({ planId, entryId: entry.id, name: meal.name }) : undefined}
-        // Not where the server keeps the meal: its star, its leftovers.
-        onAnother={planId && meal.added && entry && !entry.is_favorite && !leftoverStorageOf(currentPlan, idx, mealIdx)
+        // Not where the server keeps the meal: its star, its leftovers. Nor on a
+        // day that is over, whose food nobody buys (as "Add a meal" in PlanDay).
+        onAnother={planId && meal.added && entry && !entry.is_favorite && !isDayOver(currentPlan.start_date, idx, today) && !leftoverStorageOf(currentPlan, idx, mealIdx)
           ? () => setAnother({ planId, entryId: entry.id }) : undefined}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
@@ -1215,8 +1216,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           insteadOf={currentPlan.entry_ids[anotherDay].indexOf(another.entryId)}
           onClose={() => setAnother(null)}
           onAdded={(index, now) => {
-            // The step reached in the recipe that is gone.
-            localStorage.removeItem(cookKeyAt(anotherDay, index));
             setPlanChange(t("addMeal.anotherDone", { name: now.days[anotherDay].meals[index].name }));
             setAnother(null);
           }}

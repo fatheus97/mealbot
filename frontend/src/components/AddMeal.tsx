@@ -37,15 +37,14 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
       loading={add.isPending}
       error={add.error?.message ?? null}
       onCancel={onClose}
-      onConfirm={() => add.mutate({
+      // Not the callback of mutate(): the plan with the new meal arrives first,
+      // and the dialog for the old one is gone before that would run.
+      onConfirm={() => void add.mutateAsync({
         planId, day, mealType: old?.meal_type ?? mealType, contentVersion: plan.content_version ?? "", insteadOf,
-      }, {
-        onSuccess: (now) => {
-          if (insteadOf !== undefined) return onAdded(insteadOf, now);
-          const had = new Set(plan.entry_ids?.[day]);
-          onAdded(Math.max(0, (now.entry_ids?.[day] ?? []).findIndex((id) => !had.has(id))), now);
-        },
-      })}
+      }).then((now) => {
+        const had = new Set(plan.entry_ids?.[day]);
+        onAdded(Math.max(0, (now.entry_ids?.[day] ?? []).findIndex((id) => !had.has(id))), now);
+      }, () => undefined)}
     >
       {!old && <div className={newForm.row}>
         <label htmlFor={typeId} className={newForm.rowLabel}>{t("cookNow.mealType")}</label>

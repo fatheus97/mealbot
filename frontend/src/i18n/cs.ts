@@ -959,7 +959,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "addMeal.done": "Jídlo je v jídelníčku.",
   "addMeal.another": "Zkusit jiné",
   "addMeal.anotherTitle": "Zkusit jiné jídlo?",
-  "addMeal.anotherMessage": "Místo „{name}“ Mealbot vymyslí něco jiného než všechno, co tu zatím navrhl. Nákup se podle toho upraví.",
+  "addMeal.anotherMessage": "Místo „{name}“ Mealbot vymyslí něco jiného, než co tu zatím navrhl. Nákup se podle toho upraví.",
   "addMeal.anotherDone": "Místo toho máte v\u00a0jídelníčku: {name}",
   "move.longer": "Jídelníček se prodlouží a {day} bude poslední.",
   "move.taken": "Na {day} už máte jiný jídelníček. V\u00a0kalendáři uvidíte oba.",

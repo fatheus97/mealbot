@@ -19,6 +19,7 @@ from app.models.plan_models import (
     StockItemDTO,
     TriedDish,
 )
+from app.services import meal_planner
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
     HomeDay,
@@ -365,15 +366,21 @@ class TestPromptContent:
             # A whole day still has to use it up.
             (["lunch", "dinner"], {}, {"minced beef", "eggs", "rice"}, "feta"),
             (["dinner"], {"ingredients_to_use": ["Minced beef"]}, {"minced beef", "eggs", "rice"}, "feta"),
+            # Asked for in other words than the fridge has it.
+            (["dinner"], {"ingredients_to_use": ["beef"]}, {"minced beef", "eggs", "rice"}, "feta"),
+            (["dinner"], {"taste_preferences": ["feta salad"]}, {"feta", "eggs", "rice"}, "minced beef"),
             # Dealt its food, which is all it may use.
             (["dinner"], {"stock_only": True}, {"minced beef", "feta", "eggs", "rice"}, None),
         ],
     )
     @patch("app.services.meal_planner.llm_client")
     async def test_what_the_turned_down_were_built_on_is_not_offered_again(
-        self, mock_llm: MagicMock, slots: list[str], more: dict[str, object], left: set[str], avoided: str | None,
+        self, mock_llm: MagicMock, monkeypatch: pytest.MonkeyPatch, slots: list[str], more: dict[str, object],
+        left: set[str], avoided: str | None,
     ) -> None:
         """Told only not to repeat the dish, the model repeated the food: 3 of 5 tries, now 0."""
+        spy = AsyncMock(side_effect=meal_planner._generate_and_screen)
+        monkeypatch.setattr(meal_planner, "_generate_and_screen", spy)
         day = LlmDayResponse(meals=[
             GeneratedMeal(name="Omelette", meal_type=MealType(slot), steps=["Fry."],
                           ingredients=[IngredientAmount(name="eggs", quantity_grams=200, name_en="eggs")])
@@ -389,6 +396,8 @@ class TestPromptContent:
             replaced_meals=[TriedDish(name="Meatballs", foods=["minced beef", "rice"]), TriedDish(name="Bake", foods=["feta", "eggs"])],
         )
         prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
+        # What is at home stays at home for the check of what the dish needs.
+        assert spy.await_args is not None and spy.await_args.kwargs["owned"] == [i.name for i in stock]
         assert {i.name for i in stock if f"— {i.name}: " in prompt} == left
         assert (f'<user_content type="turned_down_foods">{avoided}</user_content>' in prompt) is (avoided is not None)
         assert ("turned_down_foods" in prompt) is (avoided is not None)

@@ -111,7 +111,10 @@ def test_of_several_meals_at_once_only_some_are_picked() -> None:
 def test_no_favourite_comes_twice_in_a_row(drawn: bool) -> None:
     req = _req(past_meals=["Hovězí Guláš s knedlíkem"])
     assert favourites_for(req, ["dinner"]) == {"dinner": Favourite("pizza", True)}
-    assert favourites_for(req, ["dinner"], not_again=["Domácí pizza"]) == {"dinner": Favourite("asijská kuchyně", False)}
+    # Another one instead of a dish: a kind of food, none that names what that was built on.
+    tried = [TriedDish(name="Hovězí na houbách", foods=["hovězí maso", "houby"])]
+    assert favourites_for(req, ["dinner"], instead_of=tried) == {"dinner": Favourite("asijská kuchyně", False)}
+    assert favourites_for(_req(tastes={"dinners": ["guláš"], "likes": ["hovězí"]}), ["dinner"], instead_of=tried) == {}
     assert len({f.name for f in favourites_for(_req(), ["dinner", "hot_dinner"]).values()}) == 2
 
 

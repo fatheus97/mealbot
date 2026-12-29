@@ -1001,7 +1001,7 @@ class TriedDish(BaseModel):
 
 
 #: How many turned-down dishes a meal remembers, the latest ones.
-MAX_TRIED: Final = 8
+MAX_TRIED: Final = 20
 
 
 class PlannedMeal(GeneratedMeal):

@@ -14,6 +14,7 @@ from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
 from app.core.food_key import food_key, is_always_at_home
+from app.core.food_words import same_food
 from app.core.i18n import locale_for_language
 from app.core.meal_types import MAIN_MEALS
 from app.core.pulses import dried_pulses
@@ -521,6 +522,7 @@ async def generate_partial_day(
     frozen_meals: list[PlannedMeal],
     slots_to_generate: list[str],
     replaced_meals: Sequence[TriedDish] = (),
+    one_of_many: bool = False,
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
 ) -> SingleDayResponse:
@@ -536,20 +538,22 @@ async def generate_partial_day(
     prompt stops the LLM from returning near-identical reskins. What they were
     built on is also left out of the fridge it sees, unless it was asked for:
     with minced meat in the fridge it wrote minced meat five times whatever the
-    prompt said (measured 2026-12-29). Several meals written at once keep the
-    food to use up soon; the next one can still be another dish of it.
+    prompt said (measured 2026-12-29). When it is ``one_of_many`` meals written
+    again, or several are in here, the food to use up soon stays: the next one
+    can still be another dish of it.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
     owned = [item.name for item in req.stock_items]
-    kept = {food_key(food) for food in req.ingredients_to_use}
-    if len(slots_to_generate) > 1:
-        kept |= {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
+    asked = [*req.ingredients_to_use, *req.taste_preferences]
+    kept = {
+        food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
+    } if one_of_many or len(slots_to_generate) > 1 else set()
     built_on = [] if req.stock_only else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
-        if food_key(food) not in kept
+        if food_key(food) not in kept and not any(same_food(wish, food) for wish in asked)
     ]
     if built_on:
         keys = {food_key(food) for food in built_on}
@@ -597,7 +601,7 @@ async def generate_partial_day(
             max_retries=max_retries,
         )
 
-    favourites = favourites_for(req, slots_to_generate, not_again=[dish.name for dish in replaced_meals])
+    favourites = favourites_for(req, slots_to_generate, instead_of=replaced_meals)
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.

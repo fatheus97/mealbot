@@ -1046,7 +1046,7 @@ export const en = {
   "addMeal.done": "The meal is in your plan.",
   "addMeal.another": "Try another one",
   "addMeal.anotherTitle": "Try another meal?",
-  "addMeal.anotherMessage": "Mealbot writes something else in place of \"{name}\", different from everything it has suggested here so far. The shopping list follows.",
+  "addMeal.anotherMessage": "Mealbot writes something else in place of \"{name}\", different from what it has suggested here so far. The shopping list follows.",
   "addMeal.anotherDone": "In your plan instead: {name}",
   "move.longer": "Your plan then ends on {day}.",
   "move.taken": "You have another plan for {day}. The calendar shows both.",

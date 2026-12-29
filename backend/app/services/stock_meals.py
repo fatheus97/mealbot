@@ -55,8 +55,11 @@ _BESIDE_IT: Final = re.compile(r"\s+(?:se?|so|v[eo]?|na|z|with|in|on)\s.*", re.I
 #: Milk and what stands in for it: porridge needs a certain amount, but there is
 #: no meal of it.
 _MILK: Final = re.compile(r"\b(?:ml[eéi]{1,2}k|milk|nápoj|drink)", re.IGNORECASE)
-#: Goes into dishes of every kind, and no dish is built on it.
-_BROTH: Final = re.compile(r"\b(?:v[ýy]var\w*|buj[oó]n\w*|broth|stock)\b", re.IGNORECASE)
+#: Goes into dishes of every kind, and no dish is built on it: broth, and the
+#: cheese grated over the plate, which has more protein than the bacon under it.
+_FOR_TASTE: Final = re.compile(
+    r"\b(?:v[ýy]var\w*|buj[oó]n\w*|broth|stock|parm\w*|grana|pecorino)\b", re.IGNORECASE,
+)
 #: Nobody plans more than a week of eight meals a day.
 _MOST_MEALS: Final = 56
 #: A food with less energy than this in 100 g is a vegetable or a fruit, and a
@@ -129,7 +132,7 @@ def makes_a_main(name: str, language: str | None) -> bool:
     """Whether a lunch or a dinner can be built on the food: no side, vegetable,
     milk, broth or seasoning."""
     return helping_grams(name, language) is not None and not (
-        is_starch(name, language) or is_vegetable(name, language) or is_milk(name) or _BROTH.search(name)
+        is_starch(name, language) or is_vegetable(name, language) or is_milk(name) or _FOR_TASTE.search(name)
     )
 
 
@@ -144,7 +147,7 @@ def turned_down(meal: PlannedMeal, language: str | None) -> list[TriedDish]:
     )
 
     def protein(food: IngredientAmount) -> float:
-        if is_milk(food.name) or _BROTH.search(food.name):
+        if is_milk(food.name) or _FOR_TASTE.search(food.name):
             return 0.0
         hit = _in_the_table(food.name, language)
         side = 0.5 if is_starch(food.name, language) else 1
