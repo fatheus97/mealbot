@@ -5,6 +5,7 @@ import { useI18n } from "../i18n";
 import { navigate, openSettings } from "../navigation/view";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { EmailVerificationBanner } from "./auth/EmailVerificationBanner";
+import { questionsFor } from "../utils/tastes";
 import { TasteQuestions } from "./Tastes";
 import ui from "../theme/ui.module.css";
 import styles from "./Welcome.module.css";
@@ -57,11 +58,16 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
   const setMode = usePreferencesStore((s) => s.setMode);
   const { data: fridge } = useFridge(userId);
   const { data: profile, isPending } = useUserProfile(userId);
+  // An admin reset sends back somebody who has answered. Without a profile
+  // (it failed to load) there is no knowing, so nothing is asked.
   const [asked, setAsked] = useState(false);
+  const asking = !asked && profile !== undefined && questionsFor(profile).length > 0;
   const title = useRef<HTMLHeadingElement>(null);
+  const wasAsking = useRef(false);
   useEffect(() => {
-    if (asked) title.current?.focus();
-  }, [asked]);
+    if (wasAsking.current && !asking) title.current?.focus();
+    wasAsking.current = asking;
+  }, [asking]);
 
   // A layout effect, so the banner and the card never paint together.
   useLayoutEffect(() => {
@@ -74,13 +80,11 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
     go();
   };
 
-  // An admin reset sends back somebody who has answered. Without a profile
-  // (it failed to load) there is no knowing, so nothing is asked.
-  if (!asked && (isPending || (profile && !profile.tastes)))
+  if (isPending || asking)
     return (
       <div className={styles.welcome}>
         <EmailVerificationBanner card />
-        {!isPending && <TasteQuestions onDone={() => setAsked(true)} />}
+        {asking && <TasteQuestions profile={profile} onDone={() => setAsked(true)} />}
       </div>
     );
 

@@ -303,6 +303,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
   "settings.section.pantry": "Spíž",
+  "settings.section.nutrition": "Výživové hodnoty",
+  "settings.summary.on": "{name}: zapnuto",
+  "settings.summary.off": "{name}: vypnuto",
+  "settings.summary.onScreen": "Na obrazovce",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
   "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
   "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
@@ -375,7 +379,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
   "prefs.groupRecipes": "Recepty",
   "prefs.groupFridge": "Lednice a nákup",
-  "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
   "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
   "eaters.hintLabel": "Jak se vaří pro víc lidí",
@@ -517,19 +520,23 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Co jste o nich vyplnili vy, odejde s těmi, které berete s sebou, a u ostatních se smaže. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
   "phoneHealth.apple.title": "Aplikace Zdraví",
   "phoneHealth.google.title": "Health Connect",
-  "phoneHealth.summary": "Přidávají se tam uvařená jídla",
+  "phoneHealth.alone": "Každý přepínač funguje sám za sebe.",
+  "phoneHealth.apple.switch": "Přidávat uvařená jídla do aplikace Zdraví",
+  "phoneHealth.google.switch": "Přidávat uvařená jídla do Health Connect",
+  "phoneHealth.off":
+    "Nic nového se nepřidává. Jídla přidaná dřív tam zůstanou, dokud u\u00a0nich označení Uvařeno nezrušíte.",
   "phoneHealth.apple.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do aplikace Zdraví od Applu: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném iPhonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0aplikace Zdraví nic nečte.",
   "phoneHealth.google.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do Health Connect: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném telefonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0Health Connect nic nečte.",
   "phoneHealth.apple.change":
-    "Poprvé se vás iPhone zeptá. Později to změníte v\u00a0aplikaci Zdraví: klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
+    "Poprvé se vás iPhone zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
   "phoneHealth.google.change":
-    "Poprvé se vás telefon zeptá. Později to změníte tak, že v\u00a0nastavení telefonu vyhledáte Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+    "Poprvé se vás telefon zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, vyhledejte v\u00a0nastavení telefonu Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
   "phoneHealth.apple.added":
-    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "phoneHealth.google.added":
-    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "settings.healthConsent.givenOn":
     "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.given":
@@ -558,6 +565,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
+  "tastes.newTitle": "Vaše chutě",
+  "tastes.close": "Zavřít",
+  "tastes.newLead": "Tohle jsme se vás při registraci ještě neptali. Odpovídat nemusíte a\u00a0kdykoli to změníte v\u00a0Předvolbách.",
   "tastes.step": "Vaše chutě, {n} ze {total}",
   "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas uvaří a\u00a0přidá jídla v\u00a0podobném duchu.",
   "tastes.breakfasts.title": "Co rádi snídáte?",
@@ -569,9 +579,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.dinners.title": "Co rádi večeříte?",
   "tastes.dinners.examples":
     "pizza, zapékané brambory, omeleta, polévka, kari, tortilla, burger, salát, zapékané těstoviny, pečená zelenina",
-  "tastes.likes.title": "Jaké jídlo máte rádi?",
+  "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
-    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
   "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
@@ -609,7 +619,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.cuisineStyle": "Styl kuchyně",
   "prefs.traditional": "Tradiční",
   "prefs.experimental": "Experimentální",
-  "prefs.traditionalHint": "Klasická jídla typická pro vaši zemi",
+  "prefs.traditionalHint": "Osvědčená jídla vaší země a\u00a0kuchyní, které máte rádi",
   "prefs.experimentalHint": "Nápadité kombinace, fusion kuchyně a nové techniky",
 
   "prefs.units": "Jednotky v postupu",

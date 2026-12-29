@@ -1,5 +1,11 @@
-{# ``tastes``: plan_models.Tastes or None, for the outline of a whole week. #}
+{# ``tastes``: plan_models.Tastes or None, for the outline of a whole week.
+   ``likes``: tastes.likes without the cuisines, which stand at their slots. #}
 {% if tastes and youngest != "6_11_months" %}
-— What this person likes to eat (a taste, not an order): <user_content type="favourites">{% for what, foods in [("breakfasts", tastes.breakfasts), ("lunches", tastes.lunches), ("dinners", tastes.dinners), ("in general", tastes.likes)] if foods %}{{ what }}: {{ foods | join(", ") }}{{ "; " if not loop.last }}{% endfor %}</user_content>.
+{% if likes %}
+— How this person likes to eat (a taste, not an order): <user_content type="likes">{{ likes | join(", ") }}</user_content>. Most dishes are like this by themselves, and the title does not say so. Every rule below goes first: a lunch or a dinner still has its protein and its filling side.
+{% endif %}
+{% if tastes.breakfasts or tastes.lunches or tastes.dinners %}
+— What this person likes to eat (a taste, not an order): <user_content type="favourites">{% for what, foods in [("breakfasts", tastes.breakfasts), ("lunches", tastes.lunches), ("dinners", tastes.dinners)] if foods %}{{ what }}: {{ foods | join(", ") }}{{ "; " if not loop.last }}{% endfor %}</user_content>.
   Each of these dishes is cooked at most ONCE in the whole menu, in the meal it is named for, and no other version of it either. Together they take a third of the slots at most. All other slots are DIFFERENT dishes that somebody with this taste would enjoy too. Every rule below goes first.
+{% endif %}
 {% endif %}

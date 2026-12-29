@@ -2,6 +2,8 @@
 prompts of their own plans, never in a stored one."""
 
 import json
+import re
+from collections import Counter
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
@@ -22,9 +24,9 @@ from app.models.plan_models import (
     TriedDish,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
-from app.services.meal_planner import generate_partial_day
-from app.services.tastes import Favourite, favourites_for
-from app.services.week_outline import render_outline_prompt
+from app.services.meal_planner import generate_partial_day, render_day_prompt
+from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for
+from app.services.week_outline import Slot, render_outline_prompt
 
 TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"]}
 
@@ -41,6 +43,15 @@ async def test_saved_read_and_cleared(client: AsyncClient) -> None:
     assert (await client.patch("/api/users", json={"include_spices": False})).json()["tastes"] == TASTES
     assert await _save(client, {}) == 200
     assert (await client.get("/api/users")).json()["tastes"] is None
+
+
+async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:
+    assert (await client.get("/api/users")).json()["questions_seen"] == 0
+    assert (await client.patch("/api/users", json={"questions_seen": 2})).json()["questions_seen"] == 2
+    # An old tab, and one that says nothing of them.
+    assert (await client.patch("/api/users", json={"questions_seen": 1})).json()["questions_seen"] == 2
+    assert (await client.patch("/api/users", json={"include_spices": False})).json()["questions_seen"] == 2
+    assert (await client.patch("/api/users", json={"questions_seen": -1})).status_code == 422
 
 
 async def test_what_is_saved_is_clean_and_short(client: AsyncClient) -> None:
@@ -71,7 +82,7 @@ async def test_a_plan_is_made_with_them_and_does_not_keep_them(
     assert "guláš" not in stored
 
 
-LINE = "breakfasts: míchaná vajíčka; dinners: guláš, pizza; in general: asijská kuchyně</user_content>"
+LINE = "breakfasts: míchaná vajíčka; dinners: guláš, pizza</user_content>"
 
 
 @pytest.mark.parametrize(("said", "diets", "there"), [(True, [], True), (False, [], False), (True, ["baby_food"], False)])
@@ -82,6 +93,61 @@ def test_the_menu_of_the_week_has_them(said: bool, diets: list[DietType], there:
 
 def _req(**kw: object) -> MealPlanRequest:
     return MealPlanRequest.model_validate({"language": "Czech", "tastes": TASTES, **kw})
+
+
+ITALIAN, ASIAN, GREEK = "italská kuchyně", "asijská kuchyně", "Greek"
+
+
+@pytest.mark.parametrize(
+    ("likes", "each"),
+    [([ITALIAN], [3]), ([ITALIAN, ASIAN], [3, 4]), ([ITALIAN, ASIAN, GREEK], [3, 3, 4]), (["lehčí jídla", "home classics"], [3])],
+)
+def test_every_cuisine_gets_a_third_of_the_lunches_and_dinners(likes: list[str], each: list[int]) -> None:
+    dealt = deal_cuisines(_req(tastes={"likes": likes}), range(1, 11))
+    assert sorted(Counter(dealt.values()).values()) == each
+    in_order = [dealt[slot] for slot in sorted(dealt)]
+    assert len(each) == 1 or all(a != b for a, b in zip(in_order, in_order[1:], strict=False))
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [{"tastes": None}, {"tastes": {"likes": ["lehčí jídla", "sushi"]}}, {"diet_types": ["baby_food"]}, {"taste_preferences": ["víc thajské kuchyně"]}],
+)
+def test_no_cuisine_is_dealt_unasked_or_beside_a_wish_for_one(asked: dict[str, object]) -> None:
+    assert cuisines_of(_req(**asked)) == []
+    assert deal_cuisines(_req(**asked), [1, 2, 3]) == {}
+    assert cuisines_of(_req(taste_preferences=["bez hub", "homemade bread"])) == [ASIAN]
+
+
+@pytest.mark.parametrize("from_home", [False, True])
+def test_the_cuisines_stand_at_their_meals(from_home: bool) -> None:
+    """Asked for dishes people in Czechia cook, the model gave goulash and
+    schnitzel to somebody who had picked Italian and Asian food."""
+    slots = [
+        Slot(number=d * 3 + i + 1, day=d, index=i, meal_type=kind)
+        for d in range(3) for i, kind in enumerate(("breakfast", "lunch", "dinner"))
+    ]
+    req = _req(country="Czechia", tastes={"likes": [ITALIAN, ASIAN, GREEK, "lehčí jídla"]})
+    prompt = render_outline_prompt(req, slots, [], 3, from_home=from_home)
+    named = re.findall(r"^\d\. day \d, (\w+), <user_content type=\"cuisine\">(.+?)</user_content>", prompt, re.MULTILINE)
+    assert Counter(named) == {} if from_home else (
+        Counter(kind for kind, _ in named) == {"lunch": 3, "dinner": 3} and {what for _, what in named} == {ITALIAN, ASIAN, GREEK}
+    )
+    assert ("A slot with a cuisine next to it" in prompt) is not from_home
+    left = "lehčí jídla" if not from_home else f"{ITALIAN}, {ASIAN}, {GREEK}, lehčí jídla"
+    assert f'<user_content type="likes">{left}</user_content>' in prompt
+
+
+async def test_one_day_and_one_meal_know_the_cuisines_too() -> None:
+    line = f'(<user_content type="cuisines">{ASIAN}</user_content>)'
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    for req, there in ((_req(country="Czechia"), True), (_req(country="Czechia", tastes=None), False)):
+        assert (line in render_day_prompt(req, slot_layout=["dinner"], slot_portions=None)) is there
+        with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+            ask.return_value = SingleDayResponse(meals=[meal])
+            await generate_partial_day(req, [], ["dinner"])
+        assert ask.await_args is not None
+        assert (line in ask.await_args.kwargs["user_prompt"]) is there
 
 
 @pytest.fixture(params=[0.0, 0.99], ids=["a dish", "a kind of food"])

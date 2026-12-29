@@ -43,11 +43,12 @@ const freshProfile: UserProfile = {
   is_admin: false,
   default_day_layout: null,
   tastes: null,
+  questions_seen: 0,
 };
 // Somebody the questions about taste are behind.
 const asked: UserProfile = {
   ...freshProfile,
-  tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] },
+  questions_seen: 1,
 };
 
 /** GET /fridge as the server answers it: the list and its version token. */
@@ -201,8 +202,12 @@ describe('Welcome, the questions about taste', () => {
     renderWelcome(freshProfile);
     const user = userEvent.setup();
 
-    expect(title('What do you like for breakfast?')).toBeInTheDocument();
+    // Cuisines first: many stop after one question.
+    expect(title('Which cuisines do you like?')).toBeInTheDocument();
     expect(screen.getByText('Your taste, 1 of 4')).toBeInTheDocument();
+    expect(screen.getByText(/^Diets and allergies don't belong here/)).toBeInTheDocument();
+    await user.click(answer('Italian'));
+    await user.click(answer('Next'));
     await user.click(answer('porridge'));
     await user.click(answer('pancakes'));
     await user.click(answer('pancakes')); // and off again
@@ -213,40 +218,42 @@ describe('Welcome, the questions about taste', () => {
     // The next title has the focus. A question left empty is no answer.
     expect(title('What do you like for lunch?')).toHaveFocus();
     await user.click(answer('Next'));
+    await user.click(answer('Back'));
     // Typed and not added: counts all the same.
-    await user.type(screen.getByLabelText('Something else'), 'goulash');
+    await user.type(screen.getByLabelText('Something else'), 'big salads');
     await user.click(answer('Next'));
     await user.click(answer('Back'));
-    expect(answer('goulash')).toHaveAttribute('aria-pressed', 'true');
+    expect(answer('big salads')).toHaveAttribute('aria-pressed', 'true');
     await user.click(answer('Next'));
-    expect(screen.getByText(/^Diets and allergies don't belong here/)).toBeInTheDocument();
-    await user.click(answer('Italian'));
+    await user.type(screen.getByLabelText('Something else'), 'goulash');
     expect(mockedUpdateProfile).not.toHaveBeenCalled();
     await user.click(answer('Done'));
 
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toHaveFocus();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
-      tastes: { breakfasts: ['porridge', 'shakshuka'], lunches: [], dinners: ['goulash'], likes: ['Italian'] },
+      tastes: { breakfasts: ['porridge', 'shakshuka'], lunches: ['big salads'], dinners: ['goulash'], likes: ['Italian'] },
+      questions_seen: 1,
     });
   });
 
-  it('skipped at once, saves nothing', async () => {
+  it('skipped at once, saves only that they were asked', async () => {
     signIn({ verified: true });
     renderWelcome(freshProfile);
     await userEvent.setup().click(answer('Skip the questions'));
-    expect(title('Where shall we start?')).toBeInTheDocument();
-    expect(mockedUpdateProfile).not.toHaveBeenCalled();
+    expect(title('Where shall we start?')).toHaveFocus();
+    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({ questions_seen: 1 });
   });
 
   it('skipped halfway, keeps what was answered', async () => {
     signIn({ verified: true });
     renderWelcome(freshProfile);
     const user = userEvent.setup();
-    await user.click(answer('porridge'));
+    await user.click(answer('Italian'));
     await user.click(answer('Skip the questions'));
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
-      tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] },
+      tastes: { breakfasts: [], lunches: [], dinners: [], likes: ['Italian'] },
+      questions_seen: 1,
     });
   });
 
@@ -255,10 +262,10 @@ describe('Welcome, the questions about taste', () => {
     signIn({ verified: true });
     renderWelcome(freshProfile);
     const user = userEvent.setup();
-    await user.click(answer('porridge'));
+    await user.click(answer('Italian'));
     await user.click(answer('Skip the questions'));
     expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't save your answers");
-    expect(answer('porridge')).toHaveAttribute('aria-pressed', 'true');
+    expect(answer('Italian')).toHaveAttribute('aria-pressed', 'true');
     await user.click(answer('Skip the questions'));
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
   });
@@ -269,10 +276,10 @@ describe('Welcome, the questions about taste', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Something else'), 'a1,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11{Enter}');
     expect(screen.queryByRole('button', { name: 'a11' })).not.toBeInTheDocument();
-    expect(answer('porridge')).toBeDisabled();
+    expect(answer('Italian')).toBeDisabled();
     expect(screen.getByText(/^You have picked 10/)).toBeInTheDocument();
     await user.click(answer('a1'));
-    expect(answer('porridge')).toBeEnabled();
+    expect(answer('Italian')).toBeEnabled();
   });
 });
 

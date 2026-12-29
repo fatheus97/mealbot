@@ -5,6 +5,7 @@
  * an older Android the plugin is missing, so nothing here calls anything.
  */
 import { Capacitor, registerPlugin } from "@capacitor/core";
+import { useHealthStore } from "../store/useHealthStore";
 import type { MealNutrition } from "../types";
 
 interface MealHealthPlugin {
@@ -22,7 +23,7 @@ interface MealHealthPlugin {
 
 const MealHealth = registerPlugin<MealHealthPlugin>("MealHealth");
 
-/** Only in the phone apps. */
+/** Only in the phone apps, also while it is switched off (useHealthStore). */
 export function canSaveMeals(): boolean {
   return Capacitor.isPluginAvailable("MealHealth");
 }
@@ -51,7 +52,8 @@ export async function saveCookedMeal(
   name: string,
   nutrition: MealNutrition | null,
 ): Promise<boolean> {
-  if (!canSaveMeals()) return false;
+  // Before the plugin: switched off, the phone is not even asked for its permission.
+  if (!canSaveMeals() || !useHealthStore.getState().on) return false;
   if (!nutrition?.per_serving || !nutrition.complete) return false;
   const { kcal, protein, fat, carbohydrate } = nutrition.per_serving;
   try {
@@ -65,7 +67,8 @@ export async function saveCookedMeal(
 }
 
 /**
- * Takes back what saveCookedMeal wrote, once the meal is no longer cooked.
+ * Takes back what saveCookedMeal wrote, once the meal is no longer cooked. Also
+ * after the switch went off: the entry is from before.
  *
  * ponytail: only on the phone that wrote it. A meal unmarked on a computer or
  * on a partner's phone stays in this one's Health until somebody removes it

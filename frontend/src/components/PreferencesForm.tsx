@@ -18,7 +18,6 @@ export interface PreferencesFormValues {
   measurement_system: MeasurementSystem;
   include_spices: boolean;
   show_pieces: boolean;
-  show_nutrition: boolean;
   track_snacks: boolean;
   need_to_use_enabled: boolean;
   waste_tracking_enabled: boolean;
@@ -113,8 +112,7 @@ type SwitchField =
   | "show_pieces"
   | "track_snacks"
   | "need_to_use_enabled"
-  | "waste_tracking_enabled"
-  | "show_nutrition";
+  | "waste_tracking_enabled";
 
 export function PreferencesForm({
   initialValues,
@@ -287,11 +285,6 @@ export function PreferencesForm({
             ["waste_tracking_enabled", "prefs.wasteTracking", "prefs.wasteTrackingHint"],
           ])}
         </div>
-      </fieldset>
-
-      <fieldset className={styles.fieldset}>
-        {legend("prefs.groupPlan", ["show_nutrition"])}
-        <div>{switches([["show_nutrition", "prefs.showNutrition", "prefs.showNutritionHint"]])}</div>
       </fieldset>
 
       <fieldset className={styles.fieldset}>

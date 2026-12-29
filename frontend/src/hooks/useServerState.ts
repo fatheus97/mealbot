@@ -356,7 +356,7 @@ export function useUpdateUserProfile() {
     // Settings saves on every switch: one PATCH at a time, in the order they
     // were made, so two quick taps on one switch cannot land the wrong way round.
     scope: { id: 'userProfile' },
-    mutationFn: (data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "waste_tracking_enabled" | "onboarding_completed" | "default_day_layout" | "tastes">>) =>
+    mutationFn: (data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "waste_tracking_enabled" | "onboarding_completed" | "default_day_layout" | "tastes" | "questions_seen">>) =>
       updateUserProfile(data),
     // Settled, not success: Settings puts a failed change back to what the
     // server holds, and a request that failed on the way back may have landed.

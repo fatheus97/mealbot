@@ -18,6 +18,8 @@ from typing import Final, Literal, NamedTuple
 
 from fastapi import Depends
 
+from app.core.diet_foods import is_off_the_diet
+from app.core.dietary import DietType
 from app.core.nutrition_reference import NutritionReference, nutrition_reference
 from app.core.storage_reference import FridgeTime, StorageReference, storage_reference
 from app.core.tins import tin_of
@@ -35,6 +37,20 @@ _ANY_TIN: Final = "20511"
 #: Counted in pieces, slices or sheets, sold several in a pack: tortillas,
 #: rollmops, frankfurters, raclette, filo and bread dumplings.
 _SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134", "12749", "51550", "off:houskovy-knedlik"})
+
+#: Read for minced meat the tables have no time for ("mleté vepřové a hovězí
+#: maso"): minced beef. All minced meat keeps as long.
+_ANY_MINCE: Final = "6254"
+_MINCED: Final = re.compile(r"\bmlet|\bground\b|\bminced?\b", re.IGNORECASE)
+#: What is made of an animal and keeps for months open or closed, or goes back
+#: into the freezer.
+_NO_PACK_OF_MEAT: Final = re.compile(
+    r"mra[žz]|frozen|sušen|dried|jerky|bujón|bouillon|v prášku|powder|v kostce|\bstock\b|sádl|lůj|"
+    r"\b(?:beef|chicken|duck|goose|lamb|pork|back) fat\b|dripping|suet|\blard\b|škvark|[žz]elatin|gelatin|marshmallow|bonbon|demi", re.IGNORECASE,
+)
+#: The least a pack of raw meat gets once it is open. FoodKeeper says 1 to 2 days
+#: for the shortest, and food dated tomorrow is past its date the day after.
+_RAW_MEAT_DAYS: Final = 2
 
 _CUT: Final = re.compile(r"strouhan|plát[kc]|nastrouh|grated|shredded|slice", re.IGNORECASE)
 _BLOCK_OF_CHEESE_DAYS: Final = 21
@@ -88,7 +104,9 @@ class FridgeDates:
         )
         food = hit[1].id if hit is not None else None
         if food not in self.storage.opened:
-            food = _ANY_TIN if tin_of(name, name_en) else None
+            if not tin_of(name, name_en):
+                return self._meat_opened(food, name)
+            food = _ANY_TIN
         if food is None or food not in self.storage.opened:
             return None
         time = self.storage.opened[food]
@@ -98,6 +116,24 @@ class FridgeDates:
         if days == _BLOCK_OF_CHEESE_DAYS and _CUT.search(name):
             days = None
         return Opened(days, food in _SEVERAL_A_PACK)
+
+    def _meat_opened(self, food: str | None, name: str) -> Opened | None:
+        """Raw meat and fish: sealed they keep until the date on the pack, open
+        only as long as FoodKeeper gives them fresh. Any other meat (a sausage, a
+        name no table knows) has no figure."""
+        if _NO_PACK_OF_MEAT.search(name):
+            return None
+        row = self.storage.foods.get(food) if food is not None else None
+        meat = is_off_the_diet(name, [DietType.VEGETARIAN])
+        if (row is None or row.unopened is None) and meat and _MINCED.search(name):
+            row = self.storage.foods.get(_ANY_MINCE)
+        if row is None and not meat:
+            return None
+        if row is not None and row.cook_category in (None, "egg"):
+            return None
+        time = row.unopened if row is not None else None
+        days = time.low_days() if time is not None else None
+        return Opened(max(days, _RAW_MEAT_DAYS) if days is not None else None, several=True)
 
     def _unopened(self, food: str) -> FridgeTime | None:
         row = self.storage.foods.get(food)
