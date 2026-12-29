@@ -125,6 +125,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("PATCH", "/api/plan/{plan_id}"): {"start_date": None},
     ("POST", "/api/plan/{plan_id}/repeat"): {"start_date": None},
     ("POST", "/api/plan/{plan_id}/regenerate"): {"frozen_meals": []},
+    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals"): {"meal_type": "lunch", "content_version": "x"},
     ("POST", "/api/plan/{plan_id}/confirm"): None,
     ("POST", "/api/plan/{plan_id}/unconfirm"): None,
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/cook"): None,
@@ -507,11 +508,12 @@ class TestWhoHoldsADraft:
                     assert (plan.confirmed_at, plan.start_date) == (None, date.today())
             return got
 
-        # What a draft's holder gets: these four are about a confirmed plan.
+        # What a draft's holder gets: these five are about a confirmed plan.
         held = dict.fromkeys(routes, 200) | {("DELETE", "/api/plan/{plan_id}"): 204} | {
             (method, f"/api/plan/{{plan_id}}/{what}"): 409
             for method, what in (
                 ("POST", "unconfirm"), ("POST", "finish"), ("POST", "reopen"), ("GET", "finish/preview"),
+                ("POST", "days/{day_index}/meals"),
             )
         } | {
             # "x" is no food of the soup, so no model is asked here either.

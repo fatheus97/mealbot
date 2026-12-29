@@ -130,3 +130,8 @@
   background: var(--fg);
   color: var(--bg);
 }
+
+.add {
+  justify-self: start;
+  align-self: flex-start;
+}

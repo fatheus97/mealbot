@@ -21,6 +21,22 @@ export const MEAL_TYPES = [
 
 export type MealType = (typeof MEAL_TYPES)[number];
 
+/** Which meal of the day a type is: the ones that stand for each other. */
+export function mealOfDay(type: string): string {
+  if (type.includes("breakfast") || type === "brunch") return "breakfast";
+  if (type.includes("dinner")) return "dinner";
+  return type.includes("lunch") || type === "main_course" ? "lunch" : type;
+}
+
+/** The meal a day most likely misses: one the plan's other days have, a lunch,
+ *  a dinner, or else a snack. */
+export function lackingMeal(days: readonly { meals: readonly { meal_type: string }[] }[], day: number): MealType {
+  const here = days[day]?.meals.map((m) => mealOfDay(m.meal_type)) ?? [];
+  const elsewhere = days.flatMap((d) => d.meals.map((m) => m.meal_type));
+  const known = MEAL_TYPES.filter((type) => elsewhere.includes(type));
+  return [...known, "lunch" as const, "hot_dinner" as const].find((type) => !here.includes(mealOfDay(type))) ?? "snack";
+}
+
 export const MEAL_TYPE_LABELS: Record<MealType, string> = {
   breakfast: "Breakfast",
   sweet_breakfast: "Sweet breakfast",

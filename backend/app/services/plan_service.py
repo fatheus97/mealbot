@@ -469,11 +469,16 @@ async def finish_plan_fridge(
 def store_new_places(
     plan: MealPlan, plan_obj: MealPlanResponse, entries: Iterable[MealEntry],
     to: Mapping[Position, Position],
+    added: tuple[Position, PlannedMeal] | None = None,
 ) -> None:
     """Write moved meals (app.services.plan_shift) to the plan and its entries.
     Staged; the caller holds lock_kitchen and commits. The entries stay the same
-    rows, so cooked marks, favourites and what they took from the fridge stay."""
+    rows, so cooked marks, favourites and what they took from the fridge stay.
+    ``added`` is a new meal and the place that ``to`` leaves free for it."""
     plan_obj.days = rearranged(plan_obj, to)
+    if added is not None:
+        (day, index), new_meal = added
+        plan_obj.days[day].meals.insert(index, new_meal)
     plan.days = len(plan_obj.days)
     plan.response_json = plan_obj.model_dump_json()
     for entry in entries:

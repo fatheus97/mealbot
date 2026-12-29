@@ -637,7 +637,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // this does nothing (health/appleHealth.ts).
   const [healthTold, setHealthTold] = useState(false);
   const [moving, setMoving] = useState<{ planId: number; entryId: number; name: string } | null>(null);
-  const [movedTo, setMovedTo] = useState<{ name: string; day: string } | null>(null);
+  // One notice for both, so that a second one never lies over the first.
+  const [planChange, setPlanChange] = useState<string | null>(null);
   const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
     const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
     if (saved && firstMealSaved()) setHealthTold(true);
@@ -1177,7 +1178,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       {healthTold && (
         <Toast success onClose={() => setHealthTold(false)}>{t(`phoneHealth.${thisShop()}.added`)}</Toast>
       )}
-      {movedTo && <Toast success onClose={() => setMovedTo(null)}>{t("move.done", movedTo)}</Toast>}
+      {planChange && <Toast success onClose={() => setPlanChange(null)}>{planChange}</Toast>}
       {moving && moving.planId === planId && currentPlan && (
         <MoveMeal
           plan={currentPlan}
@@ -1186,7 +1187,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           name={moving.name}
           onClose={() => setMoving(null)}
           onMoved={(day) => {
-            setMovedTo({ name: moving.name, day });
+            setPlanChange(t("move.done", { name: moving.name, day }));
             flushSync(() => {
               setMoving(null);
               if (currentView() === "recipe") navigate("today", { replace: true });
@@ -1301,6 +1302,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               dayExtra={dayExtra}
               menu={planMenu}
               busy={busy}
+              onAdded={() => setPlanChange(t("addMeal.done"))}
             />
           ) : (
             <PlanDraft
