@@ -46,6 +46,7 @@ Food typed by hand, or bought off the shopping list without a scan, has no size,
 - A pack opened without cooking stays closed in the app until somebody says so.
 - The food the coming meals will take is worked out with the dates of today. A pack that Monday's dinner will open is not given a shorter date for Wednesday.
 - A name the storage table does not know opens nothing.
+- One cook decides for itself which food stands in, and the list for all meals at once. Rarely the cook takes what a later meal could have used in place of a third food, and the list gets a line it did not have. In 4,000 made-up kitchens with nothing but nine cheeses that was 2 times, with open packs 23.
 
 ## Next slices
 

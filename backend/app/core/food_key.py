@@ -227,6 +227,7 @@ def _names() -> _Names:
     return _Names()
 
 
+@lru_cache(maxsize=8192)
 def food_key(name: str) -> str:
     """The key two names share when they are one thing to buy. Never shown or
     stored: it changes with the rules and the table."""

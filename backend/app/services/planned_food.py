@@ -256,11 +256,14 @@ def left_after(
     as a cook does (allocate_fifo), nothing past its date and no spices, and
     leave what the ones after them, ``later`` too, ask for by name."""
     by_name = group_and_sort_fridge(stock)
-    for n, meal in enumerate(meals):
+    spoken_for = _all_needs([*meals, *later])
+    for meal in meals:
         if not meal.is_leftover:
+            for key, grams in food_needs(meal).items():
+                spoken_for[key] -= grams
             allocate_fifo(
                 by_name, [i for i in meal.ingredients if not i.is_spice], skip_dated_before=today,
-                spoken_for=_all_needs([*meals[n + 1:], *later]),
+                spoken_for=spoken_for,
             )
     left = {i.id: i.quantity_grams for batches in by_name.values() for i in batches}
     return [i.model_copy(update={"quantity_grams": left[i.id]}) for i in stock]
