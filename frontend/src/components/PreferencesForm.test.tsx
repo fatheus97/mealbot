@@ -20,7 +20,6 @@ const defaultValues: PreferencesFormValues = {
   measurement_system: 'metric',
   include_spices: true,
   show_pieces: false,
-  show_nutrition: false,
   track_snacks: true,
   need_to_use_enabled: true,
   waste_tracking_enabled: false,
@@ -105,7 +104,6 @@ describe('PreferencesForm', () => {
         measurement_system: 'metric',
         include_spices: false,
         show_pieces: false,
-        show_nutrition: false,
         track_snacks: true,
         need_to_use_enabled: true,
         waste_tracking_enabled: false,
@@ -123,19 +121,6 @@ describe('PreferencesForm', () => {
     await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
 
     expect(onChange).toHaveBeenCalledWith({ need_to_use_enabled: false }, expect.anything());
-  });
-
-  it('toggles show_nutrition on and reports the change', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
-
-    // Opt-in (nutrition design, owner decision 3): starts unticked.
-    const box = screen.getByRole('checkbox', { name: /show approximate nutrition/i });
-    expect(box).not.toBeChecked();
-    await user.click(box);
-
-    expect(onChange).toHaveBeenCalledWith({ show_nutrition: true }, expect.anything());
   });
 
   it('toggles waste_tracking_enabled on and reports the change', async () => {

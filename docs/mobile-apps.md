@@ -162,6 +162,10 @@ carbohydrate) on both platforms. `@capgo/capacitor-health` 9.0.1 writes energy a
 and on iOS as loose samples rather than one food entry. So both halves are our own: the spike's
 Swift plugin, and `MealHealth.java`, which writes a Health Connect `NutritionRecord`.
 
+It is on until somebody switches it off in Settings, under Nutrition. That switch is kept on the phone.
+Off, nothing is written and the phone does not ask for its permission; a meal unmarked later still
+takes its entry away.
+
 ### Timers on a locked phone
 
 - Android 14 and later: exact alarms need the user to grant `SCHEDULE_EXACT_ALARM`. Play allows
