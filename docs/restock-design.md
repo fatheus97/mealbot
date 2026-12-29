@@ -6,7 +6,7 @@ Once the fridge list has gone stale, one guided flow replaces it with what is ac
 
 Three properties hold throughout.
 
-- The fridge is never emptied first. The only write is one version-checked replace at the end. A partner never sees an empty fridge while scanning runs, an abandoned flow changes nothing, and each scan still normalizes names against the old list.
+- The fridge is never emptied first. The only write is one version-checked replace at the end. A partner never sees an empty fridge while scanning runs, an abandoned flow changes nothing, and each scan still names a food as the old list does.
 - There is no new scan endpoint and no new LLM call, and the paygate and the rate limit do not change. Every image goes through the existing `POST /fridge/scan`.
 - Nothing is recorded as waste.
 
@@ -16,7 +16,7 @@ This file lands as `docs/restock-design.md` in PR 1.
 
 ## What exists (file:line)
 
-Everything below was read at 0f51f70. Two dependency bumps landed after that (#580, #583) and touch none of it. The alembic head was household_07; PR 1 adds restock_01 on top.
+Everything below was read at 0f51f70. Two dependency bumps landed after that (#580, #583) and touch none of it. The alembic head was household_07; PR 1 adds restock_01 on top. Since 2026-12-29 a scan is one LLM call: the second one, which matched the names to the fridge, is replaced by the app's own rule (`named_as_at_home`).
 
 Scanning
 

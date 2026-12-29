@@ -62,9 +62,11 @@ from app.services.fridge_service import (
 from app.services.kitchen import Kitchen
 from app.services.planned_food import shown_fridge, stock_for_generation, with_planned
 from app.services.receipt_scanner import (
+    MAX_COPIED_TEXT_CHARS,
     extract_items_from_food_photo,
     extract_items_from_pdf,
     extract_items_from_receipt,
+    extract_items_from_text,
     named_as_at_home,
 )
 from app.services.recipe_wording import EGG_GRAMS, is_egg
@@ -80,7 +82,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/fridge", tags=["fridge"])
 
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf"}
+# text/plain is what a person copied: an order confirmation, a list.
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "text/plain"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 # The fridge's version token (docs/household-design.md, "Concurrency for two
@@ -467,7 +470,7 @@ async def scan_receipt(
     usages: list[LlmCallUsage] = Depends(usage_capture("receipt_scan")),
     dates: FridgeDates = Depends(fridge_dates),
 ) -> ScannedItemsResponse:
-    """Upload a receipt (image or PDF) or a photo of food and extract grocery items via LLM.
+    """Upload a receipt (image, PDF or copied text) or a photo of food and extract grocery items via LLM.
 
     Persists the raw scan as a best-effort ``receipt_scan`` machine_generation
     and returns its id; the client echoes it back on /fridge/merge so edits to
@@ -502,9 +505,18 @@ async def scan_receipt(
         )
 
     is_pdf = file.content_type == "application/pdf"
-    if is_pdf and source == "food_photo":
+    is_text = file.content_type == "text/plain"
+    if (is_pdf or is_text) and source == "food_photo":
         raise LocalizedHTTPException(422, "food_photo_needs_image")
-    method = "food_photo" if source == "food_photo" else "pdf_text" if is_pdf else "image_vision"
+    copied_text = file_bytes.decode("utf-8", errors="replace").strip() if is_text else ""
+    if is_text and not 0 < len(copied_text) <= MAX_COPIED_TEXT_CHARS:
+        raise LocalizedHTTPException(422, "receipt_text_length", maximum=str(MAX_COPIED_TEXT_CHARS))
+    method = (
+        "food_photo" if source == "food_photo"
+        else "pdf_text" if is_pdf
+        else "copied_text" if is_text
+        else "image_vision"
+    )
     logger.info(
         "Receipt scan requested by user_id=%s, size=%d bytes, method=%s",
         current_user.id, len(file_bytes), method,
@@ -518,6 +530,8 @@ async def scan_receipt(
             pdf_bytes=file_bytes,
             language=language,
         )
+    elif is_text:
+        scan_result = await extract_items_from_text(copied_text, language)
     elif source == "food_photo":
         scan_result = await extract_items_from_food_photo(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),

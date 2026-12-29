@@ -215,7 +215,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
     "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
-  "aiAsk.sentScan": "samotné účtenky a\u00a0fotky, názvy potravin z\u00a0vaší lednice a\u00a0u\u00a0účtenky i\u00a0položky z\u00a0vašeho nákupního seznamu",
+  "aiAsk.sentScan": "účtenky, fotky a\u00a0zkopírovaný text, které skenujete",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
@@ -1405,6 +1405,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Receipt scanner ──────────────────────────────────────────────────────
   "receipt.selectFile": "Vyberte obrázek účtenky nebo PDF",
+  "receipt.fromClipboard": "Ze schránky",
+  "receipt.clipboardReading": "Čtu schránku…",
+  "receipt.clipboardEmpty": "Ve schránce není obrázek ani text. Nejdřív zkopírujte snímek obrazovky nebo text objednávky.",
+  "receipt.clipboardFailed": "Schránku se nepodařilo přečíst. Povolte vložení, nebo vyberte soubor.",
   "receipt.openingCamera": "Otevírám fotoaparát…",
   "receipt.cameraPreview": "Náhled fotoaparátu",
   "receipt.waitingForCamera": "Čekání na fotoaparát…",

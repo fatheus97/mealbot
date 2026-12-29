@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 MAX_PDF_PAGES = 10
 MIN_EXTRACTABLE_CHARS = 50
+#: Copied text, once trimmed. An order confirmation is a few thousand characters.
+MAX_COPIED_TEXT_CHARS = 20_000
 # Bounds pypdf parsing of a pathological / decompression-bomb PDF. wait_for
 # can't cancel the worker thread (it keeps running), but it stops the request
 # from blocking indefinitely and returns a clean error instead of hanging.
@@ -144,7 +146,11 @@ async def extract_items_from_pdf(
     except TimeoutError as exc:
         logger.warning("PDF text extraction exceeded %ss", PDF_PARSE_TIMEOUT_S)
         raise LocalizedHTTPException(504, "receipt_pdf_timeout") from exc
+    return await extract_items_from_text(receipt_text, language)
 
+
+async def extract_items_from_text(receipt_text: str, language: str = "English") -> ReceiptScanResponse:
+    """Items named in the text of a PDF receipt, or in text a person copied."""
     template = _prompts_env.get_template("receipt_scan_text.jinja")
     # Neutralize the fence delimiter before rendering: unlike the name fields
     # (bounded + validator-stripped), receipt_text is raw, unbounded, unsanitized

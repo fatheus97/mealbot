@@ -107,7 +107,7 @@ describe("the question before any AI", () => {
     await launch();
 
     const main = screen.getByRole("main");
-    expect(main).toHaveTextContent(/Google.*OpenAI.*photos.*fridge.*shopping list.*feedback.*never add your name or email/);
+    expect(main).toHaveTextContent(/Google.*OpenAI.*receipts, photos and copied text.*feedback.*never add your name or email/);
     // The whole page, not only the question: no screen, no bar, no feedback bubble.
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Agree and continue", "Not now"]);
     expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/privacy"]);
