@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useI18n } from "../i18n";
 import ui from "../theme/ui.module.css";
@@ -24,6 +24,8 @@ const MAX_SUGGESTIONS = 8;
  * Chip input with autocomplete against a fridge ingredient list.
  *
  * Enter or comma commits the current text as a chip (fridge match OR free-form).
+ * So does leaving the field: text still in it looks entered, and Save would
+ * drop an ingredient somebody must avoid.
  * Backspace on empty input removes the last chip. Clicking a suggestion commits it.
  * Duplicates are silently ignored (case-insensitive).
  */
@@ -37,12 +39,6 @@ export function IngredientChipInput({
 }: IngredientChipInputProps) {
   const { t } = useI18n();
   const [draft, setDraft] = useState("");
-  const [isFocused, setIsFocused] = useState(false);
-  // The blur's delayed hide. A refocus cancels it, and so does unmount: a
-  // timer left behind fires into a torn-down page (in CI, after jsdom is
-  // gone, as `window is not defined` from react-dom).
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(blurTimer.current), []);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const lowerValues = useMemo(
@@ -106,7 +102,7 @@ export function IngredientChipInput({
     onChange(next);
   };
 
-  const showSuggestions = isFocused && filteredSuggestions.length > 0;
+  const showSuggestions = filteredSuggestions.length > 0;
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" || e.key === ",") {
@@ -147,14 +143,10 @@ export function IngredientChipInput({
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
-          onFocus={() => {
-            clearTimeout(blurTimer.current);
-            setIsFocused(true);
-          }}
-          // Delay blur so suggestion onMouseDown can fire first.
-          onBlur={() => {
-            clearTimeout(blurTimer.current);
-            blurTimer.current = setTimeout(() => setIsFocused(false), 120);
+          onBlur={(e) => {
+            // Another window in front blurs too, but the field stays the
+            // page's active one: the word is not finished.
+            if (document.activeElement !== e.currentTarget) commitChip(draft);
           }}
           placeholder={values.length === 0 ? placeholder : ""}
           className={styles.input}
@@ -180,8 +172,8 @@ export function IngredientChipInput({
               key={s}
               role="option"
               aria-selected={false}
-              // onMouseDown fires before the input's onBlur, so the click
-              // registers before the suggestion list disappears.
+              // Prevented, so the input keeps the focus: its blur would
+              // commit the letters typed so far instead.
               onMouseDown={(e) => {
                 e.preventDefault();
                 commitChip(s);

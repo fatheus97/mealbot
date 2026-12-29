@@ -15,9 +15,10 @@ import { CookTimerProvider } from "../contexts/CookTimerContext";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 
 // How many eat follows from the household (headCount); alone here.
+let signedIn = { userId: 1, householdsEnabled: false, healthConsent: true };
 vi.mock("../contexts/AuthContext", async (original) => ({
   ...(await original<typeof import("../contexts/AuthContext")>()),
-  useAuth: () => ({ userId: 1, householdsEnabled: false }),
+  useAuth: () => signedIn,
 }));
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
@@ -26,7 +27,7 @@ vi.mock("../api", () => ({
   fetchCookTemperatures: vi.fn(),
 }));
 
-import { authFetch, cookRecipe, fetchCookTemperatures } from "../api";
+import { authFetch, cookRecipe, fetchCookTemperatures, fetchHousehold } from "../api";
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
 const mockedCookRecipe = vi.mocked(cookRecipe);
@@ -664,6 +665,28 @@ describe("Cookbook", () => {
     mockedAuthFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
     render(<Cookbook />, { wrapper: createWrapper() });
     expect(await screen.findByRole("alert")).toHaveTextContent(/failed to load cookbook/i);
+  });
+
+  it.each([false, true])("says whose allergies it does not check now, also over an open recipe (phone: %s)", async (mobile) => {
+    const alone = signedIn;
+    signedIn = { userId: 1, householdsEnabled: true, healthConsent: true };
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [
+        { id: 1, email: "me@example.com", profile: null, needs_consent: false },
+        { id: 2, email: "partner@example.com", profile: null, needs_consent: true },
+      ],
+      invites: [], max_members: 6, max_live_invites: 3,
+    });
+    setMobileViewport(mobile);
+    try {
+      render(<Cookbook />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      expect(await screen.findByText(/Nothing is checked right now.*partner@example.com/)).toBeInTheDocument();
+      await user.click(await screen.findByRole("button", { name: /^Tomato Soup/ }));
+      expect(screen.getByText(/Nothing is checked right now.*partner@example.com/)).toBeInTheDocument();
+    } finally {
+      signedIn = alone;
+    }
   });
 
   it.each([false, true])("warns about an allergy saved in the household since, on that recipe only (phone: %s)", async (mobile) => {

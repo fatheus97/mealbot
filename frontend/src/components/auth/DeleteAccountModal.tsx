@@ -94,6 +94,7 @@ export function DeleteAccountModal({ onClose }: { onClose: () => void }) {
           <p className={styles.text}>{t("auth.deleteAccount.body")}</p>
           <ul className={styles.list}>
             <li>{t(shared ? "auth.deleteAccount.pointHousehold" : "auth.deleteAccount.pointData")}</li>
+            {shared && auth.peopleEnabled && <li>{t("auth.deleteAccount.pointPeople")}</li>}
             {shared && auth.isSubscribed && !auth.householdAccessEmail && (
               <li>{t("auth.deleteAccount.pointCovering")}</li>
             )}

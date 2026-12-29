@@ -212,7 +212,12 @@ export function usePeopleWrite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['household'] }),
+    onSettled: () => {
+      // The cookbook and the plans warn about their allergies and their age.
+      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
+      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      return queryClient.invalidateQueries({ queryKey: ['household'] });
+    },
   });
 }
 
@@ -381,9 +386,16 @@ export function useRecordWaste() {
   });
 }
 
+/** A refused request may name somebody a partner has added or deleted since. */
+function readHouseholdAgain(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['household'] });
+}
+
 export function useGenerateRecipe() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: SingleRecipeRequest) => generateRecipe(payload),
+    onError: () => readHouseholdAgain(queryClient),
   });
 }
 
@@ -1390,6 +1402,7 @@ export function useGeneratePlan() {
       }
       return res.json();
     },
+    onError: () => readHouseholdAgain(queryClient),
     onSuccess: () => {
       // A new draft, and the sweep of your previous drafts that generation
       // does server-side (clear_unconfirmed_plans): both lists show drafts.

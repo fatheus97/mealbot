@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { IngredientChipInput } from "./IngredientChipInput";
@@ -305,42 +305,25 @@ describe("IngredientChipInput", () => {
     });
   });
 
-  // A timer still pending when a test ends fires after jsdom is torn down,
-  // where react-dom's setState throws `window is not defined` (see #744).
-  describe("the blur's delayed hide", () => {
-    beforeEach(() => vi.useFakeTimers());
-    afterEach(() => vi.useRealTimers());
-
-    function typeChi() {
-      const view = render(<Harness suggestions={["chicken breast"]} />);
+  describe("leaving the field", () => {
+    it("commits the text still in it, not the suggestion under it", async () => {
+      render(<Harness suggestions={["chicken breast"]} />);
+      const user = userEvent.setup();
       const input = screen.getByPlaceholderText("type here");
-      fireEvent.focus(input);
-      fireEvent.change(input, { target: { value: "chi" } });
+      await user.type(input, "chi");
       expect(screen.getByRole("listbox")).toBeInTheDocument();
-      return { input, ...view };
-    }
-
-    it("hides the suggestions 120 ms after a blur", () => {
-      const { input } = typeChi();
-      fireEvent.blur(input);
-      expect(screen.getByRole("listbox")).toBeInTheDocument();
-      act(() => { vi.advanceTimersByTime(120); });
+      await user.click(document.body);
+      expect(screen.getByRole("button", { name: "Remove chi" })).toBeInTheDocument();
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(input).toHaveValue("");
     });
 
-    it("keeps them when the field is focused again before the hide", () => {
-      const { input } = typeChi();
-      fireEvent.blur(input);
-      fireEvent.focus(input);
-      act(() => { vi.advanceTimersByTime(200); });
-      expect(screen.getByRole("listbox")).toBeInTheDocument();
-    });
-
-    it("unmounting after a blur leaves no pending timer", () => {
-      const { input, unmount } = typeChi();
-      fireEvent.blur(input);
-      unmount();
-      expect(vi.getTimerCount()).toBe(0);
+    it("waits while only another window is in front", async () => {
+      render(<Harness suggestions={[]} />);
+      const input = screen.getByPlaceholderText("type here");
+      await userEvent.setup().type(input, "chi");
+      fireEvent.blur(input); // the field stays the active element
+      expect(input).toHaveValue("chi");
     });
   });
 });

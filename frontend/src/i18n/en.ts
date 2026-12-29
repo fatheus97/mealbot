@@ -205,6 +205,8 @@ export const en = {
     "Your plans, recipes, cookbook, fridge, pantry staples and preferences are deleted.",
   "auth.deleteAccount.pointHousehold":
     "Your preferences are deleted. Your household keeps the confirmed plans, recipes, cookbook, fridge and pantry staples you share. Your unconfirmed drafts are deleted. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+  "auth.deleteAccount.pointPeople":
+    "What you filled in about the children and guests you cook for is deleted too. Their names and ages stay in your household.",
   "auth.deleteAccount.pointCovering":
     "The others in your household use Mealbot through your access, and they lose it with your account.",
   "auth.deleteAccount.pointSubscription":
@@ -449,7 +451,7 @@ export const en = {
   "eaters.smallChild": "The food is also checked for what a child under 5 should not get, such as whole nuts.",
   "eaters.baby": "{name}: tick a baby and everything is cooked as baby food, for everyone.",
   "eaters.babyRepeat": "{name}: tick a baby and only plans of baby food can be copied.",
-  "eaters.tooYoung": "{name}: we don't plan meals for a baby under six months.",
+  "eaters.tooYoung": "{name}: we don't plan meals for a baby under six months. You can tick them from {date}.",
   "eaters.unknown": "{name}: nobody has filled in what to avoid yet. Fill it in in Settings, under Household, or untick them.",
   "eaters.needsYourConsentFor":
     "{name}: what you saved is used only with your consent. Tick the consent box below, or untick them.",
@@ -461,6 +463,10 @@ export const en = {
     "Your saved diets and allergies are used only with your consent: tick the consent box below, or untick yourself to cook without them.",
   "eaters.needsConsent":
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
+  "notChecked.yours": "The diets and allergies you saved are not used right now, because the consent text has changed.",
+  "notChecked.confirm": "Confirm it again",
+  "notChecked.others": "Nothing is checked right now for what these people must avoid: {list}.",
+  "notChecked.settings": "Show in Settings",
   "household.title": "Household",
   "household.hint":
     "Everyone in a household shares one fridge, pantry staples, confirmed plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
@@ -528,7 +534,8 @@ export const en = {
   "people.months_other": "{count} months",
   "people.years_one": "{count} year",
   "people.years_other": "{count} years",
-  "people.nothing": "Nothing to avoid.",
+  "people.nothing": "No diets or allergies.",
+  "people.gone": "Somebody else has removed this person meanwhile.",
   "people.unknown": "Fill in what they must avoid.",
   "people.hidden":
     "Another member filled in what they must avoid. You see it once that member confirms their consent again.",
@@ -550,7 +557,7 @@ export const en = {
   "people.month": "Month of birth",
   "people.year": "Year of birth",
   "people.mustAvoid": "What they must avoid",
-  "people.nothingNote": "If you choose nothing and tick the box below, we take it that they can eat anything.",
+  "people.nothingNote": "If you choose nothing and tick the box below, we take it that they have no diet and no allergy.",
   "people.vouchChild": "I am this child's parent or guardian, or a parent agreed that I save this.",
   "people.vouchAdult": "This person knows that I save this about them, and agreed.",
   "people.save": "Save",
@@ -579,7 +586,11 @@ export const en = {
     "You consented to Mealbot processing your diets, allergies and ingredients to avoid.",
   "settings.healthConsent.none":
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
+  "settings.healthConsent.changed":
+    "The consent text has changed since then. Until you confirm it again, your saved diets and allergies are not used.",
   "settings.healthConsent.withdraw": "Withdraw consent",
+  "settings.healthConsent.confirmPeople":
+    "What you filled in about the children and guests you cook for is deleted too. Until somebody fills it in again, you can't cook for them.",
   "settings.healthConsent.confirm":
     "Withdrawing deletes your saved diets, allergies and ingredients to avoid. Plans that used them lose all their diet and allergy details, other people's too. They keep their meals, but can no longer be checked for allergies, regenerated or repeated. Withdraw your consent?",
   "settings.healthConsent.confirmButton": "Withdraw",
@@ -1809,7 +1820,9 @@ export const en = {
   // AllergenEditWarning, `unchecked`. The body is for shared households only.
   "planner.editUncheckedHeadline": "This edit was not checked for allergies.",
   "planner.editUncheckedBody":
-    "The diets and allergies this plan was made for were removed, so there was nothing to check your edit against. We saved your change.",
+    "Somebody this plan is for has diets or allergies we can't use right now, or they were deleted. We could not compare your edit with those. We saved your change.",
+  "planner.editUncheckedAlso":
+    "It was not checked for everybody: some saved diets or allergies can't be used right now.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Something went wrong",

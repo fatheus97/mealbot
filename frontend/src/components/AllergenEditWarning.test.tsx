@@ -70,6 +70,13 @@ describe('AllergenEditWarning', () => {
     render(<AllergenEditWarning warnings={[milk]} onDismiss={vi.fn()} />);
     expect(screen.getByText(/this recipe contains Milk/i)).toBeInTheDocument();
     expect(screen.getByText('double cream')).toBeInTheDocument();
+    expect(screen.queryByText(/not checked for everybody/)).toBeNull();
+  });
+
+  it('says beside what it found that it did not check for everybody', () => {
+    render(<AllergenEditWarning warnings={[milk]} unchecked onDismiss={vi.fn()} />);
+    expect(screen.getByText(/this recipe contains Milk/i)).toBeInTheDocument();
+    expect(screen.getByText(/not checked for everybody/)).toBeInTheDocument();
   });
 
   it('says the change was saved anyway', () => {

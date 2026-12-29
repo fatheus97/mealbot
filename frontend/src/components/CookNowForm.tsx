@@ -37,7 +37,8 @@ import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import card from "./MealCard.module.css";
 import { NotCookedFor, WhoEats } from "./EaterPicker";
-import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
+import { headCount, savedAbout, useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
@@ -307,10 +308,12 @@ export function CookNowForm() {
   // What was sent, read from the request itself rather than the form.
   const sent = wait.shown ? generateMutation.variables : undefined;
   const asked = (req: SingleRecipeRequest): AskedRow[] => {
-    const diets = [
-      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
-      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
-    ];
+    // The server adds what is saved about whoever eats.
+    const saved = savedAbout(eaterChoice.all.filter((e) => e.ticked), t);
+    const diets = [...new Set([
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)), ...saved.diets,
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)), ...saved.allergens,
+    ])];
     return [
       { label: t("cookNow.mealType"), value: t(`mealType.${req.meal_type}` as const) },
       { label: t("cookNow.people"), value: String(req.people_count) },
@@ -453,7 +456,7 @@ export function CookNowForm() {
             </button>
             {atHome.dialog}
             {generateMutation.isError && !(generateMutation.error instanceof PaywallError) && (
-              <div role="alert" className={ui.alert}>
+              <div role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>
                 {generateMutation.error?.message ?? t("cookNow.generateFailed")}
               </div>
             )}

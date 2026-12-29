@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { isAllergen, isDiet } from "../constants/dietary";
 import { useAuth } from "../contexts/AuthContext";
+import type { I18n } from "../i18n";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { DietaryProfile, HouseholdMember, HouseholdPerson } from "../types";
-import { toggled } from "../utils/dietDraft";
+import { carriesHealthData, dietDraft, toggled } from "../utils/dietDraft";
 import { monthsOld } from "../utils/personAge";
 import { useHousehold } from "./useServerState";
 
@@ -18,6 +20,8 @@ export interface Eater {
   name: string;
   /** What is saved about them; null too where the server may not use it. */
   profile: DietaryProfile | null;
+  /** The month of birth of a child, null for a grown-up. */
+  born: string | null;
   /** Whole months of a child, null for a grown-up. */
   months: number | null;
   /** Why the server refuses to cook for them now: it needs your consent or
@@ -61,22 +65,59 @@ const ofMember = (m: HouseholdMember, userId: number | null) => ({
   isYou: m.id === userId,
   name: m.email,
   profile: m.profile,
+  born: null,
   months: null,
   stops: m.needs_consent ? (m.id === userId ? ("yours" as const) : ("others" as const)) : null,
 });
 
-const ofPerson = (p: HouseholdPerson) => ({
-  key: `p${p.id}`,
-  id: p.id,
-  isPerson: true,
-  isYou: false,
-  name: p.name,
-  profile: p.diet,
-  months: p.born === null ? null : monthsOld(p.born, new Date()),
-  stops: p.diet_hidden
-    ? p.diet_yours ? ("yours" as const) : ("others" as const)
-    : p.diet === null ? ("unknown" as const) : null,
-});
+const ofPerson = (p: HouseholdPerson, youConsent: boolean) => {
+  // What you saved yourself you always see, but it is used only with your
+  // consent, and a changed text ends that.
+  const waits = p.diet_yours && !youConsent && carriesHealthData(dietDraft(p.diet));
+  return {
+    key: `p${p.id}`,
+    id: p.id,
+    isPerson: true,
+    isYou: false,
+    name: p.name,
+    profile: waits ? null : p.diet,
+    born: p.born,
+    months: p.born === null ? null : monthsOld(p.born, new Date()),
+    stops: waits ? ("yours" as const)
+      : p.diet_hidden ? ("others" as const)
+        : p.diet === null ? ("unknown" as const) : null,
+  };
+};
+
+/** What the people given must avoid, as the app names it, each thing once. */
+export function savedAbout(eaters: Eater[], t: I18n["t"]) {
+  const union = (field: (p: DietaryProfile) => string[]) => [
+    ...new Set(eaters.flatMap((e) => (e.profile ? field(e.profile) : []))),
+  ];
+  const diets = union((p) => p.diet_types).filter(isDiet);
+  return {
+    babyFood: diets.includes("baby_food"),
+    diets: diets.map((d) => t(`diet.${d}` as const)),
+    allergens: union((p) => p.allergens).filter(isAllergen).map((a) => t(`allergen.${a}` as const)),
+    avoid: union((p) => p.avoid_ingredients),
+  };
+}
+
+/** Whose diets and allergies nothing is checked against now, although somebody
+ *  saved them or should have: you ("yours", with what you saved about others)
+ *  and the names of the rest. */
+export function useNotChecked(): { yours: boolean; others: string[] } {
+  const { userId, householdsEnabled, healthConsent } = useAuth();
+  const { data: household } = useHousehold(userId, householdsEnabled);
+  const everybody = [
+    ...(household?.members ?? []).map((m) => ofMember(m, userId)),
+    ...(household?.people ?? []).map((p) => ofPerson(p, healthConsent)),
+  ];
+  return {
+    yours: everybody.some((e) => e.stops === "yours"),
+    others: everybody.filter((e) => e.stops === "others" || e.stops === "unknown").map((e) => e.name),
+  };
+}
 
 /** A baby eats a few spoons of the others' food, a child up to six half a
  *  portion. Our starting estimate, not a figure from a source. */
@@ -89,13 +130,13 @@ const portionOf = ({ months }: Eater) => (months === null || months >= 84 ? 1 : 
  *  round, because one baby turns the whole plan into baby food: it is ticked by
  *  hand each time, until its first birthday. */
 export function useEaterChoice(): EaterChoice {
-  const { userId, householdsEnabled } = useAuth();
+  const { userId, householdsEnabled, healthConsent } = useAuth();
   const { data: household } = useHousehold(userId, householdsEnabled);
-  const { leftOut, toggleLeftOut } = usePreferencesStore();
+  const { leftOut, setLeftOut } = usePreferencesStore();
   const [babies, setBabies] = useState<string[]>([]);
 
   const members = (household?.members ?? []).map((m) => ofMember(m, userId));
-  const people = (household?.people ?? []).map(ofPerson);
+  const people = (household?.people ?? []).map((p) => ofPerson(p, healthConsent));
   const together = members.length + people.length > 1 ? [...members, ...people] : [];
   const picked = together.map((one) => {
     const eater = { ...one, ticked: false };
@@ -112,7 +153,12 @@ export function useEaterChoice(): EaterChoice {
   const everyPerson = all.every((e) => !e.isPerson || (e.ticked && !isBaby(e)));
   return {
     all,
-    toggle: (eater) => (isBaby(eater) ? setBabies((was) => toggled(was, eater.key)) : toggleLeftOut(eater.key)),
+    toggle: (eater) => {
+      if (isBaby(eater)) setBabies((was) => toggled(was, eater.key));
+      // As the ticks stand on the screen, which the memory may not say: with
+      // nobody left in it everybody shows ticked.
+      setLeftOut(all.filter((e) => !isBaby(e) && e.ticked === (e.key === eater.key)).map((e) => e.key));
+    },
     request: all.length === 0 ? {} : {
       ...(!everyMember && { eaters }),
       // With no list the server leaves a baby's age aside: it was never chosen.
