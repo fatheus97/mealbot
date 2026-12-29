@@ -13,6 +13,7 @@ import { FinishPlan } from "./FinishPlan";
 import { EaterPicker } from "./EaterPicker";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import { Menu } from "./Menu";
 import { useOpenPlan, type OnOpenPlan } from "../hooks/useOpenPlan";
@@ -293,7 +294,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       )}
       {openError && <p role="alert" className={ui.alert}>{openError}</p>}
       {rescheduleError && <p role="alert" className={ui.alert}>{rescheduleError}</p>}
-      {repeatError && <p role="alert" className={ui.alert}>{repeatError}</p>}
+      {repeatError && <p role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>{repeatError}</p>}
       {plans && plans.length === 0 && <p className={styles.muted}>{t("plans.empty")}</p>}
 
       {plans && plans.length > 0 && (

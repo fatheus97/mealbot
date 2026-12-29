@@ -356,8 +356,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const profile = await grantHealthConsentRequest(HEALTH_CONSENT_VERSION);
       applyProfile(profile);
-      // The household shows a member's profile only with a current consent.
+      // The household shows a member's profile only with a current consent,
+      // and the cookbook and the plans warn about their allergies only then.
       void queryClient.invalidateQueries({ queryKey: ['household'] });
+      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
+      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
     } catch (err) {
       if (err instanceof HealthConsentStaleError) await refreshProfile();
       throw err;

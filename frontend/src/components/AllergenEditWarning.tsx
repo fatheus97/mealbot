@@ -72,9 +72,9 @@ export function AllergenRecipeNote({ warnings, className }: { warnings: Allergen
  * be patronising, is trivially routed around, and would push people to keep a
  * "real" copy somewhere the app cannot check at all.
  *
- * `unchecked` (no warnings, in a shared household whose plan lost its diets and
- * allergies) says the edit could not be checked: silence would read as "all
- * clear" (check-in Q12). On a Cook Now recipe (`recipe`) it says so when the
+ * `unchecked` (somebody the plan is for has diets and allergies the server may
+ * not use, or lost them) says the edit was not checked for them: silence would
+ * read as "all clear" (check-in Q12). On a Cook Now recipe (`recipe`) it says so when the
  * check itself failed.
  */
 export function AllergenEditWarning({
@@ -119,6 +119,7 @@ export function AllergenEditWarning({
           <div style={{ marginTop: "0.5rem", fontSize: "0.88rem" }}>
             {t(recipe ? "cookNow.editAllergenRecipe" : "planner.editAllergenPlan")} {t("planner.editAllergenSaved")}
           </div>
+          {unchecked && <div style={{ marginTop: "0.35rem", fontSize: "0.88rem" }}>{t("planner.editUncheckedAlso")}</div>}
         </div>
       )}
     </FloatingAlert>
