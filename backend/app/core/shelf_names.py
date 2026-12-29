@@ -21,10 +21,26 @@ _MAX: Final = 100  # characters, ScannedReceiptItem.name
 
 
 @lru_cache(maxsize=1)
-def shelf_table() -> dict[tuple[str, str], str]:
-    """The name in the fridge by language and by the name's food_key."""
+def shelf_rows() -> tuple[tuple[str, str, str], ...]:
+    """Language, name, name in the fridge."""
     with _TABLE.open(encoding="utf-8", newline="") as file:
-        return {(row["lang"], food_key(row["name"])): row["shelf"] for row in csv.DictReader(file)}
+        return tuple((row["lang"], row["name"], row["shelf"]) for row in csv.DictReader(file))
+
+
+@lru_cache(maxsize=1)
+def _by_key() -> dict[tuple[str, str], str]:
+    return {(lang, food_key(name)): shelf for lang, name, shelf in shelf_rows()}
+
+
+@lru_cache(maxsize=1)
+def _given_up() -> frozenset[str]:
+    return frozenset(name for _, name, shelf in shelf_rows() if name != shelf)
+
+
+def is_given_up(name: str) -> bool:
+    """A name the table replaces, in these very words: a fridge row saved before
+    the table knew it. "Sýr eidam" is only another way to write "eidam"."""
+    return name.lower() in _given_up()
 
 
 def shelf_name(name: str, name_en: str | None, language: str) -> str:
@@ -36,4 +52,4 @@ def shelf_name(name: str, name_en: str | None, language: str) -> str:
         # brine, which are cooked nothing like dried ones.
         tinned = f"{name} v konzervě" if lang == "cs" else f"canned {name}"
         name = tinned if len(tinned) <= _MAX else name
-    return shelf_table().get((lang, food_key(name)), name)
+    return _by_key().get((lang, food_key(name)), name)

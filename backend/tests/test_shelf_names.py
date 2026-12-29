@@ -1,20 +1,16 @@
 """The table that says what a scanned food is called in the fridge
 (app/core/shelf_names.py, data/names/shelf.csv)."""
 
-import csv
-
 import pytest
 
 from app.core.dietary import Allergen
 from app.core.food_key import does_as_well, food_key
+from app.core.meal_types import MealType
 from app.core.nutrition_reference import nutrition_reference
-from app.core.shelf_names import _TABLE, shelf_name, shelf_table
+from app.core.shelf_names import is_given_up, shelf_name, shelf_rows
 from app.core.tins import tin_of
-from app.models.plan_models import IngredientAmount, MealType, PlannedMeal
+from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import edit_warnings
-
-with _TABLE.open(encoding="utf-8", newline="") as _file:
-    ROWS = [(r["lang"], r["name"], r["shelf"]) for r in csv.DictReader(_file)]
 
 
 def _allergens(name: str) -> set[str]:
@@ -25,18 +21,25 @@ def _allergens(name: str) -> set[str]:
     return {w.allergen for w in edit_warnings(meal, list(Allergen))}
 
 
-@pytest.mark.parametrize(("lang", "name", "shelf"), ROWS)
+@pytest.mark.parametrize(("lang", "name", "shelf"), shelf_rows())
 def test_a_row_can_be_trusted(lang: str, name: str, shelf: str) -> None:
     table = nutrition_reference()
     assert table.lookup("cs" if lang == "cs" else "en", shelf), "a name nobody can count or date"
     # The name in the fridge is what a recipe is screened by: it must say every
     # allergen the exact name said, and no new one.
     assert _allergens(shelf) == _allergens(name)
-    assert shelf_table().get((lang, food_key(shelf)), shelf) == shelf, "a name that would be renamed again"
+    assert shelf_name(shelf, None, "Czech" if lang == "cs" else "English") == shelf, "renamed again"
 
 
 def test_no_name_stands_twice() -> None:
-    assert len({(lang, food_key(name)) for lang, name, _ in ROWS}) == len(shelf_table())
+    keys = [(lang, food_key(name)) for lang, name, _ in shelf_rows()]
+    assert [k for k in keys if keys.count(k) > 1] == []
+
+
+def test_only_the_very_words_are_given_up() -> None:
+    assert is_given_up("Grana Padano")
+    assert not is_given_up("tvrdý sýr italského typu")
+    assert not is_given_up("sýr eidam")
 
 
 @pytest.mark.parametrize(("name", "name_en", "language", "shelf"), [
