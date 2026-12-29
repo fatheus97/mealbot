@@ -87,6 +87,14 @@ describe("DeleteAccountModal", () => {
     expect(await screen.findByText(/Your household keeps the confirmed plans.*Your unconfirmed drafts are deleted/)).toBeInTheDocument();
     expect(screen.queryByText(/Your plans, recipes, cookbook, fridge/)).toBeNull();
     expect(screen.queryAllByText(/they lose it with your account/)).toHaveLength(covering ? 1 : 0);
+    expect(screen.queryByText(/about the children and guests/)).toBeNull();
+  });
+
+  it("tells them that what they said about children and guests goes with the account", async () => {
+    vi.spyOn(AuthCtx, "useAuth").mockReturnValue(authState({ householdsEnabled: true, peopleEnabled: true }));
+    vi.spyOn(api, "fetchHousehold").mockRejectedValue(new Error("down"));
+    renderWithProviders(<DeleteAccountModal onClose={vi.fn()} />);
+    expect(await screen.findByText(/about the children and guests you cook for is deleted too/)).toBeInTheDocument();
   });
 
   it("waits for the household before it can delete, and only until it arrives", async () => {

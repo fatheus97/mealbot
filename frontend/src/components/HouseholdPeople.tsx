@@ -38,7 +38,10 @@ export function HouseholdPeople({ household }: { household: Household }) {
   const { t } = useI18n();
   const people = household.people ?? [];
   // Whose form is open: a person's id, or "new".
-  const [open, setOpen] = useState<number | "new" | null>(null);
+  const [asked, setOpen] = useState<number | "new" | null>(null);
+  // Somebody else deleted them meanwhile: the form went with the row.
+  const gone = typeof asked === "number" && !people.some((p) => p.id === asked);
+  const open = gone ? null : asked;
   const title = useRef<HTMLHeadingElement>(null);
   // The button that opened the form is gone while it is open, and the form
   // afterwards: the keyboard goes on from the heading.
@@ -47,7 +50,7 @@ export function HouseholdPeople({ household }: { household: Household }) {
     title.current?.focus();
   };
 
-  // Turned off again, whoever is saved can still be seen and deleted.
+  // Turned off again, whoever is saved can still be seen, changed and deleted.
   if (!peopleEnabled && people.length === 0) return null;
 
   const full = people.length >= (household.max_people ?? 0);
@@ -59,16 +62,17 @@ export function HouseholdPeople({ household }: { household: Household }) {
         </h3>
         <InfoHint label={t("people.hintLabel")} text={t("people.hint")} />
       </div>
+      {gone && <p role="alert" className={styles.error}>{t("people.gone")}</p>}
       {people.length > 0 && (
         <ul aria-label={t("people.title")} {...FEEDBACK_PRIVATE} className={styles.list}>
           {people.map((person) => (
             <li key={person.id} className={styles.stack}>
               {open === person.id ? (
-                <PersonForm person={person} onClose={close} />
+                <PersonForm person={person} people={people} onClose={close} />
               ) : (
                 <PersonRow
                   person={person}
-                  onEdit={peopleEnabled && open === null ? () => setOpen(person.id) : undefined}
+                  onEdit={open === null ? () => setOpen(person.id) : undefined}
                 />
               )}
             </li>
@@ -76,7 +80,7 @@ export function HouseholdPeople({ household }: { household: Household }) {
         </ul>
       )}
       {open === "new" ? (
-        <PersonForm onClose={close} />
+        <PersonForm people={people} onClose={close} />
       ) : (
         peopleEnabled &&
         (full ? (
@@ -221,7 +225,11 @@ function PersonRow({ person, onEdit }: { person: HouseholdPerson; onEdit?: () =>
 
 /** Adding somebody, or changing them. The name and the age save on their own,
  *  so whoever only corrects a name does not vouch for a diet they never read. */
-function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: () => void }) {
+function PersonForm({ person, people, onClose }: {
+  person?: HouseholdPerson;
+  people: HouseholdPerson[];
+  onClose: () => void;
+}) {
   const { healthConsent } = useAuth();
   const { t, locale } = useI18n();
   const write = usePeopleWrite();
@@ -229,7 +237,11 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
   // Set once the person exists: a second try after a refused diet must not add
   // them twice.
   const [added, setAdded] = useState<HouseholdPerson | null>(null);
-  const saved = added ?? person;
+  // The name and the month this form started from, and what is saved now: the
+  // list behind the form refreshes.
+  const [opened] = useState(person);
+  const from = added ?? opened;
+  const saved = people.find((p) => p.id === from?.id) ?? from;
   const [name, setName] = useState(person?.name ?? "");
   const [child, setChild] = useState<boolean | null>(person ? person.born !== null : null);
   const [year, setYear] = useState(person?.born?.slice(0, 4) ?? "");
@@ -237,14 +249,24 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
   const [diet, setDiet] = useState(() => dietDraft(person?.diet));
   const [dietChanged, setDietChanged] = useState(false);
   const [vouched, setVouched] = useState(false);
-  // The version this form was opened with. The list behind it refreshes, and
-  // what a partner has saved since must not be written over unread.
-  const [openedWith] = useState(person?.diet?.updated_at ?? null);
+  // The version this form was opened with: what a partner has saved since must
+  // not be written over unread.
+  const [openedWith, setOpenedWith] = useState(person?.diet?.updated_at ?? null);
   const [error, setError] = useState<string | null>(null);
+  // Refused because of that: the form shows theirs, to look at and save again.
+  const [refused, setRefused] = useState(false);
+  const savedNow = saved?.diet?.updated_at ?? null;
+  if (refused && savedNow !== openedWith) {
+    setRefused(false);
+    setOpenedWith(savedNow);
+    setDiet(dietDraft(saved?.diet));
+    setDietChanged(false);
+    setVouched(false);
+  }
 
   // For somebody new the question must be answered, also with "nothing".
   const mustVouch = !person || dietChanged;
-  const held = dietChanged && carriesHealthData(diet) && !healthConsent;
+  const held = (dietChanged || vouched) && carriesHealthData(diet) && !healthConsent;
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 19 }, (_, i) => String(thisYear - i));
   if (year && !years.includes(year)) years.push(year);
@@ -253,6 +275,7 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
   const edit = (next: typeof diet) => {
     setDiet(next);
     setDietChanged(true);
+    setRefused(false);
   };
 
   const submit = async (event: FormEvent) => {
@@ -260,10 +283,17 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
     if (held || child === null) return;
     setError(null);
     const copy = { rateLimited: t("household.rateLimited"), fallback: t("household.failed") };
-    const body = { name: name.trim(), born: child ? `${year}-${month.padStart(2, "0")}-01` : null };
+    const typed = { name: name.trim(), born: child ? `${year}-${month.padStart(2, "0")}-01` : null };
+    // Only what was changed here: an old form must not put back a month of
+    // birth a partner has corrected since.
+    const body = {
+      name: from && saved && typed.name === from.name ? saved.name : typed.name,
+      born: from && saved && typed.born === from.born ? saved.born : typed.born,
+    };
     try {
       await write.mutateAsync(async () => {
-        const kept = saved ? await changePerson(saved.id, body, copy) : await addPerson(body, copy);
+        const same = saved && body.name === saved.name && body.born === saved.born;
+        const kept = !saved ? await addPerson(body, copy) : same ? saved : await changePerson(saved.id, body, copy);
         if (!person) setAdded(kept);
         if (!vouched) return;
         await savePersonDiet(
@@ -275,6 +305,7 @@ function PersonForm({ person, onClose }: { person?: HouseholdPerson; onClose: ()
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : copy.fallback);
+      setRefused(true);
     }
   };
 

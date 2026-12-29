@@ -382,7 +382,10 @@ describe('AuthContext misc', () => {
       await result.current.grantHealthConsent();
     });
 
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+    // The last two warn about the saved allergies, now that they may be used.
+    for (const key of ['household', 'cookbook', 'mealEntries']) {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [key] });
+    }
   });
 
   // Welcome's choices end first run: at once here, then on the server.

@@ -818,7 +818,7 @@ describe("PlanCatalog — repeat this week", () => {
     it("copies for a child without an account, and reads its allergies instead of the form's", async () => {
       const [me] = shared().members;
       setUp({ ...shared(), members: [me], people: [{
-        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: true,
+        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: false,
         diet: { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], updated_at: null },
       }] }, false);
       usePreferencesStore.setState({ allergens: ["milk"] });

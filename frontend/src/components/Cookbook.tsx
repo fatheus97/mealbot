@@ -6,6 +6,7 @@ import { RecipeSteps } from "./recipe/RecipeSteps";
 import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { NotChecked } from "./NotChecked";
 import { InfoHint } from "./InfoHint";
 import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
@@ -463,6 +464,7 @@ export function Cookbook() {
           </button>
           <h2 id={headingId} className={ui.subTitle}>{t("cookbook.title")}</h2>
         </div>
+        <NotChecked />
         {recipe}
         {confirm}
         {cookMode}
@@ -570,6 +572,7 @@ export function Cookbook() {
           <h2 id={headingId} className={styles.title}>{t("cookbook.title")}</h2>
         </header>
       )}
+      <NotChecked />
       {isMobile ? (
         list
       ) : (

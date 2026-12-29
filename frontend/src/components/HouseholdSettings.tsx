@@ -190,6 +190,9 @@ export function HouseholdSettings() {
                 {member.id === userId
                   ? t("household.you", { email: member.email })
                   : member.email}
+                {member.needs_consent && member.id !== userId && (
+                  <p className={styles.note}>{t("household.memberNeedsConsent")}</p>
+                )}
               </li>
             ))}
           </ul>
