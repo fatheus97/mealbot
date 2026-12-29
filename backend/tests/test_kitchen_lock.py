@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import Depends
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from sqlmodel import col, delete
@@ -31,7 +32,7 @@ from app.core.food_key import food_key
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import get_password_hash
 from app.db import get_session
-from app.models.db_models import MealEntry, MealPlan, User
+from app.models.db_models import Household, MealEntry, MealPlan, PlanHealth, User
 from app.models.plan_models import (
     IngredientAmount,
     LeftoverRef,
@@ -180,6 +181,44 @@ async def _race(rv: Rendezvous, *calls: Awaitable[Response]) -> list[int]:
 async def _stock(c: AsyncClient, grams: float) -> None:
     r = await c.put("/api/fridge", json=[{"name": "chicken breast", "quantity_grams": grams}])
     assert r.status_code == 200, r.text
+
+
+async def test_two_accounts_of_a_household_deleted_at_once(test_engine: AsyncEngine) -> None:
+    """Each delete holds its own account's row. One that waited for the other's, to
+    hand it the rows that only say whom a plan is for, would deadlock with it."""
+    async with AsyncSession(test_engine, expire_on_commit=False) as s:
+        home = Household()
+        s.add(home)
+        await s.flush()
+        users = [
+            User(email=e, normalized_email=e, hashed_password="x", household_id=home.id)
+            for e in ("both-gone-1@example.com", "both-gone-2@example.com")
+        ]
+        s.add_all(users)
+        await s.flush()
+        first, second = (u.id for u in users)
+        assert home.id is not None and first is not None and second is not None
+        plan = MealPlan(
+            household_id=home.id, created_by_user_id=second, confirmed_at=datetime.now(UTC),
+            request_json="{}", response_json="{}", days=1, meals_per_day=1, people_count=1,
+        )
+        s.add(plan)
+        await s.flush()
+        assert plan.id is not None
+        s.add(PlanHealth(
+            meal_plan_id=plan.id, entered_by_user_id=second, subject_person_id=1,
+            diet_types=[], allergens=[], avoid_ingredients=[],
+        ))
+        await s.commit()
+    try:
+        async with AsyncSession(test_engine) as one, AsyncSession(test_engine) as other:
+            await health_consent.forget_before_delete(one, first)  # holds the heir's row
+            await other.execute(text("SET LOCAL lock_timeout = '2s'"))
+            await health_consent.forget_before_delete(other, second)
+    finally:
+        async with AsyncSession(test_engine) as s:
+            await s.execute(delete(User).where(col(User.id).in_([first, second])))
+            await s.commit()
 
 
 class TestConcurrentWritesSerialize:

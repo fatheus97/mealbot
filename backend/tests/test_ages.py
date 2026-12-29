@@ -85,7 +85,7 @@ def test_the_younger_the_stricter() -> None:
 @pytest.mark.parametrize("youngest", EVERYBODY)
 @pytest.mark.parametrize(("foods", "refused"), [
     ("med | sůl na solené ryby | šunka | klobása | uzený losos | cukr", (BABY,)),
-    ("vlašské ořechy | mandle | kešu | arašídy | pistácie | burské oříšky | popcorn | tvrdé bonbony | lízátka | párky | "
+    ("vlašské ořechy | mandle | kešu | arašídy | pistácie | burské oříšky | popcorn | tvrdé bonbony | lízátka | párky | špekáčky | vuřty | sýr s modrou plísní | "
      "hermelín | niva | plísňový sýr | nepasterizovaný sýr | rýžové mléko | rýžový nápoj | hovězí tatarák", (BABY, ONE, TWO, THREE)),
     ("žralok | steak z mečouna | mečoun", (BABY, ONE, TWO, THREE, SCHOOL)),
     ("mleté mandle | namleté mandle | drcené vlašské ořechy | arašídové máslo | mandlové mléko | muškátový oříšek | "

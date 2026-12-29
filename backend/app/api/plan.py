@@ -1906,16 +1906,15 @@ def _screen_edited_meal(
     the edit payload cannot tamper with it.
 
     Never raises: a plan whose request_json predates a schema change must still
-    be editable. A screen we cannot run degrades to no warning, which is exactly
-    the behaviour before this existed.
+    be editable. What is saved now is still read then.
     """
     try:
         original = MealPlanRequest.model_validate_json(request_json)
     except ValidationError:
         logger.warning(
-            "Could not parse request_json for plan %d — skipping edit screen", plan.id
+            "Could not parse request_json for plan %d, edit screened for what is saved now only", plan.id
         )
-        return []
+        original = MealPlanRequest()
 
     return [
         *edit_warnings(meal, with_diet_allergens([*original.allergens, *saved_now.allergens], original.diet_types)),

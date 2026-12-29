@@ -1153,6 +1153,7 @@ class PlanHealth(SQLModel, table=True):
     # No foreign key on purpose: a cascade would take the row with the person and
     # nobody would notice the lost allergy, and SET NULL would turn it into an
     # entry typed for this plan. An id that finds nobody says what happened.
+    # Negative: a baby nobody chose (health_consent.HealthEntry).
     subject_person_id: int | None = Field(default=None)
     # As the request validator leaves them: diet_types reconciled from the
     # legacy diet_type, in the order typed (it drives the prompt and the screen).

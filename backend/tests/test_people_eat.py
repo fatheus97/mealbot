@@ -216,16 +216,36 @@ class TestABaby:
     ) -> None:
         ella = await _person(db_session, test_user, "Ella", 7, EGGS)
         await _person(db_session, test_user, "Max", 40)
-        await _person(db_session, test_user, "Newborn", 0, None)
+        newborn = await _person(db_session, test_user, "Newborn", 0, None)
         resp, gen = await _generate(client, db_session, {})
         assert resp.status_code == 200, resp.text
         assert (_request_of(gen).youngest, _seen(gen)[1]) == ("3_4_years", ["eggs"])
         # Nor does a new meal of that plan become baby food: the plan is not said to be for her.
         plan_id = resp.json()["plan_id"]
         about = await _about(db_session, plan_id)
-        assert (None, None, ["eggs"]) in about and ella not in {person for _, person, _ in about}
+        assert {(None, -ella, ("eggs",)), (None, -newborn, ())} <= {(who, person, tuple(a)) for who, person, a in about}
+        # What is saved about either of them later still counts.
+        await _save_diet(db_session, ella, test_user, {**NOTHING, "allergens": ["peanuts"]})
+        await _save_diet(db_session, newborn, test_user, {**NOTHING, "allergens": ["fish"]})
+        assert sorted(await _edit(client, db_session, plan_id)) == ["eggs"]
         _, model = await _regenerate(client, plan_id)
-        assert model.await_args is not None and model.await_args.args[0].child_age == "3_4_years"
+        assert model.await_args is not None
+        request = model.await_args.args[0]
+        assert ({*request.allergens}, request.child_age) == ({"eggs", "peanuts", "fish"}, "3_4_years")
+
+    async def test_what_counted_for_a_baby_nobody_chose_is_no_wish_of_the_plan(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        """A copy keeps what was typed for its source. Taken for that, the baby's
+        allergy would come back in every copy, long after it was corrected."""
+        ella = await _person(db_session, test_user, "Ella", 7, EGGS)
+        source = await _plan(client, db_session, {})
+        for saved, copied in ((EGGS, [["eggs"]]), (NOTHING, [])):
+            await _save_diet(db_session, ella, test_user, saved)
+            resp = await _repeat(client, db_session, source)
+            assert resp.status_code == 200, resp.text
+            source = resp.json()["plan_id"]
+            assert [a for _, _, a in await _about(db_session, source) if a] == copied
 
     async def test_under_six_months_nobody_can_plan_for_it(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
@@ -234,6 +254,16 @@ class TestABaby:
         resp, gen = await _generate(client, db_session, {"people": [ella]})
         assert resp.status_code == 422 and "Ella is under six months" in resp.json()["detail"]
         gen.assert_not_awaited()
+        # Nor for one whose month of birth was put right after the plan was made.
+        max_id = await _person(db_session, test_user, "Max", 19)
+        plan_id = await _plan(client, db_session, {"people": [max_id]})
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(3))
+        )
+        _forget(db_session)
+        resp, model = await _regenerate(client, plan_id)
+        assert resp.status_code == 422 and "Max is under six months" in resp.json()["detail"]
+        model.assert_not_awaited()
 
 
 class TestLaterMealsOfAPlan:
@@ -270,6 +300,19 @@ class TestLaterMealsOfAPlan:
             assert model.await_args is not None
             request = model.await_args.args[0]
             assert ([a.value for a in request.allergens], request.child_age) == (["eggs"], "1_year")
+
+
+    @pytest.mark.parametrize("blob", ["not json", "[]"])
+    async def test_a_plan_whose_request_cannot_be_read_can_still_be_edited(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User, blob: str
+    ) -> None:
+        await _person(db_session, test_user, "Max", 40, EGGS)
+        plan_id = await _plan(client, db_session, {})
+        assert (await client.post(f"/api/plan/{plan_id}/confirm", json={})).status_code == 200
+        await db_session.execute(update(MealPlan).where(col(MealPlan.id) == plan_id).values(request_json=blob))
+        _forget(db_session)
+        assert await _edit(client, db_session, plan_id) == ["eggs"]
+        assert (await client.get(f"/api/plan/{plan_id}/meals")).status_code == 200
 
 
 class TestTheWarningAfterAnEdit:
@@ -430,6 +473,31 @@ class TestWhoeverEnteredItIsGone:
         _, model = await _regenerate(client, plan_id)
         assert model.await_args is not None
         assert [a.value for a in model.await_args.args[0].allergens] == ["eggs"]
+
+    @pytest.mark.parametrize("how", ["after", "during"])
+    async def test_nothing_they_wrote_is_handed_over(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User, how: str
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner")
+        balanced = {**NOTHING, "diet_types": ["balanced"]}  # no health data, but theirs
+        ella = await _person(db_session, partner, "Ella", 40, balanced)
+        plan_id = await _plan(client, db_session, {"eaters": [test_user.id], "people": [ella]})
+        await db_session.refresh(partner)
+        kitchen = Kitchen.of(test_user)
+        await move_to_own_household(db_session, partner)
+        if how == "after":
+            row = await db_session.scalar(select(PlanHealth).where(
+                col(PlanHealth.meal_plan_id) == plan_id, col(PlanHealth.subject_person_id) == ella))
+            assert row is not None
+            await db_session.refresh(row)
+            entered, diets = row.entered_by_user_id, row.diet_types
+        else:
+            await db_session.refresh(test_user)
+            await lock_kitchen(db_session, kitchen)
+            entry = HealthEntry(partner.id or 0, None, ["balanced"], [], [], subject_person_id=ella)
+            (kept,) = (await request_to_store(db_session, test_user, MealPlanRequest(), [entry])).entries
+            entered, diets = kept.entered_by_user_id, kept.diet_types
+        assert (entered, diets) == (test_user.id, [])
 
     async def test_they_left_while_the_plan_was_being_made(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

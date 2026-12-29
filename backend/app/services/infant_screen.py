@@ -55,7 +55,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
-from app.core.diet_foods import is_not_for_the_age
+from app.core.diet_foods import only_czech_says_it
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, render
 from app.models.plan_models import CookbookItem, PlannedMeal
@@ -88,7 +88,7 @@ class InfantRule(StrEnum):
     CHOKING = "choking"
     MILK_AS_DRINK = "milk_as_drink"
     RAW_MEAT_OR_FISH = "raw_meat_or_fish"
-    #: By its Czech name alone (diet_foods.is_not_for_the_age): the English one the
+    #: By its Czech name alone (diet_foods.only_czech_says_it): the English one the
     #: model gave says less, "sausages" for "párky".
     BY_ITS_CZECH_NAME = "by_its_czech_name"
 
@@ -421,7 +421,7 @@ def screen_meals_for_infant(
     localized name, unlike the allergen screen. See ``screenable_names``: they hold
     short common tokens (``ham``, ``msg``, ``caper``, ``nut``) that collide with
     ordinary words in other languages, and an infant over-flag is not free. The
-    localized name has a Czech list of its own, the one a typed word is read by.
+    localized name has a short Czech list of its own.
     """
     if youngest is None:
         return []
@@ -463,7 +463,10 @@ def screen_meals_for_infant(
                             )
                         )
                         break
-            if len(violations) == before and not english and is_not_for_the_age(ing.name, youngest):
+            if (
+                len(violations) == before and not english and youngest != AgeBand.SCHOOL
+                and only_czech_says_it(ing.name)
+            ):
                 violations.append(
                     InfantViolation(
                         meal_name=meal.name,

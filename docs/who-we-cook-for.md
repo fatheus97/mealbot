@@ -64,7 +64,8 @@ which was fine while only the owner of a profile could write it. Here two parent
 profile of their own still has one. SET NULL would turn the row into a one-off entry, which a repeat copies
 for ever. A number that points at nobody says what happened: this was about a person who has been deleted.
 It also cannot fail a paid generation when the person is deleted while it runs. Every ticked person gets a
-row, also an empty one, so the plan knows who it is for.
+row, also an empty one, so the plan knows who it is for. A baby that counts although nobody chose it ("Age"
+below) has its number there with a minus.
 
 Deleting a person says: "Plans you already have keep what they were made with."
 
@@ -187,8 +188,8 @@ so already.
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
   year up. With a person nobody filled in, it gets a refusal that names them; a baby nobody filled in stops nothing,
-  because it was never chosen. The allergies of a baby nobody chose count too, but the plan does not become baby food,
-  and it does not say it was made for the baby. An empty list of people means "only me", with what I have saved.
+  because it was never chosen. The allergies of a baby nobody chose count too, also those saved after the plan was made, but
+  the plan does not become baby food. An empty list of people means "only me", with what I have saved.
 - The server takes the age from the month of birth, whatever the request says. Under six months nobody can be ticked.
 - **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
   what its people have saved now to what the plan was made with, and keeps the stricter of the two ages. A repeat replaces the rows of members and saved

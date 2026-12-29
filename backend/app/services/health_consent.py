@@ -43,12 +43,12 @@ import json
 import logging
 from collections.abc import Container, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Protocol, Self
 
 from fastapi import status
 from pydantic import BaseModel
-from sqlalchemy import func, or_
+from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete, select
 
@@ -206,6 +206,7 @@ class HealthEntry:
     allergens: list[str]
     avoid_ingredients: list[str]
     #: The saved person without an account it is about (PlanHealth.subject_person_id).
+    #: Negative for a baby nobody chose: what it must not eat counts, its age does not.
     subject_person_id: int | None = None
 
     @classmethod
@@ -380,27 +381,25 @@ async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bo
     today = users_today(user_date_var.get())
     bands = {p: age_band(saved[p].born, today) for p in sorted(people) if p in saved}
     named = who.people is not None
-    for person_id, band in bands.items():
-        born = saved[person_id].born
-        if strict and named and band == AgeBand.BABY and born is not None and months_old(born, today) < 6:
-            raise LocalizedHTTPException(422, "person_too_young", name=saved[person_id].name)
+    if strict and named:
+        _require_old_enough([saved[p] for p in bands], today)
     # Whoever sends no list never chose the baby, and one meal of baby food for
     # everybody is not what they asked for: its allergies count, its age does not,
     # and it stops no plan by being unknown.
     babies = set() if named else {p for p, band in bands.items() if band == AgeBand.BABY}
-    entries += [
-        # About nobody by name, or the plan would later be taken for the baby's
-        # (_saved_now).
-        replace(entry, subject_person_id=None) if entry.subject_person_id in babies else entry
-        for entry in await _person_entries(
-            session, user, [saved[p] for p in bands], strict=strict, may_be_unknown=babies
-        )
-    ]
+    entries += await _person_entries(session, user, [saved[p] for p in bands], strict=strict, not_chosen=babies)
     return Eaters(
         entries,
         youngest_of({band for p, band in bands.items() if p not in babies}),
         complete=len(entries) == len(by_id.keys() & {*wanted}) + len(bands),
     )
+
+
+def _require_old_enough(people: Sequence[HouseholdPerson], today: date) -> None:
+    """422 for a baby under six months: nothing we make is for it."""
+    for person in people:
+        if person.born is not None and months_old(person.born, today) < 6:
+            raise LocalizedHTTPException(422, "person_too_young", name=person.name)
 
 
 async def _person_entries(
@@ -409,15 +408,20 @@ async def _person_entries(
     people: Sequence[HouseholdPerson],
     *,
     strict: bool,
-    may_be_unknown: Container[int | None] = (),
+    not_chosen: Container[int | None] = (),
 ) -> list[HealthEntry]:
     """As _saved_entries, for people without an account: what is saved about
-    each, under the consent of the member who entered it."""
+    each, under the consent of the member who entered it. Those ``not_chosen`` may
+    be unknown."""
     saved = await person_diets(session, [p.id for p in people])
     entries = []
     for person in people:
+        assert person.id is not None
+        about = -person.id if person.id in not_chosen else person.id
         if person.id not in saved:
-            if strict and person.id not in may_be_unknown:
+            if about < 0:
+                entries.append(HealthEntry(Kitchen.of(user).user_id, None, [], [], [], subject_person_id=about))
+            elif strict:
                 raise LocalizedHTTPException(422, "person_diet_unknown", name=person.name)
             continue
         diet, enterer = saved[person.id]
@@ -430,7 +434,7 @@ async def _person_entries(
             raise LocalizedHTTPException(
                 status.HTTP_403_FORBIDDEN, "person_consent_required", name=person.name, email=enterer.email
             )
-        entries.append(entry)
+        entries.append(replace(entry, subject_person_id=about))
     return entries
 
 
@@ -661,7 +665,11 @@ async def saved_about_its_people(session: AsyncSession, user: User, plan: MealPl
     if plan.id is None:
         raise ValueError("saved_about_its_people needs a persisted plan")
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
-    if _says_removed(json.loads(merged_request_json(plan, rows))):
+    try:
+        data = json.loads(merged_request_json(plan, rows))
+    except ValueError:  # unreadable: its allergies are, too
+        data = None
+    if not isinstance(data, dict) or _says_removed(data):
         return await saved_in_the_household(session, user)
     return ToWarnAbout.of(await _saved_now(session, user, rows, strict=False))
 
@@ -680,15 +688,25 @@ async def _saved_now(
         members = await household_members(session, kitchen)
         eaters = {m.id: m for m in members if m.id is not None and m.id in about}
         entries += await _saved_entries(session, user, eaters, strict=strict)
-    people: list[HouseholdPerson] = []
-    if about := {row.subject_person_id for row in rows} - {None}:
-        people = [p for p in await household_people(session, kitchen.household_id) if p.id in about]
-        entries += await _person_entries(session, user, people, strict=strict)
     today = users_today(user_date_var.get())
-    # A baby too: a month of birth corrected since makes the plan a baby's.
+    people: list[HouseholdPerson] = []
+    not_chosen: set[int | None] = set()
+    if ids := {row.subject_person_id for row in rows if row.subject_person_id is not None}:
+        people = [
+            p for p in await household_people(session, kitchen.household_id)
+            if p.id is not None and {p.id, -p.id} & ids
+        ]
+        not_chosen = {p.id for p in people} - ids
+        if strict:
+            _require_old_enough([p for p in people if p.id in ids], today)
+        entries += await _person_entries(session, user, people, strict=strict, not_chosen=not_chosen)
+    # Chosen, a baby counts too: a month of birth corrected since makes the plan a baby's.
     return Eaters(
         entries,
-        youngest_of({age_band(p.born, today) for p in people}),
+        youngest_of(
+            {age_band(p.born, today) for p in people if p.id in ids}
+            | {age_band(p.born, today) for p in people if p.id in not_chosen} - {AgeBand.BABY}
+        ),
         complete=len(entries) == len(eaters) + len(people),
     )
 
@@ -840,7 +858,7 @@ async def request_to_store(
     # Whoever said a child has nothing to avoid may have left since the generation
     # began. The plan is still for that child (_hand_over).
     kept = tuple(
-        replace(e, entered_by_user_id=kitchen.user_id)
+        HealthEntry(kitchen.user_id, None, [], [], [], subject_person_id=e.subject_person_id)
         if _only_says_who(e) and e.entered_by_user_id not in present else e
         for e in kept
     )
@@ -877,17 +895,25 @@ async def _hand_over(
     if not theirs:
         return
     heir = await session.scalar(
-        select(func.min(col(User.id))).where(
+        select(col(User.id))
+        .where(
             col(User.household_id).in_(
                 select(col(MealPlan.household_id)).where(col(MealPlan.id) == theirs[0].meal_plan_id)
             ),
             col(User.id) != user_id,
         )
+        .order_by(col(User.id))
+        .limit(1)
+        # Not to somebody whose account is being deleted at this moment: the two
+        # deletes would wait for each other.
+        .with_for_update(read=True, key_share=True, skip_locked=True)
     )
     if heir is None:
         return
     for row in theirs:
         row.entered_by_user_id = heir
+        # "Balanced" is no health data, but it is what the one who left wrote.
+        row.diet_types, row.allergens, row.avoid_ingredients = [], [], []
         session.add(row)
     await session.flush()
 
