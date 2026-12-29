@@ -1550,7 +1550,7 @@ export const en = {
   "receipt.selectFile": "Select receipt image or PDF",
   "receipt.fromClipboard": "From the clipboard",
   "receipt.clipboardReading": "Reading the clipboard…",
-  "receipt.clipboardEmpty": "There is no picture or text in the clipboard. Copy a screenshot or the text of an order first.",
+  "receipt.clipboardEmpty": "There is no picture or text in the clipboard. Copy a screenshot or the text of an order first. For a PDF press Ctrl+V on a computer, or choose it as a file.",
   "receipt.clipboardFailed": "Couldn't read the clipboard. Allow pasting, or choose a file instead.",
   "receipt.openingCamera": "Opening camera…",
   "receipt.cameraPreview": "Camera preview",
