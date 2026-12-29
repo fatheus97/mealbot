@@ -46,7 +46,7 @@ _MINCED: Final = re.compile(r"\bmlet|\bground\b|\bminced?\b", re.IGNORECASE)
 #: into the freezer.
 _NO_PACK_OF_MEAT: Final = re.compile(
     r"mra[žz]|frozen|sušen|dried|jerky|bujón|bouillon|v prášku|powder|v kostce|\bstock\b|sádl|lůj|"
-    r"\b(?:beef|chicken|duck|goose|lamb|pork|back) fat\b|dripping|suet|\blard\b|škvark|[žz]elatin|gelatin|marshmallow|bonbon|demi", re.IGNORECASE,
+    r"\b(?:beef|chicken|duck|goose|lamb|pork|turkey|veal|bacon|back) fat\b|dripping|suet|\blard\b|škvark|[žz]elatin|gelatin|marshmallow|bonbon|demi", re.IGNORECASE,
 )
 #: The least a pack of raw meat gets once it is open. FoodKeeper says 1 to 2 days
 #: for the shortest, and food dated tomorrow is past its date the day after.

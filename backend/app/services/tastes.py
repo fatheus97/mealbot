@@ -26,8 +26,8 @@ PICKED_SHARE = 1 / 3
 _CUISINE: Final = re.compile(
     r"\b(?:(?:[čc]esk|slovensk|italsk|asijsk|indick|mexick|st[řr]edomo[řr]sk|[řr]eck|francouzsk|[šs]pan[ěe]lsk|thajsk|"
     r"japonsk|[čc][íi]nsk|korejsk|vietnamsk|tureck|americk)\w{1,2}|czech|slovak|italian|asian|indian|mexican|"
-    r"mediterranean|greek|french|spanish|thai|japanese|chinese|korean|vietnamese|turkish|american|home)\b"
-    r"(?: (?:kuchyn\w*|j[íi]dl\w*|klasik\w*|cuisine|food|dishes|classics))?",
+    r"mediterranean|greek|french|spanish|thai|japanese|chinese|korean|vietnamese|turkish|american)\b"
+    r"(?: (?:kuchyn\w*|j[íi]dl\w*|klasik\w*|cuisine|food|dishes|classics))?|\bhome (?:classics|cooking)\b",
     re.IGNORECASE,
 )
 
@@ -38,10 +38,11 @@ def is_cuisine(wish: str) -> bool:
 
 def cuisines_of(req: MealPlanRequest) -> list[str]:
     """The cuisines this person likes. None for a baby, nor beside a wish that
-    names one: whoever asks for Thai food this week gets that."""
+    names one, in any words: whoever asks for Thai food this week gets that.
+    "Italian" and "Italian cuisine" are one."""
     if req.tastes is None or req.youngest == AgeBand.BABY or any(_CUISINE.search(w) for w in req.taste_preferences):
         return []
-    return [like for like in req.tastes.likes if is_cuisine(like)]
+    return list({like.split()[0].lower(): like for like in req.tastes.likes if is_cuisine(like)}.values())
 
 
 def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
