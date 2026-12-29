@@ -185,7 +185,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 12068,,,none,curated,
 12071,490,DOP_Refrigerate,none,curated,
 12072,,,none,curated,
-12100,,,none,curated,
+12100,3,DOP_Refrigerate,none,curated,
 12114,3,DOP_Refrigerate,none,curated,
 12115,,,none,curated,
 12120,3,DOP_Refrigerate,none,curated,

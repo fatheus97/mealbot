@@ -27,7 +27,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
@@ -82,6 +82,7 @@ from app.services.planned_food import (
     AtHome,
     as_said,
     food_needs,
+    grams_for,
     in_date_grams,
     left_after,
     meals_ahead,
@@ -302,8 +303,9 @@ async def without_missing(
     rest = left_after(stock, before, today)
     has = in_date_grams(rest, today)
     wrong = {
-        key for key, said in at_home.items()
-        if not said.grams and key in needs and has.get(key, 0.0) >= needs[key] - _GRAMS_EPSILON
+        k for key, said in at_home.items()
+        if not said.grams and key in needs and grams_for(has, key) >= needs[key] - _GRAMS_EPSILON
+        for k in (key, *does_as_well(key))
     }
     kept = [
         row.model_copy(update={"quantity_grams": row.quantity_grams - over.quantity_grams})

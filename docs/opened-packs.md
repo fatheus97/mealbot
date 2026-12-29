@@ -36,6 +36,8 @@ Food typed by hand, or bought off the shopping list without a scan, has no size,
 
 **A food photo** that shows an open pack sets the day too. The row is marked to use soon as before, and now gets the table's date where there is one.
 
+**One food does for another** (`food_key.does_as_well`). A recipe asks for "hard cheese" and there is Parmesan; it asks for chopped tomatoes in a tin and there are peeled ones. Then nothing is put on the shopping list, the cook takes what there is, and the open pack is finished instead of a second one being opened. The list is short and written by hand. Some foods do for each other (tinned tomatoes, kinds of cooked ham), others one way only: black olives do for "olives", never for green ones. Parmesan, Emmental and Cheddar are hard cheese, Edam and Gouda semi-hard. The food itself always goes first, and what another recipe asks for by name is not given away. Two such foods still are two lines on the list: this is about what is at home.
+
 ## Known limits
 
 - Several meals used the same packs and are not uncooked last one first: a pack that is whole again can stay open, because its date as a closed one is known only to the cook that opened it. It is used sooner than it must be, never later.
@@ -48,6 +50,6 @@ Food typed by hand, or bought off the shopping list without a scan, has no size,
 ## Next slices
 
 4. A pack the plan has to buy is spread over the days of the plan. **Tried and left out.** With a rule for it in the outline of the week, 18 plans left 1.1 packs open at their end, and 18 without it 1.2 (of 7 to 8 packs that go off once open, milk included). The recipes mostly take whole packs already, and what stays open goes into the next plan first. In 48 plans no such food was in all three meals of a day.
-5. A specific food at home ("Edam") covers a general line on the shopping list ("hard cheese").
+5. **Done.** Switching a pack open by hand, and "One food does for another" above.
 
 What changes the question to the model is checked on the real one first. Slice 2: on four made-up receipts it counted the packs right 121 times of 130 as text and 75 of 78 as pictures. Every miss was on the English receipt that prints "2 @ 1.45" on a line of its own, and there it misread the amount too.

@@ -9,10 +9,12 @@ from collections import defaultdict
 
 import pytest
 
-from app.core.food_key import food_key, is_water
+from app.core.dietary import Allergen
+from app.core.food_key import _ALSO, _ANY_OF, does_as_well, food_key, is_water
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import Alias, load_reference
 from app.models.plan_models import IngredientAmount, PlannedMeal, SingleDayResponse, StockItemDTO
+from app.services.allergen_screen import edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
     group_and_sort_fridge,
@@ -255,3 +257,59 @@ class TestFridge:
             [StockItemDTO(name="rajče", quantity_grams=100)], [StockItemDTO(name="rajčata", quantity_grams=100)]
         )
         assert [r.name for r in rows] == ["rajče", "rajčata"]
+
+
+def _stock(**grams: float) -> list[StockItemDTO]:
+    return [StockItemDTO(name=name.replace("_", " "), quantity_grams=g) for name, g in grams.items()]
+
+
+class TestWhatDoesAsWell:
+    @pytest.mark.parametrize(("asked", "at_home"), [
+        ("tvrdý sýr", "parmazán"), ("polotvrdý sýr", "eidam"), ("polotvrdý sýr", "gouda"),
+        ("strouhaný sýr", "eidam"), ("strouhaný sýr", "parmazán"), ("strouhaný eidam", "eidam"),
+        ("loupaná rajčata v plechovce", "krájená rajčata v konzervě"), ("drcená rajčata", "konzervovaná rajčata"),
+        ("canned diced tomatoes", "tinned whole tomatoes"), ("dušená šunka", "šunka"), ("šunka", "šunka od kosti"),
+        ("olivy", "černé olivy"), ("těstoviny", "penne"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
+    ])
+    def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
+        fridge = [StockItemDTO(name=at_home, quantity_grams=200)]
+        assert _list([_meal((asked, 150))], fridge) == {}
+        assert [(b.name, b.quantity_grams) for b in allocate_fifo(
+            group_and_sort_fridge(fridge), [IngredientAmount(name=asked, quantity_grams=150)]
+        )] == [(at_home, 150)]
+        assert [(i.name, i.quantity_grams) for i in subtract_used_from_fridge(fridge, [_meal((asked, 150))])] == [(at_home, 50)]
+
+    @pytest.mark.parametrize(("asked", "at_home"), [
+        ("tvrdý sýr", "eidam"), ("tvrdý sýr", "gouda"), ("polotvrdý sýr", "parmazán"),
+        ("eidam", "polotvrdý sýr"), ("eidam", "gouda"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
+        ("rajčata", "rajčata v konzervě"), ("rajčata v konzervě", "rajčata"), ("krájená rajčata", "rajčata"),
+        ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
+        ("bezlepkové těstoviny", "penne"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
+        ("smetana", "zakysaná smetana"),
+    ])
+    def test_what_does_not(self, asked: str, at_home: str) -> None:
+        assert _list([_meal((asked, 150))], [StockItemDTO(name=at_home, quantity_grams=200)]) == {asked: 150}
+
+    def test_the_food_itself_goes_first_and_the_rest_fills_up(self) -> None:
+        fridge = _stock(gouda=200, polotvrdý_sýr=50, eidam=60)
+        taken = allocate_fifo(group_and_sort_fridge(fridge), [IngredientAmount(name="polotvrdý sýr", quantity_grams=150)])
+        assert [(b.name, b.quantity_grams) for b in taken] == [("polotvrdý sýr", 50), ("eidam", 60), ("gouda", 40)]
+
+    def test_only_what_no_recipe_asks_for_by_name_stands_in(self) -> None:
+        meals = [_meal(("polotvrdý sýr", 100)), _meal(("eidam", 150))]
+        assert _list(meals, _stock(eidam=200)) == {"polotvrdý sýr": 50}
+        assert _list(meals, _stock(eidam=100)) == {"polotvrdý sýr": 100, "eidam": 50}
+        # One spare piece is not counted for two foods.
+        assert _list([_meal(("polotvrdý sýr", 100), ("strouhaný eidam", 100))], _stock(eidam=150)) == {"strouhaný eidam": 50}
+
+    def test_it_never_brings_an_allergen_the_recipe_did_not_have(self) -> None:
+        pairs = [(a, b) for asked, others in (*((g, g) for g in _ANY_OF), *_ALSO) for a in asked for b in others]
+        assert len(pairs) > 500
+        # As a typed name is read: in Czech and in English.
+        read = {name: {w.allergen for w in edit_warnings(_meal((name, 100)), list(Allergen))} for pair in pairs for name in pair}
+        assert [(a, b) for a, b in pairs if not read[b] <= read[a]] == []
+        assert read["eidam"] == {Allergen.MILK}
+
+    def test_the_table_is_of_different_foods(self) -> None:
+        assert food_key("eidam") in does_as_well(food_key("polotvrdý sýr"))
+        assert does_as_well(food_key("mléko")) == ()

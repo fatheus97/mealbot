@@ -20,7 +20,7 @@ from sqlmodel import col, delete, select
 
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import Household, StockItem, User, WasteRecord
@@ -587,7 +587,8 @@ def allocate_fifo(
     skip_dated_before: date | None = None,
 ) -> list[ConsumedBatch]:
     """Deduct `ingredients` from `batches_by_name` in-place (FIFO: earliest expiration first)
-    and return the per-batch debits actually applied. Caller owns the dict and is responsible
+    and return the per-batch debits actually applied. What the food itself does not cover comes
+    from what does as well (food_key.does_as_well). Caller owns the dict and is responsible
     for the initial sort and final flattening.
 
     Batches dated before `skip_dated_before` are never touched: the meal was
@@ -596,7 +597,8 @@ def allocate_fifo(
     write keeps them."""
     allocations: list[ConsumedBatch] = []
     for ing in ingredients:
-        batches = batches_by_name.get(food_key(ing.name), [])
+        key = food_key(ing.name)
+        batches = [batch for k in (key, *does_as_well(key)) for batch in batches_by_name.get(k, [])]
         if not batches:
             continue
         remaining = ing.quantity_grams

@@ -10,7 +10,7 @@ A claim ends when the meal is cooked, its day is over, or its plan is finished,
 un-confirmed or deleted. Nothing is stored for it.
 """
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, NamedTuple
@@ -20,7 +20,7 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import MealEntry, MealPlan
@@ -164,6 +164,11 @@ def in_date_grams(stock: Iterable[StockItemDTO], today: date) -> dict[str, float
     return has
 
 
+def grams_for(has: Mapping[str, float], key: str) -> float:
+    """The grams in ``has`` a recipe that asks for the food ``key`` can use."""
+    return sum(has.get(k, 0.0) for k in (key, *does_as_well(key)))
+
+
 def spoils_by_waiting(meal: PlannedMeal, stock: Sequence[StockItemDTO], planned: date, moved: date) -> list[str]:
     """The foods of ``meal`` that are at home in date on the day it was planned
     for and no longer, or not enough of them, on the day it is moved to."""
@@ -172,7 +177,7 @@ def spoils_by_waiting(meal: PlannedMeal, stock: Sequence[StockItemDTO], planned:
     return [
         ing.name for ing in meal.ingredients
         if not ing.is_spice
-        and after.get(key := food_key(ing.name), 0.0) < min(needs[key], before.get(key, 0.0))
+        and grams_for(after, key := food_key(ing.name)) < min(needs[key], grams_for(before, key))
     ]
 
 
@@ -196,7 +201,9 @@ def as_said(
     stays. Counted pieces weigh in the fridge what they weigh in the recipe, so
     that "4" stays 4 there and is as much as the recipe takes."""
     rows = list(stock)
-    mine = [n for n, row in enumerate(rows) if food_key(row.name) == food_key(name) and row.quantity_grams > 0]
+    asked = food_key(name)
+    good = {asked, *does_as_well(asked)}
+    mine = [n for n, row in enumerate(rows) if food_key(row.name) in good and row.quantity_grams > 0]
     fresh = sorted(
         (n for n in mine if (rows[n].expiration_date or today) >= today),
         key=lambda n: (rows[n].opened_on is None, rows[n].expiration_date or date.max),

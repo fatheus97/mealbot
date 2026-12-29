@@ -1,6 +1,7 @@
 from collections import defaultdict
+from collections.abc import Mapping
 
-from app.core.food_key import food_key, is_always_at_home, is_water
+from app.core.food_key import does_as_well, food_key, is_always_at_home, is_water
 from app.core.tins import Tin, tin_of
 from app.models.plan_models import (
     IngredientAmount,
@@ -105,10 +106,11 @@ def compute_shopping_list_from_plan(
     # capped aggregate would make the stored plan permanently unopenable, not
     # just fail here). Normal validating construction is correct now that the
     # type carries the right bounds.
+    stand_ins = _stand_ins({key: sum(spellings.values()) for key, spellings in required.items()}, available)
     shopping: list[ShoppingListItem] = []
     for key, spellings in required.items():
         have = available.get(key, 0.0)
-        missing = sum(spellings.values()) - have
+        missing = sum(spellings.values()) - have - sum(grams for asked, _, grams in stand_ins if asked == key)
         if missing > 1e-6:
             shopping.append(
                 ShoppingListItem(
@@ -121,6 +123,23 @@ def compute_shopping_list_from_plan(
             )
 
     return shopping
+
+
+def _stand_ins(needs: Mapping[str, float], has: Mapping[str, float]) -> list[tuple[str, str, float]]:
+    """(food asked for, food taken instead, grams), by food_key: what ``has``
+    holds beyond what is needed by name stands in for a food there is too little
+    of (food_key.does_as_well), as the cook will use it."""
+    spare = {key: have - needs.get(key, 0.0) for key, have in has.items()}
+    found: list[tuple[str, str, float]] = []
+    for key, need in needs.items():
+        missing = need - has.get(key, 0.0)
+        for other in does_as_well(key):
+            taken = min(missing, spare.get(other, 0.0))
+            if taken > 0:
+                missing -= taken
+                spare[other] -= taken
+                found.append((key, other, taken))
+    return found
 
 
 def subtract_used_from_fridge(
@@ -149,6 +168,13 @@ def subtract_used_from_fridge(
             if ing.is_spice:
                 continue
             used_grams[food_key(ing.name)] += ing.quantity_grams
+
+    available: defaultdict[str, float] = defaultdict(float)
+    for item in fridge:
+        available[food_key(item.name)] += item.quantity_grams
+    for asked, other, grams in _stand_ins(used_grams, available):
+        used_grams[asked] -= grams
+        used_grams[other] += grams
 
     new_fridge: list[StockItemDTO] = []
     for item in fridge:

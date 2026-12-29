@@ -233,6 +233,71 @@ def food_key(name: str) -> str:
     return _names().key(name)
 
 
+# Foods that do as well as one another, and foods that do for a looser name. Not
+# one purchase: two of them in one plan stay two lines on the list. But with one
+# at home nobody has to buy the other.
+_TINNED_TOMATOES: Final = tuple(
+    name
+    for how in ("", "loupaná ", "celá loupaná ", "krájená ", "sekaná ", "drcená ")
+    for name in (f"{how}rajčata v konzervě", f"konzervovaná {how}rajčata")
+) + ("loupaná rajčata", "celá loupaná rajčata", "drcená rajčata", "peeled tomatoes", "crushed tomatoes") + tuple(
+    f"{tin} {how}tomatoes" for tin in ("canned", "tinned")
+    for how in ("", "whole ", "whole peeled ", "peeled ", "plum ", "chopped ", "diced ", "crushed ")
+)
+_ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
+    _TINNED_TOMATOES,
+    ("šunka", "dušená šunka", "vařená šunka", "vepřová šunka", "libová šunka", "výběrová šunka", "dušená šunka výběrová",
+     "šunka nejvyšší jakosti", "šunka od kosti", "ham", "cooked ham", "deli ham", "sliced ham", "pork ham"),
+    ("eidam", "eidamský sýr", "eidam (plátky)", "plátky eidamu", "strouhaný eidam", "edam", "edam cheese", "grated edam"),
+    ("gouda", "strouhaná gouda", "gouda (plátky)"),
+    ("listový salát", "hlávkový salát", "salát"),
+    ("toustový chléb", "toastový chléb", "celozrnný toustový chléb", "celozrnný toastový chléb"),
+)
+_PASTA: Final = (
+    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
+    "tagliatelle", "fettuccine", "macaroni", "spaghetti",
+)
+# Edam is no hard cheese, whatever recipes call it, and Parmesan is one.
+_HARD_CHEESE: Final = (
+    "parmazán", "strouhaný parmazán", "grana padano", "gran moravia", "pecorino", "pecorino romano", "ementál",
+    "strouhaný ementál", "čedar", "strouhaný čedar", "parmesan", "parmesan cheese", "emmental", "cheddar",
+)
+_SEMI_HARD_CHEESE: Final = (
+    "eidam", "eidamský sýr", "eidam (plátky)", "eidam 30%", "strouhaný eidam", "gouda", "gouda (plátky)", "strouhaná gouda",
+    "edam", "edam cheese", "grated edam", "gouda cheese",
+)
+# What a recipe asks for, and what else does. One way: "olives" are any olives,
+# but black ones are not green.
+_ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
+    (("tvrdý sýr", "strouhaný tvrdý sýr", "tvrdý strouhaný sýr", "hard cheese"), ("tvrdý sýr", *_HARD_CHEESE)),
+    (("polotvrdý sýr", "semi-hard cheese"), _SEMI_HARD_CHEESE),
+    (("strouhaný sýr", "grated cheese"), ("tvrdý sýr", "polotvrdý sýr", *_HARD_CHEESE, *_SEMI_HARD_CHEESE)),
+    (("olivy", "olives"), ("černé olivy", "zelené olivy", "kalamata olivy", "black olives", "green olives", "kalamata olives")),
+    (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), (*_PASTA, *(f"těstoviny {p}" for p in _PASTA))),
+    (("chléb",), ("žitný chléb", "kváskový chléb", "konzumní chléb", "kmínový chléb", "pšenično-žitný chléb",
+                  "žitno-pšeničný chléb", "celozrnný chléb")),
+    (("listový salát", "hlávkový salát", "salát"), ("ledový salát", "římský salát")),
+)
+
+
+@lru_cache(maxsize=1)
+def _does_as_well() -> dict[str, tuple[str, ...]]:
+    found: dict[str, dict[str, None]] = {}
+    for asked, others in (*((group, group) for group in _ANY_OF), *_ALSO):
+        keys = dict.fromkeys(map(food_key, others))
+        for key in map(food_key, asked):
+            found.setdefault(key, {}).update(keys)
+    return {key: tuple(k for k in keys if k != key) for key, keys in found.items()}
+
+
+def does_as_well(key: str) -> tuple[str, ...]:
+    """The food_keys of what can be cooked with when a recipe asks for the food
+    ``key`` and there is none: Parmesan for "tvrdý sýr", one tin of
+    tomatoes for another. The best match is always the food itself, so callers
+    look for that first."""
+    return _does_as_well().get(key, ())
+
+
 def is_water(name: str, name_en: str | None = None) -> bool:
     """Plain water, which counts for nothing and nobody buys. ``name_en``
     decides only for a name the table does not know (an old plan in another
