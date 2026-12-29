@@ -271,6 +271,20 @@ async def save_ticks(
     )
 
 
+async def hand_ticks_over(session: AsyncSession, household_id: HouseholdId, old: int, new: int) -> None:
+    """The meal ``new`` takes the place of ``old`` (MealEntry ids), also in the
+    basket: what was put in there for the old one is there for the new. Staged;
+    the caller holds lock_kitchen and commits."""
+    ticks = await stored_ticks(session, household_id)
+    if any(old in tick.meals for tick in ticks.values()):
+        await session.execute(update(Household).where(col(Household.id) == household_id).values(shopping_ticks={
+            key: StoredTick(
+                missing_grams=tick.missing_grams, meals={new if i == old else i: g for i, g in tick.meals.items()},
+            ).model_dump(mode="json")
+            for key, tick in ticks.items()
+        }))
+
+
 async def prune_ticks(session: AsyncSession, household_id: HouseholdId, today: date) -> None:
     """Keep only the ticks that still cover their line. The fridge's and the
     staples' writers call it after writing, under their lock_kitchen: food

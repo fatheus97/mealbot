@@ -10,6 +10,7 @@ import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
+import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
 import { MoveMeal } from "./MoveMeal";
 import { missingFromMeal } from "../api";
@@ -42,7 +43,7 @@ import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
-import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -639,7 +640,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // this does nothing (health/appleHealth.ts).
   const [healthTold, setHealthTold] = useState(false);
   const [moving, setMoving] = useState<{ planId: number; entryId: number; name: string } | null>(null);
-  // One notice for both, so that a second one never lies over the first.
+  const [another, setAnother] = useState<{ planId: number; entryId: number } | null>(null);
+  // Its place now: somebody else can have moved it.
+  const anotherDay = another?.planId === planId ? currentPlan?.entry_ids?.findIndex((d) => d.includes(another.entryId)) ?? -1 : -1;
+  // One notice for all, so that a second one never lies over the first.
   const [planChange, setPlanChange] = useState<string | null>(null);
   const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
     const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
@@ -813,6 +817,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         isToday={planDayIndex(currentPlan.start_date, today, currentPlan.days.length) === idx}
         onMove={planId && entry && !meal.leftover_of
           ? () => setMoving({ planId, entryId: entry.id, name: meal.name }) : undefined}
+        // Not where the server keeps the meal: its star, its leftovers. Nor on a
+        // day that is over, whose food nobody buys (as "Add a meal" in PlanDay).
+        onAnother={planId && meal.added && entry && !entry.is_favorite && !isDayOver(currentPlan.start_date, idx, today) && !leftoverStorageOf(currentPlan, idx, mealIdx)
+          ? () => setAnother({ planId, entryId: entry.id }) : undefined}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
           setEditingMeal(null);
@@ -1197,6 +1205,19 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               if (currentView() === "recipe") navigate("today", { replace: true });
             });
             focusIfLost(dayTitleRef.current, true);
+          }}
+        />
+      )}
+      {another && planId && currentPlan?.entry_ids && anotherDay >= 0 && (
+        <AddMeal
+          plan={currentPlan}
+          planId={planId}
+          day={anotherDay}
+          insteadOf={currentPlan.entry_ids[anotherDay].indexOf(another.entryId)}
+          onClose={() => setAnother(null)}
+          onAdded={(index, now) => {
+            setPlanChange(t("addMeal.anotherDone", { name: now.days[anotherDay].meals[index].name }));
+            setAnother(null);
           }}
         />
       )}

@@ -5,7 +5,7 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import { cameFrom, navigate, useView } from "../navigation/view";
 import { AddMeal } from "./AddMeal";
 import { Menu } from "./Menu";
-import { dayTitleLabel, formatISODate, planDayIndex } from "../utils/planDates";
+import { dayTitleLabel, formatISODate, isDayOver, planDayIndex } from "../utils/planDates";
 import { formatDuration } from "../utils/duration";
 import type { MealPlanResponse } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
@@ -108,7 +108,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   const [adding, setAdding] = useState(false);
   // A meal for a day that is over helps nobody, and a new one moves the places
   // that an open editor and the cook mode go by.
-  const over = todayIndex !== null ? day < todayIndex : plan.start_date !== null && plan.start_date <= today;
+  const over = isDayOver(plan.start_date, day, today);
   const planId = isFinished || busy || over ? null : plan.plan_id;
 
   const goToDay = (next: number) => {

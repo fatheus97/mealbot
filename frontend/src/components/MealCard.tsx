@@ -79,6 +79,8 @@ interface MealCardProps {
   onMissing?: () => void;
   /** Opens "Not cooking today" for this meal. */
   onMove?: () => void;
+  /** Opens "Try another one" for a meal added to the plan. */
+  onAnother?: () => void;
   /** The meal is planned for today. */
   isToday?: boolean;
   onStartCooking: () => void;
@@ -117,6 +119,7 @@ export function MealCard({
   onSave,
   onMissing,
   onMove,
+  onAnother,
   isToday = false,
   onStartCooking,
   onStopCooking,
@@ -273,6 +276,9 @@ export function MealCard({
                     Cooked stays under the finger. */}
                 {showCookToggle && (
                   <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
+                    {onAnother && (
+                      <button type="button" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
+                    )}
                     {onMissing && meal.ingredients.length > 0 && (
                       <button type="button" onClick={onMissing} className={ui.secondary}>
                         {t("missing.button")}
