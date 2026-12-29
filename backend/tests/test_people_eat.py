@@ -224,6 +224,8 @@ class TestABaby:
         plan_id = resp.json()["plan_id"]
         about = await _about(db_session, plan_id)
         assert {(None, -ella, ("eggs",)), (None, -newborn, ())} <= {(who, person, tuple(a)) for who, person, a in about}
+        # Nobody has said what the newborn must avoid, so an edit is not checked for everybody.
+        assert await _edit_notice(client, db_session, plan_id) == (["eggs"], True)
         # What is saved about either of them later still counts.
         await _save_diet(db_session, ella, test_user, {**NOTHING, "allergens": ["peanuts"]})
         await _save_diet(db_session, newborn, test_user, {**NOTHING, "allergens": ["fish"]})

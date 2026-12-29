@@ -86,10 +86,11 @@ def test_the_younger_the_stricter() -> None:
 @pytest.mark.parametrize(("foods", "refused"), [
     ("med | sůl na solené ryby | šunka | klobása | uzený losos | cukr", (BABY,)),
     ("vlašské ořechy | mandle | kešu | arašídy | pistácie | burské oříšky | popcorn | tvrdé bonbony | lízátka | párky | špekáčky | vuřty | sýr s modrou plísní | "
+     "sýr s ušlechtilou bílou plísní | utopenec | kabanos | křupavé arašídové máslo | křupavá arašídová pasta | mandle mleté nahrubo | "
      "hermelín | niva | plísňový sýr | nepasterizovaný sýr | rýžové mléko | rýžový nápoj | hovězí tatarák", (BABY, ONE, TWO, THREE)),
     ("žralok | steak z mečouna | mečoun", (BABY, ONE, TWO, THREE, SCHOOL)),
     ("mleté mandle | namleté mandle | drcené vlašské ořechy | arašídové máslo | mandlové mléko | muškátový oříšek | "
-     "kokosové ořechy | nesolené máslo | rýže | mléko | eidam | tuňák | hroznové víno | cherry rajčata", ()),
+     "kokosové ořechy | nesolené máslo | rýže | mléko | eidam | tuňák | tatarák z červené řepy | hroznové víno | cherry rajčata", ()),
 ])
 def test_what_a_model_sees_of_the_fridge(foods: str, refused: tuple[AgeBand, ...], youngest: AgeBand | None) -> None:
     if youngest == BABY and not refused:

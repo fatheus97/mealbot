@@ -22,7 +22,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
-from sqlmodel import col, delete
+from sqlmodel import col, delete, select
 
 from app.api.deps import get_current_user
 from app.core import legal
@@ -184,8 +184,8 @@ async def _stock(c: AsyncClient, grams: float) -> None:
 
 
 async def test_two_accounts_of_a_household_deleted_at_once(test_engine: AsyncEngine) -> None:
-    """Each delete holds its own account's row. One that waited for the other's, to
-    hand it the rows that only say whom a plan is for, would deadlock with it."""
+    """A delete needs the other's row too, to hand over the rows that only say whom a
+    plan is for. One that held its own while it waited for that would deadlock."""
     async with AsyncSession(test_engine, expire_on_commit=False) as s:
         home = Household()
         s.add(home)
@@ -205,16 +205,27 @@ async def test_two_accounts_of_a_household_deleted_at_once(test_engine: AsyncEng
         s.add(plan)
         await s.flush()
         assert plan.id is not None
-        s.add(PlanHealth(
-            meal_plan_id=plan.id, entered_by_user_id=second, subject_person_id=1,
-            diet_types=[], allergens=[], avoid_ingredients=[],
-        ))
+        s.add_all(
+            PlanHealth(
+                meal_plan_id=plan.id, entered_by_user_id=by, subject_person_id=person,
+                diet_types=[], allergens=[], avoid_ingredients=[],
+            )
+            for person, by in enumerate((first, second), 1)
+        )
         await s.commit()
     try:
         async with AsyncSession(test_engine) as one, AsyncSession(test_engine) as other:
-            await health_consent.forget_before_delete(one, first)  # holds the heir's row
-            await other.execute(text("SET LOCAL lock_timeout = '2s'"))
-            await health_consent.forget_before_delete(other, second)
+            await one.execute(select(col(User.id)).where(col(User.id) == first).with_for_update())
+            waits = asyncio.create_task(health_consent.forget_before_delete(other, second))
+            await asyncio.sleep(0.3)
+            assert not waits.done()
+            await one.execute(text("SET LOCAL lock_timeout = '2s'"))
+            await health_consent.forget_before_delete(one, first)
+            await one.execute(delete(User).where(col(User.id) == first))
+            await one.commit()
+            await waits
+            await other.execute(delete(User).where(col(User.id) == second))
+            await other.commit()
     finally:
         async with AsyncSession(test_engine) as s:
             await s.execute(delete(User).where(col(User.id).in_([first, second])))

@@ -387,11 +387,14 @@ async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bo
     # everybody is not what they asked for: its allergies count, its age does not,
     # and it stops no plan by being unknown.
     babies = set() if named else {p for p, band in bands.items() if band == AgeBand.BABY}
-    entries += await _person_entries(session, user, [saved[p] for p in bands], strict=strict, not_chosen=babies)
+    all_members = len(entries) == len(by_id.keys() & {*wanted})
+    about, all_people = await _person_entries(
+        session, user, [saved[p] for p in bands], strict=strict, not_chosen=babies
+    )
     return Eaters(
-        entries,
+        [*entries, *about],
         youngest_of({band for p, band in bands.items() if p not in babies}),
-        complete=len(entries) == len(by_id.keys() & {*wanted}) + len(bands),
+        complete=all_members and all_people,
     )
 
 
@@ -409,12 +412,14 @@ async def _person_entries(
     *,
     strict: bool,
     not_chosen: Container[int | None] = (),
-) -> list[HealthEntry]:
+) -> tuple[list[HealthEntry], bool]:
     """As _saved_entries, for people without an account: what is saved about
-    each, under the consent of the member who entered it. Those ``not_chosen`` may
-    be unknown."""
+    each, under the consent of the member who entered it, and whether that is
+    everything there is to know about all of them. Those ``not_chosen`` may be
+    unknown."""
     saved = await person_diets(session, [p.id for p in people])
     entries = []
+    complete = True
     for person in people:
         assert person.id is not None
         about = -person.id if person.id in not_chosen else person.id
@@ -423,11 +428,13 @@ async def _person_entries(
                 entries.append(HealthEntry(Kitchen.of(user).user_id, None, [], [], [], subject_person_id=about))
             elif strict:
                 raise LocalizedHTTPException(422, "person_diet_unknown", name=person.name)
+            complete = False
             continue
         diet, enterer = saved[person.id]
         entry = HealthEntry.of_person(diet)
         if entry.carries() and not has_health_consent(enterer):
             if not strict:
+                complete = False
                 continue
             if enterer.id == user.id:
                 raise LocalizedHTTPException(status.HTTP_403_FORBIDDEN, "health_consent_required")
@@ -435,7 +442,7 @@ async def _person_entries(
                 status.HTTP_403_FORBIDDEN, "person_consent_required", name=person.name, email=enterer.email
             )
         entries.append(replace(entry, subject_person_id=about))
-    return entries
+    return entries, complete
 
 
 async def _saved_entries(
@@ -667,7 +674,7 @@ async def saved_about_its_people(session: AsyncSession, user: User, plan: MealPl
     rows = (await plan_health_rows(session, [plan.id])).get(plan.id, [])
     try:
         data = json.loads(merged_request_json(plan, rows))
-    except ValueError:  # unreadable: its allergies are, too
+    except ValueError:  # unreadable, so read as one that lost them
         data = None
     if not isinstance(data, dict) or _says_removed(data):
         return await saved_in_the_household(session, user)
@@ -683,11 +690,12 @@ async def _saved_now(
     anything about any more is refused like in a new plan (``strict``)."""
     kitchen = Kitchen.of(user)
     entries: list[HealthEntry] = []
-    eaters: dict[int, User] = {}
+    complete = True
     if (about := {row.subject_user_id for row in rows} - {None}) and households_enabled():
         members = await household_members(session, kitchen)
         eaters = {m.id: m for m in members if m.id is not None and m.id in about}
         entries += await _saved_entries(session, user, eaters, strict=strict)
+        complete = len(entries) == len(eaters)
     today = users_today(user_date_var.get())
     people: list[HouseholdPerson] = []
     not_chosen: set[int | None] = set()
@@ -699,7 +707,9 @@ async def _saved_now(
         not_chosen = {p.id for p in people} - ids
         if strict:
             _require_old_enough([p for p in people if p.id in ids], today)
-        entries += await _person_entries(session, user, people, strict=strict, not_chosen=not_chosen)
+        about_them, all_people = await _person_entries(session, user, people, strict=strict, not_chosen=not_chosen)
+        entries += about_them
+        complete = complete and all_people
     # Chosen, a baby counts too: a month of birth corrected since makes the plan a baby's.
     return Eaters(
         entries,
@@ -707,7 +717,7 @@ async def _saved_now(
             {age_band(p.born, today) for p in people if p.id in ids}
             | {age_band(p.born, today) for p in people if p.id in not_chosen} - {AgeBand.BABY}
         ),
-        complete=len(entries) == len(eaters) + len(people),
+        complete=complete,
     )
 
 
@@ -904,9 +914,7 @@ async def _hand_over(
         )
         .order_by(col(User.id))
         .limit(1)
-        # Not to somebody whose account is being deleted at this moment: the two
-        # deletes would wait for each other.
-        .with_for_update(read=True, key_share=True, skip_locked=True)
+        .with_for_update(read=True, key_share=True)
     )
     if heir is None:
         return
@@ -1088,9 +1096,15 @@ async def forget_before_delete(session: AsyncSession, user_id: int) -> int:
     delete their rows, as a withdrawal does. A plan whose blob carries the data
     with no rows reads as unowned once its creator goes NULL: clear it too.
 
-    Locks the account's row first, the order every account delete takes (the
-    user row, then plans and rows): a leave or a join holds that row before it
-    touches any plan, so the two wait for each other instead of deadlocking."""
+    Locks the rows of the household's accounts first, as a leave and a join do
+    (household.lock_member_rows), and only then touches plans: _hand_over needs
+    another member's row, and two deletes that each held their own would
+    deadlock."""
+    home = select(col(User.household_id)).where(col(User.id) == user_id).scalar_subquery()
+    await session.execute(
+        select(col(User.id)).where(col(User.household_id) == home).order_by(col(User.id))
+        .with_for_update(key_share=True)
+    )
     await session.execute(
         select(col(User.id)).where(col(User.id) == user_id).with_for_update()
     )

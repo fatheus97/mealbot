@@ -144,8 +144,9 @@ _SWEETENED: Final = re.compile(
 )
 #: Foods whose English name says less: "sausages" for "párky", "cheese" for "hermelín".
 _ONLY_CZECH_SAYS_IT: Final = (
-    r"párk\w*|párek|párečk\w*|špekáč\w*|v[uú]řt\w*|buřt\w*|debrecín\w*|"
-    r"hermelín\w*|niv[auy]|plísňov\w*|s \w+ (?:a \w+ )?plísn\w*|nepasterizovan\w*|tatarák\w*|tatarsk\w* biftek\w*"
+    r"párk\w*|párek|párečk\w*|špekáč\w*|v[uú]řt\w*|buřt\w*|debrecín\w*|utopen(?:ec|c\w*)|kabanos\w*|"
+    r"hermelín\w*|niv[auy]|cambozol\w*|plísňov\w*|s (?:\w+ ){0,3}plísn\w*|nepasterizovan\w*|"
+    r"tatarák\w*(?! z (?:červen\w* )?(?:řep|avokád|rajč|mrkv|cuket|hub|žampi)\w*)|tatarsk\w* biftek\w*"
 )
 _NOT_UNDER_FIVE_IN_CZECH: Final = re.compile(rf"\b(?:{_ONLY_CZECH_SAYS_IT})\b", re.IGNORECASE)
 _NOT_UNDER_FIVE: Final = re.compile(
@@ -154,6 +155,7 @@ _NOT_UNDER_FIVE: Final = re.compile(
     re.IGNORECASE,
 )
 _MERCURY_FISH: Final = re.compile(r"\b(?:žralo[kč]\w*|mečoun\w*|marlín\w*)\b", re.IGNORECASE)
+_WITH_PIECES: Final = re.compile(r"\b(?:křup|kousk|nahrub|hrub)\w*\b", re.IGNORECASE)
 #: Smooth or ground, nuts are wanted from six months on (prompts/_children.jinja).
 _FOR_INFANTS: Final = re.compile(
     r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech|pistáci)\w* (?:másl|masl|past|krém|olej|mlék|mliek|nápoj|smetan)\w*|"
@@ -210,7 +212,8 @@ def is_not_for_the_age(name: str, youngest: AgeBand | None) -> bool:
         return True
     if youngest == AgeBand.SCHOOL:
         return False
-    name = _FOR_INFANTS.sub(" ", name)
+    if not _WITH_PIECES.search(name):
+        name = _FOR_INFANTS.sub(" ", name)
     return bool(_NOT_UNDER_FIVE.search(name) or (youngest == AgeBand.BABY and _NOT_FOR_INFANTS.search(name)))
 
 
