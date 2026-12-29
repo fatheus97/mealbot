@@ -37,6 +37,8 @@ from app.models.admin_schemas import (
     AdminUserUpdate,
     AdMoneyResponse,
     AdMoneyRow,
+    AiCostResponse,
+    AiCostRow,
     FunnelBySource,
     FunnelStage,
     FunnelStatsResponse,
@@ -93,6 +95,7 @@ from app.services import (
 from app.services.access_request import count_pending, emails_with_accounts
 from app.services.ad_money import ad_money_report
 from app.services.admin_audit import record_admin_action
+from app.services.ai_costs import cost_by_month
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete
 from app.services.household import (
@@ -455,6 +458,20 @@ async def stats_ads(
             for r in rows
         ],
     )
+
+
+@router.get("/stats/ai-cost", response_model=AiCostResponse)
+async def stats_ai_cost(session: AsyncSession = Depends(get_session)) -> AiCostResponse:
+    """What AI cost in crowns, by month and provider: what the app used, and what
+    the provider billed. See app.services.ai_costs."""
+    rows = await cost_by_month(session, datetime.now(UTC).date())
+    return AiCostResponse(rows=[
+        AiCostRow(
+            month=r.month, provider=r.provider, app_czk=round(r.app_czk, 2),
+            billed_czk=None if r.billed_czk is None else float(r.billed_czk), billed_on=r.billed_on,
+        )
+        for r in rows
+    ])
 
 
 @router.get("/stats/usage", response_model=UsageStatsResponse)
