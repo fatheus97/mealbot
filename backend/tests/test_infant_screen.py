@@ -46,6 +46,8 @@ MUST_FLAG = [
     "grapes", "cherry tomatoes", "whole almonds", "pine nuts", "popcorn",
     "marshmallows", "hot dog", "frankfurters", "chipolatas", "raw carrot",
     "sunflower seeds", "crunchy peanut butter",
+    "walnuts", "almonds", "hazelnuts", "cashews", "peanuts", "pistachios", "pecans", "macadamias",
+    "chopped walnuts", "walnut halves", "roasted peanuts", "almonds, chopped",
     # drink role
     "glass of milk", "bottle of milk",
 ]
@@ -56,6 +58,8 @@ MUST_NOT_FLAG = [
     "ground nuts", "finely ground nuts", "finely chopped nuts", "almond flour",
     "almond milk", "peanut sauce", "satay sauce", "tahini", "sesame seeds",
     "chia seeds", "flaxseed", "sunflower seed butter", "water chestnuts",
+    "ground almonds", "finely ground walnuts", "crushed peanuts", "almonds, ground", "walnut butter",
+    "cashew cream", "walnut oil", "hazelnut spread", "pistachio paste", "peanut puffs", "cooked chestnuts",
     # word-boundary look-alikes
     "butternut squash", "butter-nut squash", "coconut oil", "nutmeg",
     "nutritional yeast", "doughnut", "honeydew melon", "sugar snap peas",
@@ -110,6 +114,10 @@ class TestSteps:
         hits = screen_meals_for_infant([meal], language="en")
         assert [h.source for h in hits] == ["step"]
         assert hits[0].rule == InfantRule.BOTULISM
+
+    def test_a_step_may_call_ground_almonds_just_almonds(self) -> None:
+        meal = _meal("ground almonds", steps=("Stir the almonds into the porridge.",))
+        assert screen_meals_for_infant([meal], language="en") == []
 
     def test_clean_steps_pass(self) -> None:
         meal = _meal("carrot", steps=("Steam until soft.", "Mash well."))

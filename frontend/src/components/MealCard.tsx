@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { InfoHint } from "./InfoHint";
 import { NutritionChip, NutritionChipPlaceholder, NutritionPanel } from "./MealNutrition";
@@ -76,6 +77,10 @@ interface MealCardProps {
   onSave: (updated: PlannedMeal) => void;
   /** "Something's missing"; left out where it cannot be asked. */
   onMissing?: () => void;
+  /** Opens "Not cooking today" for this meal. */
+  onMove?: () => void;
+  /** The meal is planned for today. */
+  isToday?: boolean;
   onStartCooking: () => void;
   onStopCooking: () => void;
   onFinishCooking: () => void;
@@ -111,6 +116,8 @@ export function MealCard({
   onCancelEdit,
   onSave,
   onMissing,
+  onMove,
+  isToday = false,
   onStartCooking,
   onStopCooking,
   onFinishCooking,
@@ -121,6 +128,8 @@ export function MealCard({
   // A leftover is identified by the LINK, never by an empty ingredient list —
   // an ordinary meal could legitimately have no ingredients.
   const isLeftover = meal.leftover_of != null;
+  // Leftovers were cooked with their source meal: the same tick says eaten.
+  const done = isLeftover ? "meal.eaten" : "meal.cooked";
 
   // Whether cook mode may be entered for this meal at all. Named because the
   // floating timer bubble routes back in through the SAME gate: a timer can
@@ -171,6 +180,7 @@ export function MealCard({
               : t("meal.leftoversFromBadge", { source: leftoverSource })}
           </span>
         )}
+        {meal.from_cookbook && <span className={ui.tag}>{t("meal.fromCookbook")}</span>}
         {/* A leftover has no Lock toggle to say "Locked", so without this a
             screen reader could not find the meal the lock count includes. */}
         {isLeftover && isFrozen && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
@@ -179,7 +189,9 @@ export function MealCard({
       <div className={styles.titleRow}>
         {/* Today's day and the draft's recipe screen are h2. */}
         <h3 className={wide ? `${styles.title} ${styles.titleWide}` : styles.title}>{meal.name}</h3>
-        {entry && (
+        {entry && !meal.from_cookbook && (
+          // Not on a dish from the cookbook: it is saved there already, and a
+          // heart would save it a second time.
           // Disabled, not hidden, on a leftover. The backend 422s a favorite on
           // one (a content-free "reheat of X" in the RAG corpus would be served
           // back as a proven recipe), so an enabled heart would never work.
@@ -193,8 +205,10 @@ export function MealCard({
       </div>
 
       {isFinished && entry && (
-        <p className={styles.state}>{isCooked ? `✓ ${t("meal.cooked")}` : t("meal.notCooked")}</p>
+        <p className={styles.state}>{isCooked ? `✓ ${t(done)}` : t(isLeftover ? "meal.notEaten" : "meal.notCooked")}</p>
       )}
+
+      {!isEditing && <AllergenRecipeNote warnings={entry?.allergen_warnings ?? []} className={styles.notice} />}
 
       {/* The placeholder holds the chip's size while the figures load, so
           nothing below moves when they arrive. Hidden while editing. */}
@@ -254,17 +268,22 @@ export function MealCard({
               <section>
                 <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
                 <IngredientsList ingredients={meal.ingredients ?? []} />
-                {/* Where the ingredients are checked before cooking. Cooked, it
-                    keeps its place, so Cooked stays under the finger. */}
-                {onMissing && showCookToggle && meal.ingredients.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onMissing}
-                    className={`${ui.secondary} ${styles.missing}`}
-                    style={isCooked ? { visibility: "hidden" } : undefined}
-                  >
-                    {t("missing.button")}
-                  </button>
+                {/* When it does not go to plan. Where the ingredients are
+                    checked before cooking. Cooked, they keep their place, so
+                    Cooked stays under the finger. */}
+                {showCookToggle && (
+                  <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
+                    {onMissing && meal.ingredients.length > 0 && (
+                      <button type="button" onClick={onMissing} className={ui.secondary}>
+                        {t("missing.button")}
+                      </button>
+                    )}
+                    {onMove && (
+                      <button type="button" onClick={onMove} className={ui.secondary}>
+                        {t(isToday ? "move.today" : "move.other")}
+                      </button>
+                    )}
+                  </div>
                 )}
               </section>
             )}
@@ -300,13 +319,17 @@ export function MealCard({
               onClick={onCookToggle}
               disabled={cookTogglePending}
               aria-pressed={isCooked}
-              title={isCooked ? t("meal.markNotCooked") : t("meal.markCooked")}
+              title={t(
+                isLeftover
+                  ? isCooked ? "meal.markNotEaten" : "meal.markEaten"
+                  : isCooked ? "meal.markNotCooked" : "meal.markCooked",
+              )}
               className={showStart ? ui.toggle : `${ui.toggle} ${styles.grow}`}
             >
               {/* One word either way, the state in aria-pressed and the tick:
                   a verb here read as a second "Start cooking". */}
               {isCooked && <span aria-hidden="true">✓ </span>}
-              {t("meal.cooked")}
+              {t(done)}
             </button>
           )}
           {/* No Lock on a leftover: the server freezes a link group atomically
@@ -329,7 +352,7 @@ export function MealCard({
             </button>
           )}
           {showCookToggle && (isCooked ? uncookFailed : cookFailed) && (
-            <p role="alert" className={styles.error}>{t(isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
+            <p role="alert" className={styles.error}>{t(isLeftover ? "meal.eatenFailed" : isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
           )}
         </div>
       )}

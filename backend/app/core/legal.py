@@ -26,7 +26,7 @@ from app.core.i18n import Locale
 
 #: Keep in sync with the "Last updated" line in frontend/terms.html and
 #: frontend/privacy.html — pinned by tests/test_legal_version.py.
-TERMS_VERSION = "2026-12-27"
+TERMS_VERSION = "2026-12-29"
 
 #: The version of the explicit consent (GDPR Art. 9(2)(a)) to process diets,
 #: allergens and ingredients to avoid: the sentence the SPA shows next to the
@@ -45,12 +45,27 @@ HEALTH_CONSENT_VERSION: Final = "2026-11-08"
 HOUSEHOLD_CONSENT_VERSION: Final[str | None] = "2026-11-08"
 
 
-def household_consent_ready() -> bool:
-    """Whether the consent text users agree to now covers shared households."""
-    version = HOUSEHOLD_CONSENT_VERSION
+#: The first HEALTH_CONSENT_VERSION whose text covers the diets of people without
+#: an account ("for me and for the people I cook for", docs/who-we-cook-for.md).
+#: None until that text is there: nobody can save such a diet before.
+PEOPLE_CONSENT_VERSION: Final[str | None] = None
+
+
+def _consent_covers(version: str | None) -> bool:
     return version is not None and date.fromisoformat(
         HEALTH_CONSENT_VERSION
     ) >= date.fromisoformat(version)
+
+
+def household_consent_ready() -> bool:
+    """Whether the consent text users agree to now covers shared households."""
+    return _consent_covers(HOUSEHOLD_CONSENT_VERSION)
+
+
+def people_consent_ready() -> bool:
+    """Whether it covers the people without an account somebody cooks for."""
+    return _consent_covers(PEOPLE_CONSENT_VERSION)
+
 
 #: The newest version whose change is MATERIAL: the kind the Privacy Policy
 #: ("Changes") and Terms §12 promise to tell users about. A user whose recorded

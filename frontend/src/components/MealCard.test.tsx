@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MealCard } from "./MealCard";
@@ -127,6 +127,16 @@ describe("MealCard", () => {
     expect(onMissing).toHaveBeenCalledTimes(1);
   });
 
+  it("warns about an allergy saved after its plan was made", () => {
+    const allergen_warnings = [{ allergen: "eggs", label: "Eggs", ingredient: "egg yolk", source: "ingredient" as const }];
+    const { unmount } = renderCard({ isConfirmed: true, entry: { ...ENTRY, allergen_warnings } });
+    expect(screen.getByRole("note")).toHaveTextContent(/someone in your household avoids this: Eggs/);
+    expect(screen.getByRole("note")).toHaveTextContent("egg yolk");
+    unmount();
+    renderCard({ isConfirmed: true, entry: ENTRY });
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
   it("renders the meal type, name and total time", () => {
     renderCard();
     expect(screen.getByText("Hot dinner")).toBeInTheDocument();
@@ -179,6 +189,12 @@ describe("MealCard", () => {
       expect(screen.queryByRole("button", { name: /^(Lock|Locked)$/ })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
       expect(screen.getByRole("switch", { name: "Add to cookbook" })).toBeInTheDocument();
+    });
+
+    it("says a dish is from the cookbook instead of offering to save it again", () => {
+      renderCard({ meal: { ...MEAL, from_cookbook: true }, entry: ENTRY, isConfirmed: true });
+      expect(screen.getByText("From your cookbook")).toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Add to cookbook" })).toBeNull();
     });
 
     it("disables the cook toggle while either direction is in flight", () => {
@@ -247,14 +263,12 @@ describe("MealCard", () => {
       expect(screen.getByRole("group", { name: "Ingredients" })).toBeInTheDocument();
     });
 
-    it("says a confirmed meal's edit reaches the shopping list and moves its food", async () => {
+    it("says a confirmed meal's edit reaches the shopping list, and that only cooking takes food", async () => {
       const user = userEvent.setup();
       renderCard({ isEditing: true, isConfirmed: true, entry: ENTRY });
       await user.click(screen.getByRole("button", { name: "About editing ingredients" }));
-      // The backend's rehold_edited_meal: excess back, additions taken, a
-      // cooked meal left as it was.
       expect(screen.getByRole("tooltip")).toHaveTextContent(
-        /^Changes here update the shopping list\. Until the meal is cooked, saving puts back in your fridge what the meal no longer needs and takes out what you added, as far as the fridge has it\./,
+        /^Changes here update the shopping list\. The food is taken from the fridge when you mark the meal as cooked\./,
       );
     });
 
@@ -397,8 +411,42 @@ describe("MealCard — leftovers", () => {
       entry: ENTRY,
     });
     expect(screen.queryByRole("button", { name: /Start cooking/ })).not.toBeInTheDocument();
-    // But it can still be marked cooked — a leftover does get eaten.
-    expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
+    // It was cooked with its source meal, so what is left to tick is eaten.
+    expect(screen.getByRole("button", { name: "Eaten", pressed: false })).toHaveAttribute("title", "Mark as eaten");
+    expect(screen.queryByRole("button", { name: "Cooked" })).not.toBeInTheDocument();
+  });
+
+  it("offers to move an ordinary meal, not one that is cooked or finished", async () => {
+    const onMove = vi.fn();
+    const button = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
+      document.body.innerHTML = "";
+      renderCard({ isConfirmed: true, entry: ENTRY, onMove, ...overrides });
+      return screen.queryByRole("button", { name: /Not cooking today|Move to a later day/ });
+    };
+    expect(button({ isFinished: true })).toBeNull();
+    expect(button({ isConfirmed: false })).toBeNull();
+    expect(button({ isCooked: true })).toBeNull(); // hidden, and it keeps its place
+    expect(button({})).toHaveTextContent("Move to a later day");
+    const today = button({ isToday: true });
+    expect(today).toHaveTextContent("Not cooking today");
+    await userEvent.click(today!);
+    expect(onMove).toHaveBeenCalledOnce();
+  });
+
+  it("says eaten, never cooked, in every state and in Czech", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    onTestFinished(() => void useLocaleStore.setState({ locale: "en", explicit: true }));
+    const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
+      const { unmount } = renderCard({ meal: LEFTOVER, leftoverSource: SOURCE_LABEL, isConfirmed: true, entry: ENTRY, ...overrides });
+      const text = document.body.textContent;
+      unmount();
+      expect(text).not.toMatch(/uvařen[oé](?! jídlo)/i);
+      return text;
+    };
+    expect(shown({ isCooked: true })).toContain("✓ Snědeno");
+    expect(shown({ isFinished: true })).toContain("Nesnědeno");
+    expect(shown({ isFinished: true, isCooked: true })).toContain("✓ Snědeno");
+    expect(shown({ cookFailed: true })).toContain("Nepodařilo se to uložit.");
   });
 
   it("leaves an ordinary meal's Start cooking intact", () => {
@@ -477,7 +525,7 @@ const SOURCE: SourceAttribution = {
 function ing(over: Partial<IngredientNutrition>): IngredientNutrition {
   return {
     name: "chicken", grams: 400, status: "counted", reason: null, alim_code: 36018, off_id: null, label_products: null,
-    source_name: "Chicken, breast, raw", state: "raw", confidence: "A",
+    source_name: "Chicken, breast, raw", matched_by_ai: false, state: "raw", confidence: "A",
     per_100g: { kcal: 121.1, kj: 510.2, protein: 23.4, fat: 2.1, carbohydrate: 0 },
     contribution: { kcal: 484.4, kj: 2040.8, protein: 93.6, fat: 8.4, carbohydrate: 0 },
     ...over,
@@ -621,6 +669,22 @@ describe("MealCard nutrition", () => {
     expect(
       screen.getByRole("cell", { name: "Bread dumpling (houskový knedlík), packaged (off:houskovy-knedlik)" }),
     ).toBeInTheDocument();
+  });
+
+  it("marks a row AI chose, and explains the mark only when there is one", async () => {
+    const user = userEvent.setup();
+    const hint = /AI chose this row/;
+    const { unmount } = renderCard({ nutrition: FIGURE, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    unmount();
+
+    const goose = ing({ name: "goose breast", alim_code: 36500, source_name: "Goose, meat, raw", matched_by_ai: true });
+    renderCard({ nutrition: { ...FIGURE, ingredients: [ing({}), goose] }, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.getByRole("cell", { name: "Goose, meat, raw (36500)*" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Chicken, breast, raw (36018)" })).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
   });
 
   it("shows the serving first and the sum behind it on a tap, with every credit always visible", async () => {

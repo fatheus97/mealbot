@@ -40,6 +40,10 @@ MIN_HOUSEHOLDS = 3
 class Gap:
     lang: Lang
     key: str
+    # How the recipe with most of it writes the name. For the nightly lookup
+    # only; the report never prints it.
+    written: str = ""
+    most_grams: float = 0.0
     grams: float = 0.0
     count: int = 0
     households: set[int] = field(default_factory=set)
@@ -52,8 +56,10 @@ class StoredPlan:
     response_json: str
 
 
-def rank_gaps(plans: Iterable[StoredPlan], ref: NutritionReference) -> tuple[list[Gap], int]:
-    """Gaps seen in at least MIN_HOUSEHOLDS households, most grams first, and
+def rank_gaps(
+    plans: Iterable[StoredPlan], ref: NutritionReference, min_households: int = MIN_HOUSEHOLDS,
+) -> tuple[list[Gap], int]:
+    """Gaps seen in at least min_households households, most grams first, and
     the number of plans that could not be read."""
     gaps: dict[tuple[Lang, str], Gap] = {}
     unreadable = 0
@@ -74,12 +80,14 @@ def rank_gaps(plans: Iterable[StoredPlan], ref: NutritionReference) -> tuple[lis
                 gap = gaps.setdefault(key, Gap(lang=key[0], key=key[1]))
                 gap.grams += ing.quantity_grams
                 gap.count += 1
+                if ing.quantity_grams > gap.most_grams:
+                    gap.written, gap.most_grams = ing.name, ing.quantity_grams
                 gap.households.add(plan.household_id)
-    shared = [g for g in gaps.values() if len(g.households) >= MIN_HOUSEHOLDS]
+    shared = [g for g in gaps.values() if len(g.households) >= min_households]
     return sorted(shared, key=lambda g: (-g.grams, g.lang, g.key)), unreadable
 
 
-async def _stored_plans() -> list[StoredPlan]:
+async def stored_plans() -> list[StoredPlan]:
     # ponytail: every planned plan in memory at once; stream with yield_per
     # once the table holds more than a few thousand plans.
     async with async_session_factory() as session:
@@ -95,7 +103,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--top", type=int, default=100, help="rows to print (default 100)")
     args = parser.parse_args(argv)
     try:
-        plans = asyncio.run(_stored_plans())
+        plans = asyncio.run(stored_plans())
     except (SQLAlchemyError, OSError) as exc:
         # The driver's own error, not SQLAlchemy's str(), which appends the
         # statement and its parameters. A refused connect is a bare OSError.

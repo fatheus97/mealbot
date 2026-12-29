@@ -5,9 +5,10 @@ app/scripts/billing_alerts.py.
 """
 
 import calendar
+import html as markup
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -16,7 +17,8 @@ from sqlmodel import col
 
 from app.core.config import settings
 from app.models.admin_schemas import ThresholdProgress
-from app.models.db_models import AppleTransaction, BillingAlert, GoogleOrder
+from app.models.db_models import AppleTransaction, BillingAlert, GoogleOrder, GoogleReport
+from app.services.google_books import describe
 from app.services.revenue_service import compute_revenue_stats
 
 logger = logging.getLogger(__name__)
@@ -78,7 +80,9 @@ def _threshold_email(t: ThresholdProgress, level: float) -> tuple[str, str]:
     return subject, html
 
 
-def _reminder_email(now: datetime, apple_charges: int, google_charges: int) -> tuple[str, str]:
+def _reminder_email(
+    now: datetime, apple_charges: int, google_charges: int, google_month: str | None
+) -> tuple[str, str]:
     subject = "Mealbot — monthly identifikovaná osoba VAT reminder"
     deadline = f"<strong>by the 25th of {now.month:02d}/{now.year}</strong>"
     html = (
@@ -95,11 +99,16 @@ def _reminder_email(now: datetime, apple_charges: int, google_charges: int) -> t
             "issue your invoice to Apple, and file the EC sales list (souhrnné "
             f"hlášení) {deadline}.</p>"
         )
-    if google_charges:
+    if google_charges or google_month:
         html += (
             f"<p>Our records show <strong>{google_charges}</strong> Google Play charge(s) "
-            "last month. Download Google's earnings report from the Play Console and "
-            "check it against them.</p>"
+            "last month. Issue your invoice to Google and file the EC sales list (souhrnné "
+            f"hlášení) {deadline}.</p>"
+        )
+        html += f"<pre>{markup.escape(google_month)}</pre>" if google_month else (
+            "<p>The figures for both come from Google's earnings report, and it is not here "
+            "yet. Download it from the Play Console and give the file to Claude in the "
+            "Mealbot project.</p>"
         )
     html += (
         "<p>See the admin dashboard's Revenue &amp; VAT section for the current "
@@ -146,6 +155,38 @@ async def _google_charges(session: AsyncSession, start: datetime, end: datetime)
     ).scalar_one()
 
 
+async def _google_month(session: AsyncSession, start: datetime) -> str | None:
+    """Last month's figures from Google's earnings report, None before it is imported."""
+    month = start.date()
+    held = await session.execute(select(col(GoogleReport.id)).where(col(GoogleReport.month) == month))
+    return await describe(session, month) if held.scalars().first() is not None else None
+
+
+async def _maybe_send_rules_check(
+    session: AsyncSession, now: datetime, send_email: SendEmail
+) -> str | None:
+    """Once, in March 2027. From the first of that month the developer sells in the
+    EU instead of Google, and that Google keeps paying the VAT is our assumption."""
+    key = "google_rules_check:2027-03"
+    if not datetime(2027, 3, 1, tzinfo=UTC) <= now < datetime(2027, 6, 1, tzinfo=UTC):
+        return None
+    if await _already_sent(session, key):
+        return None
+    if await send_email(
+        "Mealbot: check who sells on Google Play and who pays the VAT",
+        "<p>Since 1 March 2027 you are the seller on Google Play in the EU, not Google. We "
+        "assume that Google still pays the VAT there. Check it on Google's pages and in "
+        "the first report for March, and ask your Finance project.</p>"
+        "<p>If it is different, tell Claude in the Mealbot project: the rules are changed with "
+        "one command, on past charges too. The seller also has to give a customer who asks "
+        "a receipt for the purchase, so have that built as well.</p>",
+    ):
+        await _record(session, key, "google_rules_check", now)
+        return key
+    logger.warning("google rules check send failed; will retry")
+    return None
+
+
 async def _maybe_send_reminder(
     session: AsyncSession, now: datetime, send_email: SendEmail
 ) -> str | None:
@@ -166,7 +207,10 @@ async def _maybe_send_reminder(
         return None
     month = _previous_month(now)
     subject, html = _reminder_email(
-        now, await _apple_charges(session, *month), await _google_charges(session, *month)
+        now,
+        await _apple_charges(session, *month),
+        await _google_charges(session, *month),
+        await _google_month(session, month[0]),
     )
     if await send_email(subject, html):
         await _record(session, key, "vat_reminder", now)
@@ -189,6 +233,9 @@ async def run_billing_alerts(
     reminder_key = await _maybe_send_reminder(session, now, send_email)
     if reminder_key:
         fired.append(reminder_key)
+    rules_key = await _maybe_send_rules_check(session, now, send_email)
+    if rules_key:
+        fired.append(rules_key)
 
     stats = await compute_revenue_stats(session, now=now)
     for t in stats.thresholds:

@@ -1,0 +1,374 @@
+"""People without an account among those a plan is for (docs/who-we-cook-for.md,
+slice 2): what is saved about them counts, and so does a child's age."""
+import json
+from datetime import date
+from typing import ClassVar
+
+import pytest
+from httpx import AsyncClient
+from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col, delete, select, update
+
+from app.core.ages import AgeBand, age_band, months_old, youngest_of
+from app.core.config import settings
+from app.core.error_copy import ERROR_COPY
+from app.models.db_models import HouseholdPerson, MealPlan, PersonDiet, PlanHealth, User
+from app.models.plan_models import MealPlanRequest
+from tests.test_health_data_flows import _forget, _request_of
+from tests.test_household_cook_now import _cook
+from tests.test_household_cook_now import _generate as _generate_recipe
+from tests.test_household_eaters import PARTNER, TYPED, _generate, _member, _seen
+from tests.test_household_repeat import CHICKEN, HONEY, NOTHING, _copy, _repeat, _source, _unsafe
+from tests.test_household_saved_since import _edit, _plan, _regenerate
+
+pytestmark = pytest.mark.usefixtures("people_on")
+
+EGGS = {**NOTHING, "allergens": ["eggs"]}
+
+
+def _born(months: int) -> date:
+    """The month of birth of somebody ``months`` old today."""
+    today = date.today()
+    year, month = divmod(today.year * 12 + today.month - 1 - months - 1, 12)
+    return date(year, month + 1, 1)
+
+
+async def _save_diet(db: AsyncSession, person: int, by: User, diet: dict[str, list[str]]) -> None:
+    assert by.id is not None
+    await db.execute(delete(PersonDiet).where(col(PersonDiet.person_id) == person))
+    db.add(PersonDiet(
+        person_id=person, entered_by_user_id=by.id,
+        diet_types=diet["diet_types"], allergens=diet["allergens"], avoid_ingredients=diet["avoid_ingredients"],
+    ))
+    await db.flush()
+    _forget(db)
+
+
+async def _person(
+    db: AsyncSession, by: User, name: str, months: int | None = None, diet: dict[str, list[str]] | None = NOTHING
+) -> int:
+    assert by.household_id is not None
+    person = HouseholdPerson(
+        household_id=by.household_id, name=name, born=None if months is None else _born(months)
+    )
+    db.add(person)
+    await db.flush()
+    assert person.id is not None
+    if diet is not None:
+        await _save_diet(db, person.id, by, diet)
+    return person.id
+
+
+async def _about(db: AsyncSession, plan_id: int) -> list[tuple[int | None, int | None, list[str]]]:
+    """Whom each row of the plan is about (account, saved person), and its allergens."""
+    rows = await db.execute(
+        select(PlanHealth).where(col(PlanHealth.meal_plan_id) == plan_id).order_by(col(PlanHealth.id))
+    )
+    return [(r.subject_user_id, r.subject_person_id, r.allergens) for r in rows.scalars()]
+
+
+async def _child_age(db: AsyncSession, plan_id: int) -> object:
+    raw = await db.scalar(select(col(MealPlan.request_json)).where(col(MealPlan.id) == plan_id))
+    assert isinstance(raw, str)
+    return json.loads(raw)["child_age"]
+
+
+@pytest.mark.parametrize(("born", "today", "months", "band"), [
+    # Counted from the last day of the month: a year old from 1 July.
+    ("2026-06-01", "2027-06-30", 11, AgeBand.BABY),
+    ("2026-06-01", "2027-07-01", 12, AgeBand.ONE),
+    ("2026-12-01", "2026-12-28", 0, AgeBand.BABY),
+    ("2024-12-01", "2026-12-31", 23, AgeBand.ONE),
+    ("2024-12-01", "2027-01-01", 24, AgeBand.TWO),
+    ("2023-12-01", "2027-01-01", 36, AgeBand.THREE_AND_FOUR),
+    ("2021-12-01", "2026-12-31", 59, AgeBand.THREE_AND_FOUR),
+    ("2021-12-01", "2027-01-01", 60, AgeBand.SCHOOL),
+    ("2010-12-01", "2026-12-31", 191, AgeBand.SCHOOL),
+    ("2010-12-01", "2027-01-01", 192, None),
+])
+def test_the_age_is_counted_from_the_last_day_of_the_month(
+    born: str, today: str, months: int, band: AgeBand | None
+) -> None:
+    assert months_old(date.fromisoformat(born), date.fromisoformat(today)) == months
+    assert age_band(date.fromisoformat(born), date.fromisoformat(today)) == band
+
+
+def test_the_youngest_decides() -> None:
+    assert youngest_of({AgeBand.SCHOOL, None, AgeBand.TWO}) == AgeBand.TWO
+    assert youngest_of({None}) is None
+    assert age_band(None, date.today()) is None
+
+
+def test_a_plan_for_the_child_alone_can_be_asked_for() -> None:
+    assert MealPlanRequest(eaters=[], people=[1]).eaters == []
+    nothing: list[int] = []
+    for nobody in ({"eaters": nothing}, {"eaters": nothing, "people": nothing}):
+        with pytest.raises(ValidationError):
+            MealPlanRequest.model_validate(nobody)
+
+
+class TestAPlan:
+    async def test_what_is_saved_about_a_child_counts_for_somebody_who_lives_alone(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 40, EGGS)
+        for switched_on in (True, False):  # the switch hides the screens, never an allergy
+            monkeypatch.setattr(settings, "people_enabled", switched_on)
+            monkeypatch.setattr(settings, "households_enabled", switched_on)
+            resp, gen = await _generate(client, db_session, TYPED)
+            assert resp.status_code == 200, resp.text
+            assert _seen(gen) == (["vegan"], ["milk", "eggs"], ["peanuts"])
+            assert _request_of(gen).child_age == "3_4_years"
+            plan_id = resp.json()["plan_id"]
+            assert await _about(db_session, plan_id) == [
+                (None, None, ["milk"]), (test_user.id, None, []), (None, max_id, ["eggs"]),
+            ]
+            assert await _child_age(db_session, plan_id) == "3_4_years"
+
+    async def test_neither_the_name_nor_the_id_leaves(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Maxipes", 40, EGGS)
+        resp, gen = await _generate(client, db_session, {"people": [max_id]})
+        plan = await db_session.get_one(MealPlan, resp.json()["plan_id"])
+        for sent in (_request_of(gen).model_dump_json(), plan.request_json):
+            assert "Maxipes" not in sent and '"people"' not in sent
+
+    async def test_the_ticks_pick_who_eats_and_the_youngest_sets_the_age(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _member(db_session, test_user.household_id, "partner", profile=PARTNER)
+        school = await _person(db_session, test_user, "Ella", 100, EGGS)
+        toddler = await _person(db_session, test_user, "Max", 14)
+        grandma = await _person(db_session, test_user, "Grandma", None, {**NOTHING, "allergens": ["fish"]})
+        for people, allergens, age in (
+            ([school, toddler], ["eggs"], "1_year"),
+            ([school], ["eggs"], "5_15_years"),
+            ([grandma], ["fish"], None),
+            ([], [], None),
+            (None, ["eggs", "fish"], "1_year"),
+        ):
+            resp, gen = await _generate(client, db_session, {"eaters": [test_user.id], "people": people})
+            assert resp.status_code == 200, resp.text
+            assert (_seen(gen)[1], _request_of(gen).child_age) == (allergens, age)
+
+    async def test_an_age_the_browser_made_up_does_not_count(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _person(db_session, test_user, "Max", 14)
+        _, gen = await _generate(client, db_session, {"child_age": "5_15_years"})
+        assert _request_of(gen).child_age == "1_year"
+
+    async def test_nobody_has_said_anything_about_them(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _person(db_session, test_user, "Max", 40, None)
+        for body in ({}, {"people": [await _person(db_session, test_user, "Ella", None, None)]}):
+            resp, gen = await _generate(client, db_session, body)
+            name = "Ella" if body else "Max"
+            assert resp.status_code == 422
+            assert resp.json()["detail"] == ERROR_COPY["en"]["person_diet_unknown"].replace("$name", name)
+            gen.assert_not_awaited()
+        resp, _ = await _generate(client, db_session, {"people": []})
+        assert resp.status_code == 200, resp.text
+
+    async def test_whoever_entered_it_has_no_current_consent(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        partner = await _member(db_session, test_user.household_id, "partner", consent="2000-01-01")
+        await _person(db_session, partner, "Grandma")  # nothing to avoid is no health data
+        assert (await _generate(client, db_session, {}))[0].status_code == 200
+        await _person(db_session, partner, "Max", 40, EGGS)
+        resp, gen = await _generate(client, db_session, {})
+        assert resp.status_code == 403
+        assert "Max" in resp.json()["detail"] and partner.email in resp.json()["detail"]
+        gen.assert_not_awaited()
+
+    async def test_somebody_of_another_household_is_one_422(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        stranger = await _member(db_session, None, "stranger")
+        theirs = await _person(db_session, stranger, "Max", 40, EGGS)
+        for people in ([theirs], [10**9]):
+            resp, gen = await _generate(client, db_session, {"people": people})
+            assert (resp.status_code, resp.json()["detail"]) == (422, ERROR_COPY["en"]["plan_eaters_invalid"])
+            gen.assert_not_awaited()
+
+
+class TestABaby:
+    async def test_ticked_the_whole_plan_is_for_the_baby(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        ella = await _person(db_session, test_user, "Ella", 7, EGGS)
+        _, gen = await _generate(client, db_session, {"people": [ella]})
+        assert (_request_of(gen).youngest, _seen(gen)[1]) == ("6_11_months", ["eggs"])
+
+    async def test_an_old_app_never_chose_the_baby(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        ella = await _person(db_session, test_user, "Ella", 7, EGGS)
+        await _person(db_session, test_user, "Max", 40)
+        await _person(db_session, test_user, "Newborn", 0, None)
+        resp, gen = await _generate(client, db_session, {})
+        assert resp.status_code == 200, resp.text
+        assert (_request_of(gen).youngest, _seen(gen)[1]) == ("3_4_years", ["eggs"])
+        # Nor does a new meal of that plan become baby food.
+        plan_id = resp.json()["plan_id"]
+        assert (None, ella, ["eggs"]) in await _about(db_session, plan_id)
+        _, model = await _regenerate(client, plan_id)
+        assert model.await_args is not None and model.await_args.args[0].child_age == "3_4_years"
+
+    async def test_under_six_months_nobody_can_plan_for_it(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        ella = await _person(db_session, test_user, "Ella", 5)
+        resp, gen = await _generate(client, db_session, {"people": [ella]})
+        assert resp.status_code == 422 and "Ella is under six months" in resp.json()["detail"]
+        gen.assert_not_awaited()
+
+
+class TestLaterMealsOfAPlan:
+    async def test_what_was_saved_since_is_added(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max")  # saved as an adult by mistake
+        plan_id = await _plan(client, db_session, {})
+        await _save_diet(db_session, max_id, test_user, EGGS)
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(14))
+        )
+        assert await _edit(client, db_session, plan_id) == ["eggs"]
+        resp, model = await _regenerate(client, plan_id)
+        assert resp.status_code == 200, resp.text
+        assert model.await_args is not None
+        request = model.await_args.args[0]
+        assert ([a.value for a in request.allergens], request.child_age) == (["eggs"], "1_year")
+
+    async def test_a_birthday_and_a_deleted_person_loosen_nothing(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 14, EGGS)
+        plan_id = await _plan(client, db_session, {})
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(40))
+        )
+        for gone in (False, True):
+            if gone:
+                await db_session.execute(delete(HouseholdPerson).where(col(HouseholdPerson.id) == max_id))
+            _forget(db_session)
+            resp, model = await _regenerate(client, plan_id)
+            assert resp.status_code == 200, resp.text
+            assert model.await_args is not None
+            request = model.await_args.args[0]
+            assert ([a.value for a in request.allergens], request.child_age) == (["eggs"], "1_year")
+
+
+class TestTheWarningAfterAnEdit:
+    NUTS: ClassVar[dict[str, object]] = {
+        "name": "Salad", "steps": ["Mix."], "ingredients": [{"name": "vlašské ořechy", "quantity_grams": 50}],
+    }
+
+    async def test_a_meal_of_a_plan(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max")  # saved as an adult by mistake
+        plan_id = await _plan(client, db_session, {})
+        url = f"/api/plan/{plan_id}/days/0/meals/0"
+        assert (await client.patch(url, json=self.NUTS)).json()["allergen_warnings"] == []
+        assert (await client.post(f"/api/plan/{plan_id}/confirm", json={})).status_code == 200
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(40))
+        )
+        _forget(db_session)
+        warned = [{
+            "allergen": "child", "label": "Not for a child this young",
+            "ingredient": "vlašské ořechy", "source": "ingredient",
+        }]
+        # The plan did not know of a child: its meals say so, and so does the next edit.
+        assert [m["allergen_warnings"] for m in (await client.get(f"/api/plan/{plan_id}/meals")).json()] == [warned]
+        _forget(db_session)
+        again = {**self.NUTS, "steps": ["Mix it."]}
+        assert (await client.patch(url, json=again)).json()["allergen_warnings"] == warned
+
+    async def test_a_plan_made_for_the_child_says_it_only_after_an_edit(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _person(db_session, test_user, "Max", 40)
+        plan_id = await _plan(client, db_session, {})
+        await db_session.execute(delete(HouseholdPerson))  # the plan keeps what it was made for
+        _forget(db_session)
+        edited = await client.patch(f"/api/plan/{plan_id}/days/0/meals/0", json=self.NUTS)
+        assert [w["ingredient"] for w in edited.json()["allergen_warnings"]] == ["vlašské ořechy"]
+        assert (await client.post(f"/api/plan/{plan_id}/confirm", json={})).status_code == 200
+        _forget(db_session)
+        assert [m["allergen_warnings"] for m in (await client.get(f"/api/plan/{plan_id}/meals")).json()] == [[]]
+
+    async def test_a_cook_now_recipe_and_the_cookbook(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 40)
+        recipe = {**self.NUTS, "meal_type": "hot_dinner"}
+        for people, found in (([max_id], ["child"]), ([], [])):
+            checked = await client.post("/api/recipe/check-edit", json={
+                "meal_type": "hot_dinner", "people_count": 2, "recipe": recipe, "people": people,
+            })
+            assert [w["allergen"] for w in checked.json()] == found
+        starred = await client.post(
+            "/api/recipe/favorite", json={"meal_type": "hot_dinner", "people_count": 2, "recipe": recipe}
+        )
+        assert starred.status_code == 200, starred.text
+        _forget(db_session)
+        (item,) = (await client.get("/api/cookbook")).json()["items"]
+        assert [w["ingredient"] for w in item["allergen_warnings"]] == ["vlašské ořechy"]
+
+
+class TestARepeat:
+    async def test_is_for_who_eats_now_at_their_age_now(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 14, EGGS)
+        source = await _plan(client, db_session, TYPED)
+        await _save_diet(db_session, max_id, test_user, {**NOTHING, "allergens": ["fish"]})
+        await db_session.execute(
+            update(HouseholdPerson).where(col(HouseholdPerson.id) == max_id).values(born=_born(40))
+        )
+        resp = await _repeat(client, db_session, source)
+        assert resp.status_code == 200, resp.text
+        # What was typed for the source stays. The eggs do not: that was Max then.
+        assert await _about(db_session, resp.json()["plan_id"]) == [
+            (None, None, ["milk"]), (test_user.id, None, []), (None, max_id, ["fish"]),
+        ]
+        assert await _child_age(db_session, resp.json()["plan_id"]) == "3_4_years"
+
+    async def test_a_meal_that_is_not_for_the_age_copies_nothing(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        source = await _source(db_session, test_user, [CHICKEN, HONEY], [])
+        ella = await _person(db_session, test_user, "Ella", 7)
+        _forget(db_session)
+        resp = await client.post(f"/api/plan/{source}/repeat", json={"people": [ella]})
+        assert (resp.status_code, resp.json()["detail"]) == (409, _unsafe("Honey porridge"))
+        _forget(db_session)
+        ok = await client.post(f"/api/plan/{source}/repeat", json={"people": []})
+        await _copy(db_session, ok)
+
+
+class TestCookNow:
+    async def test_cooks_for_the_child_and_saves_for_whom(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        max_id = await _person(db_session, test_user, "Max", 14, EGGS)
+        _, gen = await _generate_recipe(client, db_session, {"people": [max_id]})
+        assert gen.await_args is not None
+        request = gen.await_args.args[0]
+        assert ([a.value for a in request.allergens], request.child_age) == (["eggs"], "1_year")
+
+        blob, rows = await _cook(client, db_session, {"people": [max_id]})
+        assert blob["child_age"] == "1_year" and "people" not in blob
+        assert [row[3] for row in rows] == [["eggs"]]
+
+        # Deleted between the recipe and the plate: the meal is cooked all the same.
+        await db_session.execute(delete(HouseholdPerson).where(col(HouseholdPerson.id) == max_id))
+        blob, rows = await _cook(client, db_session, {"people": [max_id]})
+        assert (blob["child_age"], rows) == (None, [])

@@ -138,7 +138,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Privacy Policy</h1>
-      <p class="muted">Last updated: <time datetime="2026-12-27">27 December 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2026-12-29">29 December 2026</time></p>
 
       <p>
         This describes what Mealbot actually does with your data, written from the code, not
@@ -160,7 +160,8 @@
       <h2>Who is responsible</h2>
       <p>
         Mealbot is run by <strong>František Bláha</strong>, Jana Černého 489/2b, Věkoše,
-        503 41 Hradec Králové, Czech Republic. IČO 22059946. Not registered for VAT
+        503 41 Hradec Králové, Czech Republic. IČO 22059946. Entered in the Czech
+        trade register (<span lang="cs">živnostenský rejstřík</span>). Not registered for VAT
         (<span lang="cs">neplátce DPH</span>). We are the data controller for the personal data
         described here.
       </p>
@@ -363,7 +364,7 @@
         <p>
           <strong>We do not send your email address, your name, or any account identifier with it.</strong>
           Google and OpenAI receive the content, not who you are, unless you wrote it there
-          yourself or it is printed on a receipt you scan.
+          yourself or it is on a receipt or in a text you scan.
         </p>
       </div>
       <p>
@@ -374,11 +375,17 @@
       </p>
       <p>
         The same applies if you use the scanner. We send the photo of the receipt or of the food,
-        or the text of a PDF receipt; a shop may have printed your name or address on it, so look
-        before you send. We remove email addresses from the text of a PDF. With a receipt we also
-        send the names on your shopping list, to help read it. After every scan we send the names
-        of the food in your fridge too, to match what you scanned with what you have. The same
+        the text of a PDF receipt, or the picture or text you scan from the clipboard. It may show
+        your name or address, so look before you send. We remove email addresses from text. The same
         applies to feedback you submit (the text is sent, to categorise it automatically).
+      </p>
+      <p>
+        Once a night we also send the names of ingredients in saved plans that our nutrition table
+        does not know to both Google and OpenAI, to find out which food in the table they mean. Once
+        a week we send them the names matched so far, to find those that mean the same food. When
+        the two services cannot agree on a name, we get an email about it. We send only the names,
+        not whose plan they come from. A matched name stays in our table after the plan or the
+        account it came from is deleted.
       </p>
       <p>
         After generation, we run our own deterministic check against your declared allergens and
@@ -406,13 +413,13 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, the text of PDF receipts, and feedback text. No identity, except what a receipt shows.</td>
-              <td>Generating plans and recipes</td>
+              <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, the text of PDF receipts, text you scan from the clipboard, and feedback text. No identity, except what a receipt or that text shows.</td>
+              <td>Generating plans and recipes, and matching ingredients to our nutrition table</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
               <td>The same as Google, for the requests we send to OpenAI (see above).</td>
-              <td>Generating plans and recipes</td>
+              <td>Generating plans and recipes, and matching ingredients to our nutrition table</td>
             </tr>
             <tr>
               <td>Stripe</td>
@@ -427,8 +434,8 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it.</td>
-              <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, and notices about a trial, a credit or a change of this policy</td>
+              <td>Your email address and the contents of the email we send you. If you request access, also your address and message, in the email that tells us about it. Ingredient names we could not match (see above), without saying whose plan they come from.</td>
+              <td>Sending email: confirming your address (and one reminder), password resets, a change of your address, notices about a trial, a credit or a change of this policy, and our own notes to ourselves</td>
             </tr>
             <tr>
               <td>GitHub</td>
@@ -457,7 +464,7 @@
             </tr>
             <tr>
               <td>Google (Gmail)</td>
-              <td>The emails you write to us, our replies, and the email that tells us about an access request</td>
+              <td>The emails you write to us, our replies, and the emails that tell us about an access request or about ingredient names we could not match</td>
               <td>Our mailbox</td>
             </tr>
           </tbody>
@@ -675,6 +682,7 @@
             <tr><td>Your account and everything in it</td><td>Until the account is deleted; a shared household's kitchen stays with its other members</td></tr>
             <tr><td>Campaign tags and the referring website</td><td>Kept with the account or the access request, and deleted with it; the daily totals, which hold nothing about you, have no fixed end date</td></tr>
             <tr><td>Access requests from the landing page</td><td>Deleted 30 days after we deal with them (send an invite or decline); one still waiting stays until we do</td></tr>
+            <tr><td>Ingredient names matched to our nutrition table</td><td>No fixed end date; they do not say whose plan they came from</td></tr>
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>

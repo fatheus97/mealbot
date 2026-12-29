@@ -1,5 +1,6 @@
 import type { PreferencesFormValues } from "../components/PreferencesForm";
 import type { UserProfile } from "../types";
+import { NO_TASTES } from "./tastes";
 
 /**
  * The preferences form's starting values: the user's SAVED profile.
@@ -32,5 +33,6 @@ export function preferencesFromProfile(profile: UserProfile): PreferencesFormVal
     // not choose.
     waste_tracking_enabled: profile.waste_tracking_enabled ?? false,
     default_day_layout: profile.default_day_layout ?? [],
+    tastes: profile.tastes ?? NO_TASTES,
   };
 }

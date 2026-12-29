@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
-import type { MeasurementSystem, Variability } from "../types";
+import type { MeasurementSystem, Tastes, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
 import { useCountries, type Country } from "../hooks/useServerState";
 import { DayLayoutEditor } from "./DayLayoutEditor";
+import { TastePicker } from "./Tastes";
+import { TASTE_FIELDS } from "../utils/tastes";
 import { useI18n, type TranslationKey } from "../i18n";
 import { countryNamer } from "../i18n/localeFormat";
 import type { Locale } from "../store/useLocaleStore";
@@ -23,6 +25,8 @@ export interface PreferencesFormValues {
   // [] means "no default set" (the backend clears the column); a populated
   // list is stored verbatim and used as the per-day shape in Phase 3.
   default_day_layout: MealType[];
+  // Nothing in any of the lists clears the column.
+  tastes: Tastes;
 }
 
 export type PreferenceField = keyof PreferencesFormValues;
@@ -213,6 +217,29 @@ export function PreferencesForm({
             </label>
           ))}
         </div>
+      </fieldset>
+
+      <fieldset className={styles.fieldset}>
+        {legend("prefs.tastes", ["tastes"])}
+        <p className={styles.note}>{t("prefs.tastesHint")}</p>
+        <div>
+          {TASTE_FIELDS.map((field) => (
+            // Closed: four open lists would push every other setting off a phone.
+            <details key={field} className={styles.tastes}>
+              <summary>
+                <span className={styles.strong}>{t(`tastes.${field}.title`)}</span>{" "}
+                <span className={styles.note}>{values.tastes[field].join(", ") || t("tastes.none")}</span>
+              </summary>
+              <TastePicker
+                field={field}
+                value={values.tastes[field]}
+                onChange={(list) => update({ tastes: { ...values.tastes, [field]: list } })}
+                label={t(`tastes.${field}.title`)}
+              />
+            </details>
+          ))}
+        </div>
+        <p className={styles.note}>{t("tastes.dietsElsewhere")}</p>
       </fieldset>
 
       {/* Backend column, prompt variable and PATCH validation for this have

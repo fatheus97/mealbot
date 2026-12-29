@@ -1,27 +1,30 @@
 from __future__ import annotations
 
-import asyncio
 import logging
-import re
-import unicodedata
-from functools import cache
+from collections import defaultdict
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
 
+from app.core.ages import AgeBand
 from app.core.config import settings
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.dietary_reference import resolve_dietary_context
+from app.core.food_key import food_key, is_always_at_home
 from app.core.i18n import locale_for_language
-from app.llm.client import LLMClient, answered_by, llm_client
-from app.llm.demo_cs import CS
+from app.core.meal_types import MAIN_MEALS
+from app.core.pulses import dried_pulses
+from app.core.tins import tin_of
+from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
     LlmDayResponse,
     MealPlanRequest,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
 )
 from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
@@ -34,6 +37,7 @@ from app.services.allergen_screen import (
     screen_meals_for_allergens,
 )
 from app.services.czech_slips import correct_czech_slips
+from app.services.diet_screen import DietScreenError, foods_off_the_diet, read_by_name
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -41,9 +45,12 @@ from app.services.infant_screen import (
 )
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
+from app.services.recipe_wording import mend_letters, tidy_wording
+from app.services.stock_meals import not_enough_for
+from app.services.tastes import Favourite, favourites_for
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Sequence
+    from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,6 +60,30 @@ _prompts_env = SandboxedEnvironment(
     loader=FileSystemLoader(str(Path(__file__).resolve().parents[2] / "prompts")),
     autoescape=False,
 )
+
+
+def _counted(row: Mapping[str, object], czech: bool = False) -> str:
+    """What a fridge row's grams are in tins or pieces, for its line in a prompt.
+    Tins in the words the steps should use: the small model copies them."""
+    item = StockItemDTO.model_validate(row)
+    if not item.piece_grams:  # in grams: of a tin, nobody said with its liquid or without
+        return ""
+    tin = tin_of(item.name)
+    n = round(item.quantity_grams / item.piece_grams, 1)
+    if tin is None:
+        return f" ({n:g} ks)"
+    if n < 1 or not n.is_integer():
+        return ""  # part of a tin
+    if czech:
+        tins = "plechovka" if n == 1 else "plechovky" if n < 5 else "plechovek"
+    else:
+        tins = "can" if n == 1 else "cans"
+    drained = (" po slití" if czech else " drained") if tin.says_drained(item.piece_grams) else ""
+    return f" ({n:g} {tins}, {item.quantity_grams:g} g{drained})"
+
+
+_prompts_env.filters["counted"] = _counted
+_prompts_env.filters["dried_pulses"] = dried_pulses
 
 SYSTEM_PROMPT = "You are a careful and realistic meal planner. ALWAYS return ONLY valid JSON."
 
@@ -75,6 +106,122 @@ _MAX_ALLERGEN_SCREEN_RETRIES = 2
 _RAG_MAX_ALLERGEN_SCREEN_RETRIES = 0
 
 
+class HomeDay(NamedTuple):
+    """The meals of one day that are cooked only from the food at home."""
+    #: Per slot the foods its dish is made of, for one meal of it even where a
+    #: larger batch is cooked; None = an ordinary meal.
+    foods: list[list[StockItemDTO] | None]
+    #: What is at home and goes with a dish: butter, mustard, the staples.
+    beside: list[str]
+    #: Per slot how many meals its dish makes. Empty = one.
+    batches: Sequence[int] = ()
+    #: Every meal may take from all of ``foods[0]``, as long as it lasts.
+    shared: bool = False
+
+    def missing(self, day: SingleDayResponse) -> list[list[str]]:
+        """Per meal, what it takes that it was not given, or takes more of."""
+        beside = {food_key(name) for name in self.beside}
+        found: list[list[str]] = []
+        given: dict[str, float] = {}
+        for n, (meal, foods) in enumerate(zip(day.meals, self.foods, strict=False)):
+            if n == 0 or not self.shared:
+                given = defaultdict(float)
+                for food in foods or []:
+                    given[food_key(food.name)] += food.quantity_grams * (self.batches[n] if self.batches else 1)
+            found.append([] if foods is None else _taken_beyond(meal, given, beside))
+        return found
+
+
+#: Grams the scales and the rounding to whole pieces forgive.
+_ENOUGH: Final = 1.1
+
+
+def _taken_beyond(
+    meal: PlannedMeal, given: dict[str, float], beside: Collection[str], enough: float = _ENOUGH,
+) -> list[str]:
+    """The foods of ``meal`` that ``given`` does not cover. Takes them out of it."""
+    taken: defaultdict[str, float] = defaultdict(float)
+    names: dict[str, str] = {}
+    for i in meal.ingredients:
+        key = food_key(i.name)
+        if not i.is_spice and key not in beside and not is_always_at_home(i.name, i.name_en, i.quantity_grams):
+            taken[key] += i.quantity_grams
+            names[key] = i.name
+    beyond = [names[key] for key, grams in taken.items() if grams > given.get(key, 0) * enough]
+    for key, grams in taken.items():
+        given[key] = given.get(key, 0) - grams
+    return beyond
+
+
+def takes_more(meal: PlannedMeal, than: PlannedMeal) -> bool:
+    """Whether ``meal`` needs food that ``than`` did not, or more of it."""
+    given: defaultdict[str, float] = defaultdict(float)
+    for i in than.ingredients:
+        given[food_key(i.name)] += i.quantity_grams
+    return bool(_taken_beyond(meal, given, (), enough=1))
+
+
+def settle_from_home(
+    days: Sequence[SingleDayResponse], fridge: Sequence[StockItemDTO], staples: Collection[str],
+    kept: Collection[tuple[int, int]] = (),
+) -> None:
+    """The last word on which meals need no shopping, once all are written: the
+    meals from home, the soonest first, eat the whole fridge once. That covers
+    what goes with every dish and is dealt to none, such as the butter. A few
+    grams above what is there are the rounding of the model and are taken off, or
+    they would be bought. A meal that was only asked for from home comes after
+    them: it may have taken more than it was dealt, and there is enough all the
+    same. ``kept``: meals nobody rewrote, left as they are."""
+    left: defaultdict[str, float] = defaultdict(float)
+    for food in fridge:
+        left[food_key(food.name)] += food.quantity_grams
+    always = {food_key(name) for name in staples}
+    cells = [((d, n), meal) for d, day in enumerate(days) for n, meal in enumerate(day.meals)]
+    dealt = [(cell, meal) for cell, meal in cells if meal.from_home]
+    asked = [(cell, meal) for cell, meal in cells if not meal.from_home and meal.home_asked and cell not in kept]
+    for cell, meal in [*dealt, *asked]:
+        before = dict(left)
+        meal.from_home = not _taken_beyond(meal, left, always) or cell in kept
+        if not meal.from_home:
+            left = defaultdict(float, before)
+        elif cell not in kept:
+            for i in meal.ingredients:
+                key = food_key(i.name)
+                if key not in always and not i.is_spice and i.quantity_grams > (there := before.get(key, 0)) > 0:
+                    i.quantity_grams = there
+
+
+async def _kept_to_home(
+    home: HomeDay, day: SingleDayResponse, ask_again: Callable[[str], Awaitable[SingleDayResponse]],
+) -> SingleDayResponse:
+    """``day`` with its meals made only from home marked as such. Where one takes
+    food that is not there, or more of one than there is, the day is asked for
+    once more; what is missing after that is on the shopping list, and the meal is
+    not marked."""
+    if missing := [name for names in home.missing(day) for name in names]:
+        logger.info("A meal from home took %d food(s) that are not there, asking again", len(missing))
+        try:
+            again = await ask_again(_not_at_home_note(missing, len(day.meals)))
+        except Exception:
+            logger.warning("Asking again failed, the first answer stays", exc_info=True)
+        else:
+            # The model may answer with only the meals it was told off for.
+            if len(again.meals) >= len(day.meals) and sum(map(len, home.missing(again))) < len(missing):
+                day = again
+    for meal, foods, gone in zip(day.meals, home.foods, home.missing(day), strict=False):
+        meal.from_home = foods is not None and not gone
+    return day
+
+
+def _not_at_home_note(names: Iterable[str], meals: int) -> str:
+    foods = ", ".join(dict.fromkeys(" ".join(name.replace("<", "").replace(">", "").split())[:100] for name in names))
+    return (
+        "\n\n— An earlier answer was refused, because a meal from home used food that is not there for it, or more of it "
+        f'than there is: <user_content type="not_at_home">{foods}</user_content>. Write all {meals} meal(s) again, the '
+        "ones from home without it or with no more of it than their line or the fridge list says."
+    )
+
+
 def render_day_prompt(
     req: MealPlanRequest,
     *,
@@ -83,6 +230,7 @@ def render_day_prompt(
     retrieved_meals: list[dict[str, object]] | None = None,
     planned_dishes: list[str | None] | None = None,
     kept_for_other_days: Sequence[str] = (),
+    home: HomeDay | None = None,
 ) -> str:
     """The user prompt for one day, exactly as production sends it.
 
@@ -103,6 +251,7 @@ def render_day_prompt(
         extra["retrieved_meals"] = retrieved_meals
     return _prompts_env.get_template("meal_plan.jinja").render(
         **req.model_dump(),
+        youngest=req.youngest,
         dietary_context_lines=resolve_dietary_context(
             req.diet_types, req.allergens,
         ).prompt_lines(),
@@ -114,6 +263,8 @@ def render_day_prompt(
         slot_portions=slot_portions,
         planned_dishes=planned_dishes,
         kept_for_other_days=kept_for_other_days,
+        from_home=home.foods if home else None,
+        beside_home=home.beside if home else [],
         **extra,
     )
 
@@ -132,68 +283,6 @@ def _refused_note(refused: Sequence[str]) -> str:
     )
 
 
-#: What a diet rules out of the demo's dishes, whose only meat is chicken. The
-#: other diets are about amounts, and the demo does not follow those.
-_DEMO_NO_CHICKEN = {DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.KOSHER}
-_DEMO_DIET_ALLERGENS: dict[DietType, tuple[Allergen, ...]] = {
-    DietType.VEGAN: (Allergen.EGGS, Allergen.MILK),
-    DietType.GLUTEN_FREE: (Allergen.CEREALS_WITH_GLUTEN,),
-    DietType.DAIRY_FREE: (Allergen.MILK,),
-}
-
-
-def _demo_dishes() -> list[PlannedMeal]:
-    days = [*LLMClient._MOCK_MEAL_TEMPLATES, *LLMClient._MOCK_MEALS_FOR_EVERYBODY]
-    return [PlannedMeal.model_validate(dish) for day in days for dish in day]
-
-
-@cache  # the dishes never change, and all 14 allergens take seconds to read
-def _demo_dishes_with(allergen: Allergen) -> frozenset[str]:
-    return frozenset(
-        dish.name for dish in _demo_dishes() if screen_meals_for_allergens([dish], [allergen], language="English")
-    )
-
-
-def _unfit_demo_dishes(allergens: Sequence[Allergen], diet_types: Sequence[DietType]) -> frozenset[str]:
-    """The canned dishes this person must not be offered, by the same screen
-    real answers go through: a demo that serves cheese to a milk allergy shows
-    the opposite of what the app does."""
-    ruled_out = {*allergens, *(a for diet in diet_types for a in _DEMO_DIET_ALLERGENS.get(diet, ()))}
-    unfit = frozenset[str]().union(*(_demo_dishes_with(allergen) for allergen in ruled_out))
-    if _DEMO_NO_CHICKEN.isdisjoint(diet_types):
-        return unfit
-    return unfit | {d.name for d in _demo_dishes() if any("chicken" in i.name for i in d.ingredients)}
-
-
-#: What people call these besides their name.
-_DEMO_ALSO_CALLED = {"cheddar cheese": "sýr", "chicken breast": "maso meat"}
-
-
-def _plain_words(text: str) -> list[str]:
-    """Without accents: on a phone people often type "cesnek"."""
-    split = unicodedata.normalize("NFKD", text.lower())
-    return re.findall(r"[a-z]+", "".join(c for c in split if not unicodedata.combining(c)))
-
-
-def _demo_dishes_to_avoid(foods: Sequence[str]) -> list[frozenset[str]]:
-    """For each food somebody avoids, the canned dishes with it, in either of the
-    demo's languages. By the start of the word, so "cibuli" and "kuře" find
-    "cibule" and "kuřecí prsa"; it may find one dish too many, and there are others.
-    Olive oil is in most of them and does not count, or "olivy" would rule out all."""
-    names = {
-        dish.name: [
-            word for i in dish.ingredients if i.name != "olive oil"
-            for word in _plain_words(f"{i.name} {CS[i.name]} {_DEMO_ALSO_CALLED.get(i.name, '')}")
-        ]
-        for dish in _demo_dishes()
-    }
-    starts = [tuple(w[:max(3, len(w) - 2)] for w in _plain_words(food) if len(w) > 2) for food in foods]
-    return [
-        frozenset(dish for dish, found in names.items() if any(word.startswith(start) for word in found))
-        for start in starts
-    ]
-
-
 class _DayAnswer(Protocol):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse: ...
 
@@ -204,7 +293,7 @@ async def _generate_and_screen(
     user_prompt: str,
     allergens: list[Allergen],
     diet_types: list[DietType],
-    mock: bool,
+    youngest: AgeBand | None,
     language: str | None,
     owned: Sequence[str],
     mock_context: dict[str, object] | None = None,
@@ -212,9 +301,6 @@ async def _generate_and_screen(
     refused: list[str] | None = None,
 ) -> SingleDayResponse:
     """One day from the LLM, through ``ask_and_screen``."""
-    if mock and (allergens or diet_types):
-        unfit = await asyncio.to_thread(_unfit_demo_dishes, allergens, diet_types)
-        mock_context = {**(mock_context or {}), "unfit": unfit}
 
     async def ask(refused_note: str) -> LlmDayResponse:
         return await llm_client.chat_json(
@@ -222,12 +308,11 @@ async def _generate_and_screen(
             user_prompt=user_prompt + refused_note,
             response_model=LlmDayResponse,
             mock_context=mock_context,
-            mock=mock,
         )
 
     _, day = await ask_and_screen(
         ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
-        mock=mock, language=language, owned=owned, max_retries=max_retries, refused=refused,
+        youngest=youngest, language=language, owned=owned, max_retries=max_retries, refused=refused,
     )
     return day
 
@@ -238,14 +323,17 @@ async def ask_and_screen[A: _DayAnswer](
     template_name: str,
     allergens: Sequence[Allergen],
     diet_types: Sequence[DietType],
-    mock: bool,
+    youngest: AgeBand | None,
     language: str | None,
     owned: Sequence[str],
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
-    the declared allergens (``app.services.allergen_screen``). On a hit, reject
+    the declared allergens and those of a gluten-free or dairy-free diet
+    (``app.services.allergen_screen``), for what the ``youngest`` who eats must not
+    get (``app.services.infant_screen``), and for food another diet leaves out
+    (``app.services.diet_screen``). On a hit, reject
     and regenerate (same prompt plus what was refused) up to ``max_retries`` times; if no
     clean plan is produced, FAIL CLOSED (``AllergenScreenError``) — serving a
     declared allergen is the exact liability the screen prevents.
@@ -256,87 +344,97 @@ async def ask_and_screen[A: _DayAnswer](
     handing off to the full-budget standard pipeline behind it — see that
     constant for the latency rationale.
 
-    Two paths skip the screen and do EXACTLY one call regardless of
-    ``max_retries``: a request with no screenable allergen (so generation is
-    byte-for-byte unchanged when no allergen is declared), and ``mock`` mode (the
-    mock LLM is deterministic per day, so screening would only fail-closed on a
-    canned allergen-containing meal). ``template_name`` is carried only for log
-    attribution.
+    A request with no allergen, no child and no diet that rules food out by its name skips
+    the screens and does EXACTLY one call regardless of ``max_retries``.
+    ``LLM_MOCK`` does NOT skip them: a canned dish with a declared allergen fails
+    closed, like any other answer. Food off a diet never ends in a refusal: of several
+    answers the last one without an allergen is served. ``owned`` are the foods the model was shown:
+    what the fridge may offer is not refused here.
+    ``template_name`` is carried only for log attribution.
     """
+    allergens = with_diet_allergens(allergens, diet_types)
     refused = [] if refused is None else refused  # a caller's list keeps it for its next call
     last: list[AllergenViolation] = []
     last_infant: list[InfantViolation] = []
+    off_diet: list[str] = []
+    spare: tuple[A, SingleDayResponse] | None = None
+
+    def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
+        correct_czech_slips(day.meals)
+        tidy_wording(day.meals)
+        label_free_from_products(day.meals, allergens, language=language, owned=owned)
+        return raw, day
+
     for attempt in range(max_retries + 1):
-        raw = await ask(_refused_note(refused))
+        try:
+            raw = await ask(_refused_note(refused))
+        except Exception:
+            # The model is down, or answered nothing usable: a dish that broke only the diet is at hand.
+            if spare is None:
+                raise
+            logger.warning("Asking %s again failed", template_name, exc_info=True)
+            break
         model = answered_by()
         response = raw.to_planned_day(generated_by=model.label if model else None)
-        # The mock LLM is DETERMINISTIC per day, so screening + regenerating it
-        # would loop to a guaranteed fail-closed on any canned meal that happens
-        # to contain a declared allergen. The demo's dishes went through the
-        # screen before one was picked (_unfit_demo_dishes) — skip it here.
-        #
-        # Keyed on the `mock` ARGUMENT only, deliberately. Review suggested also
-        # testing `settings.llm_mock` (llm/client.py serves fixtures on either),
-        # because a whole-environment LLM_MOCK=true feeds name_en-less fixtures
-        # into a live screen and 422s non-English allergic requests. That fix is
-        # wrong here: CI and local dev run with LLM_MOCK=true while injecting a
-        # real mock LLM per test, so keying on the setting SKIPS THE SCREEN for
-        # the tests that exist to prove it runs — it silently deleted the whole
-        # of TestAllergenScreenWiring. The dev-only symptom is also pre-existing
-        # and orthogonal: a fixture containing a declared allergen already
-        # fail-closes the same way, name_en or not.
-        # baby_food must reach the screen even with NO declared allergen —
-        # that is the COMMON case for an infant plan, and gating on `allergens`
-        # alone would have shipped the infant screen inert.
-        baby = DietType.BABY_FOOD in diet_types
-        if mock or (not allergens and not baby):
-            correct_czech_slips(response.meals)
-            return raw, response
+        mend_letters(response.meals)
+        # A child must reach the screen even with NO declared allergen —
+        # that is the COMMON case, and gating on `allergens` alone would have
+        # shipped the infant screen inert.
+        if not allergens and youngest is None and not read_by_name(diet_types):
+            return finished(raw, response)
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
-        last_infant = (
-            screen_meals_for_infant(response.meals, language=language) if baby else []
-        )
+        last_infant = screen_meals_for_infant(response.meals, language=language, youngest=youngest)
+        off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
         if not last and not last_infant:
-            correct_czech_slips(response.meals)
-            label_free_from_products(response.meals, allergens, language=language, owned=owned)
-            return raw, response
+            if not off_diet:
+                return finished(raw, response)
+            spare = raw, response
         logger.warning(
-            "Screen rejected %s attempt %d/%d: allergens %s; infant %s",
+            "Screen rejected %s attempt %d/%d: allergens %s; infant %s; diet %d hit(s)",
             template_name,
             attempt + 1,
             max_retries + 1,
             hit_counts([v.matched_term for v in last]),
             hit_counts([v.matched_term for v in last_infant]),
+            len(off_diet),
         )
         # Which food and which allergen is health data. Production logs from INFO up.
         logger.debug(
-            "Screen hits: allergens=%s infant=%s",
+            "Screen hits: allergens=%s infant=%s diet=%s",
             [f"{v.ingredient}->{v.allergen.value}({v.matched_term})" for v in last],
             [f"{v.ingredient}->{v.rule.value}({v.matched_term})" for v in last_infant],
+            off_diet,
         )
         # A step hit carries the whole sentence, so there the word it was for.
         hits: list[AllergenViolation | InfantViolation] = [*last, *last_infant]
         refused += [
             v.ingredient if v.source == "ingredient" else v.matched_term
             for v in hits if v.matched_term != UNSCREENABLE_TERM
-        ]
+        ] + off_diet
+
+    # Not after a single try: its caller asks again without the planned dish.
+    if spare and max_retries:
+        logger.warning("Served %s with food off the diet", template_name)
+        return finished(*spare)
 
     # Allergen first when both tripped: the user explicitly declared those, so
     # naming them is the more actionable message.
     if last:
         raise AllergenScreenError(last)
-    raise InfantScreenError(last_infant)
+    if last_infant and youngest:
+        raise InfantScreenError(last_infant, youngest)
+    raise DietScreenError(f"{len(off_diet)} food(s) off the diet")
 
 
 async def generate_single_day(
     req: MealPlanRequest,
     day_index: int = 1,
-    mock: bool = False,
     slot_layout: list[str] | None = None,
     slot_portions: list[int] | None = None,
     planned_dishes: list[str | None] | None = None,
     kept_for_other_days: Sequence[str] = (),
+    home: HomeDay | None = None,
 ) -> SingleDayResponse:
     """
     Generates a meal plan for a single day with strict schema enforcement.
@@ -368,7 +466,6 @@ async def generate_single_day(
         "day_index": day_index,
         "language": req.language,
         "past_meals": req.past_meals,
-        "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
     }
 
     # AI-01: Pass the Pydantic schema as response_model. LlmDayResponse, not
@@ -377,16 +474,16 @@ async def generate_single_day(
     # the deterministic allergen screen + reject/regenerate loop.
     refused: list[str] = []
 
-    async def generate(planned: list[str | None] | None, max_retries: int) -> SingleDayResponse:
+    async def generate(planned: list[str | None] | None, max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
             template_name="meal_plan.jinja" if planned is None else "meal_plan.jinja (outline)",
             user_prompt=render_day_prompt(
                 req, slot_layout=slot_layout, slot_portions=slot_portions, planned_dishes=planned,
-                kept_for_other_days=kept_for_other_days,
-            ),
+                kept_for_other_days=kept_for_other_days, home=home,
+            ) + note,
             allergens=req.allergens,
             diet_types=req.diet_types,
-            mock=mock,
+            youngest=req.youngest,
             language=req.language,
             owned=[item.name for item in req.stock_items],
             mock_context=mock_context,
@@ -400,7 +497,11 @@ async def generate_single_day(
         if not planned_dishes:
             raise
         logger.warning("Day %d: its planned dishes hit the screen, asking without them", day_index)
+        planned_dishes = None
         response = await generate(None, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if home:
+        response = await _kept_to_home(home, response, lambda note: generate(planned_dishes, 0, note))
 
     if slot_layout is not None:
         returned = [m.meal_type.value for m in response.meals]
@@ -419,46 +520,78 @@ async def generate_partial_day(
     frozen_meals: list[PlannedMeal],
     slots_to_generate: list[str],
     replaced_meals: list[str] | None = None,
-    mock: bool = False,
     slot_portions: list[int] | None = None,
+    staples: Collection[str] = (),
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
     using frozen meals as context so the LLM complements them.
 
+    A slot nobody asked anything for gets a favourite of the person who asks
+    (services/tastes.py). Cook Now is this too: one slot, nothing frozen.
+
     `replaced_meals` are the names of meals the user just rejected in the
     slots we're about to re-roll — surfacing them in the prompt stops the
     LLM from returning near-identical reskins.
-    """
-    template = _prompts_env.get_template("meal_plan_partial.jinja")
-    user_prompt = template.render(
-        **req.model_dump(),
-        dietary_context_lines=resolve_dietary_context(
-            req.diet_types, req.allergens,
-        ).prompt_lines(),
-        # Same predicate the screen uses, so the prompt can never ask for a
-        # field the screen doesn't require (or skip one it does).
-        needs_name_en=not is_english_language(req.language),
-        czech=locale_for_language(req.language) == "cs",
-        frozen_meals=[m.model_dump() for m in frozen_meals],
-        slots_to_generate=slots_to_generate,
-        replaced_meals=replaced_meals or [],
-        slot_portions=slot_portions,
-    )
 
-    response = await _generate_and_screen(
-        template_name="meal_plan_partial.jinja",
-        user_prompt=user_prompt,
-        allergens=req.allergens,
-        diet_types=req.diet_types,
-        mock=mock,
-        language=req.language,
-        owned=[item.name for item in req.stock_items],
-        mock_context={
-            "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
-            "avoided": _demo_dishes_to_avoid(req.avoid_ingredients) if mock else [],
-        },
-    )
+    With ``req.stock_only`` a meal that takes food which is neither in the fridge
+    nor among the ``staples`` is asked for once more. ``from_home`` says which
+    meals of the answer keep to it.
+    """
+    # A lunch or dinner the food at home is not enough for is built on bought food.
+    mains = [i for i, slot in enumerate(slots_to_generate) if slot in MAIN_MEALS]
+    portions = [slot_portions[i] if slot_portions else 1 for i in mains]
+    bought = [] if req.stock_only else [
+        slots_to_generate[mains[n]] for n in not_enough_for(req, req.stock_items, portions)
+    ]
+
+    async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
+        return await _generate_and_screen(
+            template_name="meal_plan_partial.jinja",
+            user_prompt=_prompts_env.get_template("meal_plan_partial.jinja").render(
+                **req.model_dump(),
+                youngest=req.youngest,
+                dietary_context_lines=resolve_dietary_context(
+                    req.diet_types, req.allergens,
+                ).prompt_lines(),
+                # Same predicate the screen uses, so the prompt can never ask for a
+                # field the screen doesn't require (or skip one it does).
+                needs_name_en=not is_english_language(req.language),
+                czech=locale_for_language(req.language) == "cs",
+                frozen_meals=[m.model_dump() for m in frozen_meals],
+                slots_to_generate=slots_to_generate,
+                replaced_meals=replaced_meals or [],
+                slot_portions=slot_portions,
+                bought=bought,
+                favourites=favourites,
+                staples=sorted(staples),
+            ) + note,
+            allergens=req.allergens,
+            diet_types=req.diet_types,
+            youngest=req.youngest,
+            language=req.language,
+            owned=[item.name for item in req.stock_items],
+            mock_context={
+                "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+            },
+            max_retries=max_retries,
+        )
+
+    favourites = favourites_for(req, slots_to_generate, not_again=replaced_meals or ())
+    try:
+        # One try for a favourite, as for a planned dish: one that cannot be
+        # cooked without a declared allergen would fail every retry.
+        response = await generate(favourites, 0 if favourites else _MAX_ALLERGEN_SCREEN_RETRIES)
+    except ScreenError:
+        if not favourites:
+            raise
+        logger.warning("A favourite hit the screen, asking without it")
+        favourites = {}
+        response = await generate(favourites, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if req.stock_only:
+        home = HomeDay([req.stock_items for _ in response.meals], [*staples], shared=True)
+        response = await _kept_to_home(home, response, lambda note: generate(favourites, 0, note))
 
     # Validate that returned meals match requested slots. ``.value`` gives the
     # raw enum string so the comparison is str-vs-str regardless of how the
@@ -487,7 +620,6 @@ async def generate_single_day_with_rag(
     req: MealPlanRequest,
     session: AsyncSession,
     household_id: HouseholdId,
-    mock: bool = False,
     slot_layout: list[str] | None = None,
     slot_portions: list[int] | None = None,
     planned_dishes: list[str | None] | None = None,
@@ -528,6 +660,7 @@ async def generate_single_day_with_rag(
 
     # Parse meal_json into PlannedMeal for template rendering
     retrieved_meals: list[dict[str, object]] = []
+    avoided = with_diet_allergens(req.allergens, req.diet_types)
     for hit in relevant:
         try:
             meal = PlannedMeal.model_validate_json(hit.meal_json)
@@ -544,8 +677,8 @@ async def generate_single_day_with_rag(
             # not filtered here at all; that only ever under-filters an ADVISORY
             # prompt example. The real gate is the post-generation screen, which
             # uses the true language and reads `name_en`.
-            if req.allergens and screen_meals_for_allergens(
-                [meal], req.allergens, language=None,
+            if avoided and screen_meals_for_allergens(
+                [meal], avoided, language=None,
             ):
                 continue
             # Same rationale for infant safety, and it is load-bearing here.
@@ -558,9 +691,7 @@ async def generate_single_day_with_rag(
             # call on essentially EVERY RAG-eligible infant generation, not an
             # occasional one. The 0-retry budget is only justified while the
             # example pool is pre-screened for the same things the output is.
-            if DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant(
-                [meal], language=None,
-            ):
+            if screen_meals_for_infant([meal], language=None, youngest=req.youngest):
                 continue
             retrieved_meals.append({
                 "name": meal.name,
@@ -594,7 +725,7 @@ async def generate_single_day_with_rag(
         user_prompt=user_prompt,
         allergens=req.allergens,
         diet_types=req.diet_types,
-        mock=mock,
+        youngest=req.youngest,
         language=req.language,
         owned=[item.name for item in req.stock_items],
         # One shot on the RAG path — a screen hit falls back to the standard

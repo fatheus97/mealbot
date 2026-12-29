@@ -135,8 +135,11 @@ These are also what Apple's review needs to see (4.2 below).
   page: whether that stays so, who writes the customer's receipt, who answers for refunds and the 14
   days to withdraw, and what happens to subscriptions sold before. So before the first sale:
   - read both pages again, and only then write the Android part of the Terms and the privacy policy;
-  - settle invoices and VAT for the new model. `googleorder` was built for the old one, where Google
-    is the seller and its monthly report is the source for the books.
+  - check the rules in `googlecountryrule` ("Google Play subscriptions on the server" below). From
+    1 March 2027 they say: the developer sells, Google still pays the VAT. The second half is an
+    assumption. `python -m app.scripts.google_books rule` changes it, on past charges too.
+- **On Android we sell in the EU only at first**, also not in Norway and Iceland, where
+  the iPhone app sells. Switch on in the Play Console only the countries that have a rule.
 - A customer cancels at any time before the period ends, with no 24 hours as at Apple, and
   uninstalling the app cancels nothing. https://support.google.com/googleplay/answer/7018481
 - Deleting an account has to be possible in the app and also from a web link, which goes into the Data
@@ -287,7 +290,8 @@ Yes. A meal marked cooked in Mealbot arrives in Apple Health on a real iPhone.
 2. iPhone shell ready for the store. Icon, launch screen and offline screen are in (#813). **The web
    half of the subscription is built, see "Selling in the app" below: inside the app nobody sees
    Stripe, and a test holds that.** **The `MealbotStore` plugin in Swift is built too, and buys in
-   Xcode's test App Store on every run of `ios.yml`.** Left: a purchase in Apple's sandbox on a phone, the Health write from
+   Xcode's test App Store on every run of `ios.yml`.** **A purchase, a cancellation and a move to another account went
+   through in Apple's sandbox on the owner's iPhone (2026-12-26, "Set up in App Store Connect", point 9).** Left: the Health write from
    the spike, privacy policy naming Apple Health and Apple as seller of in-app subscriptions.
 3. Cooking-timer notifications, iPhone and Android.
 4. Native camera for the scans, if the web file picker falls short in the shell.
@@ -369,13 +373,38 @@ Google. **No real purchase has gone through it yet.**
   tax, the country and what was given back. A notification names the order, and the Orders API is
   asked about each one once, and again when it is refunded. When it gives no answer the notification
   gets a 503 and comes again; access does not wait for it. The monthly VAT reminder counts these rows,
-  to check Google's earnings report against them. **How Google's payouts are invoiced and taxed has to
-  be settled before the first sale**, as it was for Apple.
+  to check Google's earnings report against them.
+- **Who sold it and who pays the VAT** is written on each charge from `googlecountryrule`: a country,
+  the day a rule starts (Prague), the seller and who pays. The day of the charge decides, not the day
+  the subscription began. A charge from a country without a rule is kept, and the owner's phone
+  hears about it (`google-sale-no-rule`). Google's whole answer is kept too, with only the country
+  of the address.
+- **The books are made from Google's monthly earnings report**, not from `googleorder`
+  (`backend/app/services/google_books.py`, commands in `backend/app/scripts/google_books.py`). The
+  file is downloaded from the Play Console about the fifth of the next month and imported as it
+  comes, zipped or not. It is kept whole in `googlereport`, its lines in `googlereportline`, and
+  nothing deletes them. The same file never counts twice; imported again for another month, it
+  moves there. A second file for a month adds to the
+  first: Google says it holds the adjusted transactions only
+  (https://support.google.com/googleplay/android-developer/answer/6135870).
+  - For each country: charge less refunds, without the VAT lines, then Google's fee less its
+    refunds. Lines of any other type are in no sum and are listed to be looked at.
+  - In crowns by the Czech National Bank's rate of the day of the charge (Prague), for the fee and
+    a refund of it too. The rate and its day are stored with the line. A charge that is not in
+    `googleorder` when the file is imported takes the day in the file, and keeps it.
+  - Listed as `CHECK`: a charge missing on either side, one charged twice, another price or
+    country than ours, a fee that is not the stated percentage of the charge. The last one also shows
+    whether Google's "Charge" includes VAT, which its page does not say. Nothing is corrected by itself.
+  - The VAT reminder mail carries the month's figures, or says that the file is missing. In March
+    2027 one more mail asks to check the rules above.
+  - **No real report has been read yet.** The first one may need changes here. It has the buyer's
+    postcode next to an order id, so the Google part of the privacy page has to name it.
 
 | log line | meaning |
 |---|---|
 | `google_purchase_not_settled`, `google_notification_not_settled` | Google did not answer, or the key, its permissions or the product id are wrong. The reason is in the traceback. The app and Pub/Sub both try again. |
 | `google_unknown_product` | somebody bought a product that is missing from the settings |
+| `google_charge_without_rule` | Google charged somebody in a country that has no rule in `googlecountryrule` |
 | `google_purchase_refused` | Google does not know the purchase, or it is a test purchase on an ordinary account |
 | `google_purchase_of_other_account` | the subscription is on another Mealbot account; Restore in the app moves it |
 | `google_charge_not_recorded` | the Orders API gave no answer for a charge, so it has no row yet. If it goes on, the service account lacks the permission to view financial data |
@@ -575,7 +604,9 @@ and is posted again, so somebody who paid while our server was down gets their a
 main actor. When it rejects, the page opens apps.apple.com/account/subscriptions instead. Apple does
 not say whether the call ends as the sheet opens or as it closes, and no event reports a cancellation.
 So the page has the server ask Apple at once and again after 5, 20 and 60 seconds. Without that,
-Settings still said "renews" after a cancellation (seen on the owner's iPhone, 2026-12-26).
+Settings still said "renews" after a cancellation (seen on the owner's iPhone, 2026-12-26). On iOS
+27.2.1 the call ends as the sheet closes: the text was right 1 to 2 seconds after "Done". The later
+reads are for older iPhones, where nobody has measured it.
 
 **Errors**: `call.reject(message, code)`. The page reads only `CANCELLED`, the rest is for us in the
 log. The message is never shown.
@@ -609,7 +640,7 @@ refused and an impossible purchase. `add-tests.rb` adds the test target for that
 Not covered: Apple's own purchase sheet, `restore`, `manageSubscriptions`, and our server. The server
 refuses what such a local purchase signs, because Apple's library checks no signature in the Xcode
 environment and our settings therefore do not allow it. A purchase to the end needs Apple's
-sandbox.
+sandbox. It went through there by hand ("Set up in App Store Connect", point 9); do that again after a change to any of these.
 
 #### On Android
 
@@ -656,8 +687,9 @@ license tester's account and a phone or an emulator with the Play Store.
    contingent pricing, which we do not have, and can be switched off only after the first approval. A
    purchase made there carries no account token. It is logged as `apple_sync_no_account` and goes to
    whoever signs in to the app on that phone.
-6. Billing Grace Period: 16 days, all renewals. Apple wants it on in the sandbox first and in
-   production once it was tried there.
+6. Billing Grace Period: 3 days, all renewals, production and sandbox (one setting for both). On
+   since 2026-12-28. The app needs nothing for it: the end comes from Apple's
+   `gracePeriodExpiresDate`. A failed payment was never tried in the sandbox.
 7. The key: Users and Access, Integrations, In-App Purchase. The `.p8` file can be downloaded once.
    It goes straight into the production `.env`, never into a chat or the repo. Done on 2026-12-25:
    the sandbox accepts it, production answers 401. Other developers saw the same until their app was
@@ -669,10 +701,23 @@ license tester's account and a phone or an emulator with the Play Store.
    sends, so leave it empty or point it at a test server with `APPLE_ENVIRONMENT=Sandbox`. Then use
    "Request a Test Notification". Both set on 2026-12-25, and the sandbox's test notification reached
    the live server the next morning: Apple reported SUCCESS, we answered 200.
-9. One check only Apple's sandbox can give, on that test server: buy, cancel, then restore on a
-   second account with `move: true`. It has to answer 204. Read the subscription twice through the
-   API and note whether `signedDate` changes. The code works either way, the documentation does not
-   say.
+9. Checked in Apple's sandbox on 2026-12-26, against the live server, with the TestFlight build on
+   the owner's iPhone (iOS 27.2.1) and two new accounts:
+   - **Buy.** Apple's notification came 2 seconds after the purchase and gave the access. The app's own
+     post followed 6 seconds later and answered 204. One row in the ledger.
+   - **Cancel** and **turn on again** in Apple's sheet. The access stays until the paid day ends.
+   - **Move.** On the second account the app's silent posts answered 409 and moved nothing. "Restore
+     purchases" asked first, "Move it here" answered 204, and the first account lost the access at once.
+   - `signedDate` changes: Apple signs the transaction anew every time it is read through the API.
+   - **Delete the account that has it** (2026-12-27). The subscription was cancelled before, so the app
+     gave no App Store warning. After that nobody had it. 2 seconds after the first account signed in
+     again, the app's own post attached it there, without a question: Apple's token named that account.
+     (A real purchase takes the token along when it moves. There it goes to whoever's app posts it next.)
+   - The ledger row belongs to whoever paid. It stayed with the first account through the move and lost
+     its `user_id` only when that account was deleted too. The amount and the country stay.
+   - **The end** (2026-12-27), with nobody having it. Apple's notification came 3 seconds after the paid day
+     was over. The server logged `apple_sync_no_account` with `status=EXPIRED` and `environment=Sandbox`,
+     changed no account and answered 200, so Apple does not send it again. The ledger row stays.
 
 ### Before submission: purchases in the sandbox, and the account for App Review
 

@@ -270,7 +270,26 @@
 }
 
 .strong {
+  margin: 0;
   font-weight: 500;
+}
+
+/* A checkbox with a sentence beside it. */
+.check {
+  min-height: 44px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.check > input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 .choices {
@@ -343,4 +362,19 @@
   align-items: center;
   padding: 0 14px;
   font-size: 14px;
+}
+
+/* A list of favourite foods, opened by its title and what is picked. */
+.tastes {
+  border-top: 1px solid var(--line);
+}
+
+.tastes summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.tastes[open] {
+  padding-bottom: 6px;
 }

@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { FridgeItemEditor } from "./FridgeItemEditor";
 import { lookupKeepTime } from "../api";
+import type { FoodLookup } from "../types";
 import { addDaysISO, todayISO } from "../utils/planDates";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
@@ -31,7 +32,7 @@ const pickKind = (user: ReturnType<typeof userEvent.setup>, kind: string) =>
 // Every test starts with a table that knows nothing.
 beforeEach(() => {
   mockedLookup.mockReset();
-  mockedLookup.mockResolvedValue(null);
+  mockedLookup.mockResolvedValue({ keeps: null });
 });
 
 describe("FridgeItemEditor", () => {
@@ -181,7 +182,7 @@ describe("FridgeItemEditor", () => {
     const qty = screen.getByDisplayValue("100") as HTMLInputElement;
     await user.type(screen.getByPlaceholderText(/chicken breast/i), "Yeast");
     await user.clear(qty);
-    await user.type(qty, "12.5");
+    await user.type(qty, "12,5"); // the comma of a Czech keypad
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     expect(onOk).toHaveBeenCalledWith({
@@ -391,7 +392,7 @@ describe("FridgeItemEditor table suggestion", () => {
 
   /** An add with `name` typed and the table's answer shown. */
   async function addWithSuggestion(name = "Chicken breast") {
-    mockedLookup.mockResolvedValue(chicken);
+    mockedLookup.mockResolvedValue({ keeps: chicken });
     const onOk = vi.fn();
     const user = userEvent.setup();
     const { container } = render(
@@ -449,10 +450,10 @@ describe("FridgeItemEditor table suggestion", () => {
 
   it("makes a date typed over the suggestion unknown", async () => {
     const { onOk, user, container } = await addWithSuggestion();
-    fireEvent.change(dateInput(container), { target: { value: "2027-01-02" } });
+    fireEvent.change(dateInput(container), { target: { value: "2099-01-02" } });
     expect(screen.queryByText(/USDA FoodKeeper/)).not.toBeInTheDocument();
     await user.click(ok());
-    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ expiration_date: "2027-01-02", date_kind: null }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ expiration_date: "2099-01-02", date_kind: null }));
   });
 
   it("never saves an answer for an earlier name", async () => {
@@ -460,7 +461,7 @@ describe("FridgeItemEditor table suggestion", () => {
     // Typing on: the shown answer was for "Chicken", so it goes at once.
     await user.type(screen.getByPlaceholderText(/chicken breast/i), " nuggets");
     expect(dateInput(container)).toHaveValue("");
-    mockedLookup.mockResolvedValue(null);
+    mockedLookup.mockResolvedValue({ keeps: null });
     await user.click(ok());
     expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Chicken nuggets", expiration_date: null, date_kind: null }));
   });
@@ -495,7 +496,7 @@ describe("FridgeItemEditor table suggestion", () => {
     ["cs", { low: 4, high: 6, unit: "Weeks" as const, low_days: 28 }, "V lednici obvykle vydrží 4 až 6 týdnů, podle USDA FoodKeeper (USA)."],
   ])("words the source line in %s for %o", async (locale, keeps, line) => {
     useLocaleStore.setState({ locale: locale as "en" | "cs", explicit: true });
-    mockedLookup.mockResolvedValue(keeps);
+    mockedLookup.mockResolvedValue({ keeps });
     const user = userEvent.setup();
     const { container } = render(
       <FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />,
@@ -578,7 +579,7 @@ describe("FridgeItemEditor in the new look", () => {
   });
 
   it("tags the table's suggestion as an estimate, until a pack kind takes it away", async () => {
-    mockedLookup.mockResolvedValue({ low: 4, high: 9, unit: "Days", low_days: 4 });
+    mockedLookup.mockResolvedValue({ keeps: { low: 4, high: 9, unit: "Days", low_days: 4 } });
     const user = userEvent.setup();
     render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
     expect(screen.queryByText("Estimate")).not.toBeInTheDocument();
@@ -699,11 +700,53 @@ describe("FridgeItemEditor unit", () => {
     await user.click(screen.getByRole("radio", { name: "pcs" }));
     // The 100 g are not turned into a guessed count.
     expect(screen.getByLabelText("Quantity")).toHaveValue("");
-    expect(weightField()).toHaveValue("50");
+    expect(weightField()).toHaveValue("55");
     expect(screen.getByText(/1 pc ≈/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Quantity"), "6");
     await save(user);
-    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Egg", quantity_grams: 300, unit: "ks", piece_grams: 50 }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "Egg", quantity_grams: 330, unit: "ks", piece_grams: 55 }));
+  });
+
+  it("weighs a tin without its liquid, and says so", async () => {
+    mockedLookup.mockResolvedValue({ keeps: null, tin: { grams: 240, total_grams: 400 } });
+    const onOk = vi.fn();
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={onOk} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "tinned beans");
+    expect(
+      await screen.findByText("Counted without the liquid: an ordinary can of 400 g leaves 240 g."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    expect(weightField()).toHaveValue("240");
+    await user.type(screen.getByLabelText("Quantity"), "2");
+    await save(user);
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ quantity_grams: 480, unit: "ks", piece_grams: 240 }));
+  });
+
+  it("fills in the weight of a tin when the answer comes after pieces were picked", async () => {
+    let answer: (found: FoodLookup) => void = () => undefined;
+    mockedLookup.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const user = userEvent.setup();
+    render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
+    await user.type(screen.getByLabelText("Name"), "tinned beans");
+    await user.click(screen.getByRole("radio", { name: "pcs" }));
+    expect(weightField()).toHaveValue("");
+    await waitFor(() => expect(mockedLookup).toHaveBeenCalled());
+    answer({ keeps: null, tin: { grams: 240, total_grams: 400 } });
+    await waitFor(() => expect(weightField()).toHaveValue("240"));
+  });
+
+  it("says it on an edit too, until the name is another food's", async () => {
+    const user = userEvent.setup();
+    render(
+      <FridgeItemEditor
+        mode="edit" initialValues={{ ...defaultValues, name: "tinned beans" }}
+        tin={{ grams: 240, total_grams: 400 }} onOk={vi.fn()} onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Counted without the liquid/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Name"), " soup");
+    expect(screen.queryByText(/Counted without the liquid/)).not.toBeInTheDocument();
   });
 
   it("needs the weight of an unknown piece: a message, never a default", async () => {

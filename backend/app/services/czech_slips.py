@@ -26,6 +26,8 @@ logger = logging.getLogger(__name__)
 # Nominative, genitive, dative, accusative, instrumental.
 _CHICKPEA: Final = ("cizrna", "cizrny", "cizrně", "cizrnu", "cizrnou")
 _CELERY: Final = ("celer", "celeru", "celeru", "celer", "celerem")
+_DRIED_PEAS: Final = ("hrách", "hrachu", "hrachu", "hrách", "hrachem")
+_GREEN_PEAS: Final = ("hrášek", "hrášku", "hrášku", "hrášek", "hráškem")
 _SLIPS: Final[dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]]] = {
     ("cizrna", "celery root"): (_CHICKPEA, _CELERY),
     ("cizrna", "celeriac"): (_CHICKPEA, _CELERY),
@@ -36,6 +38,10 @@ _SLIPS: Final[dict[tuple[str, str], tuple[tuple[str, ...], tuple[str, ...]]]] = 
         ("kadeřávek", "kadeřávku", "kadeřávku", "kadeřávek", "kadeřávkem"),
         ("římský kmín", "římského kmínu", "římskému kmínu", "římský kmín", "římským kmínem"),
     ),
+    # Dried peas for green ones. Not for a bare "peas", which says neither.
+    ("hrách", "green peas"): (_DRIED_PEAS, _GREEN_PEAS),
+    ("hrách mražený", "frozen peas"): (_DRIED_PEAS, _GREEN_PEAS),
+    ("mražený hrách", "frozen peas"): (_DRIED_PEAS, _GREEN_PEAS),
     ("mungo", "mango"): (
         ("mungo", "munga", "mungu", "mungo", "mungem"), ("mango", "manga", "mangu", "mango", "mangem"),
     ),

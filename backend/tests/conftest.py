@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engin
 from sqlmodel import SQLModel
 
 from app.api.deps import get_current_user
+from app.core import legal
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.i18n import locale_for_language
@@ -209,6 +210,15 @@ def _fast_bcrypt_rounds(monkeypatch: pytest.MonkeyPatch) -> None:
     Settings defaults to 12 and only this test process mutates the value.
     """
     monkeypatch.setattr(settings, "bcrypt_rounds", 4)
+
+
+@pytest.fixture
+def people_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """People without an account can be saved (docs/who-we-cook-for.md)."""
+    monkeypatch.setattr(settings, "households_enabled", True)
+    monkeypatch.setattr(settings, "people_enabled", True)
+    monkeypatch.setattr(legal, "HOUSEHOLD_CONSENT_VERSION", legal.HEALTH_CONSENT_VERSION)
+    monkeypatch.setattr(legal, "PEOPLE_CONSENT_VERSION", legal.HEALTH_CONSENT_VERSION)
 
 
 @pytest.fixture

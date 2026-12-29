@@ -20,6 +20,7 @@ from app.models.plan_models import (
 )
 from app.services.kitchen import Kitchen
 from app.services.meal_planner import (
+    HomeDay,
     _refused_note,
     generate_partial_day,
     generate_single_day,
@@ -202,7 +203,9 @@ class TestGeneratePartialDay:
         mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response("New Dinner", MealType.HOT_DINNER))
         req = _make_request(taste_preferences=["Mediterranean"])
         await generate_single_day(req)
-        await generate_partial_day(req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value])
+        await generate_partial_day(
+            req, frozen_meals=[], slots_to_generate=[MealType.HOT_DINNER.value], replaced_meals=["Old Dinner"]
+        )
 
         prompts = [c.kwargs["user_prompt"] for c in mock_llm.chat_json.call_args_list]
         assert len(prompts) == 2
@@ -289,40 +292,6 @@ class TestGeneratePartialDay:
 
         assert result.meals[0].meal_type == MealType.SNACK
         assert any("layout requested" in r.getMessage() for r in caplog.records)
-
-    @patch("app.services.meal_planner.llm_client")
-    async def test_legacy_meal_type_string_translated_in_partial_day(
-        self, mock_llm: MagicMock,
-    ) -> None:
-        """Covers the translation path explicitly: an LLM response that somehow
-        emits a legacy value (or a stored row re-serialized) still deserializes."""
-        # Validated as LlmDayResponse: the legacy-value translator lives on
-        # GeneratedMeal, so this also pins that PlannedMeal still inherits it
-        # through the to_planned_day() widening.
-        legacy_response = LlmDayResponse.model_validate(
-            {
-                "meals": [
-                    {
-                        "name": "Legacy Soup",
-                        "meal_type": "lunch",
-                        "meal_type_label": "Lunch",
-                        "ingredients": [
-                            {"name": "chicken", "quantity_grams": 200, "is_spice": False}
-                        ],
-                        "steps": ["Simmer"],
-                    }
-                ]
-            }
-        )
-        mock_llm.chat_json = AsyncMock(return_value=legacy_response)
-
-        result = await generate_partial_day(
-            _make_request(),
-            frozen_meals=[],
-            slots_to_generate=[MealType.LIGHT_LUNCH.value],
-        )
-
-        assert result.meals[0].meal_type == MealType.LIGHT_LUNCH
 
 
 class TestPromptContent:
@@ -598,15 +567,19 @@ class TestNonRagPromptSuppressesRetrievedMeals:
 
 class TestStockOnlyPrompt:
     @patch("app.services.meal_planner.llm_client")
-    async def test_stock_only_constraint_in_prompt(self, mock_llm: MagicMock) -> None:
-        """When stock_only=True, the rendered prompt must contain the stock-only constraint."""
+    async def test_a_day_made_only_from_home_is_not_told_that_it_can_buy(self, mock_llm: MagicMock) -> None:
         mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response())
+        rice = StockItemDTO(name="rice", quantity_grams=140)
 
-        await generate_single_day(_make_request(stock_only=True))
+        await generate_single_day(
+            _make_request(meals_per_day=1, stock_only=True), home=HomeDay([[rice]], ["butter"]),
+        )
 
-        call_kwargs = mock_llm.chat_json.call_args
-        user_prompt = call_kwargs.kwargs["user_prompt"]
-        assert "STOCK-ONLY MODE" in user_prompt
+        user_prompt = mock_llm.chat_json.call_args.kwargs["user_prompt"]
+        assert 'FROM HOME, foods to choose from: <user_content type="home_foods">rice 140 g</user_content>' in user_prompt
+        assert '<user_content type="beside_home">butter</user_content>' in user_prompt
+        assert "NOT limited to stock" not in user_prompt
+        assert "nice-to-use" not in user_prompt
 
     @patch("app.services.meal_planner.llm_client")
     async def test_stock_only_false_no_constraint(self, mock_llm: MagicMock) -> None:
@@ -617,7 +590,7 @@ class TestStockOnlyPrompt:
 
         call_kwargs = mock_llm.chat_json.call_args
         user_prompt = call_kwargs.kwargs["user_prompt"]
-        assert "STOCK-ONLY MODE" not in user_prompt
+        assert "FROM HOME" not in user_prompt
         assert "NOT limited to stock" in user_prompt
         assert "nice-to-use, not a constraint" in user_prompt
 
@@ -865,23 +838,6 @@ class TestAllergenScreenWiring:
         assert result.meals[0].ingredients[0].name == name
 
     @patch("app.services.meal_planner.llm_client")
-    async def test_mock_mode_skips_screen_no_infinite_reject(self, mock_llm: MagicMock) -> None:
-        # The real mock LLM is deterministic per day, so screening it would
-        # fail-closed 100% of the time on any canned meal containing a declared
-        # allergen. Mock mode must skip the screen: one call, no exception, even
-        # though "cheddar cheese" would trip a MILK screen.
-        from app.core.dietary import Allergen
-
-        mock_llm.chat_json = AsyncMock(
-            return_value=_llm_day_with_ingredient("cheddar cheese"),
-        )
-        result = await generate_single_day(
-            _make_request(allergens=[Allergen.MILK]), mock=True,
-        )
-        assert mock_llm.chat_json.await_count == 1
-        assert result.meals[0].ingredients[0].name == "cheddar cheese"
-
-    @patch("app.services.meal_planner.llm_client")
     async def test_fails_closed_when_never_clean(self, mock_llm: MagicMock) -> None:
         from app.core.dietary import Allergen
         from app.services.allergen_screen import AllergenScreenError
@@ -893,6 +849,20 @@ class TestAllergenScreenWiring:
             await generate_single_day(_make_request(allergens=[Allergen.MILK]))
         # bounded: _MAX_ALLERGEN_SCREEN_RETRIES (2) + 1 = 3 attempts, then closed.
         assert mock_llm.chat_json.await_count == 3
+
+    @pytest.mark.parametrize(("diet", "off", "fits", "labelled"), [
+        ("gluten_free", "wheat pasta", "beef stock", "beef stock (gluten-free)"),
+        ("dairy_free", "cheddar cheese", "dark chocolate", "dark chocolate (dairy-free)"),
+    ])
+    @patch("app.services.meal_planner.llm_client")
+    async def test_a_diet_that_is_one_allergen_is_checked_like_the_allergy(
+        self, mock_llm: MagicMock, diet: str, off: str, fits: str, labelled: str,
+    ) -> None:
+        mock_llm.chat_json = AsyncMock(
+            side_effect=[_llm_day_with_ingredient(off), _llm_day_with_ingredient(fits)]
+        )
+        result = await generate_single_day(_make_request(diet_types=[diet]))
+        assert result.meals[0].ingredients[0].name == labelled
 
     @patch("app.services.meal_planner.llm_client")
     async def test_partial_day_also_screened(self, mock_llm: MagicMock) -> None:

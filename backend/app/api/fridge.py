@@ -23,8 +23,7 @@ from sqlmodel import col, select
 from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.errors import LocalizedHTTPException
 from app.core.rate_limit import limiter, user_id_key_func
-from app.core.request_context import user_date_var
-from app.core.user_today import users_today
+from app.core.tins import bought_tins, tin_of
 from app.db import get_session
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import Household, MachineGeneration, User
@@ -33,9 +32,11 @@ from app.models.plan_models import (
     MIN_PIECE_GRAMS,
     FoodPhotoItem,
     FoodPhotoScanResponse,
+    FridgeItemDTO,
     FridgeUnit,
     KeepTimeRequest,
     KeepTimeResponse,
+    MealsAtHome,
     ReceiptScanResponse,
     RestockStatus,
     ScannedItemDTO,
@@ -59,13 +60,17 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import Kitchen
+from app.services.planned_food import shown_fridge, stock_for_generation, with_planned
 from app.services.receipt_scanner import (
+    MAX_COPIED_TEXT_CHARS,
     extract_items_from_food_photo,
     extract_items_from_pdf,
     extract_items_from_receipt,
-    normalize_item_names,
+    extract_items_from_text,
+    named_as_at_home,
 )
-from app.services.shopping import shared_shopping_list
+from app.services.recipe_wording import EGG_GRAMS, is_egg
+from app.services.stock_meals import meals_at_home
 from app.services.telemetry import (
     record_correction,
     record_generation,
@@ -77,7 +82,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/fridge", tags=["fridge"])
 
-ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf"}
+# text/plain is what a person copied: an order confirmation, a list.
+ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "application/pdf", "text/plain"}
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 # The fridge's version token (docs/household-design.md, "Concurrency for two
@@ -172,16 +178,18 @@ async def _record_scan_corrections(
 
 
 # //api/fridge
-@router.get("", response_model=list[StockItemDTO])
+@router.get("", response_model=list[FridgeItemDTO])
 async def get_fridge(
     response: Response,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
+    """What is at home, and how much of each row the meals still to cook will
+    use (app.services.planned_food)."""
     kitchen = Kitchen.of(current_user)
     # Version first, then the list (see shelf_version).
     version = await shelf_version(session, kitchen.household_id, "fridge")
-    items = await get_fridge_items(
+    items = await shown_fridge(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
     response.headers[VERSION_HEADER] = version_token(kitchen.household_id, version)
@@ -189,7 +197,7 @@ async def get_fridge(
 
 
 # //api/fridge
-@router.put("", response_model=list[StockItemDTO])
+@router.put("", response_model=list[FridgeItemDTO])
 async def put_fridge(
     response: Response,
     payload: list[StockItemDTO],
@@ -204,7 +212,7 @@ async def put_fridge(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     x_fridge_version: str | None = Header(default=None),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
     """Replace the whole fridge with the client's list. With the version
     token of the list it was built from (X-Fridge-Version), refused with 409
     ``fridge_changed`` if anyone wrote the fridge since; without one (an old
@@ -236,7 +244,24 @@ async def put_fridge(
     )
     await session.commit()
     response.headers[VERSION_HEADER] = saved.token
-    return saved.items
+    return await with_planned(session, kitchen.household_id, saved.items)
+
+
+# //api/fridge/meals
+@router.get("/meals", response_model=MealsAtHome)
+async def get_meals_at_home(
+    request: Request,
+    people: int = Query(ge=1, le=20),
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> MealsAtHome:
+    """How many whole meals for ``people`` the food at home is enough for, read
+    as a new plan reads it: without food past its date and without what the
+    meals ahead will use."""
+    stock, _ = await stock_for_generation(
+        session, Kitchen.of(current_user).household_id, current_user.need_to_use_enabled
+    )
+    return MealsAtHome(meals=meals_at_home(stock, people, app_language(request)))
 
 
 # //api/fridge/restock
@@ -372,10 +397,21 @@ def _scanned_item(
       (estimated_ai).
     """
     unit, piece_grams = _scan_unit(item)
+    grams = item.quantity_grams
+    # A tin is counted in tins and weighed drained, whichever of its two weights
+    # the shop printed (app.core.tins).
+    tins = bought_tins(item.name, item.name_en, grams, item.count if item.unit == "ks" else None)
+    if tins is not None and MIN_PIECE_GRAMS <= tins[1] <= MAX_PIECE_GRAMS:
+        unit, piece_grams = "ks", tins[1]
+        grams = tins[0] * tins[1]
+    # A pack prints 53 to 63 g an egg with its shell. A recipe takes EGG_GRAMS, so
+    # two eggs cooked are two eggs gone.
+    elif piece_grams and 40 <= piece_grams <= 80 and is_egg(item.name_en or item.name):
+        grams, piece_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS)
     if isinstance(item, FoodPhotoItem) and item.opened:
         return ScannedItemDTO(
             name=item.name,
-            quantity_grams=item.quantity_grams,
+            quantity_grams=grams,
             need_to_use=True,
             item_type=item.item_type,
             expiration_date=None,
@@ -383,11 +419,12 @@ def _scanned_item(
             opened=True,
             unit=unit,
             piece_grams=piece_grams,
+            name_en=item.name_en,
         )
     table = scan_date(base_date, dates.keep_time(item.name, item.name_en, language), item.shelf_life_days)
     return ScannedItemDTO(
         name=item.name,
-        quantity_grams=item.quantity_grams,
+        quantity_grams=grams,
         need_to_use=False,
         item_type=item.item_type,
         expiration_date=table if table is not None else base_date + timedelta(days=item.shelf_life_days),
@@ -395,6 +432,7 @@ def _scanned_item(
         opened=False,
         unit=unit,
         piece_grams=piece_grams,
+        name_en=item.name_en,
     )
 
 
@@ -412,29 +450,9 @@ async def get_keep_time(
     up exactly, in the app's language, through the same resolver as a
     scan; a manual add has no name_en and never calls the LLM. Nothing is
     read from or written to the kitchen."""
-    return KeepTimeResponse(keeps=keep_time_of(dates.keep_time(body.name, None, app_language(request))))
-
-
-async def _shopping_names(session: AsyncSession, kitchen: Kitchen) -> list[str]:
-    """The household's shopping list as GET /api/shopping works it out, for
-    the receipt prompt's naming hint. A read, so no lock. Best effort: a list
-    that cannot be worked out costs the hint, never the scan."""
-    try:
-        # A savepoint: on Postgres a failed statement aborts the transaction,
-        # which would fail the fridge read and the telemetry commit after it.
-        async with session.begin_nested():
-            shared = await shared_shopping_list(
-                session, kitchen.household_id, users_today(user_date_var.get())
-            )
-    # Broad on purpose, like the telemetry commit below: an optional hint is
-    # never worth failing a scan the user is waiting for.
-    except Exception:
-        logger.exception(
-            "Shopping list unavailable for the receipt hint (household %s); scanning without it",
-            kitchen.household_id,
-        )
-        return []
-    return [item.name for item in shared.items]
+    return KeepTimeResponse(
+        keeps=keep_time_of(dates.keep_time(body.name, None, app_language(request))), tin=tin_of(body.name)
+    )
 
 
 @router.post("/scan", response_model=ScannedItemsResponse)
@@ -452,7 +470,7 @@ async def scan_receipt(
     usages: list[LlmCallUsage] = Depends(usage_capture("receipt_scan")),
     dates: FridgeDates = Depends(fridge_dates),
 ) -> ScannedItemsResponse:
-    """Upload a receipt (image or PDF) or a photo of food and extract grocery items via LLM.
+    """Upload a receipt (image, PDF or copied text) or a photo of food and extract grocery items via LLM.
 
     Persists the raw scan as a best-effort ``receipt_scan`` machine_generation
     and returns its id; the client echoes it back on /fridge/merge so edits to
@@ -487,9 +505,18 @@ async def scan_receipt(
         )
 
     is_pdf = file.content_type == "application/pdf"
-    if is_pdf and source == "food_photo":
+    is_text = file.content_type == "text/plain"
+    if (is_pdf or is_text) and source == "food_photo":
         raise LocalizedHTTPException(422, "food_photo_needs_image")
-    method = "food_photo" if source == "food_photo" else "pdf_text" if is_pdf else "image_vision"
+    copied_text = file_bytes.decode("utf-8", errors="replace").strip() if is_text else ""
+    if is_text and not 0 < len(copied_text) <= MAX_COPIED_TEXT_CHARS:
+        raise LocalizedHTTPException(422, "receipt_text_length", maximum=str(MAX_COPIED_TEXT_CHARS))
+    method = (
+        "food_photo" if source == "food_photo"
+        else "pdf_text" if is_pdf
+        else "copied_text" if is_text
+        else "image_vision"
+    )
     logger.info(
         "Receipt scan requested by user_id=%s, size=%d bytes, method=%s",
         current_user.id, len(file_bytes), method,
@@ -497,15 +524,14 @@ async def scan_receipt(
 
     language = app_language(request)
 
-    # A photo of the food shows the food, not a receipt's abbreviations.
-    shopping_names = await _shopping_names(session, kitchen) if source == "receipt" else []
     scan_result: ReceiptScanResponse | FoodPhotoScanResponse
     if is_pdf:
         scan_result = await extract_items_from_pdf(
             pdf_bytes=file_bytes,
             language=language,
-            shopping_names=shopping_names,
         )
+    elif is_text:
+        scan_result = await extract_items_from_text(copied_text, language)
     elif source == "food_photo":
         scan_result = await extract_items_from_food_photo(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
@@ -517,30 +543,12 @@ async def scan_receipt(
             image_base64=base64.b64encode(file_bytes).decode("ascii"),
             image_media_type=file.content_type,
             language=language,
-            shopping_names=shopping_names,
         )
 
-    # Normalize scanned names against existing fridge items
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
     fridge_items = await get_fridge_items(session, kitchen.household_id)
-    items: list[ScannedReceiptItem]
-    try:
-        items = await normalize_item_names(
-            scan_result.items,
-            [i.name for i in fridge_items],
-        )
-    except HTTPException as exc:
-        if exc.status_code != 502:
-            raise
-        # Normalization only maps scanned names onto names already in the fridge.
-        # Without it a row may read "rýže" next to an existing "rýže basmati";
-        # failing here would throw away the scan the user just waited for.
-        logger.warning(
-            "Scan name normalization unavailable for user %s; keeping raw names",
-            current_user.id,
-        )
-        items = [*scan_result.items]
+    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items])
 
     # Filter out ready_to_eat items if user doesn't track snacks
     if not current_user.track_snacks:
@@ -569,13 +577,10 @@ async def scan_receipt(
                 "method": method,
                 "size_bytes": len(file_bytes),
                 "language": language,
-                # How long the household's list was, never its names: merge
-                # corrections can then be compared with and without one.
-                "shopping_hint": len(shopping_names),
             }
         ),
     )
-    # Token accounting for the scan + normalization call(s), same guarded commit.
+    # Token accounting for the scan call, same guarded commit.
     record_llm_usage(
         session,
         user_id=current_user.id,
@@ -595,7 +600,7 @@ async def scan_receipt(
     return ScannedItemsResponse(items=scanned_items, generation_id=generation_id)
 
 
-@router.post("/merge", response_model=list[StockItemDTO])
+@router.post("/merge", response_model=list[FridgeItemDTO])
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def merge_fridge_items(
     request: Request,
@@ -612,7 +617,7 @@ async def merge_fridge_items(
     ),
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
-) -> list[StockItemDTO]:
+) -> list[FridgeItemDTO]:
     """Merge scanned items into the existing fridge (auto-sum matching names + expiration)."""
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
@@ -642,4 +647,4 @@ async def merge_fridge_items(
         need_to_use_enabled=current_user.need_to_use_enabled,
     )
     response.headers[VERSION_HEADER] = saved.token
-    return saved.items
+    return await with_planned(session, kitchen.household_id, saved.items)

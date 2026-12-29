@@ -53,7 +53,7 @@ from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, FREE_FROM_PRODUCTS, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale, locale_for_language, render
-from app.models.plan_models import AllergenWarning, IngredientAmount, PlannedMeal
+from app.models.plan_models import AllergenWarning, CookbookItem, IngredientAmount, PlannedMeal
 
 #: Czech names for the refusal below; the English ones are ALLERGEN_INFO labels.
 _LABELS_CS: dict[Allergen, str] = {
@@ -220,20 +220,29 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "coconut milk", "almond milk", "oat milk", "soy milk", "soya milk",
         "rice milk", "cashew milk", "hemp milk", "hazelnut milk", "pea milk",
         "macadamia milk", "flax milk", "walnut milk",
+        # "Plant-based" is a qualifier of its own. Missing on purpose: "non-dairy"
+        # (such a creamer may hold casein, which is milk), and "plant cream" and
+        # "plant cheese" (the English names of "rostlinná šlehačka" and "rostlinný
+        # sýr", which often have milk protein).
+        "plant milk", "plant butter", "plant yogurt", "plant yoghurt",
         # non-dairy creams
-        "coconut cream", "cashew cream", "oat cream", "soy cream",
+        "coconut cream", "cashew cream", "oat cream", "soy cream", "soya cream",
+        "oat cooking cream", "soy cooking cream", "soya cooking cream", "coconut cooking cream",
+        "coconut whipped cream",
         # non-dairy fats that contain "butter"
         "peanut butter", "almond butter", "cashew butter", "sunflower butter",
         "seed butter", "nut butter", "cocoa butter", "shea butter",
         "coconut butter", "apple butter",
-        # legume / fruit homonyms
-        "butter beans", "butter bean", "custard apple",
+        # legume / fruit / leaf homonyms
+        "butter beans", "butter bean", "custard apple", "butter lettuce",
         # plant "cheese" / mineral
         "cashew cheese", "almond cheese", "coconut cheese", "nutritional yeast",
         "cream of tartar",
         # non-dairy yoghurts
         "coconut yoghurt", "coconut yogurt", "soy yoghurt", "soy yogurt",
         "oat yoghurt", "oat yogurt", "coconut kefir", "water kefir",
+        # Not almond or cashew: a dairy yoghurt with nuts goes by that name too.
+        "soya yoghurt", "soya yogurt",
     }),
     Allergen.MOLLUSCS: frozenset({
         # a fungus named after the shellfish it resembles — not a mollusc
@@ -265,9 +274,60 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         "rice cake", "rice cakes", "rice vermicelli", "rice noodle",
         "lettuce wrap", "ginger beer", "root beer",
         "corn cake", "corn wrap", "corn tortilla wrap", "potatoes for dumpling", "potatoes for gnocchi",
+        # Not here, because some hold wheat flour: buckwheat (soba) and sweet
+        # potato noodles, buckwheat and pea pasta, potato pancakes.
+        "zucchini noodle", "courgette noodle", "konjac noodle", "mung bean noodle",
+        "cassava tortilla", "almond flour tortilla",
+        "spaghetti squash", "gold nugget potato", "nugget potato",
     }),
-    Allergen.EGGS: frozenset({"custard apple"}),
+    # Not "egg substitute" or "egg replacer": the first is mostly egg white.
+    Allergen.EGGS: frozenset({"custard apple", "flax egg", "chia egg"}),
 }
+
+
+#: Step words that mean a food the meal lists, which was screened by its own name:
+#: "the drained noodles" of rice noodles, a batter of chickpea flour. Each with the
+#: word a listed food must have ("" = none, a batter is always mixed from the list).
+#: Of 3,793 recorded English meals with clean ingredients these refused about 170.
+#: ✍️ Curated and short: "serve with bread" on a meal without bread is still a hit,
+#: and so are flour, butter and milk, which a cook adds without listing them.
+_MEANS_A_LISTED_FOOD: dict[Allergen, dict[str, str]] = {
+    Allergen.CEREALS_WITH_GLUTEN: {
+        "batter": "", "dough": "flour", "oatmeal": "oat",
+        **{word: word for word in ("oat", "noodle", "pasta", "spaghetti", "tortilla", "bread")},
+    },
+    Allergen.MILK: {"curds": "egg"},  # scrambled eggs
+}
+#: The omelette, not the flatbread.
+_SPANISH_TORTILLA = re.compile(
+    r"\bspanish\b.*\btortilla\b(?! wrap)|\btortilla (?:espa[nñ]ola|de pata)|\bšpanělsk\w* .*\btortill", re.IGNORECASE
+)
+#: A step that names another kind than the listed one: "or with egg noodles".
+_ANOTHER_KIND = re.compile(
+    r"\b(?:(?:beer|tempura) batter|(?:egg|wheat|instant|ramen) noodle|(?:regular|normal|wheat) pasta|(?:crusty|pita|wheat) bread"
+    r"|(?:store-bought|shop-bought|ready-made) (?:pizza )?dough|fresh curds)|\d ?(?:g|ml)\b[^.,;]*\bcurds\b",
+    re.IGNORECASE,
+)
+
+
+def _step_terms(meal: PlannedMeal | CookbookItem, allergen: Allergen, terms: Sequence[str]) -> tuple[str, ...]:
+    """``terms`` without the words that mean a food this meal lists."""
+    means = _MEANS_A_LISTED_FOOD.get(allergen)
+    if means is None:
+        return tuple(terms)
+    dish = meal.name.lower()
+    listed = " | ".join([
+        *(f"{i.name} | {i.name_en or ''}".lower() for i in meal.ingredients),
+        # A "Rice Noodle Salad" lists rice vermicelli.
+        *(dish[start:end] for start, end in _safe_spans(dish, _SAFE_COMPOUNDS[allergen])),
+    ])
+    return tuple(
+        term for term in terms
+        if not (term in means and (
+            not means[term] or any(_term_pattern(word).search(listed) for word in (term, means[term]))
+        ))
+        and not (term == "tortilla" and _SPANISH_TORTILLA.search(meal.name))
+    )
 
 
 # Kept for good: with all 14 allergens there are more patterns than the 512 that
@@ -457,6 +517,18 @@ def _czech_hit(text: str, allergen: Allergen) -> tuple[str | None, str]:
     return (found.group() if found else None), rest
 
 
+#: Czech words that name the allergen itself. No English name clears those: a
+#: "pšenično-kukuřičná tortilla" is a "corn tortilla" there.
+_CZECH_FOR_SURE: dict[Allergen, re.Pattern[str]] = {
+    allergen: _czech_pattern(words)
+    for allergen, words in {
+        Allergen.CEREALS_WITH_GLUTEN: "psenic|spald|zitn|jecmen|jecn|krupic|durum|semolin",
+        Allergen.MILK: "syrovatk|podmasl|kasein|mlecn",
+        Allergen.EGGS: "bilek|bilk(?!ovin)|zloutek|zloutk|vajec|vejce",
+    }.items()
+}
+
+
 def _cleared_in_english(name_en: str, terms: Sequence[str], allergen: Allergen) -> bool:
     """Whether the English name itself says which kind this is: it holds a term
     that the caller found to be safe ("coconut yoghurt", "rice noodles") or a
@@ -552,10 +624,15 @@ def screen_meals_for_allergens(
             # localized name says nothing about the English one, and vice versa.
             for allergen, terms in ingredient_terms.items():
                 safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
-                for candidate in candidates:
+                # On a Czech plan the first candidate is the Czech name. Its safe
+                # phrases go before the English words are looked for in it: the
+                # "mozzarella" of "veganská mozzarella" is spelt the same there.
+                word, rest = _czech_hit(ing.name, allergen) if czech else (None, ing.name)
+                texts = [rest, *candidates[1:]] if czech else candidates
+                for candidate, text in zip(candidates, texts, strict=True):
                     if allergen in _qualifier_suppressed(candidate.lower()):
                         continue
-                    matched = _find_violation_term(candidate, terms, safe)
+                    matched = _find_violation_term(text, terms, safe)
                     if matched is not None:
                         violations.append(
                             AllergenViolation(
@@ -569,8 +646,10 @@ def screen_meals_for_allergens(
                 else:
                     # "kořenová zelenina (mrkev, celer)" comes with the English
                     # name "root vegetables".
-                    word = _czech_hit(ing.name, allergen)[0] if czech else None
-                    if word and not _cleared_in_english(ing.name_en or "", terms, allergen):
+                    sure = _CZECH_FOR_SURE.get(allergen)
+                    if word and (
+                        (sure and sure.search(rest)) or not _cleared_in_english(ing.name_en or "", terms, allergen)
+                    ):
                         violations.append(
                             AllergenViolation(
                                 meal_name=meal.name,
@@ -582,8 +661,9 @@ def screen_meals_for_allergens(
 
         # Steps. An allergen that only ever appears in the method — "brush with
         # butter", "serve with bread" — never reaches the ingredient loop above.
+        step_terms = {a: _step_terms(meal, a, terms) for a, terms in terms_by_allergen.items()}
         for step in meal.steps:
-            for allergen, terms in terms_by_allergen.items():
+            for allergen, terms in (terms_by_allergen if _ANOTHER_KIND.search(step) else step_terms).items():
                 if allergen in _qualifier_suppressed(step.lower()):
                     continue
                 matched = _find_violation_term(
@@ -610,11 +690,11 @@ def screen_meals_for_allergens(
 _FREE_FROM_LABELS: dict[Locale, dict[Allergen, str]] = {
     "en": {
         Allergen.CELERY: "celery-free", Allergen.MUSTARD: "mustard-free",
-        Allergen.CEREALS_WITH_GLUTEN: "gluten-free",
+        Allergen.CEREALS_WITH_GLUTEN: "gluten-free", Allergen.MILK: "dairy-free",
     },
     "cs": {
         Allergen.CELERY: "bez celeru", Allergen.MUSTARD: "bez hořčice",
-        Allergen.CEREALS_WITH_GLUTEN: "bez lepku",
+        Allergen.CEREALS_WITH_GLUTEN: "bez lepku", Allergen.MILK: "bez mléka",
     },
 }
 
@@ -659,9 +739,12 @@ def label_free_from_products(
             ing.name = ing.name[:100 - len(label)].rstrip() + label
 
 
-def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[AllergenWarning]:
+def edit_warnings(
+    meal: PlannedMeal | CookbookItem, allergens: Sequence[Allergen]
+) -> list[AllergenWarning]:
     """What a user's own edit of a meal or a Cook Now recipe brought back, to
-    warn about, never to block (AllergenWarning).
+    warn about, never to block (AllergenWarning). Also what a saved recipe holds
+    of the allergies its household has saved since (api/cookbook.py).
 
     Reads the typed words against the English lists AND the Czech ones, whatever
     language the recipe is in. A Cook Now edit does not say its language, a plan
@@ -683,10 +766,12 @@ def edit_warnings(meal: PlannedMeal, allergens: Sequence[Allergen]) -> list[Alle
     texts = [("ingredient", ing.name) for ing in meal.ingredients]
     texts += [("step", step) for step in meal.steps]
 
+    listed_food = {a: _step_terms(meal, a, terms) for a, terms in terms_for["step"].items()}
     warnings: list[AllergenWarning] = []
     for source, text in texts:
         free_in_english = _qualifier_suppressed(text.lower())
-        for allergen, terms in terms_for[source].items():
+        looked_for = terms_for[source] if source == "ingredient" or _ANOTHER_KIND.search(text) else listed_food
+        for allergen, terms in looked_for.items():
             word, rest = _czech_hit(text, allergen)
             safe_english = _SAFE_COMPOUNDS.get(allergen, frozenset())
             if word or (

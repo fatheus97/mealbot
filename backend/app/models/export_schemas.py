@@ -156,9 +156,13 @@ class ExportedGoogleOrder(BaseModel):
 
     order_id: str
     purchase_token: str | None
+    account_token: UUID | None
+    product_id: str | None
     base_plan_id: str | None
+    offer_id: str | None
     test_purchase: bool
     charged_at: datetime
+    paid_until: datetime | None
     total_milliunits: int
     tax_milliunits: int | None
     currency: str | None
@@ -226,6 +230,16 @@ class ExportedAccount(BaseModel):
     stripe_subscription_id: str | None
 
 
+class ExportedPerson(BaseModel):
+    """Somebody the household cooks for who has no account. ``diet`` is what this
+    user saved about them; what another member saved is that member's to export."""
+
+    name: str
+    born: date | None
+    created_at: datetime
+    diet: DietaryProfileRead | None
+
+
 class UserDataExport(BaseModel):
     """The whole export, as downloaded.
 
@@ -259,6 +273,7 @@ class UserDataExport(BaseModel):
     # Saved diets, allergens and ingredients to avoid (shared households);
     # null when there is none.
     dietary_profile: DietaryProfileRead | None
+    household_people: list[ExportedPerson]
     # Says that plans, meals, fridge and staples are shared; null when alone.
     shared_kitchen: str | None
     excluded: list[str]

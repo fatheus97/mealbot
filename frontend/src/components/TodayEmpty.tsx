@@ -17,9 +17,9 @@ const byStart = (a: MealPlanSummary, b: MealPlanSummary) => (a.start_date ?? "")
 
 /**
  * Today on a day no plan covers. It says why: the next plan has not started,
- * the last one is over, or there never was one. A plan that is over keeps the
- * food for its uncooked meals out of the fridge until it is finished, and the
- * next one would be made without it, so finishing is offered right here.
+ * the last one is over, or there never was one. The food for the uncooked meals
+ * of a plan that is over is still in the fridge list, eaten or not, and the
+ * next one counts on it, so finishing is offered right here.
  */
 export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
   const { t } = useI18n();
@@ -44,8 +44,8 @@ export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
     ? [t("today.notStarted", { range })]
     : ended
       ? [
-          t("today.ended", { range, cooked: ended.cooked_meals, total: ended.total_meals }),
-          ...(ended.cooked_meals < ended.total_meals ? [t("today.endedFood")] : []),
+          t("today.ended", { range, cooked: ended.cooked_meals, total: ended.meals_to_cook }),
+          ...(ended.cooked_meals < ended.meals_to_cook ? [t("today.endedFood")] : []),
         ]
       : [t(noPlans ? "nav.todayFirst" : "nav.todayEmpty")];
 

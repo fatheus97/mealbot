@@ -73,10 +73,9 @@ class TestPlanValidation:
 
 class TestConfirmEdgeCases:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_depletes_fridge_item_fully(
+    async def test_a_meal_that_uses_all_of_a_food_takes_its_row_away_when_cooked(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """When meal uses exactly the fridge amount, item should be removed."""
         await client.put(
             "/api/fridge",
             headers=auth_headers,
@@ -90,15 +89,13 @@ class TestConfirmEdgeCases:
             json={"meals_per_day": 1, "people_count": 2},
         )
         plan_id = plan_resp.json()["plan_id"]
+        confirm_resp = await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+        assert [(x["quantity_grams"], x["planned_grams"]) for x in confirm_resp.json()] == [(300, 300)]
 
-        confirm_resp = await client.post(
-            f"/api/plan/{plan_id}/confirm", headers=auth_headers
-        )
-        assert confirm_resp.status_code == 200
-
-        fridge = confirm_resp.json()
-        names = [x["name"] for x in fridge]
-        assert "chicken breast" not in names
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
+        cooked = await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)
+        assert cooked.status_code == 200
+        assert (await client.get("/api/fridge", headers=auth_headers)).json() == []
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_confirm_ingredient_not_in_fridge(
@@ -583,7 +580,7 @@ class TestConsumedSnapshot:
         assert by_name["rice"][0].quantity_grams == 300
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_confirm_writes_consumed_snapshot_per_meal(
+    async def test_each_cook_records_what_it_took(
         self, mock_gen: AsyncMock,
         client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession,
     ) -> None:
@@ -615,76 +612,40 @@ class TestConsumedSnapshot:
             json={"meals_per_day": 2, "people_count": 2},
         )
         plan_id = plan_resp.json()["plan_id"]
-
         await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+        meals = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()
+        cooked = await client.post(
+            f"/api/plan/{plan_id}/meals/{meals[0]['id']}/cook", headers=auth_headers
+        )
+        assert cooked.status_code == 200
 
-        # Read snapshots from DB and verify each meal recorded its 100g debit
         result = await db_session.execute(
             select(MealEntry)
             .where(MealEntry.meal_plan_id == plan_id)
             .order_by(MealEntry.meal_index)  # type: ignore[arg-type]
+            .execution_options(populate_existing=True)
         )
-        entries = result.scalars().all()
-        assert len(entries) == 2
-
-        for entry in entries:
-            assert entry.consumed_snapshot_json is not None
-            batches = [ConsumedBatch.model_validate(b) for b in json.loads(entry.consumed_snapshot_json)]
-            assert len(batches) == 1
-            assert batches[0].name == "tomato"
-            assert batches[0].quantity_grams == 100
-            assert batches[0].expiration_date == _FAR_DATE
-            assert batches[0].need_to_use is True
+        first, second = result.scalars().all()
+        batches = [ConsumedBatch.model_validate(b) for b in json.loads(first.consumed_snapshot_json or "")]
+        assert [(b.name, b.quantity_grams, b.expiration_date, b.need_to_use) for b in batches] == [
+            ("tomato", 100, _FAR_DATE, True)
+        ]
+        # Not cooked: it has taken nothing.
+        assert second.consumed_snapshot_json == "[]"
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_finish_restores_expiration_date_for_uncooked(
+    async def test_an_uncook_restores_each_batch_with_its_own_date(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """Primary regression: uncooked meal's grams must return to original dated bucket."""
-        await client.put(
-            "/api/fridge",
-            headers=auth_headers,
-            json=[{
-                "name": "tomato", "quantity_grams": 200,
-                "expiration_date": _FAR_EXP, "need_to_use": True,
-            }],
-        )
-
-        mock_gen.return_value = _fake_day_with_ingredients([("tomato", 100)])
-        plan_resp = await client.post(
-            "/api/plan?days=1",
-            headers=auth_headers,
-            json={"meals_per_day": 1, "people_count": 2},
-        )
-        plan_id = plan_resp.json()["plan_id"]
-
-        # Confirm reserves 100g; fridge now has 100g of dated tomato
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        # Finish without cooking — the 100g should return to the same dated bucket
-        await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        fridge = fridge_resp.json()
-        tomatoes = [x for x in fridge if x["name"] == "tomato"]
-        assert len(tomatoes) == 1, f"Expected one merged tomato bucket, got {tomatoes}"
-        assert tomatoes[0]["quantity_grams"] == 200
-        assert tomatoes[0]["expiration_date"] == _FAR_EXP
-        assert tomatoes[0]["need_to_use"] is True
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_finish_restores_multi_batch_correctly(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-    ) -> None:
-        """FIFO across two dated batches; finish must restore each grams to its own bucket."""
+        """FIFO across two dated batches; the undo must put each gram back where it was."""
         await client.put(
             "/api/fridge",
             headers=auth_headers,
             json=[
-                {"name": "tomato", "quantity_grams": 80, "expiration_date": _FAR_DATE.isoformat()},
+                {"name": "tomato", "quantity_grams": 80, "expiration_date": _FAR_DATE.isoformat(), "need_to_use": True},
                 {"name": "tomato", "quantity_grams": 100, "expiration_date": _FAR_DATE_2.isoformat()},
             ],
         )
-
         # 150g consumes all 80g of earlier batch + 70g of later batch
         mock_gen.return_value = _fake_day_with_ingredients([("tomato", 150)])
         plan_resp = await client.post(
@@ -693,64 +654,23 @@ class TestConsumedSnapshot:
             json={"meals_per_day": 1, "people_count": 2},
         )
         plan_id = plan_resp.json()["plan_id"]
-
         await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
 
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        by_exp = {x["expiration_date"]: x["quantity_grams"] for x in fridge_resp.json() if x["name"] == "tomato"}
-        assert by_exp == {
-            _FAR_DATE.isoformat(): 80,
-            _FAR_DATE_2.isoformat(): 100,
-        }
+        async def tomatoes() -> dict[str, tuple[float, bool]]:
+            rows = (await client.get("/api/fridge", headers=auth_headers)).json()
+            return {x["expiration_date"]: (x["quantity_grams"], x["need_to_use"]) for x in rows}
+
+        before = await tomatoes()
+        await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)
+        assert await tomatoes() == {_FAR_DATE_2.isoformat(): (30, before[_FAR_DATE_2.isoformat()][1])}
+        await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook", headers=auth_headers)
+        assert await tomatoes() == before
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_finish_falls_back_for_legacy_entry_without_snapshot(
-        self, mock_gen: AsyncMock,
-        client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession,
-    ) -> None:
-        """Pre-migration entries (NULL snapshot) should fall back to lossy restore."""
-        await client.put(
-            "/api/fridge",
-            headers=auth_headers,
-            json=[{
-                "name": "tomato", "quantity_grams": 200,
-                "expiration_date": _FAR_EXP,
-            }],
-        )
-
-        mock_gen.return_value = _fake_day_with_ingredients([("tomato", 100)])
-        plan_resp = await client.post(
-            "/api/plan?days=1",
-            headers=auth_headers,
-            json={"meals_per_day": 1, "people_count": 2},
-        )
-        plan_id = plan_resp.json()["plan_id"]
-
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-
-        # Simulate a legacy row by NULLing the snapshot column
-        result = await db_session.execute(
-            select(MealEntry).where(MealEntry.meal_plan_id == plan_id)
-        )
-        for entry in result.scalars().all():
-            entry.consumed_snapshot_json = None
-            db_session.add(entry)
-        await db_session.flush()
-
-        finish_resp = await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-        assert finish_resp.status_code == 200
-
-        # Legacy path drops grams into a None-dated bucket — kept dated bucket stays at 100g
-        fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
-        by_exp = {x["expiration_date"]: x["quantity_grams"] for x in fridge if x["name"] == "tomato"}
-        assert by_exp == {_FAR_EXP: 100, None: 100}
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_finish_idempotent_with_snapshot(
+    async def test_a_finish_leaves_the_fridge_as_it_is_however_often(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """Second finish must not double-restore: fridge state stays stable."""
         await client.put(
             "/api/fridge",
             headers=auth_headers,
@@ -767,26 +687,20 @@ class TestConsumedSnapshot:
             json={"meals_per_day": 1, "people_count": 2},
         )
         plan_id = plan_resp.json()["plan_id"]
-
         await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-        first_fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
 
-        await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-        second_fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
-
-        assert first_fridge == second_fridge
-        tomatoes = [x for x in second_fridge if x["name"] == "tomato"]
-        assert len(tomatoes) == 1
-        assert tomatoes[0]["quantity_grams"] == 200
+        for _ in range(2):
+            finished = await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
+            assert finished.json()["returned_meals"] == 1
+            fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
+            assert [(x["name"], x["quantity_grams"], x["planned_grams"]) for x in fridge] == [("tomato", 200, 0)]
 
 
 class TestUnconfirmPlan:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_unconfirm_restores_fridge_and_deletes_entries(
+    async def test_unconfirm_ends_what_was_planned_and_deletes_entries(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """Un-confirm restores the exact fridge debit and removes all meal entries."""
         await client.put(
             "/api/fridge",
             headers=auth_headers,
@@ -800,20 +714,14 @@ class TestUnconfirmPlan:
             json={"meals_per_day": 1, "people_count": 2},
         )
         plan_id = plan_resp.json()["plan_id"]
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-
-        # Sanity: confirm did debit (500 - 300 = 200)
-        post_confirm = (await client.get("/api/fridge", headers=auth_headers)).json()
-        assert next(x for x in post_confirm if x["name"] == "chicken")["quantity_grams"] == 200
+        confirmed = (await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)).json()
+        assert [(x["quantity_grams"], x["planned_grams"]) for x in confirmed] == [(500, 300)]
 
         unconfirm_resp = await client.post(
             f"/api/plan/{plan_id}/unconfirm", headers=auth_headers
         )
         assert unconfirm_resp.status_code == 200
-
-        # Fridge restored to pre-confirm state
-        fridge = unconfirm_resp.json()
-        assert next(x for x in fridge if x["name"] == "chicken")["quantity_grams"] == 500
+        assert [(x["quantity_grams"], x["planned_grams"]) for x in unconfirm_resp.json()] == [(500, 0)]
 
         # Meal entries gone
         meals_resp = await client.get(
@@ -962,10 +870,9 @@ class TestUnconfirmPlan:
 
 class TestReopenPlan:
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_reopen_redebits_fridge_for_uncooked(
+    async def test_reopen_plans_on_the_fridge_again(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """confirm → finish (uncooked meal restored) → reopen re-debits the fridge."""
         await client.put(
             "/api/fridge", headers=auth_headers,
             json=[{"name": "chicken", "quantity_grams": 500}],
@@ -978,19 +885,13 @@ class TestReopenPlan:
         )
         plan_id = plan_resp.json()["plan_id"]
         await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-
-        # Finish without cooking → 300g returned to fridge → back to 500g
         await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-        post_finish = (await client.get("/api/fridge", headers=auth_headers)).json()
-        assert next(x for x in post_finish if x["name"] == "chicken")["quantity_grams"] == 500
 
-        # Reopen → 300g debited again → back to 200g
         reopen_resp = await client.post(
             f"/api/plan/{plan_id}/reopen", headers=auth_headers
         )
         assert reopen_resp.status_code == 200
-        fridge = reopen_resp.json()
-        assert next(x for x in fridge if x["name"] == "chicken")["quantity_grams"] == 200
+        assert [(x["quantity_grams"], x["planned_grams"]) for x in reopen_resp.json()] == [(500, 300)]
 
         # Plan back in catalog with finished_at cleared
         list_resp = await client.get("/api/plan", headers=auth_headers)
@@ -1002,7 +903,7 @@ class TestReopenPlan:
     async def test_reopen_with_all_cooked_no_fridge_change(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """If every meal was cooked before finish, reopen has nothing to re-debit."""
+        """A reopen gives no food back for the meals cooked before the finish."""
         await client.put(
             "/api/fridge", headers=auth_headers,
             json=[{"name": "rice", "quantity_grams": 300}],
@@ -1053,15 +954,16 @@ class TestReopenPlan:
         assert "not finished" in resp.json()["detail"].lower()
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_reopen_insufficient_stock_409(
+    async def test_reopen_with_too_little_food_puts_the_rest_on_the_list(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """If user emptied the fridge between finish and reopen, reopen → 409."""
+        """The food was eaten between finish and reopen: no refusal, the shopping
+        list says what is missing. One food in two lines counts together."""
         await client.put(
             "/api/fridge", headers=auth_headers,
             json=[{"name": "chicken", "quantity_grams": 500}],
         )
-        mock_gen.return_value = _fake_day_with_ingredients([("chicken", 300)])
+        mock_gen.return_value = _fake_day_with_ingredients([("chicken", 200), ("chicken", 100)])
 
         plan_resp = await client.post(
             "/api/plan?days=1", headers=auth_headers,
@@ -1070,20 +972,19 @@ class TestReopenPlan:
         plan_id = plan_resp.json()["plan_id"]
         await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
         await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-
-        # User emptied the fridge after finish
-        await client.put("/api/fridge", headers=auth_headers, json=[])
+        await client.put(
+            "/api/fridge", headers=auth_headers,
+            json=[{"name": "chicken", "quantity_grams": 250}],
+        )
 
         resp = await client.post(
             f"/api/plan/{plan_id}/reopen", headers=auth_headers
         )
-        assert resp.status_code == 409
-        assert "chicken" in resp.json()["detail"].lower()
 
-        # Plan must remain finished — no partial state on the failure path
-        list_resp = await client.get("/api/plan", headers=auth_headers)
-        plan_summary = next(p for p in list_resp.json() if p["id"] == plan_id)
-        assert plan_summary["finished_at"] is not None
+        assert resp.status_code == 200
+        assert [(x["quantity_grams"], x["planned_grams"]) for x in resp.json()] == [(250, 250)]
+        items = (await client.get("/api/shopping", headers=auth_headers)).json()["items"]
+        assert [(i["name"], i["quantity_grams"]) for i in items] == [("chicken", 50)]
 
     async def test_reopen_nonexistent_404(
         self, client: AsyncClient, auth_headers: dict[str, str],
@@ -1116,45 +1017,3 @@ class TestReopenPlan:
             f"/api/plan/{plan.id}/reopen", headers=auth_headers
         )
         assert resp.status_code == 404
-
-    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_reopen_detects_shortfall_with_duplicate_ingredient_names(
-        self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
-    ) -> None:
-        """Recipe with the same ingredient listed twice must aggregate before
-        the shortfall check. Previously, per-target comparison against the
-        cross-target allocation total masked partial allocation and let
-        reopen succeed with an under-allocated snapshot."""
-        await client.put(
-            "/api/fridge", headers=auth_headers,
-            json=[{"name": "chicken", "quantity_grams": 500}],
-        )
-        # Two chicken entries on the same recipe — total demand 300g.
-        mock_gen.return_value = _fake_day_with_ingredients(
-            [("chicken", 200), ("chicken", 100)]
-        )
-
-        plan_resp = await client.post(
-            "/api/plan?days=1", headers=auth_headers,
-            json={"meals_per_day": 1, "people_count": 2},
-        )
-        plan_id = plan_resp.json()["plan_id"]
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
-
-        # Drop fridge below total demand (250g < 300g) but above the
-        # first target alone (250g >= 200g) — the buggy per-target check
-        # would pass both individual comparisons.
-        await client.put(
-            "/api/fridge", headers=auth_headers,
-            json=[{"name": "chicken", "quantity_grams": 250}],
-        )
-
-        resp = await client.post(
-            f"/api/plan/{plan_id}/reopen", headers=auth_headers
-        )
-        assert resp.status_code == 409
-        detail = resp.json()["detail"]
-        assert "chicken" in detail.lower()
-        assert "300" in detail  # aggregated need
-        assert "250" in detail  # aggregated allocation

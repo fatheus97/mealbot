@@ -1,5 +1,4 @@
-/* Who eats, in a shared household (D-New "Kdo bude jíst"): a checkbox per
-   member at a 44px target, then the union of their saved diets in muted text.
+/* Who eats (D-New "Kdo bude jíst"): a checkbox per person at a 44px target, then the union of their saved diets in muted text.
    Colours only through tokens. */
 
 .picker {
@@ -41,6 +40,12 @@
   height: 20px;
   margin: 0;
   flex: 0 0 auto;
+}
+
+/* A block of its own under the people, in line with their boxes. */
+.toPeople {
+  align-self: flex-start;
+  margin-left: -4px;
 }
 
 .summary {

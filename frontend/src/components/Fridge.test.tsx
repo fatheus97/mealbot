@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { stubLocationReload } from '../test/location';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -31,7 +31,7 @@ vi.mock('../api', () => ({
   updateUserProfile: vi.fn(),
   recordWaste: vi.fn(),
   // The add modal's FoodKeeper lookup; these tests type names the table lacks.
-  lookupKeepTime: vi.fn(() => Promise.resolve(null)),
+  lookupKeepTime: vi.fn(() => Promise.resolve({ keeps: null })),
   scanReceipt: vi.fn(),
   mergeFridgeItems: vi.fn(),
 }));
@@ -139,7 +139,9 @@ describe('Fridge', () => {
       await waitFor(() => expect(screen.getByText(/Balení 1/)).toBeInTheDocument());
       expect(untranslatedEnglishIn(container)).toEqual([]);
       // Both Rýže batches are estimates, and only their sub-rows carry a kind.
-      expect(screen.getAllByText(/^Odhad: /)).toHaveLength(2);
+      // The hint icon says so on hover; the row text itself stays a bare date
+      // (fatheus97/mealbot-tickets#18 — no repeated "Odhad:" on every row).
+      expect(screen.getAllByText(/^do /)).toHaveLength(2);
       expect(screen.getAllByRole('button', { name: 'O tomto datu' })).toHaveLength(2);
       expect(screen.getAllByText(/^Spotřebujte do /)).toHaveLength(1);
       // Written for the app's language, not the browser's (en-US here).
@@ -155,8 +157,9 @@ describe('Fridge', () => {
     ['mobile cards', true],
   ])('labels each date by its kind, with a hint on an estimate (%s)', async (_layout, mobile) => {
     // docs/food-storage-design.md, "What the user sees": the pack's own words
-    // for a pack date, "Estimate" with whose it is, and a bare date when the
-    // kind is unknown.
+    // for a pack date, a bare date plus a hover hint for an estimate (not a
+    // repeated "Estimate:" on every row — fatheus97/mealbot-tickets#18), and
+    // a bare date with no hint when the kind is unknown.
     loginUser();
     setMobileViewport(mobile);
     mockedAuthFetch.mockResolvedValueOnce({
@@ -174,7 +177,9 @@ describe('Fridge', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     await waitFor(() => expect(screen.getByText('Eggs')).toBeInTheDocument());
 
-    expect(screen.getAllByText(/^Estimate: /)).toHaveLength(1);
+    // Eggs (estimated) and Ham (unknown kind) both render a bare "until
+    // {date}"; only the estimate also gets the hint icon below.
+    expect(screen.getAllByText(/^until /)).toHaveLength(2);
     expect(screen.getAllByText(/^Use by /)).toHaveLength(1);
     expect(screen.getAllByText(/^Best before /)).toHaveLength(1);
     // Only the estimate explains itself.
@@ -205,7 +210,9 @@ describe('Fridge', () => {
     await waitFor(() => expect(screen.getByText('Chicken')).toBeInTheDocument());
 
     await user.click(screen.getByRole('button', { name: 'How the fridge changes' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/soonest date first/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /This is what you have at home\. A confirmed plan only sets food aside\..*soonest date first/i,
+    );
   });
 
   it.each([true, false])(
@@ -1507,6 +1514,97 @@ describe('the fridge in the new look', () => {
     expect(salt.querySelector('.' + styles.when)).toHaveTextContent(/^—$/);
   });
 
+  // Owner, 2026-12-27: the fridge showed the stock minus the plans without
+  // saying so. It shows what is at home, and what the plans leave on request.
+  describe('what the confirmed plans will use', () => {
+    const PLANNED: Omit<StockItem, 'id'>[] = [
+      { name: 'Milk', quantity_grams: 500, need_to_use: false },
+      { name: 'Carrots', quantity_grams: 550, need_to_use: false, planned_grams: 400 },
+      { name: 'Leek', quantity_grams: 200, need_to_use: false, planned_grams: 200 },
+      { name: 'Rice', quantity_grams: 1000, need_to_use: false, planned_grams: 100 },
+      { name: 'Rice', quantity_grams: 400, need_to_use: false, planned_grams: 400 },
+    ];
+    const rowOf = (name: string) =>
+      Array.from(document.querySelectorAll<HTMLElement>('.' + styles.row)).find(
+        (row) => row.querySelector('.' + styles.name)?.textContent?.replace(/^[▸▾]/, '') === name,
+      )!;
+    const amount = (name: string) => rowOf(name).querySelector('.' + styles.qty)?.textContent;
+
+    it('shows what is at home, and how much of it is planned', async () => {
+      await show(PLANNED);
+      expect(amount('Carrots')).toBe('550 g');
+      expect(rowOf('Carrots').querySelector('.' + styles.when)).toHaveTextContent('400 g planned');
+      expect(amount('Rice')).toBe('1400 g');
+      expect(rowOf('Rice').querySelector('.' + styles.when)).toHaveTextContent('500 g planned');
+      expect(rowOf('Milk')).not.toHaveTextContent('planned');
+      expect(screen.getByRole('button', { name: 'At home now' })).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('is read again at midnight: the meals of yesterday use nothing any more', async () => {
+      vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: new Date(2026, 11, 27, 23, 59, 30) });
+      onTestFinished(() => { vi.useRealTimers(); });
+      await show(PLANNED);
+      const reads = () => mockedAuthFetch.mock.calls.filter(([url]) => url === '/fridge').length;
+      expect(reads()).toBe(1);
+      act(() => { vi.advanceTimersByTime(60_000); });
+      await waitFor(() => expect(reads()).toBe(2));
+    });
+
+    it('switches to what is left, which is only read, and back', async () => {
+      const { user } = await show(PLANNED);
+      await user.click(screen.getByRole('button', { name: /^Rice/ }));
+      await user.click(screen.getByRole('button', { name: 'After planned meals' }));
+
+      expect(screen.getByRole('button', { name: 'After planned meals' })).toHaveAttribute('aria-pressed', 'true');
+      expect(amount('Carrots')).toBe('150 g');
+      expect(rowOf('Carrots').querySelector('.' + styles.when)).toHaveTextContent('550 g at home');
+      expect(amount('Milk')).toBe('500 g');
+      expect(amount('Rice')).toBe('900 g');
+      expect(amount('Batch 1')).toBe('900 g');
+      expect(amount('Batch 2')).toBe('0 g');
+      // All of it is planned: quieter.
+      expect(rowOf('Leek')).toHaveClass(styles.gone);
+      expect(rowOf('Carrots')).not.toHaveClass(styles.gone);
+      // An amount typed here would be taken for the one at home.
+      expect(screen.queryByRole('button', { name: /^Edit / })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+
+      await user.click(screen.getByRole('button', { name: 'At home now' }));
+      expect(amount('Carrots')).toBe('550 g');
+      expect(screen.getByRole('button', { name: 'Edit Carrots, 550 g' })).toBeInTheDocument();
+      expect(rowOf('Leek')).not.toHaveClass(styles.gone);
+    });
+
+    it('sorts by the amount it shows', async () => {
+      const { user } = await show(PLANNED);
+      await user.click(screen.getByRole('button', { name: /^Qty/ }));
+      expect(rowNames()).toEqual(['Leek', 'Milk', 'Carrots', 'Rice']);
+      await user.click(screen.getByRole('button', { name: 'After planned meals' }));
+      expect(rowNames()).toEqual(['Leek', 'Carrots', 'Milk', 'Rice']);
+    });
+
+    it('never says more is planned than there is', async () => {
+      await show([...FOOD, { name: 'Leek', quantity_grams: 150, need_to_use: false, planned_grams: 400 }]);
+      expect(rowOf('Leek').querySelector('.' + styles.when)).toHaveTextContent('150 g planned');
+    });
+
+    it('offers no switch when nothing is planned', async () => {
+      await show();
+      expect(screen.queryByRole('group', { name: 'Amounts to show' })).toBeNull();
+    });
+
+    it('leaves no untranslated English in either view', async () => {
+      useLocaleStore.setState({ locale: 'cs', explicit: true });
+      serve(PLANNED.map((row, i) => ({ ...row, name: `Mrkev ${i}` })));
+      const { container } = render(<Fridge />, { wrapper: createWrapper() });
+      await screen.findByText('Mrkev 1');
+      expect(screen.getAllByText('na plán 400 g')).toHaveLength(2);
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Po jídlech z\u00a0plánu' }));
+      expect(untranslatedEnglishIn(container)).toEqual([]);
+    });
+  });
+
   it('opens a pack group in place, its packs indented under it', async () => {
     const { user } = await show();
     // Named like an item row: the chevron and the two spans name nothing.
@@ -1867,24 +1965,20 @@ describe('the fridge in the new look', () => {
     expect(onStartRestock).toHaveBeenCalledTimes(1);
   });
 
-  it('puts Scan at the top of the screen beside the title, not after the list, so it needs no scroll (feedback report #19)', async () => {
+  it('puts Add and Scan above the list, so neither needs a scroll (feedback report #19, owner 2026-12-27)', async () => {
     setMobileViewport(true);
     await show();
     const scan = screen.getByRole('button', { name: 'Scan into fridge' });
     const add = screen.getByRole('button', { name: 'Add ingredient' });
     expect(scan).toHaveClass(ui.primary);
-    expect(scan).not.toHaveClass(ui.tall);
-    expect(add).toHaveClass(ui.secondary, ui.tall);
-    expect(scan.closest('.' + styles.head)).not.toBeNull();
-    expect(scan.closest('.' + styles.footer)).toBeNull();
+    expect(add).toHaveClass(ui.secondary);
+    expect(add).toHaveTextContent(/^Add$/);
+    const rows = document.querySelector('.' + styles.list)!;
+    for (const button of [add, scan]) {
+      expect(button.compareDocumentPosition(rows) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
     // The scanner is no longer on the list: it is the scan screen's.
     expect(screen.getByRole('heading', { name: 'Scan into fridge', hidden: true })).not.toBeVisible();
-  });
-
-  it('is not tall on a desktop', async () => {
-    await show();
-    expect(screen.getByRole('button', { name: 'Add ingredient' })).not.toHaveClass(ui.tall);
-    expect(screen.getByRole('button', { name: 'Scan into fridge' })).not.toHaveClass(ui.tall);
   });
 
   // Scan says what its screen is titled, even though the button itself, beside
@@ -1964,7 +2058,7 @@ describe('the fridge in the new look', () => {
     it('adds the rows, goes back to the list and says so there, once it shows', async () => {
       const { user } = await show();
       mockedMerge.mockResolvedValue([]);
-      const status = screen.getAllByRole('status').find((s) => s.closest('.' + styles.footer))!;
+      const status = screen.getAllByRole('status').find((s) => s.classList.contains(styles.status))!;
       // A live region changed while hidden is never read out: record whether
       // the list was hidden each time this one got its text.
       const listHiddenWhenSaid: boolean[] = [];
@@ -2254,12 +2348,12 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
     { name: 'Eggs', quantity_grams: 60, need_to_use: true, expiration_date: addDaysISO(todayISO(), 1) },
   ];
 
-  async function show(panelled = true) {
+  async function show(panelled = true, food: Omit<StockItem, 'id'>[] = FOOD) {
     mockedAuthFetch.mockResolvedValue({
       ok: true,
       status: 200,
       headers: new Headers({ 'X-Fridge-Version': '1:3' }),
-      json: () => Promise.resolve(FOOD),
+      json: () => Promise.resolve(food),
     });
     const panel = panelled ? document.createElement('div') : null;
     if (panel) {
@@ -2301,6 +2395,13 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
       expect.arrayContaining([ADD_APPLE, 'Add Eggs to the ingredients to use up']),
     );
     expect(adds).toHaveLength(2);
+  });
+
+  it('does not offer food the confirmed plans use up', async () => {
+    useUseUpStore.getState().claim('plan_ahead');
+    const { panel } = await show(true, FOOD.map((item) => ({ ...item, planned_grams: item.quantity_grams })));
+    expect(within(panel!).getAllByText('use soon').length).toBeGreaterThan(0);
+    expect(within(panel!).queryByRole('button', { name: /to the ingredients to use up$/ })).toBeNull();
   });
 
   it('shows as added what the user already typed, whatever the case', async () => {

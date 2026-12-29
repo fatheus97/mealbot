@@ -10,6 +10,14 @@ export type { Allergen, DietType } from "./constants/dietary";
 export type MeasurementSystem = "none" | "imperial" | "metric";
 export type Variability = "traditional" | "experimental";
 
+/** The usual tin of a tinned food (backend app/core/tins.py): what the cook gets
+ *  out of it, and what it holds with its liquid. The two differ only when the
+ *  liquid is poured off. Every weight of such a food is without the liquid. */
+export interface Tin {
+  grams: number;
+  total_grams: number;
+}
+
 export interface IngredientAmount {
   name: string;
   quantity_grams: number;
@@ -23,6 +31,8 @@ export interface IngredientAmount {
   // nutrition and the cook-mode temperature lines on it there. An edit in
   // the Cook Now editor drops it.
   name_en?: string | null;
+  // Tinned foods only. The server works it out from the name.
+  tin?: Tin;
 }
 
 export interface MealPlanRequest {
@@ -41,11 +51,15 @@ export interface MealPlanRequest {
   people_count: number;
   past_meals: string[];
   stock_only?: boolean;
+  // Which meals stock_only is about: per day the 0-based slots. Null = all.
+  home_meals?: number[][] | null;
   // Phase 3+: per-day slot override. Outer length must equal `days` query
   // param. Null/undefined = fall back to user.default_day_layout → meals_per_day.
   day_layouts?: MealType[][] | null;
-  // Shared households: who the plan is cooked for. Missing = every member.
+  // Who the plan is cooked for: members, and saved people without an account.
+  // A missing list means all of them (useEaterChoice).
   eaters?: number[];
+  people?: number[];
 }
 
 // Pointer to the meal a leftover was cooked as part of. 0-BASED, addressing
@@ -63,6 +77,7 @@ export type LeftoverStorage = "fridge" | "freezer";
 
 /** One allergen the user's own edit reintroduced. A warning, never a block. */
 export interface AllergenWarning {
+  /** An allergen, or "child": food that is not for the age of the youngest who eats. */
   allergen: string;
   label: string;
   /** Ingredient name, or the step text when `source` is "step". */
@@ -72,9 +87,8 @@ export interface AllergenWarning {
 
 export interface PlannedMeal {
   name: string;
-  // Server returns the strict MealType enum on freshly-generated meals, but
-  // historical rows may carry legacy values ("breakfast" etc.) — keep the
-  // string fallback so old plans still render.
+  // The server returns its MealType enum. The string keeps a value this build
+  // does not know yet renderable.
   meal_type: MealType | string;
   meal_type_label?: string;
   ingredients: IngredientAmount[];
@@ -84,6 +98,12 @@ export interface PlannedMeal {
   // same plan; null/absent for an ordinary meal. Optional so plans fetched
   // before the field existed still parse.
   leftover_of?: LeftoverRef | null;
+  // Set only by the server: cooked only from what is at home, nothing to buy.
+  from_home?: boolean;
+  // It was asked for as such a meal; without from_home it takes shopping.
+  home_asked?: boolean;
+  // Taken from the household's cookbook as it is; an edit makes it theirs again.
+  from_cookbook?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).
@@ -133,6 +153,8 @@ export interface IngredientNutrition {
   // The matched row's English name, shown as provenance: Ciqual's own, or ours
   // for an Open Food Facts row.
   source_name: string | null;
+  // The nightly job matched the name to its row; nobody checked it.
+  matched_by_ai: boolean;
   state: string | null;
   // Ciqual confidence code, A (best) to D.
   confidence: string | null;
@@ -179,6 +201,8 @@ export interface PlanNutrition {
   available: boolean;
   unavailable_reason: PlanNutritionUnavailableReason | null;
   days: DayNutrition[];
+  /** MealPlanResponse.entry_ids for these days. */
+  entry_ids?: (number | null)[][] | null;
   source: SourceAttribution;
 }
 
@@ -199,6 +223,9 @@ export interface MealPlanResponse {
   // Which version of the meals this is. Regenerate and Confirm send it back:
   // the server refuses them once the meals are no longer the ones on screen.
   content_version?: string | null;
+  /** The meal entry of every meal, day by day; null for a draft. Positions
+   *  change when a meal moves, on another phone too: this is how it is known. */
+  entry_ids?: (number | null)[][] | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
   // Fridge rows left out of THIS generation because their date had passed.
@@ -227,16 +254,31 @@ export interface MealEditRequest {
   seen?: PlannedMeal;
   // The answer to "something's missing" this edit takes over.
   suggestion_id?: number | null;
+  /** entry_ids of the meal: the edit follows it when somebody moved it. */
+  meal_entry_id?: number | null;
+}
+
+/** What is missing of a recipe, by the names it has there. */
+export interface MissingFoods {
+  missing: string[];
+  // Grams at home of a food there is some of, and how many pieces that is when
+  // it was counted.
+  have: Record<string, number>;
+  pieces: Record<string, number>;
+  // The planned meal it is about, wherever it stands by now.
+  meal_entry_id?: number;
 }
 
 export interface MissingIngredientAnswer {
   missing: string;
+  // What there is of it when it is only short: the solution is about the rest.
+  have_grams: number | null;
   solution: "replace" | "leave_out" | "needed";
   // The replacement; null when the food is left out, or the dish needs it.
   use: string | null;
   use_grams: number | null; // null for a spice, whose weight is a placeholder
   at_home: boolean;
-  // The fridge still lists the missing food.
+  // The fridge still lists the missing food, or more of it than there is.
   on_fridge_list: boolean;
   note: string;
 }
@@ -247,6 +289,8 @@ export interface MissingIngredientResponse {
   recipe: PlannedMeal | null; // null: the dish does not work without one of them
   // Foods new in the recipe that no answer names.
   also_added: string[];
+  // The whole recipe got smaller, to match a food there is too little of.
+  makes_less: boolean;
   suggestion_id: number | null;
 }
 
@@ -274,6 +318,8 @@ export interface MealPlanSummary {
   status: PlanStatus;
   // Meal entries exist from confirm on: a draft reads 0 here.
   total_meals: number;
+  // Leftovers are eaten, not cooked: neither of these counts them.
+  meals_to_cook: number;
   cooked_meals: number;
   finished_at: string | null;
 }
@@ -295,7 +341,7 @@ export interface CalendarMeal {
   // 1-based place in its day, as on MealEntry: a chip opens meals[meal_index - 1],
   // never its own position in the list (an entry can be gone from the middle).
   meal_index: number;
-  // The raw slot value (legacy ones too): useMealTypeLabel names it.
+  // The raw slot value: useMealTypeLabel names it.
   meal_type: string;
   // This meal's own cooked flag; a draft's are always false.
   cooked: boolean;
@@ -319,6 +365,14 @@ export interface CalendarResponse {
   plans: CalendarPlanEntry[];
 }
 
+/** GET /plan/past-meals: a meal of a past day nobody marked as cooked. */
+export interface PastMeal {
+  meal_entry_id: number;
+  day: string; // "YYYY-MM-DD"
+  name: string;
+  meal_type: string;
+}
+
 export interface FinishPlanResponse {
   status: "finished";
   finished_at: string;
@@ -328,9 +382,9 @@ export interface FinishPlanResponse {
 /** GET /plan/{id}/finish/preview (backend FinishPreview): what finishing would
  *  do, for the finish screen to say before anything happens. */
 export interface FinishPreview {
-  /** Uncooked meals that are not leftovers: theirs is the food that goes back. */
+  /** Uncooked meals that are not leftovers: their food stays in the fridge. */
   returned_meals: number;
-  /** Fridge rows past their date once that food is back, all of them dated. */
+  /** Fridge rows past their date, all of them dated. */
   past_date: (StockItem & { expiration_date: string })[];
   /** The fridge's version token when this was read: the finish applies the
    *  answers only while it is still current. */
@@ -358,6 +412,10 @@ export interface MealEntrySummary {
   meal_type: string;
   cooked_at: string | null;
   is_favorite: boolean;
+  /** What it holds of the allergies saved since its plan was made, or that is not
+   *  for a child younger than the plan knew of. Only in the
+   *  plan's list of meals, never in the answer to cook or favourite. */
+  allergen_warnings?: AllergenWarning[];
 }
 
 export interface CookbookItem {
@@ -370,6 +428,8 @@ export interface CookbookItem {
   steps: string[];
   created_at: string;
   cooked_at: string | null;
+  /** What it holds of the allergies saved in the household now, or that is not for its youngest child. */
+  allergen_warnings?: AllergenWarning[];
 }
 
 export interface CookbookListResponse {
@@ -403,8 +463,10 @@ export interface SingleRecipeRequest {
   ingredients_to_use: string[];
   stock_only: boolean;
   note: string | null;
-  // Shared households: who the recipe is cooked for. Missing = every member.
+  // Who the recipe is cooked for: members, and saved people without an account.
+  // A missing list means all of them (useEaterChoice).
   eaters?: number[];
+  people?: number[];
 }
 
 export interface CookRecipeRequest extends SingleRecipeRequest {
@@ -446,6 +508,12 @@ export interface KeepTime {
   low_days: number;
 }
 
+/** POST /fridge/keep-time, about a name typed by hand. */
+export interface FoodLookup {
+  keeps: KeepTime | null;
+  tin?: Tin | null;
+}
+
 export interface StockItem {
   // Round-tripped GET -> edit -> PUT so the backend can match an edited item
   // back to its row even if name/expiration_date (its only other identity)
@@ -463,6 +531,12 @@ export interface StockItem {
   // without them keeps the stored unit. piece_grams is set only for "ks".
   unit?: FridgeUnit;
   piece_grams?: number | null;
+  // How much of the row the confirmed plans' meals still to cook will use
+  // (GET /fridge and every answer with the fridge). Read only: the server
+  // works it out on each read and ignores it in a PUT.
+  planned_grams?: number;
+  // Tinned foods only. Read only, like planned_grams.
+  tin?: Tin;
 }
 
 // GET /fridge/restock (mirrors backend RestockStatus): whether to ask once to
@@ -672,6 +746,8 @@ export interface AuthState {
   // Whether shared households are on (from /config). False until config
   // resolves, so nothing about households shows before the server says so.
   householdsEnabled: boolean;
+  // Whether people without an account can be saved in a household (from /config).
+  peopleEnabled: boolean;
   // Billing state, sourced from the same profile payload as the rest. null-ish
   // defaults ("none"/null/false) hold until the profile resolves.
   subscriptionStatus: SubscriptionStatus;
@@ -734,6 +810,14 @@ export interface AuthState {
   refreshProfile: () => Promise<AuthLoginResponse | null>;
 }
 
+/** What a person likes to eat (server: plan_models.Tastes). */
+export interface Tastes {
+  breakfasts: string[];
+  lunches: string[];
+  dinners: string[];
+  likes: string[];
+}
+
 export interface UserProfile extends BillingProfile {
   id: number;
   email: string;
@@ -752,6 +836,8 @@ export interface UserProfile extends BillingProfile {
   // Preferred shape of a single day's meals. null = user hasn't set one;
   // plan generation falls back to the legacy meals_per_day counter.
   default_day_layout: MealType[] | null;
+  /** null = never said. Optional: an older payload has none. */
+  tastes?: Tastes | null;
   /** The plan of the subscription on record (server: UserRead.subscription_plan),
    *  null without one. Optional: an older payload names no plan. */
   subscription_plan?: BillingPlan | null;
@@ -1256,6 +1342,35 @@ export interface Household {
   invites: HouseholdInvite[];
   max_members: number;
   max_live_invites: number;
+  /** Whoever they cook for without an account. Optional: a server from before
+   *  them leaves both out. */
+  people?: HouseholdPerson[];
+  max_people?: number;
+}
+
+/** Somebody a household cooks for who has no account (docs/who-we-cook-for.md). */
+export interface HouseholdPerson {
+  id: number;
+  name: string;
+  /** The first day of a child's month of birth; null for an adult. */
+  born: string | null;
+  /** What they must avoid. Null while nobody has said, or while diet_hidden. */
+  diet: DietaryProfile | null;
+  /** Something is saved, but whoever saved it has no current consent. */
+  diet_hidden: boolean;
+  /** You saved it: it leaves the household with you. */
+  diet_yours: boolean;
+}
+
+export interface PersonBody {
+  name: string;
+  born: string | null;
+}
+
+export interface PersonDietBody extends DietaryProfileBody {
+  vouched: true;
+  /** The saved version this one replaces. */
+  updated_at: string | null;
 }
 
 /** A person's own saved diets, allergies and ingredients to avoid, as stored:
@@ -1271,4 +1386,17 @@ export interface DietaryProfileBody {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+}
+
+/** What moving a meal to the next day of its kind would do (GET .../later). Days are 1-based. */
+export interface MoveMealPreview {
+  /** The meal itself first, then the later ones that move with it. */
+  moves: { name: string; meal_type: string; is_leftover: boolean; from_day: number; to_day: number }[];
+  /** Food at home that a moved meal needs and that passes its date meanwhile. */
+  past_date: string[];
+  /** Such food that is past its date already. */
+  expired: string[];
+  /** The first day the plan gets that another plan covers. */
+  taken_day: number | null;
+  content_version: string;
 }

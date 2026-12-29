@@ -3,8 +3,68 @@ import { FloatingAlert } from "./FloatingAlert";
 import type { Allergen } from "../constants/dietary";
 import type { AllergenWarning } from "../types";
 
+/** The allergens found, each named once: several ingredients can trip one. */
+function useAllergenNames(warnings: AllergenWarning[]): string {
+  const { t } = useI18n();
+  return [...new Set(warnings.map((w) => t(`allergen.${w.allergen as Allergen}`)))].join(", ");
+}
+
+/** The foods and steps they were found in. Capped: a pathological recipe could
+ *  trip dozens and push the dismiss button off-screen on a phone. */
+function AllergenHits({ warnings }: { warnings: AllergenWarning[] }) {
+  const { t } = useI18n();
+  return (
+    <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
+      {warnings.slice(0, 4).map((w, i) => (
+        <li key={`${w.allergen}-${i}`}>
+          {w.source === "step" ? t("planner.editAllergenInStep", { text: w.ingredient }) : w.ingredient}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The server's `allergen` for food that is not for the age of the youngest child. */
+const NOT_FOR_THE_CHILD = "child";
+
+function byKind(warnings: AllergenWarning[]) {
+  return {
+    allergic: warnings.filter((w) => w.allergen !== NOT_FOR_THE_CHILD),
+    forTheAge: warnings.filter((w) => w.allergen === NOT_FOR_THE_CHILD),
+  };
+}
+
+/** Over a saved recipe: it holds something somebody in the household has saved as
+ *  an allergy, perhaps long after the recipe was, or that is not for its youngest. */
+export function AllergenRecipeNote({ warnings, className }: { warnings: AllergenWarning[]; className?: string }) {
+  const { t } = useI18n();
+  const { allergic, forTheAge } = byKind(warnings);
+  const allergens = useAllergenNames(allergic);
+  if (warnings.length === 0) return null;
+  // A step only where no ingredient names that allergen: it repeats the rest.
+  const inFoods = new Set(warnings.filter((w) => w.source !== "step").map((w) => w.allergen));
+  const told = (hits: AllergenWarning[]) => hits.filter((w) => w.source !== "step" || !inFoods.has(w.allergen));
+  return (
+    <div role="note" className={className}>
+      {allergic.length > 0 && (
+        <>
+          <strong>{t("cookbook.allergens", { allergens })}</strong>
+          <AllergenHits warnings={told(allergic)} />
+        </>
+      )}
+      {forTheAge.length > 0 && (
+        <>
+          <strong>{t("planner.notForTheChild")}</strong>
+          <AllergenHits warnings={told(forTheAge)} />
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
- * Tells the user their own edit reintroduced an allergen they declared.
+ * Tells the user their own edit reintroduced an allergen they declared, or put
+ * in something that is not for the age of the youngest child who eats it.
  *
  * **Warns, never blocks.** By the time this renders the edit is already saved.
  * Withholding is right for the app's own output — generation fails closed — but
@@ -29,11 +89,9 @@ export function AllergenEditWarning({
   onDismiss: () => void;
 }) {
   const { t } = useI18n();
+  const { allergic, forTheAge } = byKind(warnings);
+  const allergens = useAllergenNames(allergic);
   if (warnings.length === 0 && !unchecked) return null;
-
-  // De-duplicated: several ingredients can trip the same allergen, and the
-  // headline should name each one once.
-  const labels = [...new Set(warnings.map((w) => t(`allergen.${w.allergen as Allergen}`)))];
 
   return (
     <FloatingAlert dismissLabel={t("planner.editAllergenDismiss")} onDismiss={onDismiss}>
@@ -46,19 +104,21 @@ export function AllergenEditWarning({
         </div>
       ) : (
         <div style={{ flex: 1 }}>
-          <strong>{t("planner.editAllergenHeadline", { allergens: labels.join(", ") })}</strong>
-          <div style={{ marginTop: "0.35rem", fontSize: "0.88rem" }}>
+          {allergic.length > 0 && (
+            <>
+              <strong>{t("planner.editAllergenHeadline", { allergens })}</strong>
+              <AllergenHits warnings={allergic} />
+            </>
+          )}
+          {forTheAge.length > 0 && (
+            <>
+              <strong>{t("planner.notForTheChild")}</strong>
+              <AllergenHits warnings={forTheAge} />
+            </>
+          )}
+          <div style={{ marginTop: "0.5rem", fontSize: "0.88rem" }}>
             {t(recipe ? "cookNow.editAllergenRecipe" : "planner.editAllergenPlan")} {t("planner.editAllergenSaved")}
           </div>
-          <ul style={{ margin: "0.5rem 0 0", paddingLeft: "1.1rem", fontSize: "0.85rem" }}>
-            {/* Capped: a pathological edit could trip dozens and push the dismiss
-                button off-screen on a phone. */}
-            {warnings.slice(0, 4).map((w, i) => (
-              <li key={`${w.allergen}-${i}`}>
-                {w.source === "step" ? t("planner.editAllergenInStep", { text: w.ingredient }) : w.ingredient}
-              </li>
-            ))}
-          </ul>
         </div>
       )}
     </FloatingAlert>

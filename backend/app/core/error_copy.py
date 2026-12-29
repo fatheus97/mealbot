@@ -88,6 +88,8 @@ ErrorKey = Literal[
     "screen_allergen_unchecked",
     "screen_infant_found",  # $rules
     "screen_infant_unchecked",
+    "screen_child_found",  # $rules
+    "screen_child_unchecked",
     # ── Health-data consent (app/services/health_consent.py) ───────────────
     "health_consent_required",
     "health_consent_version_stale",
@@ -105,10 +107,18 @@ ErrorKey = Literal[
     "household_join_no_access",
     "household_join_consent",
     "household_join_too_big",  # $fridge, $staples
+    # ── People without an account (app/services/people.py) ──────────────────
+    "person_not_found",
+    "people_full",  # $maximum
+    "person_born_invalid",
+    "person_changed",
     # ── Shared households: eaters (app/services/health_consent.py) ──────────
     "household_member_consent_required",  # $email
     "household_avoid_too_long",  # $count_given, $maximum
     "plan_eaters_invalid",
+    "person_diet_unknown",  # $name
+    "person_consent_required",  # $name, $email
+    "person_too_young",  # $name
     # ── Meal plans (app/api/plan.py) ───────────────────────────────────────
     "plan_not_found",
     "plan_data_unreadable",
@@ -135,7 +145,8 @@ ErrorKey = Literal[
     "plan_meal_not_found_confirmed",
     "plan_leftovers_not_cookbookable",
     "plan_leftovers_no_ingredients",
-    "plan_reopen_shortage",  # $ingredient, $needed, $have
+    "plan_meal_cannot_move",
+    "plan_day_full",
     "finish_fridge_changed",
     "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
@@ -192,6 +203,7 @@ ErrorKey = Literal[
     # ── Receipt scanning (app/services/receipt_scanner.py) ─────────────────
     "receipt_pdf_unreadable",
     "receipt_pdf_no_text",
+    "receipt_text_length",  # $maximum
     "receipt_pdf_timeout",
     # ── LLM provider chain (app/llm/client.py) ─────────────────────────────
     "llm_unavailable",
@@ -281,6 +293,15 @@ _EN: Final[dict[str, str]] = {
         "We couldn't check this baby meal against our infant-safety "
         "rules, so we didn't show it. Please try generating again."
     ),
+    "screen_child_found": (
+        "We couldn't produce a meal that passed our checks for the child who eats "
+        "with you (we kept finding: $rules). Try generating again, or loosen "
+        "another diet or allergen so there's more to work with."
+    ),
+    "screen_child_unchecked": (
+        "We couldn't check this meal against our rules for children, so we "
+        "didn't show it. Please try generating again."
+    ),
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
         "consent: tick the box above the Generate button, or give it in Settings "
@@ -309,6 +330,13 @@ _EN: Final[dict[str, str]] = {
         "may be for another email address than the one on your account."
     ),
     "household_alone": "There is nobody else in this household, so there is nothing to leave.",
+    "person_not_found": "This person is no longer saved in your household.",
+    "people_full": "You can save $maximum people at most. Remove somebody first.",
+    "person_born_invalid": "Check the month and year of birth. It is only for children under 18.",
+    "person_changed": (
+        "Somebody else has changed what is saved for this person. Look at it first, "
+        "then save again."
+    ),
     "household_join_not_alone": "You already share a household. Leave it before joining another.",
     "household_join_no_access": (
         "You can't join this household yet: one of you needs an active subscription, "
@@ -334,6 +362,19 @@ _EN: Final[dict[str, str]] = {
     "plan_eaters_invalid": (
         "Someone chosen to eat is not in your household. Reload the page and "
         "choose again."
+    ),
+    "person_diet_unknown": (
+        "Nobody has said yet what $name must avoid. Fill it in under Settings > "
+        "Household, or plan without them."
+    ),
+    "person_consent_required": (
+        "What is saved about $name cannot be used now, because $email has not "
+        "consented to the use of diets and allergies. They can give it in "
+        "Settings, or you can plan without $name."
+    ),
+    "person_too_young": (
+        "$name is under six months old, and we do not plan meals for a baby that "
+        "young. Plan without them for now."
     ),
     "plan_not_found": "Plan not found",
     "plan_data_unreadable": "Stored plan data could not be loaded.",
@@ -389,13 +430,13 @@ _EN: Final[dict[str, str]] = {
     "plan_leftovers_not_cookbookable": (
         "Leftovers can't be saved to the cookbook. Save the original meal instead."
     ),
+    "plan_meal_cannot_move": (
+        "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
+    ),
+    "plan_day_full": "This day has as many meals as a day can hold.",
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
-    ),
-    "plan_reopen_shortage": (
-        "Not enough $ingredient in fridge to reopen this plan: need ${needed}g, "
-        "have ${have}g."
     ),
     "finish_fridge_changed": (
         "The fridge changed in the meantime, so nothing was updated. "
@@ -530,6 +571,9 @@ _EN: Final[dict[str, str]] = {
     "upload_file_too_large": (
         "File too large ($size bytes). Maximum is $maximum bytes."
     ),
+    "receipt_text_length": (
+        "The text is empty or longer than $maximum characters. Copy only the part with the food."
+    ),
     "food_photo_needs_image": (
         "A food photo must be a JPEG or PNG image. Scan PDF receipts as a receipt."
     ),
@@ -625,6 +669,15 @@ _CS: Final[dict[str, str]] = {
         "Tohle jídlo pro miminko se nám nepodařilo ověřit podle pravidel pro "
         "kojence, proto ho neukazujeme. Zkuste ho prosím vytvořit znovu."
     ),
+    "screen_child_found": (
+        "Nepodařilo se nám vytvořit jídlo, které by prošlo našimi pravidly pro "
+        "dítě, které s vámi jí (opakovaně v něm bylo: $rules). Zkuste to znovu, "
+        "nebo uberte jinou dietu či alergen, ať je z čeho vybírat."
+    ),
+    "screen_child_unchecked": (
+        "Tohle jídlo se nám nepodařilo ověřit podle pravidel pro děti, proto ho "
+        "neukazujeme. Zkuste ho prosím vytvořit znovu."
+    ),
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "
         "chcete vyhnout, udělte nejdříve souhlas: zaškrtněte políčko nad "
@@ -653,6 +706,13 @@ _CS: Final[dict[str, str]] = {
         "k jiné e-mailové adrese, než jakou máte u účtu."
     ),
     "household_alone": "V této domácnosti není nikdo jiný, takže není z čeho odejít.",
+    "person_not_found": "Tato osoba už ve vaší domácnosti uložená není.",
+    "people_full": "Uložit můžete nejvýš $maximum osob. Nejdřív někoho odeberte.",
+    "person_born_invalid": "Zkontrolujte měsíc a rok narození. Zadává se jen u dětí do 18 let.",
+    "person_changed": (
+        "To, co je u této osoby uložené, mezitím změnil někdo jiný. Podívejte se na to "
+        "a pak uložte znovu."
+    ),
     "household_join_not_alone": "Už sdílíte domácnost. Než se připojíte k jiné, musíte z ní odejít.",
     "household_join_no_access": (
         "K této domácnosti se zatím nemůžete připojit: aspoň jeden z vás musí mít aktivní "
@@ -680,6 +740,19 @@ _CS: Final[dict[str, str]] = {
     "plan_eaters_invalid": (
         "Někdo z vybraných strávníků není ve vaší domácnosti. Obnovte stránku "
         "a vyberte znovu."
+    ),
+    "person_diet_unknown": (
+        "$name: zatím nikdo neuvedl, čemu se má tato osoba vyhnout. Doplňte to v "
+        "Nastavení v části Domácnost, nebo plánujte bez ní."
+    ),
+    "person_consent_required": (
+        "$name: co je u této osoby uložené, teď nejde použít, protože účet $email "
+        "nemá udělený souhlas s použitím typů stravy a alergií. Souhlas lze udělit "
+        "v Nastavení, nebo plánujte bez této osoby."
+    ),
+    "person_too_young": (
+        "$name ještě nemá šest měsíců a pro tak malé dítě jídla neplánujeme. "
+        "Zatím plánujte bez něj."
     ),
     "plan_not_found": "Jídelníček nenalezen",
     "plan_data_unreadable": "Uložená data jídelníčku se nepodařilo načíst.",
@@ -747,16 +820,14 @@ _CS: Final[dict[str, str]] = {
     "plan_leftovers_not_cookbookable": (
         "Zbytky nelze uložit do kuchařky. Uložte místo nich původní jídlo."
     ),
+    "plan_meal_cannot_move": (
+        "Tohle jídlo nejde posunout. Buď už je uvařené, nebo jste z něj už snědli zbytky, "
+        "nebo by byl jídelníček moc dlouhý."
+    ),
+    "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."
-    ),
-    # "$ingredient" arrives from the LLM in the plan's language, so it is left
-    # in the nominative and the sentence is built around it rather than
-    # inflecting it — there is no way to decline a word we do not know.
-    "plan_reopen_shortage": (
-        "V lednici není dost potřebné suroviny ($ingredient) na znovuotevření "
-        "tohoto jídelníčku: potřeba ${needed} g, k dispozici ${have} g."
     ),
     "finish_fridge_changed": (
         "Lednice se mezitím změnila, takže se nic neupravilo. "
@@ -906,6 +977,9 @@ _CS: Final[dict[str, str]] = {
     ),
     "upload_file_too_large": (
         "Soubor je příliš velký ($size bajtů). Maximum je $maximum bajtů."
+    ),
+    "receipt_text_length": (
+        "Text je prázdný nebo delší než $maximum znaků. Zkopírujte jen část s potravinami."
     ),
     "food_photo_needs_image": (
         "Fotka jídla musí být obrázek JPEG nebo PNG. PDF účtenku naskenujte "

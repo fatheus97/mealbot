@@ -2,20 +2,23 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Annotated, Final, Literal
+from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from pydantic import (
     BaseModel,
     Field,
     JsonValue,
     ValidationInfo,
+    computed_field,
     field_validator,
     model_validator,
 )
 
+from app.core.ages import AgeBand
 from app.core.dietary import Allergen, DietType
-from app.core.meal_types import LEGACY_MEAL_TYPE_MAP, MealType
+from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
+from app.core.tins import Tin, tin_of
 
 if TYPE_CHECKING:
     from app.models.db_models import MealEntry
@@ -74,6 +77,8 @@ _SINGLE_RECIPE_SANITIZED_FIELDS = (
     "avoid_ingredients",
     "ingredients_to_use",
 )
+
+_TASTE_FIELDS = ("breakfasts", "lunches", "dinners", "likes")
 
 # Fallback only for a field that somehow declares no max_length; the guard test
 # fails the build before that can reach production.
@@ -242,6 +247,10 @@ MAX_PIECE_GRAMS: Final = 5000.0
 MIN_PIECE_GRAMS: Final = 0.1
 
 
+def _is_none(value: object) -> bool:
+    return value is None
+
+
 class StockItemDTO(BaseModel):
     # Client-controlled on PUT /fridge and POST /fridge/merge, and each name is
     # templated into the LLM system prompt — so bound it like the other hostile-
@@ -296,6 +305,20 @@ class StockItemDTO(BaseModel):
         if self.unit != "ks" and self.piece_grams is not None:
             self.piece_grams = None
         return self
+
+
+class FridgeItemDTO(StockItemDTO):
+    """A fridge row as the server answers it. Never read from a client: PUT and
+    merge take StockItemDTO, so a row sent back loses this."""
+
+    # How much of the row the meals still to cook will use
+    # (app.services.planned_food). quantity_grams is all of it: what is at home.
+    planned_grams: float = 0.0
+
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name)
 
 
 class PantryStapleDTO(BaseModel):
@@ -394,7 +417,64 @@ class RestockStatus(BaseModel):
     days_since_write: int | None = None
 
 
-class MealPlanRequest(BaseModel):
+class MealsAtHome(BaseModel):
+    """GET /fridge/meals: roughly how many whole meals the food at home is
+    enough for (app/services/stock_meals.py), said beside "only from what I
+    have" before a plan is made from it."""
+
+    meals: int
+
+
+class Tastes(BaseModel):
+    """What a person said they like to eat, asked once after sign-up and
+    editable in Settings. A taste, not a menu and not a constraint: diets and
+    allergies have their own fields, behind their own consent."""
+
+    breakfasts: list[str] = Field(default_factory=list, max_length=10)
+    lunches: list[str] = Field(default_factory=list, max_length=10)
+    dinners: list[str] = Field(default_factory=list, max_length=10)
+    likes: list[str] = Field(default_factory=list, max_length=10, description="Cuisines and ways of eating.")
+
+    @field_validator(*_TASTE_FIELDS, mode="before")
+    @classmethod
+    def sanitize_input(cls, v: object, info: ValidationInfo) -> list[str]:
+        return _dedup_preserve_order(_sanitized_strings(cls, v, info.field_name))
+
+    def dishes_for(self, slot: str) -> list[str]:
+        """The favourites that suit a meal of this kind (a MealType value)."""
+        if slot.endswith("breakfast"):
+            return self.breakfasts
+        if slot.endswith("lunch"):
+            return self.lunches
+        if slot.endswith("dinner"):
+            return self.dinners
+        return _dedup_preserve_order(self.lunches + self.dinners) if slot == "main_course" else []
+
+    def said(self) -> bool:
+        return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
+
+
+class WhoEats(BaseModel):
+    """Who a plan or a recipe is for: the ``eaters`` among the household's members
+    and the saved ``people`` without an account, by id. A missing list means
+    everybody there is (health_consent._eaters), so a client that knows nothing
+    of one leaves nobody's allergies out.
+
+    The ids never go into the stored request, the prompt or telemetry (exclude).
+    The lists are capped at how many of each a household can have."""
+
+    eaters: list[int] | None = Field(default=None, max_length=6, exclude=True)
+    people: list[int] | None = Field(default=None, max_length=10, exclude=True)
+
+    @model_validator(mode="after")
+    def _somebody_eats(self) -> Self:
+        """Cooking for nobody would check against nobody's allergies."""
+        if self.eaters == [] and not self.people:
+            raise ValueError("somebody has to eat")
+        return self
+
+
+class MealPlanRequest(WhoEats):
     """Request for planning meals (potentially multiple days, one day per LLM call)."""
     stock_items: list[StockItemDTO] = Field(
         default_factory=list,
@@ -445,14 +525,15 @@ class MealPlanRequest(BaseModel):
     # and repeat too: the copied meals could not be screened against any. A
     # client setting it only blocks regenerating or repeating its own new plan.
     health_data_removed: bool = False
-    # Shared households (behind HOUSEHOLDS_ENABLED): the members whose saved
-    # profiles this plan is generated with; missing means every member. Member
-    # ids, so it never goes into the stored request, the prompt or telemetry
-    # (exclude): a household of one stores exactly what it stored before.
-    # Capped at the member cap (docs/household-design.md, decision 3). Never
-    # empty: cooking for nobody would check the plan against nobody's saved
-    # allergies, and the picker always keeps someone ticked.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6, exclude=True)
+    # Server-set, from the people ticked: the youngest child at the table. An age
+    # is no health data, so it is stored with the plan and stays after a
+    # withdrawal. A client setting it only makes its own plan stricter.
+    child_age: AgeBand | None = None
+    # What the person making this plan likes (User.tastes). Server-owned: the
+    # endpoint overwrites what a client sends. Never stored with the plan
+    # (exclude), which others in the household share: the privacy policy says
+    # that everyone's preferences stay their own.
+    tastes: Tastes | None = Field(default=None, exclude=True)
     meals_per_day: int = Field(
         ge=1,
         le=6,
@@ -521,6 +602,13 @@ class MealPlanRequest(BaseModel):
         description="When true, only fridge/pantry ingredients may be used — no shopping.",
     )
 
+    # Which meals of a plan stock_only is about: per day the 0-based slots, e.g.
+    # today's breakfast and lunch, before the shopping comes. None = all of them.
+    # A slot the plan does not have is ignored, and so is all of it without stock_only.
+    home_meals: list[Annotated[list[Annotated[int, Field(ge=0, lt=8)]], Field(max_length=8)]] | None = Field(
+        default=None, max_length=7,
+    )
+
     # Per-day meal-slot override. Outer list = one entry per day; inner list =
     # the ordered MealType slots for that day (1-8 entries). When supplied it
     # takes precedence over both the user's saved default_day_layout and the
@@ -530,6 +618,12 @@ class MealPlanRequest(BaseModel):
         default=None,
         max_length=7,
     )
+
+    @property
+    def youngest(self) -> AgeBand | None:
+        """Whose rules every dish has to keep (app.core.ages). The ONE place that
+        reads the baby food diet and the ages together: ask this, never the diets."""
+        return AgeBand.BABY if DietType.BABY_FOOD in self.diet_types else self.child_age
 
     @field_validator("day_layouts")
     @classmethod
@@ -665,6 +759,14 @@ class IngredientAmount(BaseModel):
             raise ValueError("Quantity is unrealistically high (>30kg). Verify units.")
         return v
 
+    # The usual tin of a tinned food, so that every screen can say "2 cans
+    # (480 g drained)". Only ever sent: worked out from the name on each read,
+    # not part of what the model fills in, and absent for every other food.
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name, self.name_en)
+
 
 class ShoppingListItem(BaseModel):
     """One line of a plan's shopping list: how much of an ingredient to BUY.
@@ -701,16 +803,24 @@ class ShoppingListItem(BaseModel):
     # shopping list can read "8 eggs" instead of "480 g" — the surface where a
     # piece count is most useful. See IngredientAmount.canonical_name.
     canonical_name: str | None = Field(default=None, max_length=60)
+    # Says "canned" where the name does not ("kukuřice"), so that the list and
+    # the recipe count the same tins. Kept only for a tinned food.
+    name_en: str | None = Field(default=None, max_length=100, exclude_if=_is_none)
 
     @field_validator("name", mode="before")
     @classmethod
     def _strip_fence_tags(cls, v: object) -> object:
         return _strip_prompt_fence_tags(v)
 
-    @field_validator("canonical_name", mode="before")
+    @field_validator("canonical_name", "name_en", mode="before")
     @classmethod
     def _normalize_canonical(cls, v: object) -> object:
         return _normalize_canonical_key(v)
+
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name, self.name_en)
 
 
 class SharedShoppingList(BaseModel):
@@ -749,7 +859,7 @@ class SharedTickRequest(BaseModel):
 
 
 class ConsumedBatch(BaseModel):
-    """A specific fridge batch (with its expiration + need_to_use) charged to a meal at confirm time."""
+    """A specific fridge batch (with its expiration + need_to_use) a meal used up when it was cooked."""
     name: str
     quantity_grams: float
     expiration_date: date | None = None
@@ -760,8 +870,6 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
-    # Taken as the meal was cooked, not at confirm: an uncook gives it back.
-    at_cook: bool = False
 
     @model_validator(mode="after")
     def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
@@ -851,15 +959,6 @@ class GeneratedMeal(BaseModel):
         # are client-controlled on /recipe/cook (see its trust-boundary comment).
         return _strip_prompt_fence_tags(v)
 
-    @field_validator("meal_type", mode="before")
-    @classmethod
-    def translate_legacy_meal_type(cls, v: object) -> object:
-        # Pre-taxonomy meal_json rows stored "breakfast"/"lunch"/"dinner"/"snack".
-        # Map them onto the new enum so DB reads (RAG, history) still deserialize.
-        if isinstance(v, str) and v in LEGACY_MEAL_TYPE_MAP:
-            return LEGACY_MEAL_TYPE_MAP[v]
-        return v
-
     @field_validator("steps")
     @classmethod
     def cap_step_length(cls, v: list[str]) -> list[str]:
@@ -920,6 +1019,28 @@ class PlannedMeal(GeneratedMeal):
     # must not compute a figure from them; also None on a leftover, which the
     # server builds without ingredients and which takes its source's figure.
     grams_basis: int | None = Field(default=None, ge=1)
+    # Made only from the food that was at home (services/week_outline.py,
+    # deal_home). Set by the server; replacing the meal keeps to it.
+    from_home: bool = False
+    # Asked for as such a meal (stock_only, home_meals). Without from_home the
+    # food was not enough and it takes shopping, which the draft says.
+    home_asked: bool = False
+    # Taken from the household's cookbook as it is, no model wrote it for this
+    # plan (services/cookbook_dishes.py). An edit makes it their own again.
+    from_cookbook: bool = False
+    # Still as the model wrote it for the request stored with its plan, so it
+    # suits every diet and wish in there (services/cookbook_dishes.py). Set by
+    # the server; an edit ends it, and so does repeating the plan for more
+    # diets or foods to avoid. False on recipes from before this field.
+    as_generated: bool = False
+    # The steps went through services/recipe_wording.py, or a person wrote them.
+    # None on recipes from before this field: tidied when their plan or the
+    # cookbook is read, and once written back never again.
+    wording: int | None = Field(default=None, ge=1)
+    # Which meal of its day this is ("dinner"), written down when a meal of the
+    # plan moves (services/plan_shift.py): a main course that was the second
+    # main meal of its day cannot be told from a lunch once it stands alone.
+    day_slot: str | None = Field(default=None, max_length=60)
 
     @property
     def is_leftover(self) -> bool:
@@ -931,12 +1052,12 @@ class PlannedMeal(GeneratedMeal):
 
     @model_validator(mode="after")
     def _leftover_carries_no_ingredients(self) -> PlannedMeal:
-        # A leftover's ingredients were bought and debited with its source, so
+        # A leftover's ingredients are bought and used up with its source, so
         # carrying them here would double-count in three places at once: the
         # shopping list, the day-to-day fridge simulation during generation,
-        # and the FIFO debit at confirm. allocate_fifo never raises on
-        # shortage, so that double-debit would return 200 and stay invisible
-        # until the fridge is diffed by hand.
+        # and what a meal claims of the fridge and takes when it is cooked.
+        # allocate_fifo never raises on shortage, so taking it twice would
+        # return 200 and stay invisible until the fridge is diffed by hand.
         #
         # This is the innermost of two belts; the summation sites also skip on
         # is_leftover explicitly. Correctness must not rest on the list merely
@@ -949,8 +1070,13 @@ class PlannedMeal(GeneratedMeal):
         return self
 
 
+#: AllergenWarning.allergen for food the youngest child at the table must not get.
+NOT_FOR_THE_CHILD: Final = "child"
+
+
 class AllergenWarning(BaseModel):
-    """One allergen the user's own edit reintroduced into a meal.
+    """One allergen the user's own edit reintroduced into a meal, or a food that
+    is not for the age of the youngest child who eats it (NOT_FOR_THE_CHILD).
 
     A WARNING, never a rejection. When generation produces something we cannot
     verify we withhold it — that is our output. An edit is the user's own recipe
@@ -960,7 +1086,7 @@ class AllergenWarning(BaseModel):
     what it found.
     """
 
-    allergen: str = Field(..., description="Allergen enum value, e.g. 'milk'.")
+    allergen: str = Field(..., description="Allergen enum value, e.g. 'milk', or 'child'.")
     label: str = Field(..., description="Human label for the UI, e.g. 'Milk'.")
     ingredient: str = Field(
         ..., description="The ingredient name, or the step text for a step hit."
@@ -1012,6 +1138,9 @@ class MealEditRequest(BaseModel):
     # The answer to "something is missing" this edit takes over
     # (MissingIngredientResponse.suggestion_id), owner-checked by the server.
     suggestion_id: int | None = None
+    # MealPlanResponse.entry_ids of the meal. A partner may have moved it since:
+    # then the edit follows it, and does not land on what stands there now.
+    meal_entry_id: int | None = None
 
     @field_validator("steps")
     @classmethod
@@ -1036,12 +1165,12 @@ class LlmDayResponse(BaseModel):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse:
         """Widen raw model output into stored meals (leftover_of defaults None),
         each stamped with the model that wrote it and the weight rule it was
-        given. Unconditional: both prompt templates carry that rule, and a mock
-        answer is demo content whose fixtures already use dry grains."""
+        given. Unconditional: both prompt templates carry that rule, and the
+        mock answers' fixtures already use dry grains."""
         return SingleDayResponse(
             meals=[
                 PlannedMeal.model_validate({
-                    **m.model_dump(), "generated_by": generated_by, "grams_basis": GRAMS_BASIS,
+                    **m.model_dump(), "generated_by": generated_by, "grams_basis": GRAMS_BASIS, "as_generated": True,
                 })
                 for m in self.meals
             ]
@@ -1078,6 +1207,16 @@ class LlmMissingResponse(BaseModel):
 class OutlineMeal(BaseModel):
     """The dish for one slot of the week."""
     slot: int = Field(description="The slot's number from the list.")
+    # No code reads it. Saying it first is what keeps sweet dishes out of the
+    # dinners: with the rules of _meal_kinds.jinja alone, eight test weeks still
+    # had five fruit or porridge lunches and dinners.
+    taste: Literal["savory", "sweet"] = Field(
+        description=(
+            "What the slot calls for: savory for a savory breakfast, a soup, a lunch, a main course, "
+            "a side dish and a dinner, sweet for a sweet breakfast and a dessert, either one for the rest. "
+            "The dish is chosen to match."
+        ),
+    )
     main_en: str = Field(
         description=(
             "The main food of the dish in one to three plain English words, lowercase, "
@@ -1113,6 +1252,9 @@ class LlmWeekOutline(BaseModel):
 class SingleDayResponse(BaseModel):
     """A single day of a plan as stored and served."""
     meals: list[PlannedMeal]
+    # A day the plan got when a meal moved (services/plan_shift.py): unlike a
+    # planned day, it says nothing about who eats at home then.
+    added: bool = False
 
 
 class MealPlanResponse(BaseModel):
@@ -1133,10 +1275,13 @@ class MealPlanResponse(BaseModel):
     # write can say which one the person saw. Stamped the same way; the stored
     # copy says null.
     content_version: str | None = None
+    # The MealEntry of every meal, day by day as in `days`; null for a draft,
+    # which has none. Stamped the same way.
+    entry_ids: list[list[int | None]] | None = None
     days: list[SingleDayResponse]
     shopping_list: list[ShoppingListItem]
     # Fridge rows left out of THIS generation because their date had passed
-    # (fridge_service.stock_for_generation). Stamped after response_json is
+    # (planned_food.stock_for_generation). Stamped after response_json is
     # serialized, like start_date, so every stored copy and every read says 0
     # and a reopened plan never repeats the notice.
     past_dated_left_out: int = 0
@@ -1168,6 +1313,16 @@ class MealPlanResponse(BaseModel):
         if any(day - ref.day_index > 1 for day, ref in links) or len(set(sources)) < len(sources):
             for _, ref in links:
                 ref.storage = "freezer"
+        return self
+
+    @model_validator(mode="after")
+    def _old_steps_say_what_new_ones_do(self) -> MealPlanResponse:
+        """Spoons, eggs and draining a tin, also in a plan stored before those rules."""
+        # Here, because it reads the models of this module.
+        from app.services.recipe_wording import with_tidy_steps
+
+        for day in self.days:
+            day.meals = [with_tidy_steps(meal) for meal in day.meals]
         return self
 
 
@@ -1211,6 +1366,9 @@ class IngredientNutrition(BaseModel):
     label_products: int | None = None
     source_name: str | None = None
     state: str | None = None
+    # The name was matched to its row by the nightly job (services/food_lookup),
+    # which no person reviewed.
+    matched_by_ai: bool = False
     confidence: str | None = None
     per_100g: NutrientValues | None = None
     # What this ingredient adds to the whole dish (not per serving).
@@ -1258,6 +1416,9 @@ class PlanNutrition(BaseModel):
     available: bool
     unavailable_reason: PlanUnavailableReason | None = None
     days: list[DayNutrition]
+    # MealPlanResponse.entry_ids for these days, so a figure is found by its
+    # meal and not by a place the meal may have left.
+    entry_ids: list[list[int | None]] | None = None
     source: SourceAttribution
 
 
@@ -1309,7 +1470,7 @@ class ConfirmPlanRequest(BaseModel):
         return validate_plan_start_date(v)
 
 
-class PlanRepeatRequest(BaseModel):
+class PlanRepeatRequest(WhoEats):
     """Body for POST /plan/{id}/repeat — copy a plan forward to a new date.
 
     Null (or an absent body → `{}`) creates the copy UNSCHEDULED, which is a
@@ -1320,9 +1481,6 @@ class PlanRepeatRequest(BaseModel):
     """
 
     start_date: date | None = None
-    # As MealPlanRequest.eaters: in a shared household the copy is for the
-    # members eating now, missing means every member. Never stored.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6)
     # As in MealPlanRequest: what the planner's form says now, for someone
     # alone (a shared household goes by its saved profiles and ignores these).
     # Missing means nothing new to check (plan_repeat.repeat_plan).
@@ -1363,6 +1521,42 @@ class PlanScheduleResponse(BaseModel):
     start_date: date | None = None
 
 
+class MovedMeal(BaseModel):
+    """A meal that changes its day when another one is moved. Days are 1-based."""
+
+    name: str
+    meal_type: MealType
+    is_leftover: bool
+    from_day: int
+    to_day: int
+
+
+class MoveMealPreview(BaseModel):
+    """What moving a meal to a later day would do. Nothing is saved yet."""
+
+    #: The meal itself first, then the others in the order they will be eaten.
+    moves: list[MovedMeal]
+    #: Food at home that a moved meal needs and that passes its date meanwhile,
+    #: and food that has passed it already.
+    past_date: list[str]
+    expired: list[str]
+    #: The first of the days the plan gets (1-based) that another plan covers.
+    taken_day: int | None
+    content_version: str
+
+
+class MoveMealRequest(BaseModel):
+    #: Of the preview the person agreed to.
+    content_version: str = Field(max_length=64)
+
+
+class AddMealRequest(BaseModel):
+    """One more meal for a day of a running plan."""
+    meal_type: MealType
+    #: The version of the plan the person looked at.
+    content_version: str = Field(max_length=64)
+
+
 class CalendarMeal(BaseModel):
     """One meal on a calendar day.
 
@@ -1375,8 +1569,8 @@ class CalendarMeal(BaseModel):
     whose source can't be resolved degrades to an unadorned "leftovers" marker
     rather than failing the whole calendar.
 
-    `meal_type` is the raw slot value (the MealEntry column, legacy values
-    included; the client labels it) and `cooked` the entry's own cooked_at,
+    `meal_type` is the raw slot value (the MealEntry column; the client labels
+    it) and `cooked` the entry's own cooked_at,
     so a chip per meal can say which meals are done. A draft's are never
     cooked: it has no entries until confirm.
 
@@ -1562,6 +1756,13 @@ class ScannedItemDTO(BaseModel):
     # grams of one piece, "ml", or "g". Defaults so stored scan output parses.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    # Only for `tin`: a name that does not say "canned" itself. Never sent.
+    name_en: str | None = Field(default=None, exclude=True)
+
+    @computed_field(exclude_if=_is_none)  # type: ignore[prop-decorator]
+    @property
+    def tin(self) -> Tin | None:
+        return tin_of(self.name, self.name_en)
 
 
 class KeepTimeRequest(BaseModel):
@@ -1584,6 +1785,8 @@ class KeepTime(BaseModel):
 class KeepTimeResponse(BaseModel):
     # None: no food, no product, or no day-precise time. No suggestion then.
     keeps: KeepTime | None
+    # The usual tin of it, when it is a tinned food.
+    tin: Tin | None = None
 
 
 class ScannedItemsResponse(BaseModel):
@@ -1598,22 +1801,7 @@ class ScannedItemsResponse(BaseModel):
     generation_id: int | None = None
 
 
-class NormalizedName(BaseModel):
-    """Maps a scanned item name to its canonical normalized form."""
-    original: str
-    # Bound the LLM-produced normalized name: normalize_item_names splices it
-    # into a fresh ScannedReceiptItem (name max_length=100), so an unbounded
-    # hallucinated value would raise ValidationError → 500 on the scan. Capping
-    # here makes instructor retry to conform. min_length=1 avoids an empty name.
-    normalized: str = Field(..., min_length=1, max_length=100)
-
-
-class NormalizationResponse(BaseModel):
-    """LLM response model for ingredient name normalization."""
-    items: list[NormalizedName]
-
-
-class SingleRecipeRequest(BaseModel):
+class SingleRecipeRequest(WhoEats):
     """Cook Now: generate one recipe the user is about to make right now.
 
     Distinct from MealPlanRequest because it deliberately has no multi-day
@@ -1643,10 +1831,8 @@ class SingleRecipeRequest(BaseModel):
     ingredients_to_use: list[str] = Field(default_factory=list, max_length=20)
     stock_only: bool = False
     note: str | None = Field(default=None, max_length=200)
-    # As MealPlanRequest.eaters: Cook Now cooks for the same members (decision
-    # 7: all of them by default). /cook inherits it and re-reads their
-    # profiles when it saves.
-    eaters: list[int] | None = Field(default=None, min_length=1, max_length=6, exclude=True)
+    # Server-set, as MealPlanRequest.child_age.
+    child_age: AgeBand | None = None
 
     @field_validator(*_SINGLE_RECIPE_SANITIZED_FIELDS, mode="before")
     @classmethod
@@ -1688,20 +1874,48 @@ class SingleRecipeResponse(BaseModel):
 
 class MissingIngredientRequest(BaseModel):
     """What of a planned meal is not at home, named as its recipe names it."""
+    # As on MealEditRequest: the question is about that meal, wherever it is now.
+    meal_entry_id: int | None = None
     missing: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(
         ..., min_length=1, max_length=40  # as many as a recipe can have
     )
+    # Grams at home of a food there is some of, only not enough. One of
+    # ``missing`` that is not here is not at home at all.
+    have: dict[str, Annotated[float, Field(gt=0, le=30_000, allow_inf_nan=False)]] = Field(
+        default_factory=dict, max_length=40
+    )
+
+    # How many pieces that is, for a food they counted instead of weighing.
+    pieces: dict[str, Annotated[float, Field(gt=0, le=1000, allow_inf_nan=False)]] = Field(
+        default_factory=dict, max_length=40
+    )
+
+    @model_validator(mode="after")
+    def _amounts_are_of_missing(self) -> MissingIngredientRequest:
+        if not self.have.keys() <= set(self.missing):
+            raise ValueError("have names a food that is not in missing")
+        if any(
+            not MIN_PIECE_GRAMS <= self.have.get(name, 0) / n <= MAX_PIECE_GRAMS for name, n in self.pieces.items()
+        ):
+            raise ValueError("pieces need their weight in have")
+        return self
 
 
 class MissingIngredientAnswer(BaseModel):
     """What to do about one missing food."""
     missing: str
+    # What there is of it, when it is only short; the solution is then about
+    # the rest, and "leave_out" means that this much is enough.
+    have_grams: float | None = None
     solution: Literal["replace", "leave_out", "needed"]
     # The replacement as the rewritten recipe has it; None when it was left out.
     use: str | None = None
     use_grams: float | None = None  # None for a spice, whose weight is a placeholder
     at_home: bool = False  # the replacement is in the fridge, a staple, or in the recipe already
-    on_fridge_list: bool = False  # the fridge still lists the missing food
+    # The fridge lists the missing food, or more of it than there is, and still
+    # will once the answer is taken over: that corrects the list only for a
+    # planned meal, and not for all food (plan_service.without_missing).
+    on_fridge_list: bool = False
     note: str = ""
 
 
@@ -1714,6 +1928,8 @@ class MissingIngredientResponse(BaseModel):
     # Foods new in the recipe that no answer names, e.g. the flour that thickens
     # the milk used instead of cream.
     also_added: list[str] = Field(default_factory=list)
+    # The whole recipe got smaller, to match a food there is too little of.
+    makes_less: bool = False
     suggestion_id: int | None = None
 
 
@@ -1758,6 +1974,8 @@ class MealPlanSummary(BaseModel):
     status: PlanStatus
     # Meal entries exist from confirm on, so a draft reads 0 here.
     total_meals: int
+    # Leftovers are eaten, not cooked: neither of these counts them.
+    meals_to_cook: int
     cooked_meals: int
     finished_at: datetime | None = None
 
@@ -1774,9 +1992,8 @@ class PastDateAnswer(BaseModel):
     Answers go by position, one per row in the list's order: two rows can share
     a name and a date (PUT /fridge and a household join do not merge), and the
     user answers each. The row rides along as the user saw it (name, date,
-    amount, kind) because the version token alone cannot vouch for the list: a
-    meal cooked meanwhile changes what goes back without writing the fridge.
-    The server rebuilds the list and refuses the lot if any row differs.
+    amount, kind): the server rebuilds the list and refuses the lot if any row
+    differs, so an answer never lands on another row.
     """
 
     name: str = Field(..., min_length=1, max_length=100)
@@ -1813,10 +2030,8 @@ class FinishPreview(BaseModel):
 
     # As FinishPlanResponse.returned_meals: uncooked meals that are not leftovers.
     returned_meals: int
-    # The fridge buckets past their date once the food is back, the returned
-    # food included: it keeps its own dates, so a week-long plan brings some
-    # back already past them.
-    past_date: list[StockItemDTO]
+    # The fridge rows past their date.
+    past_date: list[FridgeItemDTO]
     # The fridge's version token (X-Fridge-Version) when this was read, for
     # the finish to apply the answers only to the fridge they are about.
     fridge_version: str
@@ -1838,7 +2053,7 @@ class MealEntrySummary(BaseModel):
     is_favorite: bool = False
 
     @classmethod
-    def from_entry(cls, entry: MealEntry) -> MealEntrySummary:
+    def from_entry(cls, entry: MealEntry) -> Self:
         """Build a summary from a persisted MealEntry. Centralizes the field
         mapping and the entry.id not-None narrowing (the DB PK is int | None
         while this schema requires int) that were hand-written at 7 call sites."""
@@ -1852,6 +2067,30 @@ class MealEntrySummary(BaseModel):
             cooked_at=entry.cooked_at,
             is_favorite=entry.is_favorite,
         )
+
+
+class PlanMealEntry(MealEntrySummary):
+    """A plan's meal with what it holds of the allergies saved AFTER the plan
+    was made. A class of its own: the answers to cook and favourite check
+    nothing, and an empty list there would read as "checked, all clear"."""
+
+    allergen_warnings: list[AllergenWarning] = Field(default_factory=list)
+
+
+class PastMeal(BaseModel):
+    """A meal of a past day that nobody marked as cooked: its food is still on
+    the fridge list."""
+
+    meal_entry_id: int
+    day: date
+    name: str
+    meal_type: str
+
+
+class CookPastMealsRequest(BaseModel):
+    """The past meals the person says they cooked."""
+
+    meal_entry_ids: list[int] = Field(..., min_length=1, max_length=200)
 
 
 class FavoriteRecipeRequest(BaseModel):
@@ -1885,6 +2124,9 @@ class CookbookItem(BaseModel):
     steps: list[str]
     created_at: datetime
     cooked_at: datetime | None = None
+    # What the recipe holds of the allergies saved in the household NOW: it was
+    # made for whoever ate it then, or for nobody. A warning, never a refusal.
+    allergen_warnings: list[AllergenWarning] = Field(default_factory=list)
 
 
 class CookbookListResponse(BaseModel):

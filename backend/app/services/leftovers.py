@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from app.core.dietary import DietType
+from app.core.ages import AgeBand
 from app.core.meal_types import MealType
 from app.models.plan_models import (
     LeftoverRef,
@@ -44,14 +44,14 @@ logger = logging.getLogger(__name__)
 # Deliberately conservative — a bad suggestion here is worse than no suggestion,
 # because the user has to notice and undo it.
 BATCH_FRIENDLY_SOURCE_SLOTS: frozenset[MealType] = frozenset(
-    {MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.SOUP}
+    {MealType.DINNER, MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.SOUP}
 )
 
 # Slots a leftover can legitimately fill. Lunch is the natural one; a repeat
 # dinner is deliberately NOT included — eating the same dinner twice running is
 # a worse experience than the feature is worth.
 LEFTOVER_TARGET_SLOTS: frozenset[MealType] = frozenset(
-    {MealType.LIGHT_LUNCH, MealType.MAIN_COURSE}
+    {MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE}
 )
 
 # Per-plan cap. A week where half the meals are reheats reads as the planner
@@ -121,8 +121,8 @@ BABY_FOOD_LEFTOVER_POLICY = LeftoverPolicy(
 )
 
 
-def leftover_policy_for(diet_types: Sequence[DietType]) -> LeftoverPolicy:
-    """The policy to plan under, given a request's diets.
+def leftover_policy_for(youngest: AgeBand | None) -> LeftoverPolicy:
+    """The policy to plan under, given who eats (``MealPlanRequest.youngest``).
 
     Baby food wins over anything it is combined with. A plan that is baby food
     AND something else is still feeding an infant, and the infant constraint is
@@ -130,7 +130,7 @@ def leftover_policy_for(diet_types: Sequence[DietType]) -> LeftoverPolicy:
     ordering, which would make the result depend on which chip the user tapped
     first.
     """
-    if DietType.BABY_FOOD in diet_types:
+    if youngest == AgeBand.BABY:
         return BABY_FOOD_LEFTOVER_POLICY
     return ADULT_LEFTOVER_POLICY
 

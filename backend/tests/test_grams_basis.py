@@ -19,8 +19,9 @@ from app.models.plan_models import (
     MealPlanRequest,
     PlannedMeal,
 )
+from app.services.meal_planner import _prompts_env as _env
 from app.services.meal_planner import generate_single_day
-from tests.test_name_en_prompt import _BASE, TEMPLATES, _env, _render
+from tests.test_name_en_prompt import _BASE, TEMPLATES, _render
 
 _RULE = '"quantity_grams" is the weight of the EDIBLE part, RAW, as it goes into the pan'
 
@@ -82,7 +83,7 @@ class TestStamp:
         assert [m.grams_basis for m in raw.to_planned_day().meals] == [GRAMS_BASIS] * 2
 
     async def test_the_planner_stamps_it(self) -> None:
-        day = await generate_single_day(MealPlanRequest(meals_per_day=2), mock=True)
+        day = await generate_single_day(MealPlanRequest(meals_per_day=2))
         assert day.meals and {m.grams_basis for m in day.meals} == {GRAMS_BASIS}
 
     def test_the_llm_never_sees_the_field(self) -> None:

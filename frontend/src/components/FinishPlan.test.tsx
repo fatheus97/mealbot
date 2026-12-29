@@ -25,7 +25,7 @@ const mockedProfile = vi.mocked(fetchUserProfile);
 const PLAN_ID = 7;
 const PLAN: MealPlanSummary = {
   id: PLAN_ID, status: 'active', created_at: '2026-12-01T10:00:00Z', days: 7, meals_per_day: 3,
-  people_count: 2, start_date: '2026-12-03', total_meals: 21, cooked_meals: 5, finished_at: null,
+  people_count: 2, start_date: '2026-12-03', total_meals: 21, meals_to_cook: 21, cooked_meals: 5, finished_at: null,
 };
 const TODAY = todayISO();
 const PAST = addDaysISO(TODAY, -3);
@@ -113,21 +113,20 @@ describe('FinishPlan — what finishing does', () => {
     mockServer({ returned: 16 });
     renderScreen();
 
-    expect(await screen.findByText(/for 16 uncooked meals goes back into it/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The food for 16 uncooked meals stays in the fridge\./)).toBeInTheDocument();
     expect(screen.getByText(/can't be edited or marked cooked/)).toBeInTheDocument();
-    // Reopening is refused whole when any meal falls short (409): it says so.
-    expect(screen.getByText('You can reopen it later. That takes the food for the uncooked meals out of the fridge again, so it works only while the fridge still has enough of each ingredient.')).toBeInTheDocument();
+    expect(screen.getByText('You can reopen it later.')).toBeInTheDocument();
     // The plan it is about, from the plan list.
     expect(await screen.findByText(/5 of 21 cooked/)).toBeInTheDocument();
     // Opening the screen wrote nothing.
     expect(finishBodies()).toEqual([]);
   });
 
-  it('says nothing goes back when no uncooked meal took food', async () => {
+  it('says the fridge stays as it is when everything was cooked', async () => {
     setProfile(false);
     mockServer({ returned: 0 });
     renderScreen();
-    expect(await screen.findByText(/Nothing goes back to the fridge/)).toBeInTheDocument();
+    expect(await screen.findByText('The food for these meals has already been taken out of the fridge.')).toBeInTheDocument();
   });
 
   it('finishes with no answers, and without asking, when waste tracking is off', async () => {
@@ -272,7 +271,7 @@ describe('FinishPlan — food past its date', () => {
 
     expect(await screen.findByText(/Couldn't check the fridge for food past its date/)).toBeInTheDocument();
     // The effect line falls back to a sentence without a count.
-    expect(screen.getByText('What was taken from the fridge for uncooked meals goes back into it.')).toBeInTheDocument();
+    expect(screen.getByText('The food for uncooked meals stays in the fridge.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

@@ -87,6 +87,7 @@ export function MealEditor({ meal, onSave, onCancel, saving = false, error = nul
         is_spice: i.is_spice,
         ...(same?.name_en ? { name_en: same.name_en } : {}),
         ...(same?.canonical_name ? { canonical_name: same.canonical_name } : {}),
+        ...(same?.tin ? { tin: same.tin } : {}),
       };
     })
     .filter((i) => i.name.length > 0);

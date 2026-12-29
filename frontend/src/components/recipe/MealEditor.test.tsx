@@ -57,6 +57,14 @@ describe('MealEditor English keys', () => {
   });
 });
 
+it('keeps the tins of an unchanged ingredient', async () => {
+  const tin = { grams: 240, total_grams: 400 };
+  const beans = { name: 'fazole v nálevu', quantity_grams: 480, is_spice: false, tin };
+  const { onSave } = renderEditor({ ingredients: [beans] });
+  await userEvent.click(screen.getByRole('button', { name: /save/i }));
+  expect(onSave.mock.calls[0][0].ingredients).toEqual([beans]);
+});
+
 describe('MealEditor', () => {
   beforeEach(() => {
     useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });

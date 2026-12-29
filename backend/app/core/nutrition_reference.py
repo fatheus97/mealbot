@@ -5,20 +5,26 @@ audited on its own:
 
 * ``foods.csv``: one row per Ciqual 2025 food that an alias references, values
   per 100 g of edible portion copied verbatim from the Anses files;
+* ``ciqual.csv``: every Ciqual food with all its core values, in the same
+  format. No reviewed name points into it; the nightly lookup of unknown names
+  chooses from it (app/services/food_lookup.py);
 * ``off/foods.csv``: one row per packaged Czech food Ciqual lacks, the median
   of several Open Food Facts labels (``off/labels.csv`` lists every label and
   ``off/README.md`` the rules); the folder is under the ODbL;
 * ``aliases.csv``: one row per (language, ingredient key) naming the food it
-  means, by Ciqual alim_code or by off_id.
+  means, by Ciqual alim_code or by off_id;
+* ``refused.csv``: names a review left without a food on purpose, and why. The
+  nightly lookup must not fill those holes.
 
 Lookup is EXACT on a normalised key: no fuzzy matching, no embedding and no LLM
 call on the request path. A key the table does not hold is "not counted", which
 is the honest answer. The one rule on top: an English key is read with every
-word in its singular ("potatoes" finds "potato"), so the table holds one row
-per thing, and two English rows that read the same refuse to load. Czech has no
-such rule (brambory, brambora); its forms are rows of their own.
+word in its singular ("potatoes" finds "potato") and its British spelling the
+American way ("yoghurt" finds "yogurt"), so the table holds one row per thing,
+and two English rows that read the same refuse to load. Czech has no such rule
+(brambory, brambora); its forms are rows of their own.
 
-foods.csv is written by ``app/scripts/ciqual_snapshot.py`` from the pinned
+foods.csv and ciqual.csv are written by ``app/scripts/ciqual_snapshot.py`` from the pinned
 Ciqual files and the figures of off/foods.csv by ``app/scripts/off_rows.py``
 from its labels, never by hand (its ``name`` and ``note`` are written by
 hand); aliases.csv is reviewed by hand. tests/test_nutrition_reference.py
@@ -53,6 +59,7 @@ OFF_FOOD_COLUMNS: Final = (
     "off_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "products", "note",
 )
 ALIAS_COLUMNS: Final = ("lang", "key", "food", "state", "seasoning", "override_note")
+REFUSED_COLUMNS: Final = ("lang", "key", "reason")
 CONFIDENCE_CODES: Final = frozenset("ABCD")
 
 FoodSource = Literal["ciqual", "off"]
@@ -192,6 +199,20 @@ def singular(word: str) -> str:
     return word
 
 
+# British spellings of words the table writes the American way. Spellings only:
+# "aubergine" is another word, so it is a row of its own. The plurals are here
+# because "chillies" would read as "chilly" by the singular rule.
+_AMERICAN: Final = {
+    "yoghurt": "yogurt", "yoghurts": "yogurts", "tinned": "canned",
+    "chilli": "chili", "chillis": "chili", "chillies": "chili", "chilies": "chili",
+}
+
+
+def american(name: str) -> str:
+    """The normalised English key with its British spellings the American way."""
+    return _TOKEN.sub(lambda m: _AMERICAN.get(m[0], m[0]), normalize_key(name))
+
+
 def words(name: str) -> list[str]:
     """The normalised name's words and numbers, in order; commas, brackets
     and hyphens only separate them."""
@@ -199,10 +220,11 @@ def words(name: str) -> list[str]:
 
 
 def english_form(name: str) -> str:
-    """The normalised key as its words, each in the singular, so a plural or
-    punctuation never makes a second key: "Chicken thighs, boneless" and
-    "chicken thigh (boneless)" are "chicken thigh boneless"."""
-    return " ".join(singular(t) if t.isalpha() else t for t in words(name))
+    """The normalised key as its words, each in the singular and spelt the
+    American way, so a plural, a spelling or punctuation never makes a second
+    key: "Chicken thighs, boneless" and "chicken thigh (boneless)" are
+    "chicken thigh boneless"."""
+    return " ".join(singular(t) if t.isalpha() else t for t in words(american(name)))
 
 
 def sorted_form(lang: str, name: str) -> str:
@@ -219,6 +241,7 @@ class NutritionReference:
     foods: Mapping[str, Food]
     aliases: Mapping[tuple[Lang, str], Alias]
     _english: Mapping[str, Alias] = field(init=False, repr=False, compare=False)
+    _czech: Mapping[str, Alias] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         # The singular fallback: an English key the table lacks as written is
@@ -232,11 +255,25 @@ class NutritionReference:
                 forms.setdefault(english_form(alias.key), []).append(alias)
         english = {form: rows[0] for form, rows in forms.items() if len(rows) == 1 and not rows[0].seasoning}
         object.__setattr__(self, "_english", english)
+        # The word-order fallback, Czech only: "mouka hladká" is "hladká
+        # mouka", because the endings say what belongs to what. English says it
+        # by the order ("milk chocolate" is not "chocolate milk"). Words of two
+        # different rows are a guess again, so they find neither.
+        orders: dict[str, dict[tuple[str, str, bool], Alias]] = {}
+        for (lang, _), alias in self.aliases.items():
+            if lang == "cs":
+                orders.setdefault(sorted_form("cs", alias.key), {})[alias.food, alias.state, alias.seasoning] = alias
+        czech = {form: next(iter(rows.values())) for form, rows in orders.items() if len(rows) == 1}
+        object.__setattr__(self, "_czech", czech)
 
     def lookup(self, lang: Lang, name: str) -> tuple[Alias, Food] | None:
-        alias = self.aliases.get((lang, normalize_key(name)))
+        # The exact key first, so "chilli powder" reaches its seasoning row,
+        # which the forms below leave out.
+        alias = self.aliases.get((lang, american(name) if lang == "en" else normalize_key(name)))
         if alias is None and lang == "en":
             alias = self._english.get(english_form(name))
+        elif alias is None:
+            alias = self._czech.get(sorted_form("cs", name))
         if alias is None:
             return None
         return alias, self.foods[alias.food]
@@ -372,13 +409,17 @@ def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
         if (typed, key) in aliases:
             raise NutritionDataError(f"aliases.csv: ({lang}, {key!r}) appears twice")
         if typed == "en":
+            if american(key) != key:
+                raise NutritionDataError(f"aliases.csv: {key!r} is read as {american(key)!r}, so write it that way")
             # One row per thing: "potatoes" next to "potato" on the same food
             # would be a second, separately reviewed row for a key the singular
             # rule already reads. A plural that is another food ("peppers", the
             # vegetable, next to "pepper", the spice) may have its own row.
+            # A seasoning row is found by its exact key only, so "caraway
+            # seed" and "caraway seeds" both need one.
             form, food = english_form(key), (code, row["state"].strip())
             for twin, twin_food in english_keys.get(form, []):
-                if twin_food == food:
+                if twin_food == food and row["seasoning"].strip() != "1":
                     raise NutritionDataError(
                         f"aliases.csv: {key!r} and {twin!r} are the same English key ({form!r}) on the same food"
                     )
@@ -395,7 +436,37 @@ def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
 
 
 @lru_cache(maxsize=1)
+def all_foods() -> Mapping[str, Food]:
+    """Every food a name can be matched to: all of Ciqual, and the label
+    medians of the shipped table."""
+    foods = {f.id: f for f in (_ciqual_food(row) for row in _rows(DATA_DIR / "ciqual.csv", FOOD_COLUMNS))}
+    return {**foods, **nutrition_reference().foods}
+
+
+@lru_cache(maxsize=1)
 def nutrition_reference() -> NutritionReference:
     """The shipped table, parsed once per process (a FastAPI dependency, so
     tests swap in a synthetic one)."""
     return load_reference()
+
+
+@lru_cache(maxsize=1)
+def _refused() -> frozenset[tuple[str, str]]:
+    return frozenset(
+        (row["lang"], sorted_form(row["lang"], row["key"])) for row in _rows(DATA_DIR / "refused.csv", REFUSED_COLUMNS)
+    )
+
+
+# Words that leave a refused food the same food ("chicken wing, raw").
+_SAME_FOOD: Final = frozenset({
+    "raw", "fresh", "frozen", "smoked", "uncooked",
+    "syrová", "syrové", "syrový", "čerstvá", "čerstvé", "čerstvý", "mražená", "mražené", "mražený",
+    "uzená", "uzené", "uzený",
+})
+
+
+def is_refused(lang: Lang, name: str) -> bool:
+    """Whether a review decided that this name gets no figure (refused.csv)."""
+    form = sorted_form(lang, name)
+    bare = " ".join(w for w in form.split() if w not in _SAME_FOOD)
+    return (lang, form) in _refused() or (lang, bare) in _refused()

@@ -180,7 +180,7 @@ async def test_regenerate_hands_the_stored_health_data_to_the_model(
     _assert_carries_health_data(await _regenerate(client, db_session, plan_id))
 
 
-@patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+@patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
 async def test_cook_now_generate_hands_the_health_data_to_the_model(
     mock_gen: AsyncMock, client: AsyncClient
 ) -> None:

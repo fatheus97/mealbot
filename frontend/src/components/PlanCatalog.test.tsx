@@ -59,7 +59,7 @@ const SAMPLE_PLAN: MealPlanSummary = {
   people_count: 2,
   start_date: null,
   status: "planned",
-  total_meals: 6,
+  total_meals: 6, meals_to_cook: 6,
   cooked_meals: 0,
   finished_at: null,
 };
@@ -70,7 +70,7 @@ const WEEK: MealPlanSummary = {
   days: 7,
   start_date: "2026-12-03",
   status: "active",
-  total_meals: 21,
+  total_meals: 21, meals_to_cook: 21,
   cooked_meals: 5,
 };
 const DONE: MealPlanSummary = {
@@ -89,7 +89,7 @@ const DRAFT: MealPlanSummary = {
   days: 7,
   start_date: "2026-12-10",
   status: "draft",
-  total_meals: 0,
+  total_meals: 0, meals_to_cook: 0,
   cooked_meals: 0,
 };
 
@@ -107,7 +107,7 @@ const OLD: MealPlanSummary = {
   id: 5,
   days: 4,
   start_date: "2026-07-18",
-  total_meals: 8,
+  total_meals: 8, meals_to_cook: 8,
 };
 
 beforeEach(() => {
@@ -296,7 +296,7 @@ describe("PlanCatalog", () => {
   it("writes Czech dates and counts the Czech way", async () => {
     loginUser();
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    listPlans([WEEK, { ...SAMPLE_PLAN, people_count: 1, days: 1, total_meals: 1, cooked_meals: 1 }]);
+    listPlans([WEEK, { ...SAMPLE_PLAN, people_count: 1, days: 1, total_meals: 1, meals_to_cook: 1, cooked_meals: 1 }]);
     render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
 
     expect(await screen.findByRole("button", { name: /^Od 3\. 12\./ })).toHaveTextContent(
@@ -556,48 +556,6 @@ describe("PlanCatalog", () => {
   // Deleting returns what Finish would. Only a plan still holding food for
   // uncooked meals gets the note: a "cooked" plan has nothing left to return
   // and a "finished" one already returned it.
-  it.each([
-    ["planned", true],
-    ["active", true],
-    ["cooked", false],
-    ["finished", false],
-  ] as const)("says deleting returns the food only when there is some (%s)", async (status, notes) => {
-    loginUser();
-    listPlans([{ ...SAMPLE_PLAN, status }]);
-
-    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => {
-      expect(screen.getByText("Delete")).toBeInTheDocument();
-    });
-    await userEvent.setup().click(screen.getByText("Delete"));
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/this cannot be undone/i);
-    if (notes) {
-      expect(dialog).toHaveTextContent(
-        /Food taken for meals not marked Cooked goes back to your fridge\./,
-      );
-    } else {
-      expect(dialog).not.toHaveTextContent(/fridge/i);
-    }
-  });
-
-  it("translates the delete note (the dialog is behind a click, so no other Czech test sees it)", async () => {
-    loginUser();
-    useLocaleStore.setState({ locale: "cs", explicit: true });
-    listPlans([{ ...SAMPLE_PLAN, status: "active" }]);
-
-    render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
-    await waitFor(() => {
-      expect(screen.getByText("Smazat")).toBeInTheDocument();
-    });
-    await userEvent.setup().click(screen.getByText("Smazat"));
-
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveTextContent(/nejsou označená jako uvařená, se vrátí do lednice\./);
-    expect(untranslatedEnglishIn(dialog)).toEqual([]);
-  });
-
   it("cancels delete on Cancel click", async () => {
     loginUser();
     listPlans([SAMPLE_PLAN]);
@@ -852,7 +810,27 @@ describe("PlanCatalog — repeat this week", () => {
       });
     }
 
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      usePreferencesStore.getState().reset(); // an untick stays on the device
+    });
+
+    it("copies for a child without an account, and reads its allergies instead of the form's", async () => {
+      const [me] = shared().members;
+      setUp({ ...shared(), members: [me], people: [{
+        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], updated_at: null },
+      }] }, false);
+      usePreferencesStore.setState({ allergens: ["milk"] });
+      render(<PlanCatalog onOpenPlan={vi.fn()} />, { wrapper: createWrapper() });
+      const user = userEvent.setup();
+      await user.click(await screen.findByLabelText("me@example.com (you)"));
+      // The form's allergy is not used here, so it needs no consent either.
+      expect(screen.queryByRole("checkbox", { name: /i consent/i })).toBeNull();
+      await user.click(screen.getByRole("button", { name: /repeat/i }));
+      await waitFor(() => expect(repeatBodies()).toHaveLength(1));
+      expect(repeatBodies()[0]).toMatchObject({ eaters: [], people: [5] });
+    });
 
     it("copies for the members ticked, and sends nobody while everyone is", async () => {
       setUp(shared());
@@ -1061,7 +1039,7 @@ describe("PlanCatalog — finishing a plan (B7)", () => {
     await user.click(within(summary.closest("details")!).getByRole("button", { name: "Finish" }));
 
     const dialog = await screen.findByRole("dialog", { name: "Finish Plan" });
-    expect(await within(dialog).findByText(/for 16 uncooked meals goes back/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/for 16 uncooked meals stays in the fridge/)).toBeInTheDocument();
     expect(finishCalls()).toEqual([]);
 
     // Back finishes nothing and hands the focus back to the ⋯ button.

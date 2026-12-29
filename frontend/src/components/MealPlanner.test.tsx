@@ -156,6 +156,7 @@ const backToDraft = async () => {
 
 beforeEach(() => {
   stubLocationReload();
+  usePreferencesStore.setState({ leftOut: [], peopleCountFor: null }); // an untick stays on the device
   mockedAuthFetch.mockImplementation((url: string) => {
     if (url === '/config') return Promise.resolve(okEmpty());
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
@@ -716,6 +717,41 @@ describe('MealPlanner', () => {
     }
   });
 
+  it('cooks for a child without an account, and says beside Generate when it is left out', async () => {
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: true } as unknown as AuthState);
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [{ id: 1, email: 'me@example.com', profile: null, needs_consent: false }],
+      people: ['Max', 'Eva', 'Tom'].map((name, i) => ({
+        id: i + 5, name, born: null, diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: name === 'Max' ? ['eggs'] : [], avoid_ingredients: [], updated_at: null },
+      })),
+      invites: [],
+      max_members: 6,
+      max_live_invites: 3,
+    });
+    mockedAuthFetch.mockReset();
+    mockedAuthFetch.mockImplementation((url: string) => Promise.resolve(url === '/config' ? okEmpty() : ({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ plan_id: 7, start_date: null, days: [{ meals: [] }], shopping_list: [] }),
+    } as unknown as Response)));
+    const sent = () => mockedAuthFetch.mock.calls
+      .filter(([url]) => typeof url === 'string' && url.startsWith('/plan?'))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string) as Record<string, unknown>);
+    try {
+      const user = userEvent.setup();
+      render(<MealPlanner />, { wrapper: createWrapper() });
+      await user.click(await screen.findByLabelText('Max'));
+      expect(screen.getByText('Not cooking for: Max (Eggs).')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /generate plan/i }));
+      await waitFor(() => expect(sent()).toHaveLength(1));
+      expect(sent()[0]).toMatchObject({ people: [6, 7], people_count: 3 });
+      expect(sent()[0]).not.toHaveProperty('eaters');
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it('asks for your consent when your own saved data needs it, and not once you untick yourself', async () => {
     vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({
       userId: 1,
@@ -934,7 +970,7 @@ describe('MealPlanner', () => {
         ['Only what you have', 'No'],
         ['Diets and allergies', 'Peanuts'],
       ]));
-      expect(screen.getByText('Nothing is taken from the fridge until you confirm the plan.')).toBeVisible();
+      expect(screen.getByText('Nothing is taken from the fridge until you mark a meal as cooked.')).toBeVisible();
 
       fail({ ok: false, status: 500, json: () => Promise.resolve({ detail: 'Model down' }) } as unknown as Response);
       expect(await screen.findByRole('alert')).toHaveTextContent('Model down');
@@ -2060,7 +2096,7 @@ describe('MealPlanner info hints (U-9)', () => {
     await screen.findByText('Egg Scramble');
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/out of your fridge right away\. Spices are taken too/i);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/only set aside for its meals\. It is taken out when you mark a meal as cooked/i);
     await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
@@ -2135,7 +2171,7 @@ describe('MealPlanner — the finish screen', () => {
   };
   const summary = {
     id: PLAN_ID, start_date: null, created_at: new Date().toISOString(), days: 1,
-    meals_per_day: 1, people_count: 2, status: 'active' as const, total_meals: 1,
+    meals_per_day: 1, people_count: 2, status: 'active' as const, total_meals: 1, meals_to_cook: 1,
     cooked_meals: 0, finished_at: null,
   };
 
@@ -2182,11 +2218,11 @@ describe('MealPlanner — the finish screen', () => {
   const finishCalls = () =>
     mockedAuthFetch.mock.calls.filter((args) => args[0] === `/plan/${PLAN_ID}/finish`);
 
-  it('offers on New, in both modes, to finish a plan that is over and still holds food', async () => {
+  it('offers on New, in both modes, to finish a plan that is over with meals not cooked', async () => {
     loginUser();
     setProfile(false);
     onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
-    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, cooked_meals: 1 };
+    const over = { ...summary, start_date: addDaysISO(todayISO(), -3), total_meals: 2, meals_to_cook: 2, cooked_meals: 1 };
     let list: object[] = [over, { ...over, id: 901, start_date: addDaysISO(todayISO(), -9), cooked_meals: 2 }];
     routeFetch(() => list);
     const user = userEvent.setup();
@@ -2194,7 +2230,7 @@ describe('MealPlanner — the finish screen', () => {
 
     expect(await screen.findByText(/has ended\. 1 of 2 cooked/)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Cook Now' }));
-    expect(screen.getByText(/goes back when you finish it/)).toBeInTheDocument();
+    expect(screen.getByText(/Food leaves your fridge list only when/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Finish' }));
     const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
@@ -2273,11 +2309,11 @@ describe('MealPlanner — the finish screen', () => {
     );
     await user.click(await screen.findByRole('button', { name: /finish plan/i }));
     const dialog = await screen.findByRole('dialog', { name: 'Finish Plan' });
-    await within(dialog).findByText(/for 1 uncooked meal goes back/);
+    await within(dialog).findByText(/for 1 uncooked meal stays in the fridge/);
     expect(within(dialog).queryByText('Yogurt')).not.toBeInTheDocument();
   });
 
-  it('a finish made elsewhere (the plan list, Start fresh) finishes the open plan too', async () => {
+  it('a finish made elsewhere (the plan list) finishes the open plan too', async () => {
     // Every screen stays mounted, so the plan list can finish the plan Today
     // shows. Without this Today kept offering Cook and Edit on a finished
     // plan, each a 409.
@@ -2322,7 +2358,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
   });
   const summary = (over: Record<string, unknown> = {}) => ({
     id: ID, start_date: today, created_at: new Date().toISOString(), days: 1, meals_per_day: 1, people_count: 2,
-    status: 'active' as const, total_meals: 1, cooked_meals: 0, finished_at: null, ...over,
+    status: 'active' as const, total_meals: 1, meals_to_cook: 1, cooked_meals: 0, finished_at: null, ...over,
   });
   type Summary = ReturnType<typeof summary>;
 
@@ -2515,7 +2551,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       const two = plan({ days: [{ meals: [{ ...stew, meal_type: 'main_course' }, { ...stew, name: 'Borscht', meal_type: 'soup' }] }] });
       serve([two]);
       const entries = [1, 2].map((id) => (
-        { id, day_index: 1, meal_index: id, name: 'x', meal_type: 'dinner', cooked_at: null as string | null }));
+        { id, day_index: 1, meal_index: id, name: id === 1 ? stew.name : 'Borscht', meal_type: 'dinner', cooked_at: null as string | null }));
       const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
       mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url.endsWith('/meals')
         ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve([...entries]) } as unknown as Response)
@@ -2541,7 +2577,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
 
     it('says when the heart was not saved, until it is dismissed or saved', async () => {
       serve([plan()]);
-      const entry = { id: 1, day_index: 1, meal_index: 1, name: 'x', meal_type: 'dinner', cooked_at: null, is_favorite: false };
+      const entry = { id: 1, day_index: 1, meal_index: 1, name: plan().days[0].meals[0].name, meal_type: 'dinner', cooked_at: null, is_favorite: false };
       let saved = false;
       const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
       const json = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
@@ -2733,13 +2769,13 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
           ? ({ ok: true, status: 200, json: () => Promise.resolve([entry]) } as unknown as Response)
           : inner(url, init)));
       vi.mocked(missingFromMeal).mockResolvedValue({
-        answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
-        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], suggestion_id: 9,
+        answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: false, on_fridge_list: false, note: '' }],
+        recipe: { ...rewritten, name: 'Kari s citronem' }, also_added: [], makes_less: false, suggestion_id: 9,
       });
       show({ initialPlan: shown });
       await userEvent.click(await screen.findByRole('button', { name: "Something's missing" }));
-      await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-      await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'What can I do?' }));
       expect(await screen.findByText(/in your cookbook, so it changes there too/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Change the recipe' }));
     }
@@ -2750,10 +2786,10 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
       mockedUpdateMeal.mockResolvedValue({ ...rewritten, name: 'Kari s citronem' });
       await change();
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, ['limetka']);
+      expect(vi.mocked(missingFromMeal)).toHaveBeenCalledWith(ID, 0, 0, { missing: ['limetka'], have: {}, pieces: {}, meal_entry_id: 5 });
       expect(mockedUpdateMeal.mock.calls[0].slice(1, 4)).toEqual([0, 0, {
         name: 'Kari s citronem', ingredients: rewritten.ingredients, steps: ['Stir.'], total_time_minutes: undefined,
-        seen: kari, suggestion_id: 9,
+        seen: kari, suggestion_id: 9, meal_entry_id: 5,
       }]);
     });
 

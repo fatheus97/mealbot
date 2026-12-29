@@ -5,13 +5,15 @@ import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { focusIfLost } from "../hooks/useWait";
-import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem } from "../types";
+import type { DateKind, FridgeUnit, ScanSource, ScannedItem, ScannedItemType, StockItem, Tin } from "../types";
 import { InfoHint } from "./InfoHint";
 import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import { useI18n } from "../i18n";
+import { inApp, thisShop } from "../appstore/mealbotStore";
+import { clipboardFile } from "../utils/clipboardFile";
 import { isExpired } from "../utils/expiry";
-import { UNIT_LABEL, formatStockAmount, inputValue, shownUnit, toGrams } from "../utils/fridgeUnits";
+import { UNIT_LABEL, formatStockAmount, inputValue, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -52,6 +54,7 @@ interface ReviewItem {
   grams: number;
   unit: FridgeUnit;
   pieceGrams: number | null;
+  tin?: Tin;
   // The fridge row it merges into (0 g when none): the merge keeps that
   // row's unit, so the total reads in the row's unit only when they agree.
   existingQty: number;
@@ -78,10 +81,7 @@ interface ReviewItem {
 const LEFT_FRACTIONS: ReadonlyArray<readonly [number, string]> = [[0.25, "¼"], [0.5, "½"], [0.75, "¾"]];
 const ALMOST_EMPTY_FRACTION = 0.05;
 
-const parseQty = (s: string): number => {
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : NaN;
-};
+const parseQty = (s: string): number => parseAmount(s) || NaN;
 
 // Review rows for `scanned`, each with the fridge row it merges into, matched
 // by (name, expiration date) as the merge does.
@@ -106,6 +106,7 @@ const toReviewItems = (
       grams: item.opened ? NaN : item.quantity_grams,
       unit,
       pieceGrams,
+      tin: item.tin,
       existingQty: existing?.quantity_grams ?? 0,
       existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
       existingPieceGrams: existing?.piece_grams ?? null,
@@ -169,6 +170,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // Camera is being acquired (permission prompt open) — disables the file input
   // and the button so a competing action can't race the in-flight getUserMedia.
   const [cameraOpening, setCameraOpening] = useState(false);
+  // The clipboard is being read (the browser asks first): holds the same things.
+  const [pasting, setPasting] = useState(false);
   // The preview <video> has metadata (a real frame), so Capture is safe to hit.
   const [videoReady, setVideoReady] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -201,6 +204,11 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // Evaluated at render (not module load) so it reflects the live environment.
   const cameraSupported =
     typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+
+  // Android's web view cannot ask for the clipboard, so in our Android app the
+  // button could only ever fail (crbug.com/1271620).
+  const clipboardSupported =
+    typeof navigator !== "undefined" && !!navigator.clipboard?.read && !(inApp() && thisShop() === "google");
 
   // Release the camera (stop every track) — call on capture, cancel, and unmount
   // so a live camera indicator never lingers after the user is done.
@@ -354,7 +362,31 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     setState(scanCount > 0 ? "review" : "idle");
   };
 
-  const handleScan = async (file: File) => {
+  const scanClipboard = async () => {
+    if (refused()) return;
+    setPasting(true);
+    setErrorMessage("");
+    try {
+      const file = await clipboardFile();
+      // Left the screen while the browser was asking.
+      if (!mountedRef.current || !activeRef.current) return;
+      if (!file) {
+        fail(t("receipt.clipboardEmpty"));
+      } else if (file.type === "text/plain") {
+        // Text is never a photo of food.
+        setSource("receipt");
+        void handleScan(file, "receipt");
+      } else {
+        void handleScan(file);
+      }
+    } catch {
+      fail(t("receipt.clipboardFailed"));
+    } finally {
+      setPasting(false);
+    }
+  };
+
+  const handleScan = async (file: File, as: ScanSource = source) => {
     // With a list on screen this scan appends to it. The table stays up while
     // it runs (scanMutation.isPending, not the "scanning" state, which hides it).
     const adding = scanCount > 0;
@@ -365,18 +397,18 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     try {
       const scanResponse = await scanMutation.mutateAsync({
         file,
-        source,
+        source: as,
         copy: { rateLimited: t("receipt.rateLimited"), fallback: t("receipt.scanFailed") },
       });
       const id = scanResponse.generation_id;
-      const items = toReviewItems(scanResponse.items, currentFridge, scanCount + 1, source);
+      const items = toReviewItems(scanResponse.items, currentFridge, scanCount + 1, as);
 
       setReviewItems((prev) => (adding ? [...prev, ...items] : items));
       setGenerationIds((prev) => [...(adding ? prev : []), id]);
       setScanCount(scanCount + 1);
       setState("review");
       if (adding && items.length === 0) {
-        setScanInfo(source === "food_photo" ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems"));
+        setScanInfo(as === "food_photo" ? t("receipt.noItemsFoodPhoto") : t("receipt.noItems"));
       }
     } catch (err) {
       fail(err instanceof Error ? err.message : t("receipt.scanFailed"));
@@ -496,7 +528,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     tn(src === "food_photo" ? "receipt.groupFoodPhoto" : "receipt.groupReceipt", n);
 
   // Source, file and camera: always on top, for the first scan and the next.
-  const busy = scanMutation.isPending || cameraOpening || confirming;
+  const acquiring = cameraOpening || pasting;
+  const busy = scanMutation.isPending || acquiring || confirming;
   const scanPickers = (
     <>
       <div className={styles.source}>
@@ -528,6 +561,11 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         {cameraSupported && (
           <button type="button" onClick={openCamera} disabled={busy} className={ui.secondary}>
             {cameraOpening ? t("receipt.openingCamera") : t("receipt.takePhoto")}
+          </button>
+        )}
+        {clipboardSupported && (
+          <button type="button" onClick={() => void scanClipboard()} disabled={busy} className={ui.secondary}>
+            {pasting ? t("receipt.clipboardReading") : t("receipt.fromClipboard")}
           </button>
         )}
         {/* The input under its label, so the whole button opens the picker. */}
@@ -579,8 +617,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
         ? t("receipt.resultNew")
         : t("receipt.resultTotal", {
             amount: sameUnit
-              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, locale })
-              : formatStockAmount(total, "g", null, { t, locale }),
+              ? formatStockAmount(total, item.unit, item.pieceGrams, { t, tn, locale }, item.tin)
+              : formatStockAmount(total, "g", null, { t, tn, locale }),
           });
     return { isInvalid, isNew, resultLabel };
   };
@@ -622,7 +660,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     return (
       <div className={styles.left}>
         <span>
-          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, locale }) })}
+          {t("receipt.openedAsk", { amount: formatStockAmount(packageGrams, item.unit, item.pieceGrams, { t, tn, locale }, item.tin) })}
         </span>
         {choices.map(([fraction, label]) => (
           <button
@@ -651,7 +689,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     ) : null;
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
     const v = e.target.value;
-    if (v === "" || /^\d*\.?\d*$/.test(v)) {
+    if (parseAmount(v) !== null) {
       setAmount(index, (item) => ({ addedQty: v, grams: toGrams(parseQty(v), item.unit, item.pieceGrams) }));
     }
   };
@@ -825,7 +863,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
               type="button"
               onClick={listed ? listed.onCancel : clearList}
               // A listed Cancel closes the review, which cannot stop a save in flight.
-              disabled={scanMutation.isPending || cameraOpening || (listed !== undefined && confirming)}
+              disabled={scanMutation.isPending || acquiring || (listed !== undefined && confirming)}
               className={`${ui.secondary}${tall}`}
             >
               {t("receipt.cancel")}
@@ -833,9 +871,9 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             <button
               type="button"
               onClick={handleConfirm}
-              // Not while a scan is adding rows (they would miss this save) or
-              // the camera is being acquired (its stream would outlive the list).
-              disabled={confirming || scanMutation.isPending || cameraOpening || reviewItems.length === 0}
+              // Not while a scan is adding rows (they would miss this save), or
+              // the camera or the clipboard is on its way (it would outlive the list).
+              disabled={confirming || scanMutation.isPending || acquiring || reviewItems.length === 0}
               className={`${ui.primary} ${styles.add}${tall}`}
             >
               {saving

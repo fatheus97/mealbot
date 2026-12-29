@@ -50,7 +50,7 @@ class TestCorrection:
 
     @pytest.mark.parametrize(("name", "name_en", "right"), [
         ("cizrna", "celery root", "celer"), ("Cizrna", "Celery", "Celer"), ("cizrna", "onion", "cibule"),
-        ("mungo", "mango", "mango"),
+        ("mungo", "mango", "mango"), ("hrách", "green peas", "hrášek"), ("Mražený hrách", "frozen peas", "Mražený hrášek"),
     ])
     def test_each_pair_seen(self, name: str, name_en: str, right: str) -> None:
         assert _corrected(_meal({name: name_en}))[0] == [right]
@@ -112,7 +112,7 @@ class TestEveryGeneratingPath:
         ]
         for day in days:
             assert [i.name for i in day.meals[0].ingredients] == ["celer"]
-            assert day.meals[0].steps == ["Vařte 50 g celer."]
+            assert day.meals[0].steps == ["Vařte 50 g celeru."]
 
     @patch("app.services.meal_planner.llm_client")
     async def test_the_allergen_screen_still_refuses_the_food_itself(self, llm: MagicMock) -> None:

@@ -36,6 +36,8 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.ages import AgeBand
+from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.models.db_models import MealPlan, User
 from app.models.plan_models import (
@@ -43,13 +45,13 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     ShoppingListItem,
+    WhoEats,
 )
 from app.services.allergen_screen import (
     is_english_language,
     label_free_from_products,
     screen_meals_for_allergens,
 )
-from app.services.fridge_service import stock_for_generation
 from app.services.health_consent import (
     HealthEntry,
     merge_entries,
@@ -67,6 +69,7 @@ from app.services.leftovers import (
     refresh_leftover_text,
 )
 from app.services.pantry_service import load_staple_keys
+from app.services.planned_food import stock_for_generation
 from app.utils import compute_shopping_list_from_plan
 
 logger = logging.getLogger(__name__)
@@ -116,14 +119,16 @@ def _screen_for_eaters(
     entries: list[HealthEntry],
     language: str | None,
     source_allergens: Sequence[Allergen],
+    child_age: AgeBand | None,
     *,
     alone: bool = False,
 ) -> None:
     """Fail closed (check-in Q11): the copied meals were screened, if at all,
     against whoever ate then. Re-screen them against the current union: an
     allergen hit, an ingredient the screen cannot read (a meal edited on a
-    non-English plan has no English names), or a baby-food rule hit refuses
-    the copy. Leftovers with the server's step are skipped (_generated_leftover).
+    non-English plan has no English names), or food the youngest eater must not
+    get (``child_age``, infant_screen) refuses the copy. Leftovers with the
+    server's step are skipped (_generated_leftover).
 
     Two holes the screen leaves at generation, closed here because a copy runs
     no prompt:
@@ -134,8 +139,9 @@ def _screen_for_eaters(
       ingredients. An edit is not bound by that, so on a non-English plan a
       meal with steps and no ingredients is unreadable while a screen is on.
 
-    Other diets and the ingredients to avoid have no deterministic screen; the
-    copy stores them, so a regenerate applies them."""
+    Gluten-free and dairy-free are read like the allergy. Other diets and the ingredients
+    to avoid do not stop a copy: people repeat a week they have seen, and the copy stores
+    them, so a regenerate applies them."""
     diets, allergens, _ = merge_entries(entries)
     if Allergen.SULPHITES.value in allergens and Allergen.SULPHITES not in source_allergens:
         raise PlanUnsafeForEatersError(None, alone=alone)
@@ -143,12 +149,13 @@ def _screen_for_eaters(
         meal for day in original.days for meal in day.meals
         if not _generated_leftover(original, meal)
     ]
-    screened = [Allergen(a) for a in allergens if a != Allergen.SULPHITES.value]
-    baby = DietType.BABY_FOOD.value in diets
+    screened = with_diet_allergens(
+        (Allergen(a) for a in allergens if a != Allergen.SULPHITES.value), map(DietType, diets)
+    )
+    youngest = AgeBand.BABY if DietType.BABY_FOOD.value in diets else child_age
     hits = [v.meal_name for v in screen_meals_for_allergens(meals, screened, language=language)]
-    if baby:
-        hits += [v.meal_name for v in screen_meals_for_infant(meals, language=language)]
-    if (screened or baby) and not is_english_language(language):
+    hits += [v.meal_name for v in screen_meals_for_infant(meals, language=language, youngest=youngest)]
+    if (screened or youngest) and not is_english_language(language):
         hits += [meal.name for meal in meals if meal.steps and not meal.ingredients]
     if hits:
         raise PlanUnsafeForEatersError(hits[0], alone=alone)
@@ -160,7 +167,7 @@ def _with_own(entries: list[HealthEntry], new: HealthEntry) -> list[HealthEntry]
     if not (new.diet_types or new.allergens):
         return entries
     for i, entry in enumerate(entries):
-        if entry.entered_by_user_id == new.entered_by_user_id and entry.subject_user_id is None:
+        if entry.entered_by_user_id == new.entered_by_user_id and entry.typed():
             own = replace(
                 entry,
                 diet_types=[*entry.diet_types, *new.diet_types],
@@ -175,7 +182,7 @@ async def repeat_plan(
     user: User,
     source: MealPlan,
     start_date: date | None,
-    eaters: list[int] | None = None,
+    who: WhoEats | None = None,
     diet_types: Sequence[DietType] = (),
     allergens: Sequence[Allergen] = (),
 ) -> MealPlan:
@@ -185,8 +192,8 @@ async def repeat_plan(
     untouched — including its own ``start_date``, so repeating does not quietly
     reschedule the thing you copied.
 
-    In a shared household the copy is for the people eating now (``eaters``,
-    missing means every member; repeat_entries) and its meals are re-screened
+    With more than one eater the copy is for the people eating now (``who``,
+    missing means everybody; repeat_entries) and its meals are re-screened
     against them (_screen_for_eaters).
 
     Someone alone has no saved profile that counts, so the client sends the
@@ -237,7 +244,7 @@ async def repeat_plan(
         entries = [HealthEntry.of(row) for row in health]
     else:
         entries = [HealthEntry.typed_by(source.created_by_user_id or kitchen.user_id, request)]
-    for_eaters = await repeat_entries(session, user, entries, eaters)
+    for_eaters = await repeat_entries(session, user, entries, who or WhoEats())
     if for_eaters is None:
         added = MealPlanRequest(
             diet_types=[d for d in diet_types if d not in request.diet_types],
@@ -249,11 +256,13 @@ async def repeat_plan(
         require_health_consent(user, request)
         require_health_consent(user, added)
         new = HealthEntry.typed_by(kitchen.user_id, added)
-        _screen_for_eaters(original, [new], request.language, request.allergens, alone=True)
+        _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
         entries = _with_own(entries, new)
     else:
-        entries = for_eaters
-        _screen_for_eaters(original, entries, request.language, request.allergens)
+        entries = for_eaters.entries
+        # Whoever is a year older by now, or was not there then.
+        request.child_age = for_eaters.youngest
+        _screen_for_eaters(original, entries, request.language, request.allergens, request.child_age)
 
     # Today's fridge, through the same helper generation uses (past-dated food
     # left out), so the two paths cannot disagree about what the fridge contains.
@@ -261,9 +270,17 @@ async def repeat_plan(
         session, kitchen.household_id, user.need_to_use_enabled
     )
 
+    diets, allergens_now, avoid = merge_entries(entries)
+    same_wishes = {*diets} <= {*request.diet_types} and {*avoid} <= {*request.avoid_ingredients}
+    for day in original.days:
+        for meal in day.meals:
+            # Said of the fridge and the cookbook of that week.
+            meal.from_home = meal.home_asked = meal.from_cookbook = False
+            # The screen above looks for allergens only.
+            meal.as_generated = meal.as_generated and same_wishes
     label_free_from_products(
         [meal for day in original.days for meal in day.meals],
-        [Allergen(a) for a in merge_entries(entries)[1]],
+        with_diet_allergens(map(Allergen, allergens_now), map(DietType, diets)),
         language=request.language, owned=[item.name for item in fridge],
     )
 

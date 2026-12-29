@@ -1,21 +1,25 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import datetime
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, EmailStr, Field, ValidationError, ValidationInfo, field_validator
 from sqlmodel import SQLModel
 
 from app.core.i18n import Locale
 from app.core.legal import CHANGE_SUMMARY, MATERIAL_CHANGE_VERSION, terms_notice_due
 from app.core.meal_types import MealType
+from app.models.plan_models import Tastes
 
 if TYPE_CHECKING:
     from app.models.db_models import User
     from app.services.stripe_service import HouseholdAccess
+
+logger = logging.getLogger(__name__)
 
 # These are pure Pydantic/SQLModel schemas for API communication
 # They do NOT have table=True because they aren't database tables
@@ -328,6 +332,7 @@ class UserRead(UserBase):
     onboarding_completed: bool
     is_admin: bool = False
     default_day_layout: list[MealType] | None = None
+    tastes: Tastes | None = None
     # Billing: the raw mirrored fields drive the status banner; ``is_subscribed``
     # is the single server-computed entitlement the SPA gates paid UI on (so it
     # never has to re-derive billing_enabled / admin bypass rules).
@@ -439,6 +444,7 @@ def user_to_read(
         onboarding_completed=u.onboarding_completed,
         is_admin=u.is_admin,
         default_day_layout=default_day_layout,
+        tastes=saved_tastes(u),
         subscription_status=u.subscription_status,
         current_period_end=u.current_period_end,
         cancel_at_period_end=u.cancel_at_period_end,
@@ -494,6 +500,17 @@ def user_to_read(
         can_send_feedback=settings.feedback_enabled and may_send_feedback(u, access),
     )
 
+
+def saved_tastes(u: User) -> Tastes | None:
+    """What ``u`` said they like to eat; None when they never did. A row nobody
+    can read counts as never: the profile, and with it the app, must open."""
+    try:
+        return Tastes.model_validate(u.tastes) if u.tastes else None
+    except ValidationError:
+        logger.warning("Could not read the tastes of user %s", u.id)
+        return None
+
+
 class UserUpdate(SQLModel):
     country: str | None = None
     language: str | None = None
@@ -513,6 +530,8 @@ class UserUpdate(SQLModel):
         default=None,
         max_length=_MAX_LAYOUT_SLOTS,
     )
+    # Replaces all of it; one with nothing in it clears it.
+    tastes: Tastes | None = None
 
 class MessageResponse(BaseModel):
     message: str

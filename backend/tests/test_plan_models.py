@@ -450,10 +450,6 @@ class TestMealPlanResponseSerialization:
                     meals=[
                         PlannedMeal(
                             name="Lunch",
-                            # LIGHT_LUNCH, not the legacy "lunch" string this
-                            # used to pass — the legacy translation has its own
-                            # test (test_legacy_meal_type_translated_on_
-                            # deserialization); riding it here tested nothing.
                             meal_type=MealType.LIGHT_LUNCH,
                             ingredients=[IngredientAmount(name="rice", quantity_grams=200)],
                             steps=["Cook rice"],
@@ -495,7 +491,7 @@ class TestMealPlanResponseSerialization:
                     meals=[
                         PlannedMeal(
                             name="Curry",
-                            meal_type=MealType.HOT_DINNER,  # was legacy "dinner"
+                            meal_type=MealType.HOT_DINNER,
                             ingredients=[
                                 IngredientAmount(name="chicken", quantity_grams=300),
                                 IngredientAmount(name="cumin", quantity_grams=1, is_spice=True),
@@ -524,24 +520,13 @@ class TestMealPlanResponseSerialization:
         assert restored.meal_type == "sweet_breakfast"
         assert restored.meal_type_label == "Sladká snídaně"
 
-    def test_legacy_meal_type_translated_on_deserialization(self) -> None:
-        """DB rows from before the taxonomy split store 'breakfast'/'lunch'/
-        'dinner'/'snack'. The pre-validator must map them onto the new enum so
-        RAG retrieval and history queries keep working."""
-        legacy_cases = [
-            ("breakfast", "savory_breakfast"),
-            ("lunch", "light_lunch"),
-            ("dinner", "hot_dinner"),
-            ("snack", "snack"),
-        ]
-        for legacy, expected in legacy_cases:
-            legacy_json = (
-                f'{{"name":"Old","meal_type":"{legacy}","meal_type_label":"X",'
-                '"ingredients":[{"name":"rice","quantity_grams":200,"is_spice":false}],'
-                '"steps":["Cook"]}'
-            )
-            meal = PlannedMeal.model_validate_json(legacy_json)
-            assert meal.meal_type == expected, f"{legacy!r} did not translate to {expected!r}"
+    @pytest.mark.parametrize("plain", ["breakfast", "lunch", "dinner"])
+    def test_a_plain_meal_type_stays_plain(self, plain: str) -> None:
+        """A choice of its own, and what the first plans in the database hold."""
+        meal = PlannedMeal.model_validate_json(
+            f'{{"name":"Old","meal_type":"{plain}","ingredients":[],"steps":["Cook"]}}'
+        )
+        assert meal.meal_type == plain
 
     def test_unknown_meal_type_rejected(self) -> None:
         with pytest.raises(ValidationError):

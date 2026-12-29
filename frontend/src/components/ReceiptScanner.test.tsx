@@ -28,7 +28,14 @@ vi.mock('../api', () => ({
   mergeFridgeItems: vi.fn(),
 }));
 
+vi.mock('../appstore/mealbotStore', async (original) => ({
+  ...(await original<typeof import('../appstore/mealbotStore')>()),
+  inApp: vi.fn(() => false),
+  thisShop: vi.fn(() => 'apple'),
+}));
+
 import { scanReceipt, mergeFridgeItems } from '../api';
+import { inApp, thisShop } from '../appstore/mealbotStore';
 
 const mockedScanReceipt = scanReceipt as ReturnType<typeof vi.fn>;
 const mockedMergeFridge = mergeFridgeItems as ReturnType<typeof vi.fn>;
@@ -554,7 +561,7 @@ describe('ReceiptScanner', () => {
 
     const qty = await screen.findByDisplayValue('100');
     await user.clear(qty);
-    await user.type(qty, '12.5');
+    await user.type(qty, '12,5'); // the comma of a Czech keypad
     await user.click(screen.getByRole('button', { name: /add to fridge/i }));
 
     await waitFor(() => {
@@ -1220,6 +1227,132 @@ describe('ReceiptScanner', () => {
 
       await waitFor(() => expect(mockedScanReceipt).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe('from the clipboard', () => {
+  const button = () => screen.queryByRole('button', { name: 'From the clipboard' });
+  /** What the browser holds, by type. Set after userEvent.setup(), which brings a clipboard of its own. */
+  const clipboard = (...items: Record<string, string>[]) => {
+    const read = vi.fn(() => Promise.resolve(items.map((item) => ({
+      types: Object.keys(item),
+      getType: (type: string) => Promise.resolve(new Blob([item[type]], { type })),
+    }))));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { read } });
+    return read;
+  };
+  const drawn = { width: 1200, height: 2600, close: vi.fn() };
+  const found = { items: [{ name: 'milk', quantity_grams: 1000, item_type: 'ingredient' }], generation_id: 7 };
+
+  beforeEach(() => {
+    vi.mocked(inApp).mockReturnValue(false);
+    vi.mocked(thisShop).mockReturnValue('apple');
+    mockedScanReceipt.mockResolvedValue(found);
+    vi.stubGlobal('createImageBitmap', vi.fn(() => Promise.resolve(drawn)));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, 'clipboard');
+  });
+
+  const scanned = async () => {
+    await waitFor(() => expect(mockedScanReceipt).toHaveBeenCalled());
+    const [file, source] = mockedScanReceipt.mock.calls[0] as [File, string];
+    return { file, source };
+  };
+
+  it('scans a copied picture as a JPEG, in the way that is chosen', async () => {
+    const context = { drawImage: vi.fn(), fillRect: vi.fn() };
+    mockCanvas('sync');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    const user = userEvent.setup();
+    clipboard({ 'text/html': '<img>', 'image/png': 'png-bytes' });
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(screen.getByLabelText('Food photo'));
+    await user.click(button()!);
+
+    const { file, source } = await scanned();
+    expect([file.type, source]).toEqual(['image/jpeg', 'food_photo']);
+    expect(context.drawImage).toHaveBeenCalledWith(drawn, 0, 0, 1200, 2600);
+    expect(await screen.findByDisplayValue('milk')).toBeInTheDocument();
+  });
+
+  it('makes a picture too large for a canvas smaller, in the same shape', async () => {
+    const context = { drawImage: vi.fn(), fillRect: vi.fn() };
+    mockCanvas('sync');
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as unknown as CanvasRenderingContext2D);
+    const huge = { width: 8000, height: 6000, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn(() => Promise.resolve(huge)));
+    const user = userEvent.setup();
+    clipboard({ 'image/png': 'png-bytes' });
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(button()!);
+    await scanned();
+    expect(context.drawImage).toHaveBeenCalledWith(huge, 0, 0, 4000, 3000);
+  });
+
+  it('scans copied text as a receipt, also with Food photo chosen', async () => {
+    const user = userEvent.setup();
+    clipboard({ 'text/plain': '  2x milk 1 l\nbread  ', 'text/html': '<p>' });
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(screen.getByLabelText('Food photo'));
+    await user.click(button()!);
+
+    const { file, source } = await scanned();
+    expect([file.type, source]).toEqual(['text/plain', 'receipt']);
+    expect(await file.text()).toBe('2x milk 1 l\nbread');
+    expect(screen.getByLabelText('Receipt')).toBeChecked();
+  });
+
+  it.each([[[]], [[{ 'text/plain': ' \n ' }]], [[{ 'text/html': '<p>' }]]])('says so when there is nothing to scan (%j)', async (items) => {
+    const user = userEvent.setup();
+    clipboard(...(items as Record<string, string>[]));
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(button()!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('There is no picture or text in the clipboard.');
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+    expect(button()).toBeEnabled();
+  });
+
+  it('says so when the browser refuses, and keeps the button', async () => {
+    const user = userEvent.setup();
+    clipboard().mockRejectedValue(new DOMException('x', 'NotAllowedError'));
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(button()!);
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read the clipboard.");
+    expect(button()).toBeEnabled();
+  });
+
+  it('holds the other ways to scan while the browser asks, and drops the answer once the screen is gone', async () => {
+    const user = userEvent.setup();
+    let answer!: (items: { types: string[]; getType: () => Promise<Blob> }[]) => void;
+    clipboard().mockReturnValue(new Promise((done) => { answer = done; }));
+    const { unmount } = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(button()!);
+    expect(screen.getByRole('button', { name: 'Reading the clipboard…' })).toBeDisabled();
+    expect(screen.getByLabelText(/select receipt image/i)).toBeDisabled();
+    unmount();
+    await act(async () => answer([{ types: ['text/plain'], getType: () => Promise.resolve(new Blob(['milk'])) }]));
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+  });
+
+  it('is not offered where it cannot work: an old browser, our Android app', () => {
+    clipboard();
+    vi.mocked(inApp).mockReturnValue(true);
+    const { unmount } = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    expect(button()).toBeInTheDocument(); // the iPhone app
+    unmount();
+    vi.mocked(thisShop).mockReturnValue('google');
+    const android = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    expect(button()).toBeNull();
+    android.unmount();
+    vi.mocked(inApp).mockReturnValue(false); // Android's Chrome can ask
+    const chrome = renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    expect(button()).toBeInTheDocument();
+    chrome.unmount();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {} });
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    expect(button()).toBeNull();
   });
 });
 

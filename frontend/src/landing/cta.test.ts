@@ -188,7 +188,7 @@ describe("applyRegistrationCopy", () => {
 
   function fixture(answerInMarkup = OPEN_ANSWER): Fixture {
     const note = document.createElement("p");
-    note.textContent = "Then €4.99 a month. Cancel any time.";
+    note.textContent = "Then €4.99 a month. You enter a card at the start and can cancel any time.";
 
     const faqAnswer = document.createElement("div");
     // Wrapped across lines exactly as the markup wraps it, so the test also
@@ -280,7 +280,7 @@ describe("applyRegistrationCopy", () => {
     const f = fixture();
     applyRegistrationCopy({ registration_enabled: true }, f.els);
 
-    expect(f.note.textContent).toBe("Then €4.99 a month. Cancel any time.");
+    expect(f.note.textContent).toBe("Then €4.99 a month. You enter a card at the start and can cancel any time.");
     expect(f.accessHeading.textContent).toBe("Questions before you start?");
     expect(schemaAnswers(f.faqSchema)[1]).toBe(OPEN_ANSWER);
   });

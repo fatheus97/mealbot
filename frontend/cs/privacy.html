@@ -148,7 +148,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Zásady ochrany osobních údajů</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-27">27. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2026-12-29">29. prosince 2026</time></p>
 
       <p>
         Popisujeme zde, co Mealbot s vašimi údaji skutečně dělá. Psali jsme to podle
@@ -170,7 +170,8 @@
       <h2>Kdo je odpovědný</h2>
       <p>
         Mealbot provozuje <strong>František Bláha</strong>, Jana Černého 489/2b, Věkoše,
-        503 41 Hradec Králové, Česká republika. IČO 22059946. Neplátce DPH.
+        503 41 Hradec Králové, Česká republika. IČO 22059946.
+        Zapsaný v živnostenském rejstříku. Neplátce DPH.
         Jsme správcem zde popsaných osobních
         údajů.
       </p>
@@ -376,7 +377,7 @@
         <p>
           <strong>Nepředáváme s ním vaši e-mailovou adresu, jméno ani žádný identifikátor účtu.</strong>
           Google i OpenAI dostávají obsah, ne to, kdo jste, pokud jste to do něj nenapsali sami nebo
-          to není vytištěné na účtence, kterou skenujete.
+          to není na účtence nebo v textu, který skenujete.
         </p>
       </div>
       <p>
@@ -387,13 +388,19 @@
         služeb sestavuje lepší jídelníčky.
       </p>
       <p>
-        Totéž platí, když použijete skener. Odesíláme fotografii účtenky nebo jídla, případně text
-        účtenky v PDF. Obchod na ni mohl vytisknout vaše jméno nebo adresu, takže se na ni před
-        odesláním podívejte. E-mailové adresy z textu PDF odstraňujeme. S účtenkou odesíláme
-        i názvy z vašeho nákupního seznamu, aby se líp přečetla. Po každém skenování odesíláme také
-        názvy potravin ve vaší lednici, aby se naskenované spárovalo s tím, co už máte. Platí to
-        i pro zpětnou vazbu, kterou odešlete
+        Totéž platí, když použijete skener. Odesíláme fotografii účtenky nebo jídla, text
+        účtenky v PDF, případně obrázek nebo text, který naskenujete ze schránky. Může v nich být
+        vaše jméno nebo adresa, takže se na ně před odesláním podívejte. E-mailové adresy z textu
+        odstraňujeme. Platí to i pro zpětnou vazbu, kterou odešlete
         (odesílá se text, aby se automaticky zařadil do kategorie).
+      </p>
+      <p>
+        Jednou za noc odesíláme společnostem Google i OpenAI také názvy surovin z uložených
+        jídelníčků, které naše tabulka výživových hodnot nezná, abychom zjistili, které potravině
+        v ní odpovídají. Jednou týdně jim posíláme názvy, které už jsme přiřadili, abychom našli
+        ty, které znamenají stejnou potravinu. Když se obě služby na některém názvu neshodnou,
+        přijde nám o něm e-mail. Odesíláme jen ty názvy, ne to, z čího jídelníčku jsou. Přiřazený
+        název v naší tabulce zůstává i po smazání jídelníčku nebo účtu, ze kterého pochází.
       </p>
       <p>
         Hotový jídelníček pak sami deterministicky kontrolujeme proti vašim deklarovaným
@@ -422,13 +429,13 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence.</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF, textu naskenovaného ze schránky a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence nebo v tom textu.</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>OpenAI (API)</td>
               <td>Totéž co Google, u požadavků, které posíláme společnosti OpenAI (viz výše).</td>
-              <td>Generování jídelníčků a receptů</td>
+              <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
               <td>Stripe</td>
@@ -443,8 +450,8 @@
             </tr>
             <tr>
               <td>Resend</td>
-              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme. Pokud požádáte o přístup, i vaši adresu a zprávu v e-mailu, kterým se o žádosti dozvíme.</td>
-              <td>Odesílání e-mailů: potvrzení adresy (a jedna připomínka), obnova hesla, změna adresy a oznámení o zkušebním období, kreditu nebo změně těchto zásad</td>
+              <td>Vaši e-mailovou adresu a obsah e-mailu, který vám posíláme. Pokud požádáte o přístup, i vaši adresu a zprávu v e-mailu, kterým se o žádosti dozvíme. Názvy surovin, které se nám nepodařilo přiřadit (viz výše), bez údaje, z čího jídelníčku jsou.</td>
+              <td>Odesílání e-mailů: potvrzení adresy (a jedna připomínka), obnova hesla, změna adresy, oznámení o zkušebním období, kreditu nebo změně těchto zásad a naše vlastní upozornění pro nás</td>
             </tr>
             <tr>
               <td>GitHub</td>
@@ -473,7 +480,7 @@
             </tr>
             <tr>
               <td>Google (Gmail)</td>
-              <td>E-maily, které nám napíšete, naše odpovědi a e-mail, kterým se dozvíme o žádosti o přístup</td>
+              <td>E-maily, které nám napíšete, naše odpovědi a e-maily, kterými se dozvíme o žádosti o přístup nebo o názvech surovin, které se nepodařilo přiřadit</td>
               <td>Naše e-mailová schránka</td>
             </tr>
           </tbody>
@@ -693,6 +700,7 @@
             <tr><td>Váš účet a vše v něm</td><td>Dokud není účet smazán; kuchyň sdílené domácnosti zůstává jejím dalším členům</td></tr>
             <tr><td>Kampaňové štítky a odkazující web</td><td>Uchovávány spolu s účtem nebo žádostí o přístup a smazány spolu s nimi; denní součty, ve kterých o vás nic není, nemají pevně stanovený konec</td></tr>
             <tr><td>Žádosti o přístup z úvodní stránky</td><td>Smazány 30 dní poté, co je vyřídíme (pošleme pozvánku nebo žádost odmítneme); nevyřízená zůstává, dokud ji nevyřídíme</td></tr>
+            <tr><td>Názvy surovin přiřazené k naší tabulce výživových hodnot</td><td>Bez pevného data smazání; není u nich, z čího jídelníčku pocházejí</td></tr>
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>

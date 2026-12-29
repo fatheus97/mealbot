@@ -113,7 +113,7 @@ async def _scan(client: AsyncClient, *items: ScannedReceiptItem, bought: date | 
     with patch(
         "app.api.fridge.extract_items_from_receipt", new_callable=AsyncMock,
         return_value=ReceiptScanResponse(purchase_date=bought, items=list(items)),
-    ), patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock, return_value=list(items)):
+    ):
         resp = await client.post("/api/fridge/scan", files={"file": ("r.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 64, "image/jpeg")})
     assert resp.status_code == 200, resp.text
     return {i["name"]: i for i in resp.json()["items"]}
@@ -207,7 +207,6 @@ class TestAnOpenedPack:
         ])
         with (
             patch("app.api.fridge.extract_items_from_food_photo", new_callable=AsyncMock, return_value=photo),
-            patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock, return_value=photo.items),
         ):
             resp = await client.post(
                 "/api/fridge/scan?source=food_photo", files={"file": ("f.jpg", b"\xff\xd8\xff\xe0" + b"\0" * 64, "image/jpeg")},

@@ -11,11 +11,17 @@ The rules that decide what counts, per ingredient:
 * key: on a Czech plan, the Czech name in the Czech index when that index
   knows it (not for a spice line); else ``name_en`` in the English index when
   the server wrote one; else the name itself, in the English index on an
-  English plan or the Czech index on a Czech plan; else "not recognised". The
-  indexes stay apart on purpose: Czech "paprika" is a bell pepper, English
-  "paprika" the spice. An English key is also read as its words in the
-  singular ("potatoes" finds "potato", "long-grain rice" "long grain rice"),
-  never onto a seasoning row ("peppers" are not black pepper).
+  English plan or the Czech index on a Czech plan; else "not recognised". On
+  an English plan a name the English index lacks is read in the Czech one (a
+  fridge item typed as "bobkový list"). The indexes stay apart otherwise:
+  Czech "paprika" is a bell pepper, English "paprika" the spice. An English
+  key is also read as its words in the singular and the American spelling
+  ("potatoes" finds "potato", "long-grain rice" "long grain rice", "yoghurt"
+  "yogurt"), never onto a seasoning row ("peppers" are not black pepper). A
+  Czech key is also read in any word order and without its brackets ("mouka
+  hladká", "hořčice (plnotučná)").
+* frozen: a line that says "frozen" or "mražené" and has no row of its own
+  takes the raw food's row ("frozen raspberries").
 * a 1 g ``is_spice`` placeholder stands for "to taste": covered at 0 when its
   row is flagged as a seasoning, "amount not given" otherwise.
 * a fat of 80 g or more per 100 g used at over 50 g per serving is frying fat,
@@ -29,12 +35,15 @@ partial figure is a lower bound because uncounted rows add nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Final
 
-from app.core.dietary import DietType
+from app.core.ages import AgeBand
 from app.core.food_key import is_water
+from app.core.food_state import line_fits
 from app.core.i18n import locale_for_language
 from app.core.nutrition_reference import (
     SOURCE,
@@ -43,6 +52,8 @@ from app.core.nutrition_reference import (
     NutritionReference,
     english_form,
     normalize_key,
+    sorted_form,
+    words,
 )
 from app.models.plan_models import (
     DayNutrition,
@@ -66,6 +77,8 @@ FRYING_FAT_PER_100G: Final = 80.0
 FRYING_FAT_GRAMS_PER_SERVING: Final = 50.0
 PLACEHOLDER_GRAMS: Final = 1.0
 
+# "frozen", and the Czech "mražený" or "zmražený" in any ending.
+_FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
 _ZERO: Final = NutrientValues(kcal=0.0, kj=0.0, protein=0.0, fat=0.0, carbohydrate=0.0)
 
 
@@ -113,7 +126,19 @@ class _Language:
         )
 
     def key(self, ing: IngredientAmount, ref: NutritionReference) -> tuple[Lang, str] | None:
-        return self.name_key(ing.name, ing.name_en, ref, spice=ing.is_spice)
+        key = self.name_key(ing.name, ing.name_en, ref, spice=ing.is_spice)
+        if key is None or ref.lookup(*key) is not None:
+            return key
+        # Two more tries, here and not in name_key, which also dates fridge
+        # items: a frozen pack must not get the fresh food's few days.
+        # A fridge item keeps the name it was typed in, on an English plan too.
+        if self.english and ref.lookup("cs", key[1]) is not None:
+            return "cs", key[1]
+        # Only onto a raw food: "frozen yogurt" is ice cream, not yogurt.
+        lang, named = key[0], words(key[1])
+        thawed = [w for w in named if not _FROZEN.fullmatch(w)]
+        hit = ref.lookup(lang, " ".join(thawed)) if len(thawed) < len(named) else None
+        return (lang, " ".join(thawed)) if hit is not None and hit[0].state == "raw" else key
 
     def name_key(
         self, name: str, name_en: str | None, ref: NutritionReference, *, spice: bool = False
@@ -136,8 +161,13 @@ class _Language:
         return None
 
 
+# The foods of names the reviewed table lacks, by learned_key: what
+# services/learned_foods.py reads from the database. A reviewed row always wins.
+Learned = Mapping[tuple[str, str], Food]
+
+
 def _ingredient(
-    ing: IngredientAmount, *, servings: int, lang: _Language, ref: NutritionReference
+    ing: IngredientAmount, *, servings: int, lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> IngredientNutrition:
     key = lang.key(ing, ref)
     base = IngredientNutrition(name=ing.name, grams=ing.quantity_grams, status="not_counted")
@@ -146,20 +176,26 @@ def _ingredient(
     if key is None:
         return base.model_copy(update={"reason": "not_recognised"})
     hit = ref.lookup(*key)
-    if hit is None:
+    state: str | None
+    if hit is not None:
+        alias, food = hit
+        state, seasoning = alias.state, alias.seasoning
+    elif (match := learned.get(learned_key(*_gap_key(*key, ref)))) is not None and line_fits(ing.name, match.name):
+        food, state, seasoning = match, None, _seasons(match)
+    else:
         return base.model_copy(update={"reason": "not_in_table"})
-    alias, food = hit
     found = base.model_copy(update={
         "alim_code": food.alim_code,
         "off_id": food.id if food.source == "off" else None,
         "label_products": food.products,
         "source_name": food.name,
-        "state": alias.state,
+        "state": state,
+        "matched_by_ai": hit is None,
         "confidence": food.confidence,
         "per_100g": _per_100g(food),
     })
     if is_placeholder(ing):
-        if alias.seasoning:
+        if seasoning:
             return found.model_copy(update={"status": "seasoning", "contribution": _ZERO})
         return found.model_copy(update={"reason": "amount_not_given"})
     if food.fat >= FRYING_FAT_PER_100G and ing.quantity_grams / servings > FRYING_FAT_GRAMS_PER_SERVING:
@@ -179,6 +215,19 @@ def is_placeholder(ing: IngredientAmount) -> bool:
     return ing.is_spice and ing.quantity_grams == PLACEHOLDER_GRAMS
 
 
+def _seasons(food: Food) -> bool:
+    """Whether a pinch "to taste" of an unreviewed food adds next to nothing,
+    by the bounds every reviewed seasoning row passes
+    (tests/test_nutrition_reference.py)."""
+    return food.kcal <= 400 and food.fat <= 25 and food.sugars is not None and food.sugars <= 20
+
+
+def learned_key(lang: str, key: str) -> tuple[str, str]:
+    """What a learned name is found by: a missing_key, a Czech one in any word
+    order ("vepřové a hovězí mleté" is "hovězí a vepřové mleté")."""
+    return lang, (sorted_form("cs", key) if lang == "cs" else key)
+
+
 def missing_key(
     ing: IngredientAmount, language: str | None, ref: NutritionReference
 ) -> tuple[Lang, str] | None:
@@ -189,9 +238,13 @@ def missing_key(
     key = _Language.of(language).key(ing, ref)
     if key is None:
         return None
-    lang, name = key[0], normalize_key(key[1])
-    if is_water(name) or ref.lookup(lang, name) is not None:
+    if is_water(key[1]) or ref.lookup(*key) is not None:
         return None
+    return _gap_key(*key, ref)
+
+
+def _gap_key(lang: Lang, name: str, ref: NutritionReference) -> tuple[Lang, str]:
+    name = normalize_key(name)
     if lang == "cs":
         return lang, name
     # A plural the singular rule may not read ("peppers" next to the spice
@@ -213,7 +266,8 @@ def item_key(
 ) -> tuple[Lang, str] | None:
     """The (index, name) a kitchen item is looked up under: the order
     recipe_key uses for a line that is not a spice, so a scanned "kuřecí prsa"
-    and a recipe's "kuřecí prsa" land on the same food. Takes the names, not
+    and a recipe's "kuřecí prsa" land on the same food, except that "frozen
+    peas" stays as named and never takes the fresh food's days. Takes the names, not
     an IngredientAmount, whose 30 kg cap a 40 kg receipt line would fail."""
     return _Language.of(language).name_key(name, name_en, ref)
 
@@ -226,9 +280,9 @@ def reads_czech_first(language: str | None) -> bool:
 
 def _dish(
     meal: PlannedMeal, *, day_index: int, meal_index: int, servings: int,
-    lang: _Language, ref: NutritionReference,
+    lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> MealNutrition:
-    rows = [_ingredient(ing, servings=servings, lang=lang, ref=ref) for ing in meal.ingredients]
+    rows = [_ingredient(ing, servings=servings, lang=lang, ref=ref, learned=learned) for ing in meal.ingredients]
     weighed = [
         (ing, row) for ing, row in zip(meal.ingredients, rows, strict=True)
         if row.status != "water" and not is_placeholder(ing)
@@ -263,7 +317,7 @@ def _dish(
 
 def day_nutrition(
     days: Sequence[SingleDayResponse], *, language: str | None, people_count: int,
-    ref: NutritionReference,
+    ref: NutritionReference, learned: Learned = MappingProxyType({}),
 ) -> list[DayNutrition]:
     """Per-meal and per-day figures for a plan's days, leftovers credited from
     their source so the batch day is not over-counted and the leftover day not
@@ -282,7 +336,7 @@ def day_nutrition(
                 dishes[(d, m)] = _dish(
                     meal, day_index=d, meal_index=m,
                     servings=max(1, people_count) * (1 + feeds.get((d, m), 0)),
-                    lang=lang, ref=ref,
+                    lang=lang, ref=ref, learned=learned,
                 )
     out: list[DayNutrition] = []
     for d, day in enumerate(days):
@@ -325,7 +379,7 @@ def unavailable(reason: PlanUnavailableReason) -> PlanNutrition:
 
 def plan_nutrition(
     request: MealPlanRequest, days: Sequence[SingleDayResponse], *, people_count: int,
-    ref: NutritionReference,
+    ref: NutritionReference, learned: Learned = MappingProxyType({}),
 ) -> PlanNutrition:
     """The whole answer for a planned (not Cook Now) plan. ``request`` is the
     MERGED one (health_consent.stored_request_json): an equal split across an
@@ -333,10 +387,10 @@ def plan_nutrition(
     removed may have been built around an infant."""
     if request.health_data_removed:
         return unavailable("health_data_removed")
-    if DietType.BABY_FOOD in request.diet_types:
+    if request.youngest == AgeBand.BABY:
         return unavailable("infant")
     return PlanNutrition(
         available=True,
-        days=day_nutrition(days, language=request.language, people_count=people_count, ref=ref),
+        days=day_nutrition(days, language=request.language, people_count=people_count, ref=ref, learned=learned),
         source=_source(),
     )

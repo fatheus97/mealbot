@@ -1,4 +1,5 @@
 import type { I18n } from "../i18n";
+import type { IngredientAmount, Tin } from "../types";
 
 // Typical weight of ONE whole item, for showing "2 eggs" instead of "120 g".
 //
@@ -30,7 +31,9 @@ import type { I18n } from "../i18n";
 // close enough to identify a whole-unit multiple, never to be exact.
 export const PIECE_WEIGHTS_G: Readonly<Record<string, number>> = {
   // Eggs & dairy
-  egg: 50,
+  // The server rewrites a generated recipe to whole eggs of this weight
+  // (backend/app/services/recipe_wording.py): change both together.
+  egg: 55,
   // Alliums
   onion: 110,
   "red onion": 110,
@@ -119,24 +122,89 @@ export function pieceCount(
   return nearest;
 }
 
+/** Whether an amount of this food is shown by the piece: when the setting says
+ *  so, and eggs always, because nobody weighs an egg. */
+export function countsPieces(canonicalName: string | null | undefined, showPieces: boolean): boolean {
+  return showPieces || canonicalName === "egg";
+}
+
+/** `grams` in whole tins, or null when they are not near a whole number of them.
+ *  A fifth of ONE tin, however many there are: 400 g of beans is not two tins. */
+export function tinCount(grams: number, tin: Tin): number | null {
+  const nearest = Math.round(grams / tin.grams);
+  return nearest >= 1 && Math.abs(grams / tin.grams - nearest) <= PLAUSIBILITY_TOLERANCE ? nearest : null;
+}
+
+/** "2 cans (480 g drained)", "1 can (400 g)". */
+export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18n, "tn">): string {
+  const key = tin.grams < tin.total_grams ? "tin.drained" : "tin.whole";
+  return tn(key, count, { grams: Math.round(grams) });
+}
+
+// What a cook takes by the spoon, by the last word of the English name, and the
+// grams one tablespoon holds. The steps of a recipe say spoons for the same
+// foods with the same weights (backend/prompts/_steps.jinja), so the list never
+// disagrees with the step. Flour, starch and powders are left out: a level
+// spoon holds 8 g and a heaped one twice that.
+const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
+  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|syrup|honey|mustard|mayonnaise|ketchup|extract)$/, 15],
+  [/(?:^| )sugar$/, 12.5],
+];
+const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 2], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;
+const CLOVE_G = 5;
+
+/** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic, or
+ *  null when no spoon comes near it. Grams stay beside it: they are what the
+ *  fridge and the shopping list count with. */
+function spoonText(grams: number, canonicalName: string | null | undefined, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
+  const vars = { grams: Math.round(grams) };
+  if (canonicalName === "garlic" || canonicalName === "garlic clove") {
+    const cloves = Math.round(grams / CLOVE_G);
+    return cloves >= 1 && cloves <= 6 ? tn("spoon.cloves", cloves, vars) : null;
+  }
+  const tablespoon = TABLESPOON_G.find(([name]) => name.test(canonicalName ?? ""))?.[1];
+  if (!tablespoon) return null;
+  const weight = ([spoon, n]: (typeof SPOONS)[number]) => n * (spoon === "tea" ? tablespoon / 3 : tablespoon);
+  const best = SPOONS.reduce((a, b) => (Math.abs(weight(b) - grams) < Math.abs(weight(a) - grams) ? b : a));
+  if (!(Math.abs(weight(best) - grams) <= PLAUSIBILITY_TOLERANCE * weight(best) + 0.01)) return null; // NaN too
+  if (best[1] === 0.5) return t("spoon.halfTea", vars);
+  return tn(best[0] === "tea" ? "spoon.tea" : "spoon.table", best[1], vars);
+}
+
+/** An amount in a recipe somebody cooks from: by the spoon where one would be
+ *  used, otherwise as everywhere else. A shopping list keeps formatAmount. */
+export function formatRecipeAmount(...args: Parameters<typeof formatAmount>): ReturnType<typeof formatAmount> {
+  const [grams, food, , i18n] = args;
+  const amount = formatAmount(...args);
+  const spoons = food.tin ? null : spoonText(grams, food.canonical_name, i18n);
+  return spoons ? { ...amount, text: spoons, isPieces: false } : amount;
+}
+
 /**
- * How to render an amount: a piece count when one applies and the user asked
- * for pieces, otherwise rounded grams. Returns both so callers can keep the
+ * How to render an amount: tins for a tinned food, whatever the setting says,
+ * because a label gives two weights and the grams alone do not say which; a
+ * piece count when one applies and countsPieces says so; otherwise
+ * rounded grams. Returns both so callers can keep the
  * exact grams visible somewhere (a title attribute), since the count is an
  * approximation and the grams are the real stored value. The units read as the
  * fridge writes them (formatStockAmount), in the user's language.
  */
 export function formatAmount(
   grams: number,
-  canonicalName: string | null | undefined,
+  { canonical_name: canonicalName, tin }: Pick<IngredientAmount, "canonical_name" | "tin">,
   showPieces: boolean,
-  t: I18n["t"],
+  { t, tn }: Pick<I18n, "t" | "tn">,
 ): { text: string; exactGrams: string; isPieces: boolean } {
   const exactGrams = `${Math.round(grams)} ${t("unit.g")}`;
-  if (!showPieces) return { text: exactGrams, exactGrams, isPieces: false };
+  if (tin) {
+    const tins = tinCount(grams, tin);
+    const part = tin.grams < tin.total_grams ? t("tin.part", { grams: Math.round(grams) }) : exactGrams;
+    return { text: tins ? tinText(tins, grams, tin, { tn }) : part, exactGrams, isPieces: false };
+  }
+  if (!countsPieces(canonicalName, showPieces)) return { text: exactGrams, exactGrams, isPieces: false };
 
   const count = pieceCount(canonicalName, grams);
   if (count === null) return { text: exactGrams, exactGrams, isPieces: false };
 
-  return { text: `${count} ${t("unit.ks")}`, exactGrams, isPieces: true };
+  return { text: tn("unit.pieces", count), exactGrams, isPieces: true };
 }

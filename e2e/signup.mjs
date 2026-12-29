@@ -132,6 +132,19 @@ try {
   await page.goto(`${base}/app${inBackend(MINT_LINK).split("\n").pop()}`);
   await see("E-mail je potvrzený");
 
+  at("four questions about taste, then the three ways in");
+  await scan("questions about taste");
+  await button("ovesná kaše").click();
+  await button("Dál").click();
+  await see("Co rádi obědváte?");
+  await button("Dál").click();
+  await page.getByLabel("Něco jiného").fill("bramboráky");
+  await button("Dál").click();
+  await see("Jaké jídlo máte rádi?");
+  await button("Hotovo").click();
+  await see("Čím začneme?");
+  await scan("welcome");
+
   at("without a subscription the trial is offered, with no error behind it");
   await button("Nové").click();
   await scan("plan form");
@@ -196,7 +209,7 @@ try {
   await button("Něco mi chybí").click();
   await page.getByRole("dialog").getByRole("checkbox").first().check();
   await scan("something is missing");
-  await button("Čím to nahradit?").click();
+  await button("Jak si poradit?").click();
   await see("Klidně to vynechte");
   await scan("what to use instead");
   await button("Nechat, jak je").click();

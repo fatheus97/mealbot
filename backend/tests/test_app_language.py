@@ -88,7 +88,7 @@ class TestTheModelWritesInTheAppsLanguage:
     ) -> None:
         test_user.language = account
         with patch(
-            "app.api.recipe.generate_single_day", new_callable=AsyncMock, return_value=_day(),
+            "app.api.recipe.generate_partial_day", new_callable=AsyncMock, return_value=_day(),
         ) as generate:
             resp = await client.post(
                 "/api/recipe/generate", headers=_headers(app),
@@ -109,7 +109,6 @@ class TestTheModelWritesInTheAppsLanguage:
         )
         with (
             patch(f"app.api.fridge.extract_items_from_{source}", new_callable=AsyncMock, return_value=empty) as extract,
-            patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock, return_value=[]),
         ):
             resp = await client.post(
                 f"/api/fridge/scan?source={source}", headers=_headers(app),

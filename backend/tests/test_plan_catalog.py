@@ -10,7 +10,7 @@ from sqlmodel import col, select
 from app.core.email_normalize import normalize_email
 from app.core.meal_types import MealType
 from app.core.security import get_password_hash
-from app.models.db_models import MealPlan, User
+from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     IngredientAmount,
     PlannedMeal,
@@ -113,24 +113,7 @@ class TestConfirmPlan:
         assert len(entries) == 3
         assert all(e["cooked_at"] is None for e in entries)
 
-    async def test_confirm_subtracts_fridge(
-        self, client: AsyncClient, auth_headers: dict[str, str]
-    ) -> None:
-        # Seed fridge with 1000g chicken
-        await _seed_fridge(client, auth_headers, [
-            StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
-        ])
-
-        body = await _create_plan(client, auth_headers, meals_per_day=3)
-        plan_id = body["plan_id"]
-
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-
-        # 3 meals x 200g chicken = 600g subtracted -> 400g remaining
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 400.0
-
-    async def test_confirm_idempotent(
+    async def test_confirm_leaves_the_food_in_the_fridge(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
         await _seed_fridge(client, auth_headers, [
@@ -140,13 +123,12 @@ class TestConfirmPlan:
         body = await _create_plan(client, auth_headers, meals_per_day=3)
         plan_id = body["plan_id"]
 
-        # Confirm twice
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-        await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
-
-        # Fridge should only be subtracted once
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 400.0
+        # Twice: what is planned does not add up.
+        for _ in range(2):
+            await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)
+            fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
+            assert _get_chicken_grams(fridge) == 1000.0
+            assert [i["planned_grams"] for i in fridge] == [600.0]  # 3 meals x 200g
 
     async def test_own_draft_listed_with_status_draft(
         self, client: AsyncClient, auth_headers: dict[str, str]
@@ -346,6 +328,25 @@ class TestPlanStatus:
         assert plans[0]["status"] == "cooked"
         assert plans[0]["cooked_meals"] == 3
 
+    async def test_leftovers_are_not_counted_as_meals_to_cook(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession
+    ) -> None:
+        """All is cooked once the source meal is, whether or not the leftovers are ticked."""
+        plan_id = (await _create_and_confirm_plan(client, auth_headers, meals_per_day=2))["plan_id"]
+        source, leftover = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()
+        row = (await db_session.execute(select(MealEntry).where(col(MealEntry.id) == leftover["id"]))).scalar_one()
+        row.leftover_of_day_index, row.leftover_of_meal_index = 1, 1
+        await db_session.commit()
+
+        async def plan() -> tuple[str, int, int, int]:
+            [p] = (await client.get("/api/plan", headers=auth_headers)).json()
+            return p["status"], p["total_meals"], p["meals_to_cook"], p["cooked_meals"]
+
+        assert await plan() == ("planned", 2, 1, 0)
+        for entry in (source, leftover):
+            await client.post(f"/api/plan/{plan_id}/meals/{entry['id']}/cook", headers=auth_headers)
+            assert await plan() == ("cooked", 2, 1, 1)
+
 
 class TestGetPlanDetail:
     async def test_get_plan_detail(
@@ -443,13 +444,11 @@ class TestDeletePlan:
         )
         assert resp.status_code == 404
 
-    async def test_delete_returns_food_taken_for_uncooked_meals(
+    async def test_delete_leaves_the_food_of_uncooked_meals(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Deleting a confirmed, unfinished plan gives back exactly what Finish
-        would: the confirm-time batches of every meal not marked cooked, into
-        their original dated bucket with need_to_use kept. Before the fix that
-        food was simply lost."""
+        """Deleting a confirmed, unfinished plan costs the fridge only what its
+        cooked meals took: the row keeps the rest, its date and need_to_use."""
         resp = await client.put(
             "/api/fridge",
             headers=auth_headers,
@@ -473,7 +472,7 @@ class TestDeletePlan:
         resp = await client.delete(f"/api/plan/{plan_id}", headers=auth_headers)
         assert resp.status_code == 204
 
-        # 1000 - 3 x 200 at confirm, + 2 uncooked x 200 back = 800g, one bucket.
+        # 1000 - 200 for the one cooked, one row.
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
         chicken = [i for i in fridge if i["name"] == "chicken breast"]
         assert len(chicken) == 1, chicken
@@ -521,10 +520,9 @@ class TestDeletePlan:
         auth_headers: dict[str, str],
         db_session: AsyncSession,
     ) -> None:
-        """The restore and the delete must commit together. If the food went
-        back in a commit of its own and the delete then failed, the plan would
-        still hold its snapshots, and a retry or a Finish would return the
-        same food twice.
+        """The meals and their plan go in one commit. If the meals went in a
+        commit of their own and the plan's delete then failed, an empty plan
+        would stay.
 
         In prod a failed request's session is closed without a commit, which
         discards everything staged. So "atomic" is "no commit before the
@@ -541,7 +539,7 @@ class TestDeletePlan:
         commit_spy = AsyncMock(wraps=db_session.commit)
         with (
             patch.object(db_session, "commit", commit_spy),
-            # Fails after the restore is staged (the plan row goes last).
+            # Fails after the meals are staged (the plan row goes last).
             patch.object(db_session, "delete", side_effect=RuntimeError("db down")),
             pytest.raises(RuntimeError, match="db down"),
         ):
@@ -712,68 +710,51 @@ class TestCookMeal:
         # Same timestamp -- idempotent
         assert first.json()["cooked_at"] == second.json()["cooked_at"]
 
-    async def test_cook_does_not_change_fridge(
+    async def test_cook_uses_up_the_food_and_uncook_puts_it_back(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Confirm took all the meal needs, so cook and uncook move nothing."""
         await _seed_fridge(client, auth_headers, [
             StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
         ])
-
         body = await _create_and_confirm_plan(client, auth_headers, meals_per_day=1)
         plan_id = body["plan_id"]
-
-        # After confirm: 1000 - 200 = 800g (reservation)
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 800.0
-
         entries_resp = await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)
         entry_id = entries_resp.json()[0]["id"]
 
-        # Cook -- fridge stays 800
-        await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 800.0
-
-        # Uncook -- fridge stays 800
-        await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook", headers=auth_headers)
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 800.0
+        for action, grams, planned in (("cook", 800.0, 0.0), ("uncook", 1000.0, 200.0)):
+            await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/{action}", headers=auth_headers)
+            fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
+            assert _get_chicken_grams(fridge) == grams
+            assert [i["planned_grams"] for i in fridge] == [planned]
 
 
 class TestFinishPlan:
-    async def test_finish_returns_uncooked_ingredients(
+    async def test_finish_leaves_the_food_of_the_meals_not_cooked(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Confirm (reserves), cook 1 of 3, finish -> 2 meals' ingredients return to fridge."""
         await _seed_fridge(client, auth_headers, [
             StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
         ])
-
         body = await _create_and_confirm_plan(client, auth_headers, meals_per_day=3)
         plan_id = body["plan_id"]
 
-        # After confirm: 1000 - 600 = 400g
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 400.0
-
-        # Cook 1 meal
+        # Cook 1 of 3
         entries_resp = await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)
         entries = entries_resp.json()
         await client.post(
             f"/api/plan/{plan_id}/meals/{entries[0]['id']}/cook", headers=auth_headers,
         )
 
-        # Finish -> 2 uncooked meals' ingredients (2 x 200g = 400g) return
         resp = await client.post(f"/api/plan/{plan_id}/finish", headers=auth_headers)
         assert resp.status_code == 200
         result = resp.json()
         assert result["status"] == "finished"
         assert result["returned_meals"] == 2
 
-        # Fridge: 400 + 400 = 800g
-        fridge_resp = await client.get("/api/fridge", headers=auth_headers)
-        assert _get_chicken_grams(fridge_resp.json()) == 800.0
+        # Only the cooked meal's 200g are gone, and nothing is planned any more.
+        fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
+        assert _get_chicken_grams(fridge) == 800.0
+        assert [i["planned_grams"] for i in fridge] == [0]
 
     async def test_finish_all_cooked_no_fridge_change(
         self, client: AsyncClient, auth_headers: dict[str, str]
@@ -807,7 +788,7 @@ class TestFinishPlan:
     async def test_finish_idempotent(
         self, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        """Finish twice -> fridge only restored once."""
+        """Finish twice -> the fridge is the same."""
         await _seed_fridge(client, auth_headers, [
             StockItemDTO(name="chicken breast", quantity_grams=1000, need_to_use=False),
         ])
@@ -822,7 +803,7 @@ class TestFinishPlan:
         assert resp2.status_code == 200
         assert resp1.json()["finished_at"] == resp2.json()["finished_at"]
 
-        # All 3 uncooked -> 600g returned once -> 1000g total
+        # Nothing was cooked, so nothing left the fridge.
         fridge_resp = await client.get("/api/fridge", headers=auth_headers)
         assert _get_chicken_grams(fridge_resp.json()) == 1000.0
 

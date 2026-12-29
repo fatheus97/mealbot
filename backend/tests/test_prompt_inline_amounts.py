@@ -16,14 +16,14 @@ from app.services.meal_planner import _prompts_env, render_day_prompt
 def _render_full() -> str:
     req = MealPlanRequest(meals_per_day=1, people_count=2)
     return _prompts_env.get_template("meal_plan.jinja").render(
-        **req.model_dump(), slot_layout=None,
+        **req.model_dump(), youngest=req.youngest, slot_layout=None,
     )
 
 
 def _render_partial() -> str:
     req = MealPlanRequest(meals_per_day=1, people_count=2)
     return _prompts_env.get_template("meal_plan_partial.jinja").render(
-        **req.model_dump(),
+        **req.model_dump(), youngest=req.youngest,
         frozen_meals=[],
         slots_to_generate=["main_course"],
         replaced_meals=[],
@@ -53,7 +53,7 @@ def test_partial_prompt_fences_stock_item_names() -> None:
         stock_items=[StockItemDTO(name=injection, quantity_grams=100)],
     )
     prompt = _prompts_env.get_template("meal_plan_partial.jinja").render(
-        **req.model_dump(),
+        **req.model_dump(), youngest=req.youngest,
         frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
     assert "SECURITY" in prompt
@@ -70,7 +70,7 @@ def _render(template: str, language: str, diets: tuple[DietType, ...] = ()) -> s
     if template == "meal_plan.jinja":
         return render_day_prompt(req, slot_layout=["main_course"], slot_portions=None)
     return _prompts_env.get_template(template).render(
-        **req.model_dump(), needs_name_en=not is_english_language(language), czech=language == "Czech",
+        **req.model_dump(), youngest=req.youngest, needs_name_en=not is_english_language(language), czech=language == "Czech",
         frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
 
@@ -100,6 +100,18 @@ def test_portions_are_for_adults_and_never_for_an_infant_plan(template: str) -> 
     baby = _render(template, "Czech", (DietType.BABY_FOOD,))
     assert "— PORTIONS:" not in baby
     assert "Salt: about 1 g" not in baby
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_each_meal_fits_its_kind_but_not_in_an_infant_plan(template: str) -> None:
+    # A regenerated meal and "cook now" have no week outline to choose the dish.
+    prompt = _render(template, "Czech")
+    assert "— EACH MEAL FITS ITS KIND:" in prompt
+    assert "a main course and a dinner are savoury" in prompt
+    # Only the outline sees more than one morning.
+    assert "Plain breakfasts take turns" not in prompt
+    baby = _render(template, "Czech", (DietType.BABY_FOOD,))
+    assert "FITS ITS KIND" not in baby and "are savoury" not in baby
 
 
 @pytest.mark.parametrize("template", TEMPLATES)

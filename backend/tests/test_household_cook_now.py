@@ -57,7 +57,7 @@ async def _generate(
 ) -> tuple[Response, AsyncMock]:
     """POST /api/recipe/generate with ``body``, the model mocked."""
     with patch(
-        "app.api.recipe.generate_single_day", new_callable=AsyncMock, return_value=_fake_day()
+        "app.api.recipe.generate_partial_day", new_callable=AsyncMock, return_value=_fake_day()
     ) as gen:
         resp = await client.post(
             "/api/recipe/generate",
@@ -119,7 +119,10 @@ class TestHouseholdOfOne:
         await db_session.flush()
         on, gen_on = await _generate(client, db_session, TYPED)
         assert on.status_code == 200, on.text
-        assert _request_of(gen_on).model_dump() == _request_of(gen_off).model_dump()
+        # But for the dish cooked in between: that one is not proposed again.
+        assert _request_of(gen_off).past_meals == []
+        assert _request_of(gen_on).past_meals == [RECIPE["name"]]
+        assert _request_of(gen_on).model_dump(exclude={"past_meals"}) == _request_of(gen_off).model_dump(exclude={"past_meals"})
         assert await _cook(client, db_session, TYPED) == before
         assert before[1] == [(test_user.id, None, ["vegan"], ["milk"], ["peanuts"])]
 
@@ -146,6 +149,7 @@ class TestCheckEdit:
         czech = {**CREAMY, "ingredients": [{"name": "smetana", "quantity_grams": 100}]}
         resp = await _check(client, allergens=["milk"], recipe=czech)
         assert [(w["allergen"], w["ingredient"]) for w in resp.json()] == [("milk", "smetana")]
+        assert [w["allergen"] for w in (await _check(client, diet_types=["dairy_free"])).json()] == ["milk"]
         assert (await _check(client)).json() == []
         assert (await _check(client, allergens=["fish"])).json() == []
         for table in (MealPlan, PlanHealth, MachineGeneration):

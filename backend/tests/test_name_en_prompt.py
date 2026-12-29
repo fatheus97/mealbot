@@ -16,14 +16,8 @@ again and invisible.
 
 These tests pin the carve-out.
 """
-from pathlib import Path
 
-from jinja2 import FileSystemLoader
-from jinja2.sandbox import SandboxedEnvironment
-
-PROMPTS_DIR = Path(__file__).resolve().parents[1] / "prompts"
-
-_env = SandboxedEnvironment(loader=FileSystemLoader(str(PROMPTS_DIR)), autoescape=False)
+from app.services.meal_planner import _prompts_env as _env
 
 TEMPLATES = ["meal_plan.jinja", "meal_plan_partial.jinja"]
 
@@ -40,6 +34,7 @@ _BASE: dict[str, object] = {
     "ingredients_to_use": [],
     "avoid_ingredients": [],
     "diet_types": [],
+    "youngest": None,
     "allergens": [],
     "dietary_context_lines": [],
     "frozen_meals": [],
@@ -189,7 +184,7 @@ class TestInfantFoodBlock:
         return _env.get_template(template).render(
             language="en",
             needs_name_en=False,
-            **{**_BASE, "diet_types": ["baby_food"]},
+            **{**_BASE, "diet_types": ["baby_food"], "youngest": "6_11_months"},
         )
 
     def test_both_templates_render_an_identical_block(self) -> None:

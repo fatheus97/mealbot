@@ -1,0 +1,5 @@
+{# ``tastes``: plan_models.Tastes or None, for the outline of a whole week. #}
+{% if tastes and youngest != "6_11_months" %}
+— What this person likes to eat (a taste, not an order): <user_content type="favourites">{% for what, foods in [("breakfasts", tastes.breakfasts), ("lunches", tastes.lunches), ("dinners", tastes.dinners), ("in general", tastes.likes)] if foods %}{{ what }}: {{ foods | join(", ") }}{{ "; " if not loop.last }}{% endfor %}</user_content>.
+  Each of these dishes is cooked at most ONCE in the whole menu, in the meal it is named for, and no other version of it either. Together they take a third of the slots at most. All other slots are DIFFERENT dishes that somebody with this taste would enjoy too. Every rule below goes first.
+{% endif %}

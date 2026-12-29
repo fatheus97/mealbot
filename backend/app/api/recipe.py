@@ -3,7 +3,7 @@
 Distinct from /api/plan because the use case is genuinely different:
   - One recipe, right now, for what the user is about to cook.
   - No multi-day orchestration, no shopping list.
-  - Save + fridge-debit on cook (reuses the /plan/{id}/confirm machinery).
+  - Save + fridge-debit on cook, in one step.
 
 Internally a cook-now recipe becomes a 1-day, 1-meal MealPlan with
 kind="cook_now" so existing infra (MealEntry, is_favorite, RAG embedding
@@ -23,6 +23,7 @@ from sqlmodel import col
 
 from app.api.deps import app_language, get_current_user, require_generation_budget, usage_capture
 from app.core.country_whitelist import normalize_country
+from app.core.diet_foods import with_diet_allergens
 from app.core.errors import LocalizedHTTPException, resolve_locale
 from app.core.rate_limit import limiter, user_id_key_func
 from app.db import get_session
@@ -44,6 +45,7 @@ from app.models.plan_models import (
     SingleRecipeRequest,
     SingleRecipeResponse,
 )
+from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
@@ -52,7 +54,6 @@ from app.services.fridge_service import (
     group_and_sort_fridge,
     lock_kitchen,
     replace_fridge_items,
-    stock_for_generation,
 )
 from app.services.health_consent import (
     eater_entries,
@@ -61,7 +62,7 @@ from app.services.health_consent import (
     resolve_eaters,
 )
 from app.services.kitchen import Kitchen
-from app.services.meal_planner import generate_single_day
+from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import (
     SURFACE as MISSING_SURFACE,
 )
@@ -69,14 +70,18 @@ from app.services.missing_ingredient import (
     NotInRecipeError,
     answer_missing,
 )
-from app.services.plan_service import persist_meal_entries
+from app.services.pantry_service import load_staple_keys
+from app.services.plan_service import persist_meal_entries, recent_dishes
+from app.services.planned_food import stock_for_generation
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
+from app.services.tastes import recent_without
 from app.services.telemetry import (
     record_correction,
     record_generation,
     resolve_owned_generation,
 )
 from app.services.token_usage import record_llm_usage
+from app.services.week_outline import child_warnings, eatable, may_be_eaten, wanted_foods
 
 logger = logging.getLogger(__name__)
 
@@ -125,10 +130,10 @@ def _recipe_was_edited(stored_output_json: str, submitted_json: str) -> bool:
 
 
 def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -> None:
-    """Set recipe.generated_by and recipe.grams_basis from the server's own
-    record of the generation.
+    """Set recipe.generated_by, recipe.grams_basis and recipe.from_home from the
+    server's own record of the generation.
 
-    Both fields are server-assigned, so the client's copy is never kept: it
+    All of them are server-assigned, so the client's copy is never kept: it
     would let a user attribute any recipe to any model, or pass off weights
     written to no rule as nutrition-ready. Plain nulling is wrong too: the
     stored generation carries the stamps, so _recipe_was_edited would see every
@@ -136,6 +141,7 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
     """
     recipe.generated_by = None
     recipe.grams_basis = None
+    recipe.from_home = recipe.home_asked = recipe.from_cookbook = recipe.as_generated = False
     if gen is None:
         return
     # An unreadable row has no known author or rule, which None already says.
@@ -143,10 +149,13 @@ def _stamp_from_generation(recipe: PlannedMeal, gen: MachineGeneration | None) -
         stored = PlannedMeal.model_validate_json(gen.output_json)
         recipe.generated_by = stored.generated_by
         recipe.grams_basis = stored.grams_basis
+        recipe.from_home = stored.from_home
+        recipe.as_generated = stored.as_generated
+        recipe.wording = stored.wording
 
 
 def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> MealPlanRequest:
-    """Wrap a Cook Now request in a MealPlanRequest so generate_single_day can
+    """Wrap a Cook Now request in a MealPlanRequest so generate_partial_day can
     reuse the same prompt template without a special-case code path.
 
     Taste/avoid/ingredients_to_use and stock_only pass through unchanged. The
@@ -188,6 +197,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
         # MealPlanRequest validator mirrors diet_type from diet_types[0].
         diet_types=req.diet_types,
         allergens=req.allergens,
+        child_age=req.child_age,
         meals_per_day=1,
         people_count=req.people_count,
         past_meals=[],
@@ -197,6 +207,7 @@ def _build_plan_request(req: SingleRecipeRequest, user: User, language: str) -> 
         variability=variability,
         include_spices=bool(user.include_spices),
         stock_only=req.stock_only,
+        tastes=saved_tastes(user),
     )
 
 
@@ -214,10 +225,11 @@ async def generate_recipe(
     commit (see below) — so a later cook/favorite can link the user's edits
     back to what they were shown.
 
-    The user-chosen meal_type is enforced via slot_layout so the LLM can't
-    return a different slot type. A mismatch is logged but not retried (same
-    policy as plan generation) — in practice, with a layout of [meal_type],
-    the model almost always obeys.
+    The user-chosen meal_type is the one slot asked for. A mismatch is logged
+    but not retried (same policy as plan generation) — in practice the model
+    almost always obeys. The prompt is the one that replaces a meal of a plan:
+    it follows a wish and a favourite better than a whole day's, which falls
+    back on what the fridge suggests (measured 2026-12-28).
     """
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
@@ -233,15 +245,21 @@ async def generate_recipe(
     # Pre-load the fridge so the LLM can use available stock. Unlike the plan
     # flow we don't allocate here — just feed the names+grams in so the LLM
     # prefers them. Past-dated food is left out, as for a plan.
-    plan_req.stock_items, past_dated_left_out = await stock_for_generation(
+    at_home, past_dated_left_out = await stock_for_generation(
         session, kitchen.household_id, current_user.need_to_use_enabled
     )
+    plan_req.stock_items = eatable(at_home, plan_req)
+    plan_req.ingredients_to_use = wanted_foods(plan_req)
 
+    plan_req.past_meals = recent_without(
+        await recent_dishes(session, kitchen.household_id), plan_req.taste_preferences
+    )
     try:
-        day_response = await generate_single_day(
-            plan_req,
-            day_index=1,
-            slot_layout=[payload.meal_type.value],
+        day_response = await generate_partial_day(
+            plan_req, [], [payload.meal_type.value],
+            staples=[
+                name for name in await load_staple_keys(session, kitchen.household_id) if may_be_eaten(name, plan_req)
+            ] if plan_req.stock_only else (),
         )
     except ScreenError as exc:
         # Fail-closed with a specific, honest 422 that names the allergen we
@@ -319,7 +337,7 @@ async def missing_from_recipe(
         return await answer_missing(
             session, current_user, Kitchen.of(current_user),
             _build_plan_request(eaten_for, current_user, app_language(request)),
-            payload.recipe, payload.missing, usages,
+            payload.recipe, payload, usages,
         )
     except NotInRecipeError as exc:
         raise LocalizedHTTPException(422, "missing_not_in_recipe") from exc
@@ -338,8 +356,8 @@ async def check_edited_recipe(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
 ) -> list[AllergenWarning]:
-    """The allergens an edit brought back into a Cook Now recipe, the warning
-    an edited plan meal gets (edit_warnings). The edit itself stays in the
+    """The allergens an edit brought back into a Cook Now recipe, and what is not
+    for the youngest child who eats it: the warning an edited plan meal gets. The edit itself stays in the
     browser until the recipe is cooked or starred, and nothing here is stored.
 
     The allergens are those the recipe was made for, merged as /generate merged
@@ -349,7 +367,11 @@ async def check_edited_recipe(
     """
     require_health_consent(current_user, payload)
     eaten_for, _ = await resolve_eaters(session, current_user, payload)
-    return edit_warnings(payload.recipe, eaten_for.allergens)
+    made_for = _build_plan_request(eaten_for, current_user, app_language(request))
+    return [
+        *edit_warnings(payload.recipe, with_diet_allergens(made_for.allergens, made_for.diet_types)),
+        *child_warnings(payload.recipe, made_for.youngest),
+    ]
 
 
 @router.post("/cook", response_model=MealEntrySummary)
@@ -413,9 +435,9 @@ async def cook_recipe(
     # Create the MealPlan row. Its diets and allergens go to planhealth rows,
     # the typed ones and each eater's profile as saved now; without any of them
     # if a consent was withdrawn since the check above.
-    stored = await request_to_store(
-        session, current_user, payload, await eater_entries(session, current_user, payload)
-    )
+    eaten_by = await eater_entries(session, current_user, payload)
+    payload.child_age = eaten_by.youngest
+    stored = await request_to_store(session, current_user, payload, eaten_by.entries)
     plan = MealPlan(
         household_id=kitchen.household_id,
         created_by_user_id=kitchen.user_id,
@@ -453,7 +475,7 @@ async def cook_recipe(
                 meal_plan_id=plan.id,
             )
 
-    # FIFO-debit the fridge for the single meal (reuses /plan/confirm logic).
+    # FIFO-debit the fridge for the single meal.
     fridge = await get_fridge_items(session, kitchen.household_id)
     batches_by_name = group_and_sort_fridge(fridge)
     meal_ings: list[IngredientAmount] = [

@@ -12,20 +12,21 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 
 ### Planning and cooking
 
-- **Plan Ahead** — 1–7 day plans with a computed shopping list, fridge commit, and a confirm → cook → finish lifecycle that can be reversed (unconfirm restores fridge stock exactly).
+- **Plan Ahead** — 1–7 day plans with a computed shopping list and a confirm → cook → finish lifecycle that can be reversed. The fridge is what is at home: a confirmed plan only sets food aside, cooking a meal takes it out, and un-cooking puts exactly that back.
 - **Cook Now** — one-shot recipe generator. Persists, FIFO-debits the fridge and marks the meal cooked in a single step.
 - **You choose the slots, the LLM fills them** — 11 curated meal types (`sweet_breakfast`, `savory_breakfast`, `brunch`, `snack`, `soup`, `light_lunch`, `main_course`, `side_dish`, `hot_dinner`, `cold_dinner`, `dessert`), with a saveable default day shape and per-day overrides.
-- **Calendar** — plans carry a real start date; day N is `start_date + (N-1)`. Month-grid view showing every meal per day, with reschedule-by-drag.
+- **Calendar** — plans carry a real start date; day N is `start_date + (N-1)`. Month-grid view showing every meal per day, with reschedule-by-drag. A meal nobody cooks on its day moves to the next day of its kind, the later ones follow, and the plan gets a day longer.
 - **Leftovers** — "cook a bigger dinner, eat it as tomorrow's lunch". Modelled as a *link* to an earlier meal, not a meal type, so it consumes no extra stock, never lands on the shopping list, and keeps its provenance.
 - **Cooking mode** — fullscreen step-by-step checklist. Durations in the step text are tappable: "simmer for 5 minutes" starts a 5:00 countdown, in whatever language the recipe was generated in. Several timers run at once, survive leaving the screen in a floating bubble that returns you to the step you left, and are deadline-based so a backgrounded tab or locked phone can't stall them. Holds a screen wake-lock while you cook.
 - **Editable results** — rename a meal, fix its ingredients or steps, before or after confirming.
 - **Selective regeneration** — lock the meals you like, regenerate the rest.
+- **The cookbook comes back** — a favourite nobody has had for a while (14 days for a quick dish, 28 for a longer one) takes a meal of a new plan as it was saved, and no model writes that meal. At most one a day and a third of the plan, for the same kind of meal and number of people. It has to have been written for every diet, avoided food and taste wish of today, and passes the allergen screen again.
 
 ### Dietary safety
 
 - **Combinable restrictions** — stack dietary patterns (vegan + gluten-free + low-FODMAP) instead of picking one, plus a structured allergen field kept separate from taste dislikes: allergies are hard constraints, not preferences.
 - **Grounded in cited references, not the model's guess** — the EU-14 allergens of Reg. (EU) No 1169/2011 with their legal "products thereof" derivatives, and dietary patterns defined the way Monash/NHLBI/EFSA define them. Encoded as a sourced reference layer ([`docs/dietary-reference.md`](docs/dietary-reference.md)) and composed into the prompt as hard constraints.
-- **Deterministic post-generation screen** — every generated ingredient is scanned against the declared allergens and their derivatives. A hit regenerates; if it never comes back clean the request **fails closed** rather than serving a plan. Prompting alone is not treated as a guarantee.
+- **Deterministic post-generation screen** — every generated ingredient is scanned against the declared allergens and their derivatives. A hit regenerates; if it never comes back clean the request **fails closed** rather than serving a plan. Prompting alone is not treated as a guarantee. A dish with food that a vegetarian, vegan, pescatarian, halal or kosher diet leaves out (wine in a halal stew) is asked for again too, but never refused. Food of a shared fridge that a diet, an allergy or a dislike leaves out is taken off the list before a model sees it: told of the ham, it cooked the ham.
 - Marketing and UI stay on the right side of the line: *screened against*, never *safe for*. Guidance, not a medical determination.
 
 ### Fridge and shopping
@@ -237,6 +238,7 @@ docs/               # dietary reference, landing-page plan
 | `LEFTOVERS_ENABLED` | No | Kill switch for leftover linking. Default `true` |
 | `WEEK_OUTLINE_ENABLED` | No | Kill switch for the short call that drafts the week before its days are written. Default `true` |
 | `PLAN_PARALLEL_DAYS` | No | How many days of one plan are written at the same time once the week is drafted (1 to 7). `1` is one after another. Default `4` |
+| `PEOPLE_ENABLED` | No | People without an account in a household, such as children and guests (`docs/who-we-cook-for.md`). Default `false`. Needs `HOUSEHOLDS_ENABLED`, and has no effect until the consent text covers them (`PEOPLE_CONSENT_VERSION` in `backend/app/core/legal.py`). |
 | `HOUSEHOLDS_ENABLED` | No | Shared households (`docs/household-design.md`). Default `false`. No effect until the consent text covers households (`HOUSEHOLD_CONSENT_VERSION`); set before that, the backend logs an ERROR at startup |
 | `COOKIE_SECURE` / `CSRF_ENABLED` | No | Both default `true`; only relax for local HTTP |
 | `DOMAIN` / `ALLOWED_ORIGINS` | Prod | Caddy HTTPS domain and CORS origins |

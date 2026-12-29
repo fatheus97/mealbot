@@ -13,6 +13,8 @@ import styles from "./DietarySelector.module.css";
 // the scheme on whatever surface holds it.
 
 interface Props {
+  /** Fewer diets than there are, where one follows from something else. */
+  diets?: readonly DietType[];
   dietTypes: DietType[];
   allergens: Allergen[];
   onToggleDiet: (diet: DietType) => void;
@@ -23,25 +25,36 @@ interface Props {
   disclaimer?: boolean;
 }
 
-function Chip({
+export function Chip({
   label,
+  about,
   selected,
   onClick,
   disabled,
 }: {
   label: string;
+  /** What the label is about, where many chips say the same: the day of a meal. */
+  about?: string;
   selected: boolean;
   onClick: () => void;
   disabled?: boolean;
 }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} aria-pressed={selected} className={styles.chip}>
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={selected}
+      aria-label={about && `${label}, ${about}`}
+      className={styles.chip}
+    >
       {label}
     </button>
   );
 }
 
 export function DietarySelector({
+  diets = DIET_TYPES,
   dietTypes,
   allergens,
   onToggleDiet,
@@ -55,7 +68,7 @@ export function DietarySelector({
       <div className={styles.group}>
         <div className={ui.eyebrow}>{t("diet.sectionDiets")}</div>
         <div className={styles.chips}>
-          {DIET_TYPES.map((d) => (
+          {diets.map((d) => (
             <Chip
               key={d}
               label={t(`diet.${d}` as const)}

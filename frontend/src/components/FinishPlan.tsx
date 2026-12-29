@@ -161,12 +161,12 @@ export function FinishPlan({
     );
   };
 
-  const returns =
+  const food =
     preview.data === undefined
-      ? t("finish.returnsUnknown")
+      ? t("finish.foodUnknown")
       : preview.data.returned_meals === 0
-        ? t("finish.returnsNothing")
-        : tn("finish.returns", preview.data.returned_meals);
+        ? t("finish.foodAllCooked")
+        : tn("finish.food", preview.data.returned_meals);
 
   const dateLine = (item: StockItem, date: string) => {
     switch (item.date_kind) {
@@ -216,14 +216,14 @@ export function FinishPlan({
         <div className={styles.body}>
           {plan && (
             <p className={ui.eyebrow}>
-              {names.title(plan)} · {t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals })}
+              {names.title(plan)} · {t("plans.cooked", { cooked: plan.cooked_meals, total: plan.meals_to_cook })}
             </p>
           )}
           <h3 className={styles.heading}>{t("finish.whatHappens")}</h3>
           <ul className={styles.effects}>
             <li>
               <Icon d={FRIDGE} />
-              {returns}
+              {food}
             </li>
             <li>
               <Icon d={LOCK} />
@@ -251,7 +251,7 @@ export function FinishPlan({
                     <div className={styles.itemHead}>
                       <span className={styles.name}>{item.name}</span>
                       <span className={styles.qty}>
-                        {formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, locale })}
+                        {formatStockAmount(item.quantity_grams, item.unit, item.piece_grams, { t, tn, locale }, item.tin)}
                       </span>
                     </div>
                     {item.expiration_date && (

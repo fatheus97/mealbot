@@ -129,8 +129,8 @@ class Settings(BaseSettings):
     week_outline_enabled: bool = True
     # How many days of one plan may be written at the same time, once the
     # outline has dealt the week out to them. 1 = one after another, the kill
-    # switch. Plans without an outline, stock_only plans and USE_RAG always run
-    # one day after another.
+    # switch. Plans without an outline and USE_RAG always run one day after
+    # another.
     plan_parallel_days: int = Field(default=4, ge=1, le=7)
 
     # Shared households (docs/household-design.md): saved dietary profiles so
@@ -138,6 +138,10 @@ class Settings(BaseSettings):
     # and without effect until the consent text covers households (see
     # app.services.kitchen.households_enabled).
     households_enabled: bool = False
+    # People without an account in a household (docs/who-we-cook-for.md). Off
+    # until the consent text and the privacy policy name them, and without
+    # effect before that (app.services.kitchen.people_enabled).
+    people_enabled: bool = False
 
     # RAG thresholds
     rag_min_results: int = 3
@@ -392,6 +396,9 @@ class Settings(BaseSettings):
     # the FÚ 25th deadline for self-assessing VAT on services bought abroad.
     # Bounded to 1..25 so the reminder can never fire after the 25th it references.
     vat_reminder_day: int = Field(default=20, ge=1, le=25)
+    # Google Commerce Limited, the customer of the invoice for sales through Google
+    # Play (https://support.google.com/googleplay/answer/6034670).
+    google_vat_id: str = "IE9825613N"
     # Cap on bulk notice emails (services/policy_notice) per rolling 24 hours.
     # The Resend key is SHARED with password-reset and verification mail, and
     # Resend's free tier allows 100 a day, so a campaign that used them all

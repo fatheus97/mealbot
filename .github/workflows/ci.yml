@@ -431,8 +431,10 @@ jobs:
           STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
           npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
-          # Safari's engine comes down while the images build.
-          npx playwright-core install --with-deps webkit > webkit.log 2>&1 & webkit=$!
+          # Safari's engine comes down while the images build. The download can
+          # stand still for good (twice on 2026-12-28, until the job's limit).
+          engine() { timeout -k 10 180 npx playwright-core install --with-deps webkit; }
+          { engine || engine || engine; } > webkit.log 2>&1 & webkit=$!
           docker compose -f docker-compose.yml up -d --build --wait frontend
           wait "$webkit" || { cat webkit.log; exit 1; }
           node e2e/signup.mjs
@@ -649,6 +651,14 @@ jobs:
                   failed = True
               else:
                   print(f"ok  {be_name}={be_val} ({len(decls)} declarations agree)")
+
+          # A length, not a list: the browser stops typing where the server would refuse.
+          person = re.search(r"name: str = Field\(min_length=1, max_length=(\d+)\)",
+                             open("backend/app/models/people_schemas.py", encoding="utf-8").read())
+          shown = re.search(r"\bpersonName\s*:\s*(\d+)", limits)
+          if not person or not shown or person.group(1) != shown.group(1):
+              print("::error::PersonBody.name and FIELD_LIMITS.personName differ, or one is gone")
+              failed = True
 
           sys.exit(1 if failed else 0)
           PY

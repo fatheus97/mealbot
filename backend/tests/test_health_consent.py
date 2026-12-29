@@ -451,7 +451,7 @@ class TestGenerationIsRefusedWithoutConsent:
         assert resp.status_code == 403
         assert resp.json()["detail"] == REFUSED
 
-    @patch("app.api.recipe.generate_single_day", new_callable=AsyncMock)
+    @patch("app.api.recipe.generate_partial_day", new_callable=AsyncMock)
     async def test_cook_now_generate_with_a_diet(
         self, mock_gen: AsyncMock, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:

@@ -214,7 +214,9 @@ function Provenance({ figure }: { figure: MealNutrition }) {
                     ? t("nutrition.toTaste")
                     : `${roundedGrams(ing.grams, locale, false)} ${t("editor.grams")}`}
                 </td>
-                <td className={styles.td}>{ing.source_name} ({ing.alim_code ?? ing.off_id})</td>
+                <td className={styles.td}>
+                  {ing.source_name} ({ing.alim_code ?? ing.off_id}){ing.matched_by_ai && "*"}
+                </td>
                 <td className={styles.num}>{ing.per_100g ? formatNumber(ing.per_100g.kcal, locale) : ""}</td>
                 <td className={styles.num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
                 {/* Ciqual's own letter, or for a label median the number of
@@ -233,6 +235,7 @@ function Provenance({ figure }: { figure: MealNutrition }) {
           Each hint explains a kind of row the table lists. */}
       {rows.some((ing) => ing.alim_code !== null) && <p className={styles.muted}>{t("nutrition.confidenceHint")}</p>}
       {rows.some((ing) => ing.off_id !== null) && <p className={styles.muted}>{t("nutrition.labelMedianHint")}</p>}
+      {rows.some((ing) => ing.matched_by_ai) && <p className={styles.muted}>{t("nutrition.matchedByAiHint")}</p>}
     </details>
   );
 }

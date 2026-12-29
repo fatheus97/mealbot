@@ -490,6 +490,9 @@ async def update_user(
     if patch.onboarding_completed is not None:
         current_user.onboarding_completed = bool(patch.onboarding_completed)
 
+    if patch.tastes is not None:
+        current_user.tastes = patch.tastes.model_dump() if patch.tastes.said() else None
+
     if patch.default_day_layout is not None:
         # Empty list clears the preference; non-empty stores the raw enum
         # values so the JSONB column holds plain strings (no "MealType.X"

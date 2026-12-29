@@ -57,7 +57,7 @@ def _outline(prompt: str, untitled: set[str], uses: dict[str, list[str]]) -> dic
     """Titles every slot it is asked about "Dish <day>-<slot>"."""
     asked = [(n, f"{d}-{kind}") for n, d, kind in re.findall(r"^(\d+)\. day (\d), (\w+)", prompt, re.MULTILINE)]
     return {"meals": [
-        {"slot": int(n), "main_en": f"food {name}", "protein_en": "", "dish": f"Dish {name}", "uses": uses.get(name, [])}
+        {"slot": int(n), "taste": "savory", "main_en": f"food {name}", "protein_en": "", "dish": f"Dish {name}", "uses": uses.get(name, [])}
         for n, name in asked if name not in untitled
     ]}
 
@@ -178,12 +178,11 @@ async def test_the_plan_is_the_same_as_one_after_another(
     assert re.search(r"3\. hot_dinner: .*\n +COOK A LARGER BATCH", model.prompts[1])
 
 
-@pytest.mark.parametrize("case", ["no outline", "stock only", "cookbook examples"])
+@pytest.mark.parametrize("case", ["no outline", "cookbook examples"])
 async def test_one_after_another_where_a_day_needs_the_one_before(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, case: str,
 ) -> None:
     model = SlowModel().install(monkeypatch)
-    body = dict(BODY)
     rag = AsyncMock(return_value=None)
     if case == "no outline":
         monkeypatch.setattr(settings, "week_outline_enabled", False)
@@ -202,13 +201,11 @@ async def test_one_after_another_where_a_day_needs_the_one_before(
             )])
 
         monkeypatch.setattr(llm_client, "chat_json", untitled)
-    elif case == "stock only":
-        body["stock_only"] = True
     else:
         # It reads the cookbook on the request's one session.
         monkeypatch.setattr(settings, "use_rag", True)
         monkeypatch.setattr("app.services.plan_service.generate_single_day_with_rag", rag)
-    resp = await client.post("/api/plan?days=7", headers=auth_headers, json=body)
+    resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
     assert resp.status_code == 200, resp.text
     assert (most if case == "no outline" else model.most_at_once) == 1
     assert rag.await_count == (7 if case == "cookbook examples" else 0)

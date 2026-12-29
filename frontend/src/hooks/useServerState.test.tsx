@@ -604,6 +604,9 @@ describe('the saved dietary profile', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+    // And the cookbook, which warns about the allergies saved in it.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
   });
 
   it('refreshes the household after a removal', async () => {
@@ -616,6 +619,9 @@ describe('the saved dietary profile', () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+    // And the cookbook, which warns about the allergies saved in it.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
   });
 });
 
@@ -752,7 +758,7 @@ describe('the shared shopping list follows the meals, the fridge and the staples
     ['a confirmed meal edited', useUpdateMeal, { planId: 3, dayIndex: 0, mealIndex: 0, body: {} }, null],
   ];
 
-  it.each(cases)('%s', async (_name, hook, variables, body) => {
+  it.each(cases)('%s', async (name, hook, variables, body) => {
     // On a phone no list is on screen here, and the one kept for a shop without
     // a signal is from before the change.
     const list = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [] };
@@ -767,6 +773,8 @@ describe('the shared shopping list follows the meals, the fridge and the staples
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
+    // The fridge says how much of each food the plans will use.
+    if (/^a (confirmed )?(plan|meal) /.test(name)) expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['fridge'] });
     await waitFor(() => expect(readKeptList()).toEqual(list));
   });
 

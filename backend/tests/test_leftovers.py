@@ -13,6 +13,7 @@ from dataclasses import replace
 import pytest
 from pydantic import ValidationError
 
+from app.core.ages import AgeBand
 from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import (
@@ -20,6 +21,7 @@ from app.models.plan_models import (
     IngredientAmount,
     LeftoverRef,
     LlmDayResponse,
+    MealPlanRequest,
     MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
@@ -380,6 +382,12 @@ class TestPlanLeftoverLinks:
     def test_no_links_for_a_single_day_plan(self) -> None:
         assert plan_leftover_links([["hot_dinner"]]) == []
 
+    def test_a_plain_lunch_takes_the_leftovers_of_a_plain_dinner(self) -> None:
+        links = plan_leftover_links([["breakfast", "lunch", "dinner"]] * 2)
+        assert [(a.day_index, a.meal_index, a.source) for a in links] == [
+            (1, 1, LeftoverRef(day_index=0, meal_index=2)),
+        ]
+
     def test_links_lunch_to_the_previous_days_dinner(self) -> None:
         layouts = [["hot_dinner"], ["light_lunch"]]
         (a,) = plan_leftover_links(layouts)
@@ -675,28 +683,22 @@ class TestLeftoverSourceNames:
 
 
 class TestLeftoverPolicySelection:
-    """Which policy a request plans under. The limits vary by DIET, not by
+    """Which policy a request plans under. The limits vary by WHO EATS, not by
     preference — see LeftoverPolicy for why that distinction is load-bearing."""
 
     def test_defaults_to_the_adult_policy(self) -> None:
-        assert leftover_policy_for([]) is ADULT_LEFTOVER_POLICY
-        assert leftover_policy_for([DietType.VEGETARIAN]) is ADULT_LEFTOVER_POLICY
+        assert leftover_policy_for(None) is ADULT_LEFTOVER_POLICY
+        assert leftover_policy_for(AgeBand.ONE) is ADULT_LEFTOVER_POLICY
 
     def test_baby_food_gets_its_own_policy(self) -> None:
-        assert leftover_policy_for([DietType.BABY_FOOD]) is BABY_FOOD_LEFTOVER_POLICY
+        assert leftover_policy_for(AgeBand.BABY) is BABY_FOOD_LEFTOVER_POLICY
 
     def test_baby_food_wins_over_anything_it_is_combined_with(self) -> None:
         # Order-independent on purpose: a plan that is baby food AND something
         # else is still feeding an infant, so the result must not depend on
         # which chip the user tapped first.
-        assert (
-            leftover_policy_for([DietType.VEGETARIAN, DietType.BABY_FOOD])
-            is BABY_FOOD_LEFTOVER_POLICY
-        )
-        assert (
-            leftover_policy_for([DietType.BABY_FOOD, DietType.VEGETARIAN])
-            is BABY_FOOD_LEFTOVER_POLICY
-        )
+        for diets in ([DietType.VEGETARIAN, DietType.BABY_FOOD], [DietType.BABY_FOOD, DietType.VEGETARIAN]):
+            assert leftover_policy_for(MealPlanRequest(diet_types=diets).youngest) is BABY_FOOD_LEFTOVER_POLICY
 
     def test_the_adult_policy_is_exactly_what_shipped_before(self) -> None:
         # Regression guard with teeth: this feature is a policy change, and the

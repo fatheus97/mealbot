@@ -19,25 +19,49 @@ import logging
 import math
 import re
 from collections import Counter
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Final, NamedTuple
 
-from app.core.dietary import DietType
+from app.core import diet_foods
+from app.core.ages import AgeBand
+from app.core.diet_foods import (
+    STARCH_FREE,
+    allergens_of,
+    is_not_for_the_age,
+    is_off_the_diet,
+    with_diet_allergens,
+)
+from app.core.dietary import Allergen
 from app.core.dietary_reference import resolve_dietary_context
-from app.core.meal_types import MealType
+from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
+    NOT_FOR_THE_CHILD,
+    AllergenWarning,
+    CookbookItem,
     IngredientAmount,
     LlmWeekOutline,
     MealPlanRequest,
     PlannedMeal,
     StockItemDTO,
 )
-from app.services.allergen_screen import screen_meals_for_allergens
+from app.services import infant_screen
+from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
 from app.services.infant_screen import screen_meals_for_infant
-from app.services.meal_planner import SYSTEM_PROMPT, _prompts_env
+from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
+from app.services.stock_meals import (
+    english_name,
+    helping_grams,
+    is_milk,
+    is_starch,
+    is_vegetable,
+    main_dishes,
+    meals_at_home,
+    not_enough_for,
+    portion_grams,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -49,9 +73,9 @@ _OUTLINE_SECONDS: Final = 20.0
 #: than that (then one day per _PORTION_GRAMS a head) or a wish names it.
 _MAX_DAYS_PER_FOOD: Final = 2
 _PORTION_GRAMS: Final = 150
-#: Where a wanted food the outline forgot is cooked, if there is a choice.
-_MAIN_MEALS: Final = frozenset({MealType.HOT_DINNER, MealType.MAIN_COURSE, MealType.LIGHT_LUNCH})
-_BREAKFASTS: Final = frozenset({MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH})
+_BREAKFASTS: Final = frozenset({
+    MealType.BREAKFAST, MealType.SWEET_BREAKFAST, MealType.SAVORY_BREAKFAST, MealType.BRUNCH,
+})
 #: Dishes asked for on top of the slots. The model puts a wanted food on five
 #: days although it is told two, and the titles dropped for that left slots open
 #: for the days to fill. Days written at the same time do not see each other, so
@@ -70,6 +94,8 @@ class Slot:
     day: int
     index: int
     meal_type: str | None
+    #: The meal that is the second half of this dish ("day 2, lunch"), if any.
+    again: str | None = None
 
 
 @dataclass
@@ -80,6 +106,8 @@ class OutlineDay:
     dishes: list[str | None]
     #: The wanted and fridge foods this day takes, as ``_key`` spells them.
     foods: set[str] = field(default_factory=set)
+    #: The same per slot, for the slots that have a title.
+    uses: dict[int, set[str]] = field(default_factory=dict)
 
 
 class DayBrief(NamedTuple):
@@ -88,6 +116,8 @@ class DayBrief(NamedTuple):
     dishes: list[str | None] | None = None
     #: Fridge foods dealt to other days, only when days are written at once.
     kept: Sequence[str] = ()
+    #: The meals of the day made only from the food at home (deal_home).
+    home: HomeDay | None = None
 
 
 def _key(name: str) -> str:
@@ -123,10 +153,99 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
               if (protein := protein_en.strip()[:100]) else []),
         ],
     )
+    allergens = with_diet_allergens(req.allergens, req.diet_types)
     return bool(
-        (req.allergens and screen_meals_for_allergens([probe], req.allergens, language=req.language))
-        or (DietType.BABY_FOOD in req.diet_types and screen_meals_for_infant([probe], language=req.language))
+        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
+        or screen_meals_for_infant([probe], language=req.language, youngest=req.youngest)
     )
+
+
+def _named(food: str, english: str) -> PlannedMeal:
+    """A dish of one food, for the screens."""
+    return PlannedMeal(name=food, meal_type=MealType.MAIN_COURSE, steps=[], ingredients=[
+        IngredientAmount(name=food, quantity_grams=1, name_en=english[:100]),
+    ])
+
+
+#: Said of any food; only for a nut does "ground" change what the screen answers.
+_GROUND = re.compile(r"\b(?:(?:na|u|po)?mlet|drcen|mouk|ground|flour)\w*", re.IGNORECASE)
+
+
+def _is_dairy(food: str) -> bool:
+    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
+
+
+def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
+    """Whether the household's diet, allergies and foods to avoid leave a food of
+    the fridge to be cooked. By its name alone; what that does not say, the screens
+    of the finished recipe find."""
+    said = set(_words(food))
+    if any(
+        (_is_in(avoided, food) or (words := set(_words(avoided))) and words <= said)
+        # Who avoids milk keeps coconut milk for it.
+        and not (_is_dairy(avoided) and not _is_dairy(food))
+        for avoided in req.avoid_ingredients
+    ):
+        return False
+    if is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
+        return False
+    allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
+    # The fridge is in the language of the shop, the recipes in that of the app:
+    # read as English alone, "hermelín" is no cheese.
+    for language in dict.fromkeys((req.language, "Czech")):
+        if STARCH_FREE & set(req.diet_types) and is_starch(food, language):
+            return False
+        # The table's English name only for infants, whose screen reads no other. For
+        # an allergy it says too much: gluten-free oats are "Oat flakes" there.
+        if allergens and screen_meals_for_allergens([_named(food, food)], allergens, language=language):
+            return False
+        if req.youngest:
+            english = english_name(food, language)
+            # The table has one row for a nut, whole or ground.
+            if _GROUND.search(food):
+                english = f"ground {english}"
+            if screen_meals_for_infant([_named(food, english)], language=language, youngest=req.youngest):
+                return False
+    return True
+
+
+def child_warnings(meal: PlannedMeal | CookbookItem, youngest: AgeBand | None) -> list[AllergenWarning]:
+    """What a user's own edit put into a meal, or a saved recipe holds, that the
+    ``youngest`` who eats it must not get. As ``edit_warnings``: it warns, never
+    blocks, and reads typed words as English and as Czech whatever the recipe is
+    in. A step is read in English only."""
+    if youngest is None:
+        return []
+    anybody = MealPlanRequest(child_age=youngest)
+    # As if in Czech, so that a name nobody translated is left to may_be_eaten.
+    hits = [
+        (v.ingredient, v.source) for v in screen_meals_for_infant([meal], language="Czech", youngest=youngest)
+        if v.matched_term != UNSCREENABLE_TERM
+    ]
+    typed = [(i.name, "ingredient") for i in meal.ingredients if not may_be_eaten(i.name, anybody)]
+    return [
+        AllergenWarning(
+            allergen=NOT_FOR_THE_CHILD, label="Not for a child this young", ingredient=text, source=source
+        )
+        for text, source in sorted(dict.fromkeys([*typed, *hits]), key=lambda hit: hit[1] == "step")
+    ]
+
+
+def eatable(stock: Iterable[StockItemDTO], req: MealPlanRequest) -> list[StockItemDTO]:
+    """The fridge as a model may see it. Told of the diet and of the ham as well, it
+    put the ham into a vegetarian breakfast: with a fridge a whole household shares,
+    31 of 112 dishes held food off the diet (measured 2026-12-28)."""
+    return [
+        item for item in stock if may_be_eaten(item.name, req)
+        and not diet_foods.is_better_not_offered(item.name, req.youngest)
+        and not infant_screen.is_better_not_offered(english_name(item.name, req.language), req.youngest)
+    ]
+
+
+def wanted_foods(req: MealPlanRequest) -> list[str]:
+    """The foods to use up that may be eaten: the form picks them from the same
+    fridge, and the prompt builds a meal around each."""
+    return [food for food in req.ingredients_to_use if may_be_eaten(food, req)]
 
 
 def _stems(text: str) -> list[str]:
@@ -141,6 +260,67 @@ def _is_in(food: str, text: str) -> bool:
     """Whether ``text`` names ``food``: every longer word of it, in any form."""
     said = _stems(text)
     return bool(wanted := _stems(food)) and all(stem in said for stem in wanted)
+
+
+def _head(food: str) -> str:
+    """The word of a food's name that a dish title says: "fazole" of "bílé fazole
+    v nálevu", "beans" of "canned white beans", "mleté" of "mleté maso", since
+    half of the dishes are "meat". Empty where that word alone means another
+    food: the paste of "tomato paste", the milk of "coconut milk"."""
+    said = _words(re.split(r" ve? |[(,]", food)[0])
+    words = [w for w in said if w[-1] not in "ýáéí"]
+    if not words or words[-1] in _MEAT:
+        return said[0] if len(said) > 1 else ""
+    return "" if len(said) > 1 and words[-1] in _ANOTHER_FOOD_ALONE else words[-1]
+
+
+_MEAT: Final = ("maso", "mäso", "meat")
+_ANOTHER_FOOD_ALONE: Final = frozenset({
+    "paste", "sauce", "milk", "oil", "cream", "butter", "juice", "pasta", "omáčka", "mléko", "olej", "máslo", "smetana",
+    "protlak", "šťáva", "mouka", "flour",
+})
+
+
+#: "chléb", "chlebem"; "hrách", "hrachová".
+_SHORT: Final = str.maketrans("éá", "ea")
+#: Words a dish says a food with that do not start alike: "omeleta z vajec",
+#: "špagety" from "těstoviny", "kuřecí řízek" from "kuřecí prsa".
+_ONE_FOOD: Final = (
+    ("vejc", "vajec", "vajíč", "vaječ"),
+    ("těstovin", "špaget", "penne", "makar", "fusill", "farfall", "tagliatell"),
+    *((animal,) for animal in (
+        "kuř", "krůt", "hověz", "vepř", "telec", "jehněč", "kach", "chicken", "beef", "pork", "turkey", "lamb",
+    )),
+)
+
+
+def _said_at(food: str, title: str, *, listed: bool = False) -> int | None:
+    """Which word of ``title`` says ``food``, in any form ("rýže", "s rýží",
+    "mrkev", "mrkví"), or None. A wrong match costs little: it only says which
+    fridge food a dish gets. ``listed``: the outline says that the dish is made
+    of it, so another word for it will do too ("omeleta" for "vejce")."""
+    # Without its ending, and also without the "e" that the other forms drop.
+    stem = re.sub(r"(?<=\w{3})(?:[aeiouyáéíóúůýě]|e?s)$", "", _head(food)).translate(_SHORT)
+    if len(stem) < 3:
+        return None
+    stems: tuple[str, ...] = (stem, re.sub(r"(?<=\w{2})e([kvcn])$", r"\1", stem))
+    others: tuple[str, ...] = ()
+    if listed:
+        itself = _words(re.split(r" ve? |[(,]", food)[0])
+        others = tuple(form for forms in _ONE_FOOD if any(word.startswith(forms) for word in itself) for form in forms)
+        # "párky", "párek".
+        stems = (*stems, re.sub(r"(?<=[^\Waeiouyáíóúůý])([kcn])$", r"e\1", stem))
+    # "mletým masem", not "mletou paprikou".
+    meat = any(word in _MEAT for word in _words(food))
+    said = _words(title)
+    for at, word in enumerate(said):
+        if others and word.startswith(others):
+            return at
+        if word.translate(_SHORT).startswith(stems) and len(word) - len(stem) <= 4 and (
+            not meat or "".join(said[at + 1:at + 2]).startswith(("mas", "mäs", "meat"))
+        ):
+            return at
+    return None
 
 
 def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
@@ -193,9 +373,15 @@ def settle_outline(
             logger.info("Week outline: dropped a title that names an excluded food (slot %d)", slot.number)
             continue
         titles[slot] = title
-        # The model now and then leaves a food out of "uses" that its title names.
+        # The model now and then leaves a food out of "uses" that its title names,
+        # and the day would be told to cook "rice with beans" and to leave the
+        # beans in the fridge to the other days. For a wanted food the short name
+        # is not enough: its days are counted below.
         listed = set(map(_key, meal.uses))
-        uses[slot] = {food for food in foods if food in listed or _is_in(food, title)}
+        uses[slot] = {
+            food for food in foods
+            if food in listed or _is_in(food, title) or (food not in wanted and _said_at(food, title) is not None)
+        }
 
     # Out of the week until a slot needs them. One built on a wanted food after
     # all would bring back what the trim below takes out, and one that is in the
@@ -239,7 +425,7 @@ def settle_outline(
             # More wanted foods than meals: no plan can give each its own dish.
             uses[min(titles, key=lambda s: len(uses[s]))].add(food)
             continue
-        slot = min(candidates, key=lambda s: (s.meal_type not in _MAIN_MEALS, load[s.day], s.number))
+        slot = min(candidates, key=lambda s: (s.meal_type not in MAIN_MEALS, load[s.day], s.number))
         titles[slot], uses[slot] = name, {food}
         logger.info("Week outline: one wanted food was on no day, gave it slot %d", slot.number)
 
@@ -248,7 +434,7 @@ def settle_outline(
         morning = slot.meal_type in _BREAKFASTS or (slot.meal_type is None and first_of_many)
         # A snack or a dessert has no spare, its day's call chooses one. Where the
         # slots have no types, every meal after the first counts as a main one.
-        if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *_MAIN_MEALS)):
+        if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *MAIN_MEALS)):
             continue
         if fits := next((e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning), None):
             extra.remove(fits)
@@ -258,7 +444,160 @@ def settle_outline(
     for slot, title in titles.items():
         week[slot.day].dishes[slot.index] = title
         week[slot.day].foods |= uses[slot]
+        week[slot.day].uses[slot.index] = uses[slot]
     return week
+
+
+#: What a food its title names is at least, as a part of a portion a head.
+#: With less of it left, the dish is not that dish any more.
+_LEAST_PART: Final = 0.4
+#: How many helpings a head make a meal at the very least, all its foods together.
+_LEAST_MEAL: Final = 0.7
+#: How many foods a dish the day's call chooses gets to choose from. One of them
+#: is a side: with more, it cooked oats with rice and bulgur.
+_CHOICE: Final = 5
+
+
+def home_slots(
+    asked: Iterable[tuple[int, int]], portions: Sequence[Sequence[int]], stock: Sequence[StockItemDTO],
+    people: int, language: str | None,
+) -> dict[tuple[int, int], int]:
+    """Which of the ``asked`` (day, slot) pairs the food at home is enough for,
+    the soonest first, each with how many people it feeds. ``portions``: how many
+    meals the dish of a slot makes. The others are cooked with shopping."""
+    left = meals_at_home(stock, people, language)
+    kept: dict[tuple[int, int], int] = {}
+    for day, index in sorted(asked):
+        if portions[day][index] <= left:
+            left -= portions[day][index]
+            kept[day, index] = people * portions[day][index]
+    return kept
+
+
+def deal_home(
+    stock: Sequence[StockItemDTO], week: Sequence[OutlineDay], home: Mapping[tuple[int, int], int],
+    language: str | None, mains: Collection[tuple[int, int]] = (),
+) -> tuple[dict[tuple[int, int], list[StockItemDTO]], list[StockItemDTO]]:
+    """The food each dish made only from home gets, and what is left of the
+    fridge after them.
+
+    Left to the model, the first days ate everything and the last ones were
+    dishes without their main food (measured 2026-12-28: 12 of 52). So it is
+    dealt here. First the dishes that have a title, the soonest first: each gets
+    a portion a head of the foods the outline built it on, less when dishes after
+    it need the food too. One that names a food that has run out loses its title. Then
+    those without a title share what is left, some foods each to choose from.
+    Where that is not enough for a meal, the slot is left out of the answer and
+    is cooked with shopping. So is one of the ``mains`` for which there are only
+    sides. The titles are taken out of ``week`` itself."""
+    left = [s.model_copy() for s in sorted(stock, key=lambda s: _last_day(s, len(week)))]
+    ahead = Counter(food for day, index in home for food in week[day].uses.get(index, ()))
+    dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
+    untitled: list[tuple[int, int]] = []
+
+    def is_meal(cell: tuple[int, int], parts: Mapping[str, float]) -> bool:
+        helpings = sum(grams / portion_grams(food, language) for food, grams in parts.items() if not is_milk(food))
+        return helpings >= _LEAST_MEAL * home[cell] and not (
+            cell in mains and all(is_starch(food, language) or is_milk(food) for food in parts)
+        )
+
+    def at_home(day: int) -> dict[str, list[StockItemDTO]]:
+        rows: dict[str, list[StockItemDTO]] = {}
+        for row in left:
+            if row.quantity_grams > 0 and _last_day(row, len(week)) > day and helping_grams(row.name, language):
+                rows.setdefault(_key(row.name), []).append(row)
+        return rows
+
+    for (day, index), eaters in sorted(home.items()):
+        title, uses = week[day].dishes[index], week[day].uses.get(index, set())
+        rows = at_home(day)
+        parts: dict[str, float] = {}
+        if title is not None:
+            # What the title names has to be there. Oil and spices always are, and
+            # a vegetable or milk can be left out, unless the dish is made of it.
+            said = sorted(
+                (at, food) for food in uses if helping_grams(food, language) and (at := _said_at(food, title, listed=True)) is not None
+            )
+            needed = {
+                food for n, (_, food) in enumerate(said) if n == 0 or not (is_vegetable(food, language) or is_milk(food))
+            } or {
+                # It names none of them: then what it is most likely made of.
+                food for food in uses if helping_grams(food, language) and not (
+                    is_vegetable(food, language) or is_milk(food) or is_starch(food, language)
+                )
+            }
+            mine = [food for food in uses if food in rows]
+            for food in mine:
+                has = sum(row.quantity_grams for row in rows[food])
+                full = eaters * portion_grams(food, language, alone=len(mine) == 1)
+                least = eaters * _LEAST_PART * portion_grams(food, language) if food in needed else 0
+                if has >= least:
+                    parts[food] = min(has, max(min(full, has / max(1, ahead[food])), least))
+            if not needed <= parts.keys() or not is_meal((day, index), parts):
+                parts = {}
+        ahead.subtract(uses)
+        if parts:
+            dealt[day, index] = [_take(rows[food], grams) for food, grams in parts.items()]
+            continue
+        if title is not None:
+            logger.info("The food of a dish from home has run out, day %d, meal %d", day + 1, index + 1)
+            week[day].dishes[index] = None
+        untitled.append((day, index))
+
+    times: Counter[str] = Counter()
+    # The mains of a day first: a breakfast can do without what makes a lunch.
+    untitled.sort(key=lambda cell: (cell[0], cell not in mains, cell[1]))
+    for n, (day, index) in enumerate(untitled):
+        eaters, rows = home[day, index], at_home(day)
+        # As many foods as there are portions for this meal and each one after it.
+        ahead_of = len(untitled) - n
+        portions = sum(
+            min(ahead_of, sum(row.quantity_grams for row in rows[food]) / (eaters * portion_grams(food, language)))
+            for food in rows if not is_milk(food)
+        )
+        most = min(_CHOICE, max(2, int(portions / ahead_of)))
+        # The ones with a date first, then the ones offered least.
+        parts = {}
+        for food in sorted(rows, key=lambda food: (
+            not any(r.need_to_use for r in rows[food]), times[food], _last_day(rows[food][0], len(week)),
+        )):
+            has = sum(row.quantity_grams for row in rows[food])
+            full = eaters * portion_grams(food, language)
+            if len(parts) == most or has < full * _LEAST_PART or is_milk(food):
+                continue
+            if is_starch(food, language) and any(is_starch(f, language) for f in parts):
+                continue
+            parts[food] = min(full, has)
+        if len(parts) < 2 or not is_meal((day, index), parts):
+            logger.info("Not enough food at home for day %d, meal %d", day + 1, index + 1)
+            continue
+        times.update(parts.keys())
+        dealt[day, index] = [_take(rows[food], grams) for food, grams in parts.items()]
+    return dealt, [row for row in left if row.quantity_grams > 0]
+
+
+def _take(rows: Sequence[StockItemDTO], grams: float) -> StockItemDTO:
+    """About ``grams`` of a food out of its ``rows``, the soonest date first: in
+    whole pieces if it is counted in pieces, else in tens of grams."""
+    unit = rows[0].piece_grams if rows[0].unit == "ks" and rows[0].piece_grams else 10.0
+    grams = min(max(1, round(grams / unit)) * unit, sum(row.quantity_grams for row in rows))
+    taken = rows[0].model_copy(update={"quantity_grams": grams})
+    for row in rows:
+        part = min(row.quantity_grams, grams)
+        row.quantity_grams -= part
+        grams -= part
+    return taken
+
+
+def in_one(rows: Iterable[StockItemDTO]) -> list[StockItemDTO]:
+    """What several dishes were dealt, each food once."""
+    foods: dict[str, StockItemDTO] = {}
+    for row in rows:
+        if food := foods.get(_key(row.name)):
+            food.quantity_grams += row.quantity_grams
+        else:
+            foods[_key(row.name)] = row.model_copy()
+    return list(foods.values())
 
 
 def day_share(
@@ -286,6 +625,7 @@ def day_share(
 
 def split_fridge(
     stock: Sequence[StockItemDTO], week: Sequence[OutlineDay], portions: Sequence[int],
+    supplied: Collection[int] = (),
 ) -> list[list[StockItemDTO]]:
     """The fridge dealt out to the days: a food goes to the days whose dishes the
     outline built on it, by the ``portions`` of each day's biggest dish (the
@@ -297,10 +637,12 @@ def split_fridge(
     fridge.
 
     Food no dish is built on goes whole to a single day. None is kept for a day
-    after its date."""
+    after its date. The days ``supplied`` have their food already and get none
+    that another day can take."""
     parts: list[list[StockItemDTO]] = [[] for _ in week]
     for item in sorted(stock, key=lambda s: _last_day(s, len(week))):
-        good = range(max(1, min(_last_day(item, len(week)), len(week))))
+        in_time = range(max(1, min(_last_day(item, len(week)), len(week))))
+        good = [d for d in in_time if d not in supplied] or in_time
         takers = [d for d in good if _key(item.name) in week[d].foods]
         takers = takers or [min(good, key=lambda d: len(parts[d]))]
         unit = item.piece_grams if item.unit == "ks" and item.piece_grams else 1.0
@@ -315,12 +657,21 @@ def split_fridge(
     return parts
 
 
-def briefs_at_once(req: MealPlanRequest, week: Sequence[OutlineDay], batches: Sequence[int]) -> list[DayBrief]:
+def briefs_at_once(
+    req: MealPlanRequest, week: Sequence[OutlineDay], batches: Sequence[int],
+    home: Sequence[HomeDay | None] = (), all_stock: Sequence[StockItemDTO] = (), covered: Collection[int] = (),
+) -> list[DayBrief]:
     """What each day is told when they are written at the same time. No day can
     see what another cooked, so it gets its own part of the fridge and the other
     days' titles as dishes to stay away from. ``batches``: how many meals the
-    biggest dish of each day makes."""
-    fridge = split_fridge(req.stock_items, week, [req.people_count * n for n in batches])
+    biggest dish of each day makes. ``home``: the meals made only from home, per
+    day; their food is out of ``req.stock_items`` already and ``all_stock`` still
+    has it, so that the days know its name. ``covered``: the days with every dish
+    settled, which need no food."""
+    fridge = split_fridge(
+        req.stock_items, week, [req.people_count * n for n in batches],
+        supplied=[*covered, *(d for d, day in enumerate(home) if day and all(day.foods))],
+    )
     briefs = []
     for d, (given, part) in enumerate(zip(week, fridge, strict=True)):
         others = dict.fromkeys(
@@ -333,9 +684,13 @@ def briefs_at_once(req: MealPlanRequest, week: Sequence[OutlineDay], batches: Se
         # Its part is this day's alone, so food marked urgent stays urgent, also
         # when a later day wanted it and the date gave it to this one.
         day_req.stock_items = part
-        mine = given.foods | {_key(s.name) for s in part}
+        mine = {_key(s.name) for s in part} | (
+            {_key(s.name) for foods in day.foods for s in foods or []} if home and (day := home[d])
+            else set() if home else given.foods
+        )
         briefs.append(DayBrief(
-            day_req, dishes, kept=[s.name for s in req.stock_items if _key(s.name) not in mine],
+            day_req, dishes, kept=[s.name for s in all_stock or req.stock_items if _key(s.name) not in mine],
+            home=home[d] if home else None,
         ))
     return briefs
 
@@ -350,32 +705,68 @@ def _last_day(item: StockItemDTO, days: int) -> int:
 
 def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
-    spares: Sequence[Slot] = (),
+    spares: Sequence[Slot] = (), from_home: bool = False, bought: Collection[Slot] = (),
 ) -> str:
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
+        youngest=req.youngest,
+        tastes=req.tastes,
         days=days,
         slots=slots,
         spares=spares,
-        fridge=sorted(((s, _last_day(s, days)) for s in stock), key=lambda pair: pair[1]),
+        from_home=from_home,
+        bought=bought,
+        fridge=sorted((
+            (s, _last_day(s, days),
+             main_dishes(s.name, s.quantity_grams, req.people_count, req.language) if from_home or bought else None)
+            for s in stock
+        ), key=lambda row: row[1]),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
+
+
+def _main_cells(layouts: Sequence[list[str] | None], sizes: Sequence[int]) -> list[tuple[int, int]]:
+    """The (day, slot) pairs that are a lunch or a dinner. Where a day's meals have
+    no types, every one after the first counts as such."""
+    return [
+        (d, i) for d, size in enumerate(sizes) for i in range(size)
+        if (layout[i] in MAIN_MEALS if (layout := layouts[d]) else i > 0 or size == 1)
+    ]
+
+
+def _bought(req: MealPlanRequest, mains: Sequence[Slot], stock: Sequence[StockItemDTO]) -> list[Slot]:
+    """The ``mains`` the food at home is not enough for."""
+    return [mains[n] for n in not_enough_for(req, stock, [2 if slot.again else 1 for slot in mains])]
 
 
 async def draft_week(
     req: MealPlanRequest,
     stock: Sequence[StockItemDTO],
     layouts: Sequence[list[str] | None],
-    leftovers: Collection[tuple[int, int]],
+    leftovers: Mapping[tuple[int, int], tuple[int, int]],
+    only: Collection[tuple[int, int]] | None = None,
+    from_home: bool = False,
 ) -> list[OutlineDay] | None:
     """Ask for the outline of ``layouts`` (one per day, None = meals_per_day) and
     settle it. ``leftovers`` are the (day, slot) pairs that will reheat an
-    earlier dish, so they get none. None on any failure, never raises: the plan
-    is then made without an outline."""
+    earlier dish, so they get none, and the pair each of them reheats, which
+    has to be a dish that can be. A slot whose dish is settled already is among
+    them with itself. ``only``: plan just these slots. ``from_home``:
+    of ``stock`` alone. None on any failure, never raises: the plan
+    is then made without an outline. So is one day the food at home is enough
+    for: there is no week to spread, and the day's call uses up what must go."""
     sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
     cells = [(d, i) for d, size in enumerate(sizes) for i in range(size) if (d, i) not in leftovers]
+    cells = [cell for cell in cells if only is None or cell in only]
+    again = {
+        source: f"day {day + 1}, {layout[index]}"
+        for (day, index), source in leftovers.items() if (layout := layouts[day])
+    }
     slots = [
-        Slot(number=n, day=d, index=i, meal_type=layout[i] if (layout := layouts[d]) else None)
+        Slot(
+            number=n, day=d, index=i, meal_type=layout[i] if (layout := layouts[d]) else None,
+            again=again.get((d, i)),
+        )
         for n, (d, i) in enumerate(cells, start=1)
     ]
     # Titles are dropped for wanted foods only, and "only from the fridge" leaves
@@ -383,12 +774,16 @@ async def draft_week(
     spares = [
         Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
         for n, kind in enumerate(_SPARES, start=1)
-    ] if req.ingredients_to_use and not req.stock_only else []
+    ] if req.ingredients_to_use and not from_home else []
+    mains = _main_cells(layouts, sizes)
+    bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
+    if len(layouts) == 1 and only is None and not bought:
+        return None
     try:
         async with asyncio.timeout(_OUTLINE_SECONDS):
             raw = await llm_client.chat_json(
                 system_prompt=SYSTEM_PROMPT,
-                user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares),
+                user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home, bought),
                 response_model=LlmWeekOutline,
             )
         return settle_outline(raw, slots, sizes, req, stock, spares)
@@ -397,3 +792,64 @@ async def draft_week(
         # foresaw), the days can still be written as they were before.
         logger.warning("Week outline failed, planning day by day", exc_info=True)
         return None
+
+
+class HomePlan(NamedTuple):
+    """The week of a plan with meals made only from home."""
+    week: list[OutlineDay]
+    #: What each of those meals is made of, by (day, slot).
+    dealt: dict[tuple[int, int], list[StockItemDTO]]
+    #: The fridge after them.
+    rest: list[StockItemDTO]
+
+
+async def draft_from_home(
+    req: MealPlanRequest,
+    stock: Sequence[StockItemDTO],
+    layouts: Sequence[list[str] | None],
+    leftovers: Mapping[tuple[int, int], tuple[int, int]],
+    home: Mapping[tuple[int, int], int],
+    *, ask: bool,
+) -> HomePlan:
+    """The outline of a plan where the ``home`` slots (home_slots) are cooked only
+    from ``stock``. Those are planned first and their food is dealt; the others
+    are then planned as in any plan, from what is left and with shopping. In one
+    call the model built both on the same food. Without ``ask`` (mock answers,
+    outlines switched off), or where a call fails, the days choose their dishes."""
+    sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
+    mains = _main_cells(layouts, sizes)
+    names = {_key(s.name) for s in stock}
+    first = req.model_copy(update={"ingredients_to_use": [f for f in req.ingredients_to_use if _key(f) in names]})
+    week = await draft_week(first, stock, layouts, leftovers, only=home.keys(), from_home=True) if ask else None
+    week = week or [OutlineDay(dishes=[None] * size) for size in sizes]
+    dealt, rest = deal_home(stock, week, home, req.language, mains)
+    # What of the wanted foods those dishes really got.
+    for d, day in enumerate(week):
+        day.foods = {
+            food for i in range(sizes[d]) if (d, i) in dealt
+            for food in {_key(row.name) for row in dealt[d, i]} | {
+                food for food in day.uses.get(i, ()) if day.dishes[i] and helping_grams(food, req.language) is None
+            }
+        }
+
+    others = {(d, i) for d, size in enumerate(sizes) for i in range(size)} - dealt.keys() - leftovers.keys()
+    cooked = {food for day in week for food in day.foods}
+    second = req.model_copy(update={
+        "ingredients_to_use": [f for f in req.ingredients_to_use if _key(f) not in cooked],
+        "past_meals": [*req.past_meals, *(title for day in week for title in day.dishes if title)],
+    })
+    more = await draft_week(second, rest, layouts, leftovers, only=others) if ask and others else None
+    if more:
+        for day, other in zip(week, more, strict=True):
+            day.dishes = [mine or its for mine, its in zip(day.dishes, other.dishes, strict=True)]
+            day.foods |= other.foods
+    else:
+        # The wanted foods stand for the titles of dishes: a day that has some
+        # titles is told that its other dishes are made without the wanted foods.
+        slots = sorted(others & set(mains) or others)
+        wanted = [food for food in second.ingredients_to_use if may_be_eaten(food, req)]
+        for n, food in enumerate(wanted if slots else ()):
+            d, i = slots[n % len(slots)]
+            week[d].dishes[i] = ", ".join(filter(None, (week[d].dishes[i], _clean_title(food))))
+            week[d].foods.add(_key(food))
+    return HomePlan(week, dealt, rest)

@@ -46,6 +46,7 @@ from app.models.export_schemas import (
     ExportedGooglePurchase,
     ExportedInvoice,
     ExportedMeal,
+    ExportedPerson,
     ExportedPlan,
     ExportedRefund,
     ExportedShoppingTick,
@@ -57,6 +58,7 @@ from app.models.feedback_schemas import parse_context
 from app.models.user_schemas import UserRead
 from app.services.health_consent import merged_request_json, plan_health_rows, profile_read
 from app.services.kitchen import Kitchen, household_members, unheld_draft
+from app.services.people import diet_read, people_with_own_diets
 from app.services.shopping import live_ticks, shared_shopping_list, stored_ticks, ticks_by_line
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,8 @@ _EXCLUDED = [
     "it carried.",
     "Open household invites: the address invited and a hash of the code. Every "
     "member can see them in Settings, and they are deleted once they expire.",
+    "What other household members saved about the diets and allergies of the "
+    "people you cook for: it is theirs to export.",
     "Which other household member's access covers you, and the members' email "
     "addresses: you can see them in Settings.",
     "The plans, meals, fridge and staples of a household you have left: they stay "
@@ -140,7 +144,14 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
         or_(
             col(PlanHealth.entered_by_user_id) == user_id,
             col(PlanHealth.subject_user_id) == user_id,
-        )
+        ),
+        # An empty row only says who eats (health_consent._eater_profiles): it
+        # is no health data, so it does not open someone else's draft.
+        or_(
+            col(PlanHealth.diet_types) != [],
+            col(PlanHealth.allergens) != [],
+            col(PlanHealth.avoid_ingredients) != [],
+        ),
     )
     whole = or_(
         col(MealPlan.confirmed_at).is_not(None),
@@ -385,9 +396,13 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             ExportedGoogleOrder(
                 order_id=g.order_id,
                 purchase_token=g.purchase_token,
+                account_token=g.account_token,
+                product_id=g.product_id,
                 base_plan_id=g.base_plan_id,
+                offer_id=g.offer_id,
                 test_purchase=g.is_test,
                 charged_at=g.charged_at,
+                paid_until=g.paid_until,
                 total_milliunits=g.total_milliunits,
                 tax_milliunits=g.tax_milliunits,
                 currency=g.currency,
@@ -435,5 +450,14 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
             _SHARED_KITCHEN if len(await household_members(session, kitchen)) > 1 else None
         ),
         dietary_profile=profile_read(await session.get(DietaryProfile, user_id)),
+        household_people=[
+            ExportedPerson(
+                name=person.name,
+                born=person.born,
+                created_at=person.created_at,
+                diet=diet_read(diet) if diet is not None else None,
+            )
+            for person, diet in await people_with_own_diets(session, kitchen)
+        ],
         excluded=list(_EXCLUDED),
     )

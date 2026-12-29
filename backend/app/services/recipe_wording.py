@@ -1,0 +1,261 @@
+"""Small repairs to how the planning model words a recipe, done in code because
+the model does them right only most of the time.
+
+Eggs go by the piece. The model works in grams, so a step said "crack 120 g eggs
+into a bowl" in 429 of the 500 stored Czech recipes with eggs. The step gets the
+count, and the ingredient the grams of that many whole eggs, so the list, the
+step and what leaves the fridge agree.
+
+Czech spelling. "Panvici" and its forms, Slovak or none at all, stood for "pánvi"
+in about one Czech recipe in ten. Only forms that are no Czech word are listed.
+Counted in 2,116 generated recipes, 2026-12-27.
+
+Raw meat is patted dry, not washed: water splashes its bacteria around the sink
+(Food Safety Authority of Ireland, "Wash Your Hands Not Raw Chicken"). One stored
+recipe in eighteen washed it, all of them Czech.
+
+The case after an amount: "300 g vepřová kýta" (amount_case.py).
+
+Broken letters. The model now and then gets the first of a letter's two bytes
+wrong and writes "asijsk©" for "asijské": 7 of 418 single recipes, 2026-12-28,
+in their names and ingredients alone.
+
+Tins. "Přidejte 200 g bílých fazolí v nálevu" leaves open whether the liquid goes
+in too (the owner, cooking, 2026-12-29). The weight is what is left without it, so
+a recipe that never says to drain them gets the sentence where they are first
+used, and "v nálevu" goes from the steps.
+"""
+
+import re
+from collections.abc import Iterable
+from typing import Final
+
+from app.core.tins import tin_of
+from app.models.plan_models import PlannedMeal
+from app.services.amount_case import decline_amounts
+from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
+
+# One medium egg without its shell. The model takes 50 g and 60 g for an egg about
+# equally often, and 55 reads both as the count it meant (120, 100 and 110 g are 2).
+# frontend/src/utils/pieces.ts shows and enters eggs with the same weight, and a
+# scanned pack of eggs is stored with it (api/fridge.py).
+EGG_GRAMS: Final = 55
+_EGG_NAME: Final = re.compile(r"(?:(?:whole|fresh|raw|large|medium|chicken|hen|free[- ]range|organic) )*eggs?")
+# Less than this is a part of an egg, as in a baby's portion, and stays a weight.
+_LEAST_EGG: Final = 35
+
+_NUMBER: Final = r"(?P<grams>\d+(?:[.,]\d+)?)\s?g"
+# A count the model put beside the grams itself: "(2 kusy)", "(cca 5 až 6 vajec)".
+_ASIDE: Final = r"(?:\s*\((?:\w+\.? )?\d[^()]*\))?"
+_CZECH_EGGS: Final = re.compile(
+    rf"(?P<before>\w+)?(?P<gap>\W*)\b{_NUMBER} (?:(?P<adjective>(?!vaječn)\w+(?:ých|ého|é|á)) )?"
+    rf"(?:vejce|vajec|vajíčka|vajíček|vajíčko)\b{_ASIDE}"
+)
+_ENGLISH_EGGS: Final = re.compile(
+    rf"\b{_NUMBER} (?:of )?(?P<adjective>(?:beaten|whole|large|fresh|raw|boiled|whisked) )?eggs?\b"
+    rf"(?! (?:noodle|white|yolk|wash|pasta|wrapper|roll|mixture|replacer|substitute))(?!-){_ASIDE}"
+)
+# The other way round: "4 vejce (240 g)", a weight the list no longer has.
+_WEIGHT_BESIDE_COUNT: Final = re.compile(
+    r"(\b\d+ (?:\w+ )?(?:vejce|vajec|vajíčka|vajíček|eggs?)) \((?:cca |asi |about )?\d+ ?g\)"
+)
+_GENITIVE_AFTER: Final = frozenset({"z", "ze", "do", "od", "u", "bez", "polovinu", "polovina", "zbytek"})
+# After these the count would need a case of its own ("potřete 1 vejcem", "v
+# rozšlehaném 1 vejci"), which grams hide. The weight stays: right, if clumsy.
+_OTHER_CASE_AFTER: Final = re.compile(
+    r"\b(?:s|se|k|ke|na|po|v|ve|o|nad|pod|mezi)\W*$|(?:ých|ích|ém|ím|ým|ými|ími) $"
+    r"|\b(?:potř|pomaž|namaž|spoj|zahu[sš][tť]|oblož|ozdob|zali[jl]|přeli[jl]|poli[jl]|doplň|naplň|posyp)\w*\b[^.,;:]*$",
+    re.IGNORECASE,
+)
+
+_SPELLING: Final = {
+    **dict.fromkeys(("panvici", "panvi", "panviici", "pánvici"), "pánvi"),
+    **dict.fromkeys(("panvice", "panve"), "pánve"),
+    **dict.fromkeys(("panvu", "panvicu"), "pánev"),
+    "panvička": "pánvička", "panvičku": "pánvičku", "panvičce": "pánvičce", "panvičky": "pánvičky",
+    **dict.fromkeys(("nakrajte", "nakrajejte", "nakrajéjte", "nakrajějte", "nakrajjejte"), "nakrájejte"),
+    **dict.fromkeys(("rozehrajte", "rozhřejte", "rozzehřejte", "rozohřejte"), "rozehřejte"),
+    **dict.fromkeys(("privěďte", "priveďte", "přveďte"), "přiveďte"),
+    **dict.fromkeys(("ochutte", "ochutťte"), "ochuťte"),
+    **dict.fromkeys(("scedte", "scedťe"), "sceďte"),
+    **dict.fromkeys(("hrci", "hrinci", "hroci"), "hrnci"),
+    "stlumte": "ztlumte", "dušte": "duste", "sitku": "sítku", "lžički": "lžičky", "plechovki": "plechovky",
+    "porcje": "porce", "stáleho": "stálého", "celzia": "Celsia", "celszia": "Celsia",
+}
+_MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
+
+# Only as what the verb washes. After "po" and "s" it stands in another case
+# ("po kuřecím mase omyjte ruce"), and washing hands and boards then is right.
+_MEAT: Final = (
+    r"(?:(?:kuřec|krůt|kach[nň]|hus|telec|hověz|jehněč|králič)(?:í|ího|ích)|vepřov(?:é|ého|ou|á|ých)"
+    r"|(?:krůt|kachn|hus)[auy]|kuře(?:te)?|králíka?|mas[oa])\b"
+)
+_ADJECTIVES: Final = r"(?:(?!uzen)\w+(?:é|ého|ou|í|ího|ích|ých) ){0,2}?"
+_WASH: Final = r"(?P<wash>omyjte|umyjte|opláchněte|propláchněte)\b"
+_WASHED_MEAT: Final = re.compile(
+    rf"\b{_WASH}(?: a osušte)?(?P<meat>(?: a \w+jte)?(?: \d+ k?g)? {_ADJECTIVES}{_MEAT})(?P<rest>[^.;]*)", re.IGNORECASE
+)
+# The meat has to open the clause, so that no "prkénko od kuřecího masa" comes before it.
+_MEAT_WASHED: Final = re.compile(
+    rf"(?P<meat>(?:^|[.,;:] )(?:(?:mezitím|poté|pak|nejprve) )?(?:\d+ k?g )?{_ADJECTIVES}{_MEAT}"
+    rf"(?: (?!a\b|\w+te\b)\w+){{0,5}}(?: \([^()]*\))?) {_WASH}(?:(?:,| a) osušte\b)?(?=[,.;]| a |$)", re.IGNORECASE
+)
+_WATER: Final = re.compile(r"^((?: \w+){0,2}?)(?:(?: pod| ve?)(?: \w+){0,2}?|(?: studenou| čistou| tekoucí)*) vod(?:ou|ě)\b")
+# "Omyjte maso a 200 g mrkve": the carrots still want washing.
+_AND_OTHERS: Final = re.compile(r"^((?: \w+){0,2}?) a (?!(?:\w+ ){0,3}\w+te\b)")
+_DRIED_TOO: Final = re.compile(r"(?:,| a)(?: důkladně)? osušte(?: (?:je|ho|ji|jej|maso))?\b")
+
+
+# C2 written for C3 as the first byte: each letter is 0x40 above its symbol.
+_BROKEN: Final = re.compile(r"(?<=[^\W\d_])[©½¡]")
+
+
+def mend_letters(meals: Iterable[PlannedMeal]) -> None:
+    """Put é, ý and á back where the model wrote ©, ½ and ¡ inside a word, in
+    place. Before the allergen screen: "ml©ko" is milk."""
+    def mended(text: str) -> str:
+        return _BROKEN.sub(lambda m: chr(ord(m[0]) + 0x40), text)
+
+    for meal in meals:
+        meal.name = mended(meal.name)
+        meal.meal_type_label = mended(meal.meal_type_label)
+        meal.steps = [mended(step) for step in meal.steps]
+        for ing in meal.ingredients:
+            ing.name = mended(ing.name)
+
+
+def is_egg(english: str | None) -> bool:
+    """Whether the English name says hen's eggs. Not a quail egg, not egg whites."""
+    return _EGG_NAME.fullmatch((english or "").strip().lower()) is not None
+
+
+def _count(grams: float) -> int | None:
+    return max(1, round(grams / EGG_GRAMS)) if grams >= _LEAST_EGG else None
+
+
+def _czech_eggs(match: re.Match[str]) -> str:
+    before, gap = match["before"] or "", match["gap"]
+    start = f"{before}{gap}"
+    count = _count(float(match["grams"].replace(",", ".")))
+    until = match.string[: match.start("grams")]
+    if count is None or RANGE_BEFORE.search(until) or _OTHER_CASE_AFTER.search(until):
+        return match[0]
+    genitive = before.lower() in _GENITIVE_AFTER and not gap.strip()
+    if genitive and before.lower() in ("z", "ze"):
+        start = f"{before[0]}{'e' if count in (2, 3, 4) else ''}{gap}"
+    many = genitive and count > 1 or count > 4
+    noun = "vajec" if many else "vejce"
+    adjective = ""
+    if match["adjective"]:
+        stem = re.sub(r"(?:ých|ého|é|á)$", "", match["adjective"])
+        ending = "ých" if many else "ého" if genitive else "é" if count == 1 else "á"
+        adjective = f"{stem}{ending} "
+    return f"{start}{count} {adjective}{noun}"
+
+
+def _english_eggs(match: re.Match[str]) -> str:
+    count = _count(float(match["grams"].replace(",", ".")))
+    if count is None or RANGE_BEFORE.search(match.string[: match.start()]):
+        return match[0]
+    return f"{count} {match['adjective'] or ''}{'egg' if count == 1 else 'eggs'}"
+
+
+def _spelt(match: re.Match[str]) -> str:
+    word = _SPELLING[match[0].lower()]
+    return word[0].upper() + word[1:] if match[0][0].isupper() else word
+
+
+def _dried(match: re.Match[str]) -> str:
+    rest = _DRIED_TOO.sub("", _WATER.sub(r"\1", match["rest"]), count=1)
+    rest = _AND_OTHERS.sub(rf"\1 a {match['wash'].lower()} ", rest)
+    return f"{'Osušte' if match['wash'][0].isupper() else 'osušte'}{match['meat']}{rest}"
+
+
+def _dry_meat(step: str) -> str:
+    return _MEAT_WASHED.sub(r"\g<meat> osušte", _WASHED_MEAT.sub(_dried, step))
+
+
+WORDING: Final = 1
+
+# Food in a tin that is weighed drained: how its steps mention it, and the sentence
+# for it. Tuna is drained, not rinsed.
+_CZECH_TINS: Final = (
+    (re.compile(r"\bfazol", re.I), "Fazole z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bcizrn", re.I), "Cizrnu z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bčočk", re.I), "Čočku z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bluštěnin", re.I), "Luštěniny z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bhráš", re.I), "Hrášek z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bhrách|\bhrach", re.I), "Hrách z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\bkukuři", re.I), "Kukuřici z plechovky slijte a propláchněte vodou."),
+    (re.compile(r"\btuňák", re.I), "Tuňáka z plechovky slijte."),
+)
+_ENGLISH_TINS: Final = (
+    (re.compile(r"\b(?:butter)?beans?\b", re.I), "Drain and rinse the canned beans."),
+    (re.compile(r"\b(?:chickpea|garbanzo)s?\b", re.I), "Drain and rinse the canned chickpeas."),
+    (re.compile(r"\blentils?\b", re.I), "Drain and rinse the canned lentils."),
+    (re.compile(r"\bpeas?\b", re.I), "Drain and rinse the canned peas."),
+    (re.compile(r"\b(?:sweet)?corn\b", re.I), "Drain and rinse the canned sweetcorn."),
+    (re.compile(r"\btuna\b", re.I), "Drain the canned tuna."),
+)
+# "(240 g po slití)" and "(240 g drained)" give the weight and ask for nothing.
+_DRAINED: Final = re.compile(
+    r"\b(?:slijt|slejt|slít\b|slit[éáýo]|sceď|scezen|okap|propláchn|opláchn)|\bdrain(?:ed(?! ?\)))?\b|\brins(?:e|ed)\b", re.I
+)
+_IN_BRINE: Final = re.compile(r" ve? (?:slaném |vlastním )?nálevu\b| in (?:salted water|brine)\b", re.I)
+
+
+def _drain_tins(meal: PlannedMeal, tins: tuple[tuple[re.Pattern[str], str], ...]) -> None:
+    """Say once, at the step that first uses it, that a tin is drained."""
+    drained = [ing.name for ing in meal.ingredients if (tin := tin_of(ing.name, ing.name_en)) and tin.drained]
+    if not drained:
+        return
+    meal.steps = [_IN_BRINE.sub("", step) for step in meal.steps]
+    for food, sentence in tins:
+        uses = [i for i, step in enumerate(meal.steps) if food.search(step)]
+        if uses and any(food.search(name) for name in drained) and not any(_DRAINED.search(meal.steps[i]) for i in uses):
+            meal.steps[uses[0]] = f"{sentence} {meal.steps[uses[0]]}"
+
+
+def _czech(step: str) -> str:
+    step = _dry_meat(_MISSPELT.sub(_spelt, step))
+    # The case first: "2 g sůl" goes by the spoon only as "soli".
+    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step))))
+
+
+def _english(step: str) -> str:
+    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
+
+
+def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
+    """Put eggs, spoons, washed meat, the Czech spelling and the case after an amount right, in place. The steps tell the
+    language, and a recipe that shows neither Czech nor English stays as it is.
+    Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
+    ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
+    for meal in meals:
+        for ing in meal.ingredients:
+            if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
+                ing.quantity_grams = float(EGG_GRAMS * count)
+                ing.canonical_name = "egg"  # what the lists count pieces by
+        _tidy_steps(meal)
+
+
+def with_tidy_steps(meal: PlannedMeal) -> PlannedMeal:
+    """The same for the steps of a recipe stored before ``PlannedMeal.wording``, as a
+    copy: what was sent is still compared with what was generated. The amounts
+    stay, the shopping list and the fridge went by them."""
+    if meal.wording is None:
+        meal = meal.model_copy()
+        _tidy_steps(meal)
+    return meal
+
+
+def _tidy_steps(meal: PlannedMeal) -> None:
+    text = " ".join(meal.steps)
+    if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
+        meal.steps = [_czech(step) for step in meal.steps]
+        meal.name = _MISSPELT.sub(_spelt, meal.name)
+        _drain_tins(meal, _CZECH_TINS)
+    elif re.search(r"\b(?:the|until|with)\b", text):
+        meal.steps = [_english(step) for step in meal.steps]
+        _drain_tins(meal, _ENGLISH_TINS)
+    meal.wording = WORDING

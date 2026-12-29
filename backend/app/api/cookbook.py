@@ -8,6 +8,7 @@ payload is small enough to pre-load.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import cast
 
@@ -28,7 +29,11 @@ from app.models.plan_models import (
     CookbookListResponse,
     PlannedMeal,
 )
+from app.services.allergen_screen import edit_warnings
+from app.services.health_consent import saved_in_the_household
 from app.services.kitchen import Kitchen
+from app.services.recipe_wording import with_tidy_steps
+from app.services.week_outline import child_warnings
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +48,7 @@ def _to_cookbook_item(entry: MealEntry) -> CookbookItem | None:
     corrupt — we skip those rather than 500 the whole listing.
     """
     try:
-        meal = PlannedMeal.model_validate_json(entry.meal_json)
+        meal = with_tidy_steps(PlannedMeal.model_validate_json(entry.meal_json))
     except ValidationError:
         logger.exception("Corrupt meal_json on favorite entry %d — skipping", entry.id)
         return None
@@ -113,6 +118,15 @@ async def list_cookbook(
             items.append(item)
         else:
             skipped += 1
+
+    allergens, youngest = await saved_in_the_household(session, current_user)
+    if allergens or youngest:
+        # 50 long recipes take about half a second: off the event loop.
+        found = await asyncio.to_thread(
+            lambda: [edit_warnings(i, allergens) + child_warnings(i, youngest) for i in items]
+        )
+        for item, warnings in zip(items, found, strict=True):
+            item.allergen_warnings = warnings
 
     return CookbookListResponse(
         total=max(0, total - skipped),

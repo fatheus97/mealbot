@@ -80,16 +80,16 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
   const deleteMutation = useDeletePlan();
   const rescheduleMutation = useReschedulePlan();
   const repeatMutation = useRepeatPlan();
-  // Shared households: who a repeated plan is copied for (EaterPicker).
+  // Who a repeated plan is copied for (EaterPicker).
   const eaterChoice = useEaterChoice();
-  // Alone, the copy is checked against the planner's form: an allergy added
-  // since the plan was made. The server ignores it in a shared household.
+  // Cooking only for yourself, the copy is checked against the planner's form: an
+  // allergy added since the plan was made. The server ignores it otherwise.
   const { dietTypes, allergens } = usePreferencesStore();
   const formCarries = dietTypes.length + allergens.length > 0;
   // What the copy is checked against needs your consent, as in the planner:
   // your own saved data while you are eating, or that form while you are
   // alone. The server refuses the repeat without it.
-  const needsConsent = eaterChoice.youNeedConsent || (eaterChoice.members.length === 0 && formCarries);
+  const needsConsent = eaterChoice.youNeedConsent || (eaterChoice.all.length === 0 && formCarries);
   const { open, openingId, error: openError } = useOpenPlan(onOpenPlan);
   const names = usePlanNames(plans);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
@@ -126,7 +126,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
       const copy = await repeatMutation.mutateAsync({
         planId: summary.id,
         startDate,
-        eaters: eaterChoice.eaters,
+        who: eaterChoice.request,
         now: formCarries && healthConsent ? { diet_types: dietTypes, allergens } : undefined,
       });
       onOpenPlan(copy);
@@ -212,7 +212,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
         ? t("plans.repeating")
         : draft
           ? null
-          : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.total_meals });
+          : t("plans.cooked", { cooked: plan.cooked_meals, total: plan.meals_to_cook });
     return (
       <li key={plan.id} data-plan-id={plan.id} className={isInProgress(plan, today) ? `${styles.card} ${styles.current}` : styles.card}>
         {/* Not `disabled` while opening: that would drop the focus to <body>.
@@ -325,16 +325,10 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
           // A shared household is told who else loses the plan. The others see
           // a draft only if they hold it too (kitchen.py, visible_to), which
           // this list does not say.
-          // Deleting returns what Finish would. Only a plan that still holds
-          // food for uncooked meals gets the note: a "cooked" plan has
-          // nothing left to return and a "finished" one already returned it.
           message={
             deleteBody(planPendingDelete) +
-            (eaterChoice.members.length > 1
+            (eaterChoice.all.filter((e) => !e.isPerson).length > 1
               ? ` ${t(planPendingDelete.status === "draft" ? "plans.deleteSharedDraft" : "plans.deleteShared")}`
-              : "") +
-            (planPendingDelete.status === "planned" || planPendingDelete.status === "active"
-              ? ` ${t("plans.deleteReturnsFood")}`
               : "")
           }
           confirmLabel={t("plans.delete")}

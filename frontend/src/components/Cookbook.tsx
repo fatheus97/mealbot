@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useCookbook, useCookRecipe, useRemoveFromCookbook } from "../hooks/useServerState";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
+import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { CookMode } from "./recipe/CookMode";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { InfoHint } from "./InfoHint";
@@ -10,6 +11,7 @@ import { Stepper } from "./NewFormParts";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
+import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { usePreferencesStore } from "../store/usePreferencesStore";
 import type { CookbookItem, CookRecipeRequest } from "../types";
@@ -64,12 +66,12 @@ function cookRequest(item: CookbookItem, peopleCount: number): CookRecipeRequest
  *  Always in grams, regardless of the "show pieces" preference: a precise,
  *  unambiguous number travels better outside the app than an approximation.
  */
-function recipeToText(item: CookbookItem, t: I18n["t"]): string {
+function recipeToText(item: CookbookItem, { t, tn }: I18n): string {
   const lines = [item.name];
   if (item.total_time_minutes != null) lines.push(formatDuration(item.total_time_minutes));
   lines.push("", t("cookbook.ingredients"));
   for (const ing of item.ingredients) {
-    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing.canonical_name, false, t).text}`);
+    lines.push(`- ${ing.name}: ${formatAmount(ing.quantity_grams, ing, false, { t, tn }).text}`);
   }
   lines.push("", t("cookbook.steps"));
   item.steps.forEach((step, i) => lines.push(`${i + 1}. ${step}`));
@@ -102,7 +104,8 @@ function copyWithoutClipboard(text: string): boolean {
  * the list's place under a back bar. Either one cooks it in cook mode (B5).
  */
 export function Cookbook() {
-  const { t, tn } = useI18n();
+  const i18n = useI18n();
+  const { t, tn } = i18n;
   const isMobile = useIsMobile();
   const headingId = useId();
   const titleId = useId();
@@ -132,7 +135,8 @@ export function Cookbook() {
   } = useCookbook({ q: query || undefined });
   const removeMutation = useRemoveFromCookbook();
   const cookMutation = useCookRecipe();
-  const peopleCount = usePreferencesStore((s) => s.peopleCount);
+  const { peopleCount: byHand, peopleCountFor } = usePreferencesStore();
+  const peopleCount = headCount(useEaterChoice(), byHand, peopleCountFor);
   // The recipe open in cook mode, and the one last marked cooked here.
   const [cooking, setCooking] = useState<CookbookItem | null>(null);
   const [cookedId, setCookedId] = useState<number | null>(null);
@@ -169,11 +173,13 @@ export function Cookbook() {
   // its validation. Using the same clamped number for both keeps "at the
   // default, scale is exactly 1" true regardless.
   const defaultServings = clampServings(peopleCount);
-  const [seenRecipeId, setSeenRecipeId] = useState(shown?.meal_entry_id ?? null);
+  // The default too: it arrives with the household, or moves with who is ticked.
+  const seen = `${shown?.meal_entry_id ?? null} ${defaultServings}`;
+  const [seenBefore, setSeenBefore] = useState(seen);
   const [servings, setServings] = useState(defaultServings);
   const [copied, setCopied] = useState<"cookbook.copied" | "cookbook.copyFailed" | null>(null);
-  if ((shown?.meal_entry_id ?? null) !== seenRecipeId) {
-    setSeenRecipeId(shown?.meal_entry_id ?? null);
+  if (seen !== seenBefore) {
+    setSeenBefore(seen);
     setServings(defaultServings);
     setCopied(null);
   }
@@ -186,7 +192,7 @@ export function Cookbook() {
   }, [copied]);
 
   const copyRecipe = async (item: CookbookItem) => {
-    const text = recipeToText(item, t);
+    const text = recipeToText(item, i18n);
     let ok = true;
     try {
       await navigator.clipboard.writeText(text);
@@ -371,6 +377,7 @@ export function Cookbook() {
       <h3 id={titleId} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>
         {shown.name}
       </h3>
+      <AllergenRecipeNote warnings={shown.allergen_warnings ?? []} className={card.notice} />
       <div className={isMobile ? undefined : card.columns}>
         <section>
           <h4 className={card.sectionLabel}>{t("cookbook.ingredients")}</h4>
@@ -493,6 +500,7 @@ export function Cookbook() {
         />
       </div>
       {isMobile && count}
+      {count && !query && <p className={styles.muted}>{t("cookbook.inPlans")}</p>}
       {isLoading && <p className={styles.muted}>{t("cookbook.loading")}</p>}
       {/* Only with no list to show: a failed background refresh keeps it. */}
       {isError && !data && <p role="alert" className={ui.alert}>{t("cookbook.loadFailed")}</p>}

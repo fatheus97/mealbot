@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AllergenEditWarning } from './AllergenEditWarning';
+import { AllergenEditWarning, AllergenRecipeNote } from './AllergenEditWarning';
 import type { AllergenWarning } from '../types';
 import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import ui from '../theme/ui.module.css';
@@ -20,6 +20,34 @@ const gluten: AllergenWarning = {
   ingredient: 'Serve with bread on the side.',
   source: 'step',
 };
+
+const walnuts: AllergenWarning = {
+  allergen: 'child',
+  label: 'Not for a child this young',
+  ingredient: 'walnuts',
+  source: 'ingredient',
+};
+
+describe('food that is not for the age of the youngest child', () => {
+  const forTheChild = 'Not for the youngest child who eats this:';
+
+  it.each([
+    ['after an edit', (w: AllergenWarning[]) => <AllergenEditWarning warnings={w} onDismiss={vi.fn()} />, /this recipe contains/i],
+    ['over a saved recipe', (w: AllergenWarning[]) => <AllergenRecipeNote warnings={w} />, /someone in your household avoids/i],
+  ])('is no allergy %s', (_, shown, ofAnAllergy) => {
+    const { rerender } = render(shown([walnuts]));
+    expect(screen.getByText(forTheChild)).toBeInTheDocument();
+    expect(screen.getByText('walnuts')).toBeInTheDocument();
+    expect(screen.queryByText(ofAnAllergy)).not.toBeInTheDocument();
+
+    rerender(shown([milk, walnuts]));
+    expect(screen.getByText(ofAnAllergy)).toHaveTextContent('Milk');
+    expect(screen.getByText(forTheChild).nextElementSibling).toHaveTextContent(/^walnuts$/);
+
+    rerender(shown([milk]));
+    expect(screen.queryByText(forTheChild)).not.toBeInTheDocument();
+  });
+});
 
 describe('AllergenEditWarning', () => {
   it('renders nothing when there are no warnings', () => {
@@ -40,7 +68,7 @@ describe('AllergenEditWarning', () => {
 
   it('names the allergen and the offending ingredient', () => {
     render(<AllergenEditWarning warnings={[milk]} onDismiss={vi.fn()} />);
-    expect(screen.getByText(/your edit added Milk/i)).toBeInTheDocument();
+    expect(screen.getByText(/this recipe contains Milk/i)).toBeInTheDocument();
     expect(screen.getByText('double cream')).toBeInTheDocument();
   });
 
@@ -59,7 +87,7 @@ describe('AllergenEditWarning', () => {
       expect(alert).toHaveTextContent('Mléko, Lepek (obiloviny)');
       expect(alert).toHaveTextContent('V postupu: Serve with bread on the side.');
       expect(alert).not.toHaveTextContent(/Heads up|declared|In a step/);
-      expect(screen.getByRole('button', { name: 'Zavřít upozornění na alergen' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Zavřít upozornění' })).toBeInTheDocument();
     } finally {
       useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
     }
@@ -78,7 +106,7 @@ describe('AllergenEditWarning', () => {
       <AllergenEditWarning warnings={[milk, second]} onDismiss={vi.fn()} />,
     );
     // "Milk, Milk" would look broken.
-    expect(screen.getByText(/your edit added Milk \/ dairy\./i)).toBeInTheDocument();
+    expect(screen.getByText(/this recipe contains Milk \/ dairy\./i)).toBeInTheDocument();
     // ...but both offending ingredients are still listed.
     expect(screen.getByText('double cream')).toBeInTheDocument();
     expect(screen.getByText('butter')).toBeInTheDocument();
@@ -105,7 +133,7 @@ describe('AllergenEditWarning', () => {
     const user = userEvent.setup();
     render(<AllergenEditWarning warnings={[milk]} onDismiss={onDismiss} />);
 
-    await user.click(screen.getByRole('button', { name: /dismiss allergen warning/i }));
+    await user.click(screen.getByRole('button', { name: 'Dismiss warning' }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 

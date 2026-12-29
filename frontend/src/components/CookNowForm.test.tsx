@@ -994,12 +994,13 @@ describe('an edited Cook now recipe', () => {
   };
   const check = vi.mocked(checkEditedRecipe);
 
-  async function edit(locale: 'en' | 'cs' = 'en') {
+  async function edit(locale: 'en' | 'cs' = 'en', untick?: string) {
     loginUser();
-    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: false } as unknown as AuthState);
+    vi.spyOn(AuthCtx, 'useAuth').mockReturnValue({ userId: 1, healthConsent: true, householdsEnabled: Boolean(untick) } as unknown as AuthState);
     useLocaleStore.setState({ locale, explicit: true });
     mockedGenerate.mockResolvedValue({ recipe, generation_id: 7 });
     render(<CookNowForm />, { wrapper: createWrapper() });
+    if (untick) await userEvent.click(await screen.findByLabelText(untick));
     await userEvent.click(screen.getByRole('button', { name: locale === 'cs' ? 'Vytvořit recept' : 'Generate recipe' }));
     await userEvent.click(await screen.findByRole('button', { name: locale === 'cs' ? 'Upravit' : 'Edit' }));
     const name = screen.getByDisplayValue('rice');
@@ -1017,10 +1018,11 @@ describe('an edited Cook now recipe', () => {
     check.mockResolvedValue([{ allergen: 'milk', label: 'Milk', ingredient: 'cream', source: 'ingredient' }]);
     await edit();
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('your edit added Milk / dairy');
+    expect(alert).toHaveTextContent('this recipe contains Milk / dairy');
     expect(alert).toHaveTextContent('This recipe was meant to avoid that.');
     expect(check.mock.calls[0][0]).toEqual({
       meal_type: 'main_course',
+      diet_types: [],
       allergens: ['milk'],
       recipe: { ...recipe, ingredients: [{ name: 'cream', quantity_grams: 100, is_spice: false }] },
     });
@@ -1028,6 +1030,14 @@ describe('an edited Cook now recipe', () => {
     expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
     await userEvent.click(within(alert).getByRole('button'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('is checked against a diet without an allergy too', async () => {
+    usePreferencesStore.setState({ dietTypes: ['dairy_free'] });
+    check.mockResolvedValue([]);
+    await edit();
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect(check.mock.calls[0][0]).toMatchObject({ diet_types: ['dairy_free'] });
   });
 
   it('keeps the edit and says so when the check did not run', async () => {
@@ -1039,6 +1049,22 @@ describe('an edited Cook now recipe', () => {
     expect(alert).toHaveTextContent('Kontrola se nepovedla');
     expect(untranslatedEnglishIn(alert)).toEqual([]);
     expect(screen.getByText('cream', { selector: 'article *' })).toBeInTheDocument();
+  });
+
+  it('is checked for a child without an account although the form names no allergy', async () => {
+    vi.mocked(fetchHousehold).mockResolvedValue({
+      members: [{ id: 1, email: 'me@example.com', profile: null, needs_consent: false }],
+      people: [5, 6].map((id) => ({
+        id, name: `Child ${id}`, born: '2020-01-01', diet_hidden: false, diet_yours: true,
+        diet: { diet_types: [], allergens: [], avoid_ingredients: [], updated_at: null },
+      })),
+      invites: [], max_members: 6, max_live_invites: 3,
+    });
+    check.mockResolvedValue([{ allergen: 'child', label: 'Not for a child this young', ingredient: 'cream', source: 'ingredient' }]);
+    await edit('en', 'Child 6');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not for the youngest child who eats this:');
+    expect(mockedGenerate.mock.lastCall?.[0]).toMatchObject({ people: [5] });
+    expect(check.mock.calls[0][0]).toMatchObject({ people: [5] });
   });
 
   it('asks nothing when the recipe was made for no allergy', async () => {
@@ -1069,21 +1095,21 @@ describe("Something's missing on a Cook now recipe", () => {
   it('takes the rewritten recipe over, with the record it is cooked under', async () => {
     usePreferencesStore.setState({ allergens: ['milk'] });
     vi.mocked(missingFromRecipe).mockResolvedValue({
-      answers: [{ missing: 'limetka', solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
-      recipe: lemon, also_added: [], suggestion_id: 9,
+      answers: [{ missing: 'limetka', have_grams: null, solution: 'replace', use: 'citron', use_grams: 60, at_home: true, on_fridge_list: false, note: '' }],
+      recipe: lemon, also_added: [], makes_less: false, suggestion_id: 9,
     });
     mockedCook.mockResolvedValue({ id: 42, name: 'Kari', is_favorite: false });
     await generated();
     await userEvent.click(button()!);
-    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-    await userEvent.click(screen.getByRole('button', { name: 'What can I use?' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'What can I do?' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Change the recipe' }));
 
     expect(await screen.findByText('citron', { selector: 'article *' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     // Asked for the people it was made for, in the language it is written in.
     expect(vi.mocked(missingFromRecipe).mock.calls[0]).toEqual([
-      expect.objectContaining({ recipe, missing: ['limetka'], allergens: ['milk'] }), 'en',
+      expect.objectContaining({ recipe, missing: ['limetka'], have: {}, pieces: {}, allergens: ['milk'] }), 'en',
     ]);
     // An earlier edit's allergen can still be in it, so it is read again.
     expect(vi.mocked(checkEditedRecipe).mock.lastCall?.[0]).toMatchObject({ recipe: lemon, allergens: ['milk'] });
@@ -1100,8 +1126,8 @@ describe("Something's missing on a Cook now recipe", () => {
     await generated();
     await userEvent.click(button()!);
     act(() => useLocaleStore.setState({ locale: 'cs', explicit: true }));
-    await userEvent.click(screen.getByRole('checkbox', { name: 'limetka' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Čím to nahradit?' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /^limetka/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Jak si poradit?' }));
     expect(vi.mocked(missingFromRecipe).mock.calls[0][1]).toBe('en');
     act(() => useLocaleStore.setState({ locale: 'en', explicit: false }));
   });

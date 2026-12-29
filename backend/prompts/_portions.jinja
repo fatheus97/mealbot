@@ -2,8 +2,13 @@
    Without it the small model baked a whole batch of buns as breakfast for one
    and planned dinners under 200 kcal. Not for infants: INFANT FOOD MODE has its
    own amounts. #}
-{% if "baby_food" not in diet_types %}
+{% if youngest != "6_11_months" %}
 — PORTIONS: the amounts are what the people above eat at that one meal. For one adult a main meal is about 120 to 180 g of raw meat or fish (or 120 to 180 g of eggs, 150 g of curd cheese or tofu, 80 g of dry legumes), with 70 to 90 g of dry rice, pasta or grains or 250 g of potatoes, and at least 150 g of vegetables. A breakfast or a lighter meal is about two thirds of that. Where a diet above leaves the starch out, fill the portion up with more vegetables, cheese, eggs, nuts or oil instead.
 — A dish usually baked or cooked in a big batch (buns, cakes, pancakes, sauces) is scaled down to what these people eat at that meal.
+{%- if not youngest or youngest == "5_15_years" %}
 — Salt: about 1 g per person in a dish, less when it has cheese, ham, stock or another salty ingredient.
+{%- else %}
+{% set salt = people_count * 0.5 %}
+— Salt: a small child eats this too. A whole dish for {{ people_count }} gets at most {{ salt }} g of salt, all its steps together: {% if salt < 1 %}{{ "špetka" if czech else "1 pinch" }}{% elif salt == 1 %}{{ "2 špetky" if czech else "2 pinches" }}{% elif salt <= 2 %}{{ "čtvrt lžičky" if czech else "a quarter of a teaspoon" }}{% elif salt <= 3.5 %}{{ "půl lžičky" if czech else "half a teaspoon" }}{% else %}{{ "tři čtvrtě lžičky" if czech else "three quarters of a teaspoon" }}{% endif %}. A dish with cheese or another salty food gets none. The water for potatoes, rice, pasta and porridge is NOT salted.
+{%- endif %}
 {% endif %}

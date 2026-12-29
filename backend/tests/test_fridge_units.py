@@ -26,8 +26,6 @@ from app.models.plan_models import (
     FoodPhotoScanResponse,
     IngredientAmount,
     MealPlanRequest,
-    NormalizationResponse,
-    NormalizedName,
     PlannedMeal,
     ReceiptScanResponse,
     ScannedReceiptItem,
@@ -35,7 +33,6 @@ from app.models.plan_models import (
 )
 from app.services.fridge_service import merge_into_fridge_buckets
 from app.services.meal_planner import _prompts_env
-from app.services.receipt_scanner import normalize_item_names
 from app.utils import subtract_used_from_fridge
 from tests.test_household_join import URL as JOIN_URL
 from tests.test_household_join import _consenting_inviter, _invite, households_on  # noqa: F401
@@ -233,10 +230,10 @@ class TestRestore:
         assert (batch.unit, batch.piece_grams) == ("g", None)
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_unconfirm_restores_a_used_up_batch_in_its_unit(
+    async def test_an_uncook_restores_a_used_up_batch_in_its_unit(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str]
     ) -> None:
-        # _day uses 100 g of each ingredient: the whole batch, so confirm
+        # _day uses 100 g of each ingredient: the whole batch, so the cook
         # deletes the row and only the snapshot remembers it was pieces.
         await _put(client, auth_headers, [
             {"name": "eggs", "quantity_grams": 100, "expiration_date": FAR, "unit": "ks", "piece_grams": 50},
@@ -248,9 +245,11 @@ class TestRestore:
         )
         plan_id = plan.json()["plan_id"]
         assert (await client.post(f"/api/plan/{plan_id}/confirm", headers=auth_headers)).status_code == 200
+        entry_id = (await client.get(f"/api/plan/{plan_id}/meals", headers=auth_headers)).json()[0]["id"]
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/cook", headers=auth_headers)).status_code == 200
         assert await _units(client, auth_headers) == {"milk": ("ml", None)}
 
-        assert (await client.post(f"/api/plan/{plan_id}/unconfirm", headers=auth_headers)).status_code == 200
+        assert (await client.post(f"/api/plan/{plan_id}/meals/{entry_id}/uncook", headers=auth_headers)).status_code == 200
         fridge = (await client.get("/api/fridge", headers=auth_headers)).json()
         assert sorted((i["name"], i["quantity_grams"], i["unit"], i["piece_grams"]) for i in fridge) == [
             ("eggs", 100, "ks", 50),
@@ -330,10 +329,9 @@ class TestScan:
             assert field not in ScannedReceiptItem.model_json_schema().get("required", [])
             assert "minimum" not in str(props[field]) and "maximum" not in str(props[field])
 
-    @patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock)
     @patch("app.api.fridge.extract_items_from_receipt", new_callable=AsyncMock)
     async def test_the_scan_returns_the_unit_and_keeps_the_grams(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient
+        self, mock_extract: AsyncMock, client: AsyncClient
     ) -> None:
         items = [
             _scanned(unit="ks", count=10),
@@ -341,25 +339,23 @@ class TestScan:
             _scanned(name="flour", quantity_grams=1000, unit="kg"),
         ]
         mock_extract.return_value = ReceiptScanResponse(purchase_date=None, items=items)
-        mock_normalize.return_value = items
         resp = await client.post(
             "/api/fridge/scan", files={"file": ("r.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 64, "image/jpeg")}
         )
         assert resp.status_code == 200, resp.text
         got = {i["name"]: (i["quantity_grams"], i["unit"], i["piece_grams"]) for i in resp.json()["items"]}
-        assert got == {"eggs": (600, "ks", 60), "milk": (1000, "ml", None), "flour": (1000, "g", None)}
+        # An egg is stored at the weight a recipe takes for one.
+        assert got == {"eggs": (550, "ks", 55), "milk": (1000, "ml", None), "flour": (1000, "g", None)}
 
-    @patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock)
     @patch("app.api.fridge.extract_items_from_food_photo", new_callable=AsyncMock)
     async def test_an_opened_pack_keeps_its_pieces_and_full_grams(
-        self, mock_extract: AsyncMock, mock_normalize: AsyncMock, client: AsyncClient
+        self, mock_extract: AsyncMock, client: AsyncClient
     ) -> None:
         pack = FoodPhotoItem(
             name="eggs", quantity_grams=600, item_type="ingredient", shelf_life_days=21,
             opened=True, unit="ks", count=10,
         )
         mock_extract.return_value = FoodPhotoScanResponse(items=[pack])
-        mock_normalize.return_value = [pack]
         resp = await client.post(
             "/api/fridge/scan?source=food_photo",
             files={"file": ("p.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 64, "image/jpeg")},
@@ -367,22 +363,13 @@ class TestScan:
         assert resp.status_code == 200, resp.text
         item = resp.json()["items"][0]
         # The review asks how much is left, in grams of the full pack.
-        assert (item["opened"], item["quantity_grams"], item["unit"], item["piece_grams"]) == (True, 600, "ks", 60)
-
-    async def test_normalization_keeps_unit_and_count(self) -> None:
-        mapping = NormalizationResponse(items=[NormalizedName(original="eggs", normalized="vejce")])
-        with patch("app.services.receipt_scanner.settings") as mock_settings, \
-             patch("app.services.receipt_scanner.llm_client") as mock_client:
-            mock_settings.llm_mock = False
-            mock_client.chat_json = AsyncMock(return_value=mapping)
-            out = await normalize_item_names([_scanned(unit="ks", count=10)], ["vejce"])
-        assert [(o.name, o.unit, o.count) for o in out] == [("vejce", "ks", 10)]
+        assert (item["opened"], item["quantity_grams"], item["unit"], item["piece_grams"]) == (True, 550, "ks", 55)
 
 
 def _stock_lines(template: str, stock: list[StockItemDTO]) -> list[str]:
     req = MealPlanRequest(meals_per_day=1, people_count=2, stock_items=stock)
     out = _prompts_env.get_template(template).render(
-        **req.model_dump(), frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
+        **req.model_dump(), youngest=None, frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
     )
     return [line.strip() for line in out.splitlines() if re.match(r"\s*— \w+: [\d.]+ g", line)]
 

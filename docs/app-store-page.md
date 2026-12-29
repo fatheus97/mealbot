@@ -148,6 +148,9 @@ The page itself asks for "iPhone with Dynamic Island (medium display)" and does 
 Ours go into the **Media Manager**, "iPhone with Dynamic Island (large display)". The required place
 then uses them by itself ("Using Existing Assets"), so no smaller set is needed (done 2026-12-25).
 
+- [ ] **Before the submission:** put the pictures of 2026-12-27 there instead. The fridge screen has changed since,
+      and the old ones carry dates from January. The new ones start on 1 February 2027; retake them if it gets later.
+
 ## App privacy
 
 Answer "yes, we collect data", and "no" to tracking for every type: nothing goes to an advertiser or
@@ -218,6 +221,10 @@ Read in App Store Connect help on 2026-12-24.
   the nutrition figures from Ciqual (Etalab 2.0) and Open Food Facts (ODbL), and food safety facts from
   public bodies, which the app cites and does not copy. The licences are in
   `backend/data/nutrition/off/README.md` and `backend/data/storage/README.md`.
+- **Price of the app itself** (Pricing and Availability): 0, set on 2026-12-27. What costs money is the
+  subscription, which has its own prices.
+- **Mac with Apple silicon and Apple Vision Pro** (Pricing and Availability): both off, set on
+  2026-12-27. Apple ticks them beforehand, and only the iPhone was tested.
 - **Tax category** (Pricing and Availability): leave it on App Store software, which is the default.
   "Fitness and health" is for fitness classes and apps that focus on healthy living.
   https://developer.apple.com/help/app-store-connect/manage-app-information/set-a-tax-category
@@ -231,6 +238,9 @@ Read in App Store Connect help on 2026-12-24.
 
 English only, 4000 bytes at most. The name and password of the test account go into their own fields.
 Type those yourself.
+
+Saved in App Store Connect on 2026-12-28, letter for letter as below. Nothing copies a later change of
+this text there: whoever changes it here has to paste it there again.
 
 > Mealbot plans meals from the food a person has at home, with a shopping list and step by step cooking.
 >
@@ -257,23 +267,28 @@ Type those yourself.
 ## Before you press Submit
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
-- [ ] The app asks before it uses AI.
-- [ ] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
-      the owner's phone. The first real purchase then only confirms it.
+- [x] The app asks before it uses AI (#830).
+- [x] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
+      the owner's phone (2026-12-26). The first real purchase then only confirms it.
 - [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
       up (draft #828, merged right before this step). Apple reads the policy during the review
       (Guideline 5.1.1), so it cannot wait for the release.
-- [ ] Version release: "Manually release this version". An approved app then waits for us, and the list
-      below is done on the same day.
+- [x] Version release: "Manually release this version" (saved 2026-12-28). An approved app then waits for
+      us, and the list below is done on the same day.
+- [x] Contact for App Review: first name, last name, phone and e-mail (the owner filled them in on
+      2026-12-28).
+- [ ] Sign-in for App Review: name and password of the test account. Both fields are empty, the owner
+      fills them in right before this step.
 - [ ] The test account has a confirmed plan with a meal that has complete figures. Without a
       subscription it cannot make one: give it free access, make the plan, take the access away.
 - [ ] "Other declarations" above are filled in.
 - [x] The test list for a real iPhone (ledger T72) is done: 2026-12-24, iPhone 17 Pro, iOS 27.2.1.
 - [ ] Trader details (owner, 2026-12-23): the address from the trade register, the support e-mail and
-      the owner's own phone number, which he types in himself. It never goes into this repo.
-- [ ] Countries: the EU and the EEA for the first version (ledger Q106, the owner may decide
-      otherwise). The website sells everywhere (2026-12-23), but there a page in euros is only
-      reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
+      the owner's own phone number, typed in by the owner only. It never goes into this repo.
+- [x] Countries: the 27 of the EU, Norway and Iceland for the first version (decided by the owner on
+      2026-12-27, ledger Q106; set the same day, 29 on and 146 off, countries Apple adds later stay
+      off). Liechtenstein was decided too, but Apple's list does not have it. The website sells
+      everywhere (2026-12-23), but there a page in euros is only reachable from abroad, and by recital 23 of the GDPR that alone is not offering a service in a
       country (that it is in English can be counted the other way). In a store we tick each country
       and sell in its currency, which is hard to call anything else. Read on 2026-12-24, for the
       day we add more:

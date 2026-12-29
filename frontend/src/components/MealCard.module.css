@@ -76,7 +76,7 @@
   color: var(--fg-muted);
 }
 
-/* Cook now's "left out, past its date" line. */
+/* Cook now's "left out, past its date" line, and an allergy saved since. */
 .article .notice {
   margin: 0;
   padding: 8px 12px;
@@ -106,7 +106,11 @@
   color: var(--fg-muted);
 }
 
+/* The buttons under the ingredients: something is missing, not cooking today. */
 .missing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
 }
 

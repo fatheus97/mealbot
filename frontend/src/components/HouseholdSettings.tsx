@@ -11,7 +11,9 @@ import { useI18n } from "../i18n";
 import { formatDate } from "../i18n/localeFormat";
 import { pathFor } from "../navigation/view";
 import type { HouseholdInviteCreated } from "../types";
+import { toggled } from "../utils/dietDraft";
 import { DialogError } from "./DialogError";
+import { HouseholdPeople } from "./HouseholdPeople";
 import { HouseholdProfile } from "./HouseholdProfile";
 import ui from "../theme/ui.module.css";
 import styles from "./Settings.module.css";
@@ -63,6 +65,8 @@ export function HouseholdSettings() {
   const [joining, setJoining] = useState(false);
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Who comes along, once somebody was ticked or unticked by hand.
+  const [picked, setPicked] = useState<number[] | null>(null);
   const [failed, setFailed] = useState<{ at: ErrorAt; message: string } | null>(null);
 
   if (!shown) return null;
@@ -72,6 +76,8 @@ export function HouseholdSettings() {
     setFailed({ at, message: err instanceof Error ? err.message : t("household.failed") });
   const errorAt = (at: ErrorAt) => (failed?.at === at ? failed.message : null);
   const members = household?.members ?? [];
+  const people = household?.people ?? [];
+  const along = picked ?? people.filter((p) => p.diet_yours).map((p) => p.id);
   const full = household !== undefined && members.length >= household.max_members;
 
   const handleInvite = async (event: FormEvent) => {
@@ -129,7 +135,7 @@ export function HouseholdSettings() {
     setFailed(null);
     setLeaving(true);
     try {
-      await leaveHousehold(copy);
+      await leaveHousehold(copy, along);
       await refreshProfile();
       window.location.reload();
     } catch (err) {
@@ -265,6 +271,7 @@ export function HouseholdSettings() {
           <DialogError message={errorAt("revoke")} />
 
           <HouseholdProfile />
+          <HouseholdPeople household={household} />
 
           {members.length === 1 ? (
             !invited && joinForm
@@ -280,6 +287,22 @@ export function HouseholdSettings() {
             ) : (
               <div className={styles.stack}>
                 <p>{t("household.leaveConfirm")}</p>
+                {people.length > 0 && (
+                  <fieldset {...FEEDBACK_PRIVATE} className={styles.fieldset}>
+                    <legend className={styles.strong}>{t("people.along")}</legend>
+                    {people.map((person) => (
+                      <label key={person.id} className={styles.check}>
+                        <input
+                          type="checkbox"
+                          checked={along.includes(person.id)}
+                          onChange={() => setPicked(toggled(along, person.id))}
+                        />
+                        <span className={styles.wrap}>{person.name}</span>
+                      </label>
+                    ))}
+                    <p className={styles.note}>{t("people.alongNote")}</p>
+                  </fieldset>
+                )}
                 {householdAccessEmail ? (
                   <p>{t("household.leaveCovered", { email: householdAccessEmail })}</p>
                 ) : (

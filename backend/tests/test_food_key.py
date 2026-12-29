@@ -110,6 +110,20 @@ class TestOneFood:
         ("red bell pepper", "red bell peppers", "red peppers"),
         ("česnek", "česneku", "garlic", "minced garlic"),
         ("majoránka", "majeránka", "sušená majoránka"),
+        ("celý černý pepř", "mletý černý pepř"),
+        ("cabbage", "green cabbage", "shredded cabbage", "bílé zelí", "hlávkové zelí"),
+        ("cheddar", "cheddar cheese"),
+        ("hrách", "sušený hrách"),
+        ("tortilla", "pšeničná tortilla"),
+        ("mléko", "polotučné mléko", "kravské mléko", "milk", "semi-skimmed milk"),
+        ("tvaroh", "polotučný tvaroh"),
+        ("olivový olej", "extra panenský olivový olej", "olive oil", "extra virgin olive oil"),
+        ("mozzarella", "mini mozzarella"),
+        ("parmazán", "strouhaný parmazán", "parmigiano reggiano"),
+        ("kečup", "jemný kečup", "ketchup"),
+        ("lilek", "baklažán"),
+        ("pór", "pórek"),
+        ("mrkev", "karotka", "baby karotka"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -149,23 +163,29 @@ class TestOneFood:
         ("kořen", "koření"),
         ("eidam", "strouhaný eidam", "uzený eidam"),
         ("bread", "sliced bread"),
-        ("šunka", "dušená šunka", "vepřová šunka"),
+        ("šunka", "dušená šunka", "vepřová šunka", "sušená šunka", "prosciutto", "jamón serrano"),
+        ("chléb", "toustový chléb", "celozrnný toustový chléb", "kváskový chléb", "pita chléb"),
+        ("losos", "uzený losos"),
+        ("jogurt", "řecký jogurt"),
         ("tvaroh", "tučný tvaroh", "měkký tvaroh", "tvaroh na strouhání"),
         ("cukr", "třtinový cukr", "moučkový cukr"),
+        ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
             assert food_key(a) != food_key(b), (a, b)
 
     def test_merged_names_are_one_food_of_the_table(self) -> None:
-        """Over every name the table holds, Czech and English. Three groups
-        cross two of its foods: tinned diced tomatoes, filed under two, and
-        "paprika", one string for the Czech vegetable and the English spice."""
+        """Over every name the table holds, Czech and English. Four groups
+        cross two of its foods: a raw beef roast and cooked roast beef, the
+        same words; tinned diced tomatoes, filed under two; and "paprika", one
+        string for the Czech vegetable and the English spice."""
         groups: dict[str, list[Alias]] = defaultdict(list)
         for alias in load_reference().aliases.values():
             groups[food_key(alias.key)].append(alias)
         crossing = [sorted({a.key for a in group}) for group in groups.values() if len({a.food for a in group}) > 1]
         assert sorted(crossing) == [
+            ["beef roast", "roast beef"],
             ["canned diced tomatoes", "diced tomatoes canned"],
             ["konzervovaná krájená rajčata", "krájená rajčata v konzervě", "krájená rajčata v plechovce",
              "krájená rajčata z konzervy", "krájená rajčata z plechovky"],

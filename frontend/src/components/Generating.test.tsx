@@ -158,9 +158,9 @@ describe('waitFill', () => {
 });
 
 describe('planCalls', () => {
-  it('waits for rounds of four days, or for each day of a fridge-only plan', () => {
+  it('waits for rounds of four days, and for a second draft of a plan made from home', () => {
     expect([1, 2, 4, 5, 7].map((days) => planCalls(days, false))).toEqual([1, 1.5, 1.5, 2.5, 2.5]);
-    expect([1, 7].map((days) => planCalls(days, true))).toEqual([1, 7.5]);
+    expect([1, 7].map((days) => planCalls(days, true))).toEqual([2, 3]);
   });
 });
 

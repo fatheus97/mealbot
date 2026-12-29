@@ -127,6 +127,31 @@ class TestFalsePositivesSuppressed:
         assert Allergen.EGGS not in _hit("egg-free mayo", [Allergen.EGGS])
 
 
+MILK, EGGS, GLUTEN, NUTS = Allergen.MILK, Allergen.EGGS, Allergen.CEREALS_WITH_GLUTEN, Allergen.TREE_NUTS
+
+
+@pytest.mark.parametrize(("allergen", "names"), [
+    (MILK, """plant milk | plant butter | soya cream | soya yoghurt | oat cooking cream | coconut whipped cream |
+        butter lettuce leaves"""),
+    (EGGS, "flax egg | chia eggs"),
+    (GLUTEN, "zucchini noodles | konjac noodles | mung bean noodles | red lentil pasta | almond flour tortillas | cassava tortilla"),
+])
+def test_a_plant_that_borrows_a_name_is_let_through(allergen: Allergen, names: str) -> None:
+    assert [name for name in map(str.strip, names.split("|")) if _hit(name, [allergen])] == []
+
+
+@pytest.mark.parametrize(("allergen", "names"), [
+    # Casein is allowed in a "non-dairy" creamer and usual in "plant cream".
+    (MILK, "non-dairy cream | plant cream | plant cheese | Greek almond yogurt | honey pecan butter | tofu feta | butter | lettuce with butter | milk for the plant | feta"),
+    (EGGS, "egg substitute | egg replacer | egg noodles | flax seeds and egg"),
+    # Wheat flour is usual in all of these.
+    (GLUTEN, "buckwheat noodles | soba noodles | pea pasta | flour tortillas | zucchini noodles with wheat noodles"),
+    (NUTS, "almond flour tortillas"),
+])
+def test_a_name_that_only_sounds_safe_is_not(allergen: Allergen, names: str) -> None:
+    assert [name for name in map(str.strip, names.split("|")) if not _hit(name, [allergen])] == []
+
+
 class TestPerAllergenSafeCompounds:
     def test_peanut_butter_safe_for_milk_but_flagged_for_peanuts(self) -> None:
         # The same phrase must resolve differently per allergen.
@@ -467,6 +492,43 @@ class TestNonEnglishScreening:
         assert screen_meals_for_allergens([meal], [Allergen.MILK], language="cs") == []
 
 
+    @pytest.mark.parametrize(("allergen", "name", "name_en"), [
+        (MILK, "veganská mozzarella", "vegan mozzarella"),
+        (MILK, "nutriční droždí (pro sýrovou chuť)", "nutritional yeast"),
+        (MILK, "rostlinné mléko", "plant milk"),
+        (GLUTEN, "bezlepkové penne", "gluten-free penne"),
+        (GLUTEN, "bezlepková tortilla", "gluten-free tortilla"),
+        (GLUTEN, "bezlepkový bagel", "gluten-free bagel"),
+        (GLUTEN, "Gluten-free penne pasta", "gluten-free penne pasta"),
+        (GLUTEN, "kukuřičná tortilla", "corn tortilla"),
+        (GLUTEN, "červená kari pasta", "red curry paste"),
+        (GLUTEN, "mandlová pasta", "almond butter"),
+    ])
+    def test_a_loanword_with_a_czech_adjective_is_cleared(self, allergen: Allergen, name: str, name_en: str) -> None:
+        """The English words are looked for in what the Czech ones left over."""
+        assert screen_meals_for_allergens([_meal_localized((name, name_en))], [allergen], language="Czech") == []
+
+    @pytest.mark.parametrize(("allergen", "name", "name_en"), [
+        (MILK, "mozzarella", "vegetables"),
+        (MILK, "veganská mozzarella", "mozzarella"),
+        (MILK, "veganský chléb, mozzarella", "vegan bread"),
+        (MILK, "rostlinná šlehačka", "plant cream"),
+        (MILK, "rostlinný sýr", "plant cheese"),
+        (MILK, "rostlinné máslo se syrovátkou", "plant butter"),
+        (MILK, "koření pro sýrovou chuť", "seasoning"),
+        (GLUTEN, "pšenično-kukuřičná tortilla", "corn tortilla"),
+        (GLUTEN, "kukuřičná tortilla s pšeničnou moukou", "corn tortilla"),
+        (EGGS, "vaječné bílky", "vegan egg"),
+        (GLUTEN, "penne", "vegetables"),
+        (GLUTEN, "tortilla", "wrap"),
+        (GLUTEN, "bezlepková tortilla", "wheat tortilla"),
+        (GLUTEN, "kukuřičná tortilla, penne", "corn tortilla"),
+        (EGGS, "veganská majonéza a omelette", "vegan mayonnaise"),
+    ])
+    def test_either_name_can_still_refuse(self, allergen: Allergen, name: str, name_en: str) -> None:
+        assert screen_meals_for_allergens([_meal_localized((name, name_en))], [allergen], language="Czech") != []
+
+
 class TestUnscreenableFailsClosed:
     """A missing English name must never read as 'clean'."""
 
@@ -673,6 +735,69 @@ class TestStepsAreScreened:
             [meal], [Allergen.CEREALS_WITH_GLUTEN], language="English"
         ) == []
 
+    @pytest.mark.parametrize(("dish", "listed", "step", "allergen"), [
+        ("Pad Thai", "flat rice noodles", "Add the drained noodles.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Rice Noodle Salad", "rice vermicelli", "Toss the noodles.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pasta Salad", "gluten-free pasta", "Cool the pasta.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Porridge", "gluten-free rolled oats", "Serve the oatmeal.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Tacos", "corn tortillas", "Fill the tortillas.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Socca", "chickpea flour", "Pour in the batter.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Scones", "rice flour", "Roll out the dough.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pizza", "rice flour", "Top the pizza dough.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Frittata", "eggs", "Fold them into the egg batter.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Spanish Potato and Onion Tortilla", "potatoes", "Flip the tortilla.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Turkey with Spaghetti Squash", "spaghetti squash", "Scrape out the spaghetti.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Scrambled eggs", "eggs", "Stir until soft curds form.", Allergen.MILK),
+    ])
+    def test_a_word_for_a_listed_food_is_no_hit(
+        self, dish: str, listed: str, step: str, allergen: Allergen,
+    ) -> None:
+        meal = _meal_with_steps([listed], [step])
+        meal.name = dish
+        assert screen_meals_for_allergens([meal], [allergen], language="English") == []
+        assert edit_warnings(meal, [allergen]) == []
+
+    @pytest.mark.parametrize(("dish", "listed", "step", "allergen"), [
+        ("Chicken Noodle Soup", "chicken breast", "Add the noodles.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pasta with Tomatoes", "tomatoes", "Cook the pasta.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Bean Tortilla Wrap", "beans", "Fill the tortilla.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pizza", "tomatoes", "Roll out the dough.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pancakes", "rice flour", "Dust the board with flour.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pad Thai", "rice noodles", "Serve with bread.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Paneer", "tofu", "Add the curds.", Allergen.MILK),
+        # A word inside another word is another food.
+        ("Soup", "gluten-free breadcrumbs", "Serve with bread.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Salad", "goat cheese", "Scatter the oats over the top.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pizza", "cornflour", "Roll out the dough.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Curry", "eggplant", "Stir in the curds.", Allergen.MILK),
+        # Another kind than the listed one.
+        ("Fish and chips", "potatoes", "Dip the cod in beer batter.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pasta", "gluten-free pasta", "Boil regular pasta for the others.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pad Thai", "rice noodles", "Or make it with egg noodles.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Pizza", "rice flour", "Roll out the store-bought pizza dough.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Scrambled eggs", "eggs", "Finish with 50 g fresh curds.", Allergen.MILK),
+        ("Spanish Chicken Tortilla Wraps", "chicken", "Fill the tortilla.", Allergen.CEREALS_WITH_GLUTEN),
+        ("Curry", "coconut milk", "Finish with a splash of milk.", Allergen.MILK),
+        ("Toast", "peanut butter", "Brush the pan with butter.", Allergen.MILK),
+    ])
+    def test_a_food_the_list_does_not_have_is_a_hit(
+        self, dish: str, listed: str, step: str, allergen: Allergen,
+    ) -> None:
+        meal = _meal_with_steps([listed], [step])
+        meal.name = dish
+        assert [v.source for v in screen_meals_for_allergens([meal], [allergen], language="English")] == ["step"]
+        assert [w.source for w in edit_warnings(meal, [allergen])] == ["step"]
+
+    def test_the_spanish_omelette_in_czech(self) -> None:
+        meal = _meal_localized(("brambory", "potatoes"))
+        meal.name, meal.steps = "Španělská bramborová tortilla", ["Pečte, dokud tortilla neztuhne."]
+        assert screen_meals_for_allergens([meal], [Allergen.CEREALS_WITH_GLUTEN], language="Czech") == []
+
+    def test_a_listed_food_with_the_allergen_is_still_refused(self) -> None:
+        meal = _meal_with_steps(["egg noodles"], ["Drain the noodles."])
+        [hit] = screen_meals_for_allergens([meal], [Allergen.CEREALS_WITH_GLUTEN], language="English")
+        assert hit.source == "ingredient"
+
     def test_ingredient_hits_still_reported_as_ingredient(self) -> None:
         meal = _meal_with_steps(["whole milk"], ["Warm the milk."])
         violations = screen_meals_for_allergens(
@@ -734,6 +859,13 @@ class TestProductTerms:
             ("skyr", Allergen.MILK),
             ("crème fraîche", Allergen.MILK),
             ("grated pecorino", Allergen.MILK),
+            ("smoked scamorza", Allergen.MILK),
+            ("stracciatella", Allergen.MILK),
+            ("Philadelphia", Allergen.MILK),
+            ("toasted fregola", Allergen.CEREALS_WITH_GLUTEN),
+            ("orecchiette", Allergen.CEREALS_WITH_GLUTEN),
+            ("chicken nuggets", Allergen.CEREALS_WITH_GLUTEN),
+            ("black pudding", Allergen.CEREALS_WITH_GLUTEN),
             ("carp fillets", Allergen.FISH),
             ("crab sticks", Allergen.FISH),
             ("frozen seafood mix", Allergen.CRUSTACEANS),
@@ -752,6 +884,16 @@ class TestProductTerms:
             ("lupini beans", Allergen.LUPIN),
             ("XO sauce", Allergen.MOLLUSCS),
             ("fish fingers", Allergen.CEREALS_WITH_GLUTEN),
+            ("fish sticks", Allergen.CEREALS_WITH_GLUTEN),
+            ("coley fillets", Allergen.FISH),
+            ("saithe", Allergen.FISH),
+            ("rollmops", Allergen.FISH),
+            ("fresh tagliatelle", Allergen.EGGS),
+            ("parmigiano reggiano", Allergen.MILK),
+            ("maasdam", Allergen.MILK),
+            ("chocolate spread", Allergen.MILK),
+            ("chocolate hazelnut spread", Allergen.MILK),
+            ("chocolate spread", Allergen.TREE_NUTS),
             ("soup vegetables", Allergen.CELERY),
         ],
     )
@@ -863,6 +1005,14 @@ class TestFreeFromProducts:
         ("majonéza", "mayonnaise", [Allergen.CELERY], "majonéza"),
         ("kyselé okurky", "pickled cucumbers", [Allergen.MUSTARD], "kyselé okurky (bez hořčice)"),
         ("treska sušená", "stockfish", [Allergen.CELERY], "treska sušená"),
+        ("mražené masové kuličky", "frozen meatballs", [Allergen.CEREALS_WITH_GLUTEN], "mražené masové kuličky (bez lepku)"),
+        ("hnědá omáčka", "gravy", [Allergen.CEREALS_WITH_GLUTEN], "hnědá omáčka (bez lepku)"),
+        ("hořká čokoláda", "dark chocolate", [Allergen.MILK], "hořká čokoláda (bez mléka)"),
+        ("bramborová kaše", "mashed potatoes", [Allergen.MILK], "bramborová kaše (bez mléka)"),
+        ("brambory", "potatoes", [Allergen.MILK], "brambory"),
+        ("rýže na nákyp", "pudding rice", [Allergen.MILK], "rýže na nákyp"),
+        ("vanilkový puding", "vanilla pudding", [Allergen.MILK], "vanilkový puding (bez mléka)"),
+        ("kakao", "cocoa powder", [Allergen.MILK], "kakao"),
     ])
     def test_the_name_says_which_kind(
         self, name: str, name_en: str, allergens: list[Allergen], labelled: str,
@@ -885,6 +1035,30 @@ class TestFreeFromProducts:
         ) == recipe_key(
             IngredientAmount(name=plain, name_en="sausages", quantity_grams=1), "Czech", nutrition_reference(),
         )
+
+    @pytest.mark.parametrize(("name", "name_en", "allergen"), [
+        ("hořká čokoláda", "dark chocolate", Allergen.MILK), ("masové kuličky", "meatballs", Allergen.CEREALS_WITH_GLUTEN),
+    ])
+    def test_the_label_is_no_hit_itself(self, name: str, name_en: str, allergen: Allergen) -> None:
+        for language in ("Czech", "English"):
+            meal = _meal_localized((name if language == "Czech" else name_en, name_en))
+            label_free_from_products([meal], [allergen], language=language, owned=())
+            assert meal.ingredients[0].name.endswith(")")
+            assert not screen_meals_for_allergens([meal], [allergen], language=language)
+            assert not edit_warnings(meal, [allergen])
+
+    @pytest.mark.parametrize(("names", "allergen"), [
+        ("fregola | jitrnice | jelito | jelítka | koblihy | loupák | jablečný štrúdl | závin", Allergen.CEREALS_WITH_GLUTEN),
+        ("scamorza | stracciatella | oštěpek | uzená parenica | romadur | pribináček | termix", Allergen.MILK),
+    ])
+    def test_the_czech_word_is_enough(self, names: str, allergen: Allergen) -> None:
+        for name in names.split(" | "):
+            assert screen_meals_for_allergens([_meal_localized((name, "food"))], [allergen], language="Czech"), name
+
+    def test_no_other_food_with_such_a_word(self) -> None:
+        for name in ("zavináče", "jelení maso", "zavinutá plíčka"):
+            meal = _meal_localized((name, "food"))
+            assert not screen_meals_for_allergens([meal], [Allergen.CEREALS_WITH_GLUTEN, Allergen.MILK], language="Czech"), name
 
     def test_food_from_the_fridge_keeps_its_name(self) -> None:
         assert self._label("Vývar", "broth", Allergen.CELERY, owned=("vývar ",)).name == "Vývar"
