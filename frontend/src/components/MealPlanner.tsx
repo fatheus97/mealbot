@@ -51,6 +51,7 @@ import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { useHealthStore } from "../store/useHealthStore";
 import { thisShop } from "../appstore/mealbotStore";
 import { Toast } from "./auth/Toast";
 
@@ -370,7 +371,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // from the profile query, not an AuthContext mirror, so a Settings save shows
   // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
-  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, currentPlan?.content_version ?? null, showNutrition || canSaveMeals());
+  const healthOn = useHealthStore((s) => s.on);
+  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, currentPlan?.content_version ?? null, showNutrition || (canSaveMeals() && healthOn));
   // What shows is gated on the setting too: a disabled query still hands back
   // its cached answer, which would outlive switching it off.
   const mealFigures = nutrition?.available ? nutrition.days : null;
