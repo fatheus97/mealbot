@@ -1196,8 +1196,6 @@ export async function fetchRestockStatus(): Promise<RestockStatus> {
   return res.json();
 }
 
-/** Either answer to the prompt. A failure shows nothing: the prompt is already
- *  closed and stays closed for the session. */
 /** Whether a scan named a food right. Only counted, so a failure is nobody's problem. */
 export async function answerNameQuestion(name: string, good: boolean): Promise<void> {
   try {
@@ -1207,6 +1205,8 @@ export async function answerNameQuestion(name: string, good: boolean): Promise<v
   }
 }
 
+/** Either answer to the prompt. A failure shows nothing: the prompt is already
+ *  closed and stays closed for the session. */
 export async function answerRestockPrompt(): Promise<RestockStatus> {
   const res = await authFetch("/fridge/restock/answer", { method: "POST" });
   if (!res.ok) throw new Error(`Restock answer failed: ${res.status}`);
