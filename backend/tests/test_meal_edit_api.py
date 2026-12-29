@@ -23,6 +23,7 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
+from app.services.fridge_dates import FridgeDates
 
 
 def _fake_day() -> SingleDayResponse:
@@ -353,10 +354,14 @@ class TestAnEditAndTheFridge:
 
     @pytest.fixture(autouse=True)
     def _day(self) -> Iterator[None]:
-        with patch(
-            "app.services.plan_service.generate_single_day",
-            new_callable=AsyncMock,
-            return_value=_fake_day(),  # chicken breast 300 g, rice 200 g
+        with (
+            patch(
+                "app.services.plan_service.generate_single_day",
+                new_callable=AsyncMock,
+                return_value=_fake_day(),  # chicken breast 300 g, rice 200 g
+            ),
+            # The date an open pack of chicken gets is test_opened_packs.py's.
+            patch.object(FridgeDates, "_meat_opened", return_value=None),
         ):
             yield
 
