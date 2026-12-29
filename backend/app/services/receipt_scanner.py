@@ -2,7 +2,7 @@ import asyncio
 import io
 import logging
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from jinja2 import FileSystemLoader
@@ -168,18 +168,26 @@ async def extract_items_from_text(receipt_text: str, language: str = "English") 
 
 
 def named_as_at_home(
-    items: Sequence[ScannedReceiptItem], fridge_names: Sequence[str], language: str
+    items: Sequence[ScannedReceiptItem], fridge_names: Sequence[str], language: str,
+    decided: Mapping[str, str] | None = None,
 ) -> list[ScannedReceiptItem]:
     """A scanned food under its name from our table (core/shelf_names.py), then
     under the name the fridge has for the same purchase, so that "cherry
     rajčata" joins the row "rajčata cherry". food_key alone says
     what is the same: a model asked to match the names made toast bread
     "chléb", prosciutto "šunka" and smoked salmon "losos" as soon as the fridge
-    held those. Every other food keeps the name read from the receipt."""
-    known = {food_key(name): name for name in reversed(fridge_names) if not is_given_up(name, language)}
+    held those. Every other food keeps the name read from the receipt.
+    ``decided``: names the owner decided since (services/food_names.py)."""
+    decided = decided or {}
+    known = {
+        food_key(name): name for name in reversed(fridge_names)
+        if decided.get(name.lower(), name.lower()) == name.lower()
+        and (name.lower() in decided or not is_given_up(name, language))
+    }
+    by_key = {food_key(name): shelf for name, shelf in decided.items()}
     # Validated again (model_copy would not), so the name gets the same checks;
     # type(item) keeps a FoodPhotoItem's `opened`.
-    named = [(item, shelf_name(item.name, item.name_en, language)) for item in items]
+    named = [(item, shelf_name(item.name, item.name_en, language, by_key)) for item in items]
     return [
         type(item).model_validate({**item.model_dump(), "name": known.get(food_key(name), name)})
         for item, name in named

@@ -19,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col
 
 from app.core.dietary import Allergen
+from app.core.food_key import food_key
 from app.core.meal_types import MealType
 from app.core.shelf_names import LANGUAGE_CODE, in_table, shelf_name
 from app.models.db_models import LearnedName
@@ -57,6 +58,12 @@ async def decided_names(session: AsyncSession, language: str) -> dict[str, str]:
     return {name: shelf or name for name, shelf in rows.all()}
 
 
+def _open(read: Sequence[str], decided: Mapping[str, str]) -> list[str]:
+    """The names of a scan the owner has not decided, in any spelling of his."""
+    done = {food_key(name) for name in decided}
+    return list(dict.fromkeys(n for name in read if (n := name.strip().lower()) and food_key(n) not in done))
+
+
 async def note_unknown(
     session: AsyncSession, language: str, read: Sequence[str], decided: Mapping[str, str], today: date
 ) -> None:
@@ -65,7 +72,7 @@ async def note_unknown(
     if lang is None:
         return
     # In one order, so that two scans at once cannot wait for each other's rows.
-    unknown = sorted({n for name in read if (n := name.strip().lower()) not in decided and not in_table(n, language)})
+    unknown = sorted(n for n in _open(read, decided) if not in_table(n, language))
     if unknown:
         await session.execute(
             insert(LearnedName)
@@ -86,7 +93,7 @@ async def question_for(
     """The name of this scan it is most use to ask about: one nobody knows before
     one our table changed, the most seen first. None once everything is settled."""
     lang = LANGUAGE_CODE.get(language)
-    names = list(dict.fromkeys(n for name in read if (n := name.strip().lower()) not in decided))
+    names = _open(read, decided)
     if lang is None or not names:
         return None
     rows = await session.execute(
@@ -110,16 +117,16 @@ async def count_answer(session: AsyncSession, language: str, name: str, *, good:
     name = name.strip().lower()
     if lang is None:
         return
-    column = LearnedName.good if good else LearnedName.bad
+    column = col(LearnedName.good) if good else col(LearnedName.bad)
     counted = await session.execute(
         update(LearnedName).where(col(LearnedName.lang) == lang, col(LearnedName.name) == name)
-        .values({column: col(column) + 1}).returning(col(LearnedName.id))
+        .values({column: column + 1}).returning(col(LearnedName.id))
     )
     if counted.first() is None and shelf_name(name, None, language) != name:
         await session.execute(
             insert(LearnedName)
             .values(lang=lang, name=name, first_seen_on=today, last_seen_on=today, good=int(good), bad=int(not good))
-            .on_conflict_do_update(constraint="uq_learnedname_lang_name", set_={column.key: col(column) + 1})
+            .on_conflict_do_update(constraint="uq_learnedname_lang_name", set_={"good" if good else "bad": column + 1})
         )
 
 

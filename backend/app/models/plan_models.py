@@ -1840,6 +1840,12 @@ class KeepTimeResponse(BaseModel):
     tin: Tin | None = None
 
 
+class NameQuestion(BaseModel):
+    """``read`` became ``shelf``. Equal: a name we do not know yet, kept as it is."""
+    read: str
+    shelf: str
+
+
 class ScannedItemsResponse(BaseModel):
     """Result of POST /api/fridge/scan — the parsed receipt items plus the id of
     the persisted receipt_scan generation.
@@ -1850,6 +1856,14 @@ class ScannedItemsResponse(BaseModel):
     """
     items: list[ScannedItemDTO]
     generation_id: int | None = None
+    # At most one name of the scan to ask the person about, None mostly.
+    question: NameQuestion | None = None
+
+
+class NameAnswer(BaseModel):
+    """POST /api/fridge/name-answer: the answer to a NameQuestion."""
+    name: str = Field(..., min_length=1, max_length=100)
+    good: bool
 
 
 class SingleRecipeRequest(WhoEats):

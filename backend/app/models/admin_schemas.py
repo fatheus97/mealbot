@@ -374,6 +374,40 @@ class AdminUserUpdate(BaseModel):
     is_comped: bool | None = None
 
 
+# ── Food names the scan does not know (services/food_names) ─────────────────
+
+
+class FoodNameRow(BaseModel):
+    id: int
+    lang: Literal["cs", "en"]
+    name: str
+    # What the fridge calls it today: our table's name, or the name itself.
+    shelf: str
+    seen: int
+    good: int
+    bad: int
+
+
+class FoodNamesResponse(BaseModel):
+    rows: list[FoodNameRow]
+    total: int
+
+
+class FoodNameDecision(BaseModel):
+    """PATCH /admin/food-names/{id}: what the fridge calls it. None: no food."""
+    shelf: str | None = Field(..., max_length=100)
+
+    @field_validator("shelf")
+    @classmethod
+    def _as_the_table_writes_it(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        name = " ".join(value.split()).lower()
+        if not name:
+            raise ValueError("Write a name, or say it is no food.")
+        return name
+
+
 # ── Policy-change notice email (services/policy_notice) ─────────────────────
 
 

@@ -22,6 +22,7 @@ from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.errors import LocalizedHTTPException
 from app.core.security import get_password_hash
+from app.core.shelf_names import shelf_name
 from app.db import get_session
 from app.models.access_request_schemas import (
     AccessRequestListResponse,
@@ -39,6 +40,9 @@ from app.models.admin_schemas import (
     AdMoneyRow,
     AiCostResponse,
     AiCostRow,
+    FoodNameDecision,
+    FoodNameRow,
+    FoodNamesResponse,
     FunnelBySource,
     FunnelStage,
     FunnelStatsResponse,
@@ -65,6 +69,7 @@ from app.models.db_models import (
     AuthSession,
     FeedbackReport,
     InviteToken,
+    LearnedName,
     LlmUsage,
     MachineGeneration,
     MealEntry,
@@ -96,6 +101,7 @@ from app.services.access_request import count_pending, emails_with_accounts
 from app.services.ad_money import ad_money_report
 from app.services.admin_audit import record_admin_action
 from app.services.ai_costs import cost_by_month
+from app.services.food_names import decide, hidden_allergens, to_decide
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete
 from app.services.household import (
@@ -1840,6 +1846,52 @@ async def delete_access_request(
         action="access_request.delete",
         detail={"access_request_id": str(request_id)},
     )
+    await session.commit()
+
+
+# ─── Food names the scan does not know ──────────────────────────────────────
+_MAX_NAMES = 100
+
+
+@router.get("/food-names", response_model=FoodNamesResponse)
+async def list_food_names(session: AsyncSession = Depends(get_session)) -> FoodNamesResponse:
+    """The names waiting for a decision (services/food_names.py)."""
+    rows, total = await to_decide(session, _MAX_NAMES)
+    return FoodNamesResponse(
+        rows=[
+            FoodNameRow(
+                id=r.id,  # type: ignore[arg-type]  # selected row always has an id
+                lang=r.lang,  # type: ignore[arg-type]  # only the two are written
+                name=r.name, shelf=shelf_name(r.name, None, "Czech" if r.lang == "cs" else "English"),
+                seen=r.seen, good=r.good, bad=r.bad,
+            )
+            for r in rows
+        ],
+        total=total,
+    )
+
+
+@router.patch("/food-names/{name_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def decide_food_name(
+    name_id: int,
+    body: FoodNameDecision,
+    actor: User = Depends(require_admin),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Say what the fridge calls a name from now on, in every kitchen. Refused when
+    the new name would say nothing of an allergen the old one names: recipes are
+    screened by it."""
+    row = await session.get(LearnedName, name_id)
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Name not found")
+    if body.shelf is not None and (hidden := hidden_allergens(row.name, body.shelf)):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f'"{body.shelf}" says nothing of: {", ".join(hidden)}. Keep it in the name.',
+        )
+    decide(row, body.shelf)
+    session.add(row)
+    record_admin_action(session, actor=actor, action="food_name.decide", detail={"food_name_id": str(name_id)})
     await session.commit()
 
 
