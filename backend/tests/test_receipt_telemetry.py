@@ -56,24 +56,14 @@ def _fake_jpeg() -> io.BytesIO:
     return buf
 
 
-async def _passthrough_normalize(
-    scanned_items: list[ScannedReceiptItem],
-    fridge_item_names: list[str],
-    mock: bool = False,
-) -> list[ScannedReceiptItem]:
-    return scanned_items
-
-
 async def _scan(
     client: AsyncClient, scan: ReceiptScanResponse = MOCK_SCAN
 ) -> dict[str, Any]:
-    """POST /scan with the LLM/normalize layers mocked; return the response."""
+    """POST /scan with the LLM mocked; return the response."""
     with patch(
         "app.api.fridge.extract_items_from_receipt",
         new_callable=AsyncMock,
         return_value=scan,
-    ), patch(
-        "app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize
     ):
         resp = await client.post(
             "/api/fridge/scan",
@@ -498,8 +488,6 @@ class TestGuardedCommitDegrade:
         with patch(
             "app.api.fridge.extract_items_from_receipt",
             new_callable=AsyncMock, return_value=MOCK_SCAN,
-        ), patch(
-            "app.api.fridge.normalize_item_names", side_effect=_passthrough_normalize
         ), patch("app.api.fridge.record_generation", _bad_record):
             resp = await client.post(
                 "/api/fridge/scan",

@@ -5,6 +5,7 @@ from httpx import AsyncClient
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.food_key import food_key
 from app.models.db_models import User, WasteRecord
 from app.models.plan_models import IngredientAmount, StockItemDTO
 from app.services.fridge_service import (
@@ -499,7 +500,7 @@ class TestFIFOSubtraction:
             return StockItemDTO(name="milk", quantity_grams=100, expiration_date=date(2026, 3, day))
 
         by_name = group_and_sort_fridge([milk(10), milk(20), milk(15)], past_last=date(2026, 3, 15))
-        assert [i.expiration_date for i in by_name["milk"]] == [
+        assert [i.expiration_date for i in by_name[food_key("milk")]] == [
             date(2026, 3, 15), date(2026, 3, 20), date(2026, 3, 10),
         ]
 

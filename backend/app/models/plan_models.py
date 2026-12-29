@@ -1801,21 +1801,6 @@ class ScannedItemsResponse(BaseModel):
     generation_id: int | None = None
 
 
-class NormalizedName(BaseModel):
-    """Maps a scanned item name to its canonical normalized form."""
-    original: str
-    # Bound the LLM-produced normalized name: normalize_item_names splices it
-    # into a fresh ScannedReceiptItem (name max_length=100), so an unbounded
-    # hallucinated value would raise ValidationError → 500 on the scan. Capping
-    # here makes instructor retry to conform. min_length=1 avoids an empty name.
-    normalized: str = Field(..., min_length=1, max_length=100)
-
-
-class NormalizationResponse(BaseModel):
-    """LLM response model for ingredient name normalization."""
-    items: list[NormalizedName]
-
-
 class SingleRecipeRequest(WhoEats):
     """Cook Now: generate one recipe the user is about to make right now.
 

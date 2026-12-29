@@ -10,13 +10,12 @@ from jinja2.sandbox import SandboxedEnvironment
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
-from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
 from app.core.executors import run_in_parse_executor
+from app.core.food_key import food_key
 from app.llm.client import llm_client
 from app.models.plan_models import (
     FoodPhotoScanResponse,
-    NormalizationResponse,
     ReceiptScanResponse,
     ScannedReceiptItem,
 )
@@ -46,32 +45,15 @@ SYSTEM_PROMPT = (
     "Return ONLY valid JSON."
 )
 
-# The shopping-list naming hint (_shopping_list_hint.jinja): enough names for a
-# week's list, none long enough to carry a paragraph.
-MAX_HINT_NAMES = 80
-MAX_HINT_NAME_CHARS = 60
-
-
-def _hint_names(names: Sequence[str]) -> list[str]:
-    """The list's names as the prompt may show them. They are user text (an
-    edited meal names its own ingredients), rendered inside a <user_content>
-    fence: no angle brackets, which could forge its end, and one line each, so
-    a newline cannot add an entry of its own. A name over the cap is dropped,
-    not cut: the model may copy a hint name as it stands."""
-    cleaned = (" ".join(n.replace("<", "").replace(">", "").split()) for n in names)
-    return [n for n in cleaned if 0 < len(n) <= MAX_HINT_NAME_CHARS][:MAX_HINT_NAMES]
-
 
 async def extract_items_from_receipt(
     image_base64: str,
     image_media_type: str,
     language: str = "English",
-    shopping_names: Sequence[str] = (),
 ) -> ReceiptScanResponse:
-    """Send a receipt image to the LLM and return structured grocery items.
-    ``shopping_names`` (the household's shopping list) only helps name lines."""
+    """Send a receipt image to the LLM and return structured grocery items."""
     template = _prompts_env.get_template("receipt_scan.jinja")
-    user_prompt = template.render(language=language, shopping_names=_hint_names(shopping_names))
+    user_prompt = template.render(language=language)
 
     return await llm_client.chat_vision_json(
         system_prompt=SYSTEM_PROMPT,
@@ -152,10 +134,8 @@ PDF_SYSTEM_PROMPT = (
 async def extract_items_from_pdf(
     pdf_bytes: bytes,
     language: str = "English",
-    shopping_names: Sequence[str] = (),
 ) -> ReceiptScanResponse:
-    """Extract grocery items from a PDF receipt using text extraction + LLM.
-    ``shopping_names`` as for extract_items_from_receipt."""
+    """Extract grocery items from a PDF receipt using text extraction + LLM."""
     try:
         receipt_text = await asyncio.wait_for(
             run_in_parse_executor(_extract_pdf_text, pdf_bytes),
@@ -171,9 +151,7 @@ async def extract_items_from_pdf(
     # PDF text, so a literal </user_content> in it could forge a break-out of the
     # prompt fence. No angle bracket matters for grocery extraction.
     safe_text = _EMAIL.sub("", receipt_text.replace("<", "").replace(">", ""))
-    user_prompt = template.render(
-        receipt_text=safe_text, language=language, shopping_names=_hint_names(shopping_names)
-    )
+    user_prompt = template.render(receipt_text=safe_text, language=language)
 
     return await llm_client.chat_json(
         system_prompt=PDF_SYSTEM_PROMPT,
@@ -182,66 +160,16 @@ async def extract_items_from_pdf(
     )
 
 
-NORMALIZE_SYSTEM_PROMPT = (
-    "You are an expert at normalizing grocery ingredient names. "
-    "Return ONLY valid JSON."
-)
-
-
-async def normalize_item_names(
-    scanned_items: Sequence[ScannedReceiptItem],
-    fridge_item_names: list[str],
-) -> list[ScannedReceiptItem]:
-    """Normalize scanned item names against existing fridge items via LLM."""
-    if settings.llm_mock:
-        return list(scanned_items)
-
-    if not scanned_items:
-        return []
-
-    scanned_names = [item.name for item in scanned_items]
-
-    template = _prompts_env.get_template("normalize_names.jinja")
-    user_prompt = template.render(
-        fridge_names=fridge_item_names,
-        scanned_names=scanned_names,
-    )
-
-    normalization = await llm_client.chat_json(
-        system_prompt=NORMALIZE_SYSTEM_PROMPT,
-        user_prompt=user_prompt,
-        response_model=NormalizationResponse,
-    )
-
-    # Build original → normalized lookup. A rename may only land on a name that
-    # already exists: a fridge name (dedupe against stock) or another scanned
-    # name (merge synonyms). Any other target is the model inventing a name, and
-    # the one it invents is English: with an empty fridge it turned all 8 Czech
-    # names of the owner's food photo into English ones (2026-12-16). The scan's
-    # own name, already in the user's language, stays instead.
-    # Matched on strip().lower(), the key the fridge merge itself uses, and
-    # mapped back to the existing spelling (a fridge name wins a tie), so case
-    # drift in the model's answer is still a match rather than an invention.
-    allowed = {n.strip().lower(): n for n in [*scanned_names, *fridge_item_names]}
-    name_map: dict[str, str] = {
-        entry.original: allowed[entry.normalized.strip().lower()]
-        for entry in normalization.items
-        if entry.normalized.strip().lower() in allowed
-    }
-
-    logger.info(
-        "Name normalization: %d items, %d renamed, %d invented names dropped",
-        len(scanned_items),
-        sum(1 for item in scanned_items if name_map.get(item.name, item.name) != item.name),
-        sum(1 for entry in normalization.items if entry.normalized.strip().lower() not in allowed),
-    )
-
-    # Apply mapping; if LLM dropped an item, keep its original name. Re-validated
-    # (not model_copy, which skips validators) so the new name gets the same
-    # fence-strip and length checks; type(item) keeps a FoodPhotoItem's `opened`.
+def named_as_at_home(items: Sequence[ScannedReceiptItem], fridge_names: Sequence[str]) -> list[ScannedReceiptItem]:
+    """A scanned food under the name the fridge has for the same purchase, so
+    that "cherry rajčata" joins the row "rajčata cherry". food_key alone says
+    what is the same: a model asked to match the names made toast bread
+    "chléb", prosciutto "šunka" and smoked salmon "losos" as soon as the fridge
+    held those. Every other food keeps the name read from the receipt."""
+    known = {food_key(name): name for name in reversed(fridge_names)}
+    # Validated again (model_copy would not), so the name gets the same checks;
+    # type(item) keeps a FoodPhotoItem's `opened`.
     return [
-        type(item).model_validate(
-            {**item.model_dump(), "name": name_map.get(item.name, item.name)}
-        )
-        for item in scanned_items
+        type(item).model_validate({**item.model_dump(), "name": known.get(food_key(item.name), item.name)})
+        for item in items
     ]

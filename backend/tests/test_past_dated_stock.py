@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from httpx import AsyncClient
 
+from app.core.food_key import food_key
 from app.core.meal_types import MealType
 from app.models.db_models import User
 from app.models.plan_models import (
@@ -86,7 +87,7 @@ class TestTheDebitSkipsPastDatedFood:
             skip_dated_before=TODAY,
         )
         assert [(a.quantity_grams, a.expiration_date) for a in taken] == [(700, TODAY)]
-        assert [b.quantity_grams for b in by_name["milk"]] == [500, 300]
+        assert [b.quantity_grams for b in by_name[food_key("milk")]] == [500, 300]
 
     def test_only_past_dated_stock_means_nothing_is_taken(self) -> None:
         by_name = group_and_sort_fridge([_milk(500, TODAY - timedelta(days=1))])
@@ -95,7 +96,7 @@ class TestTheDebitSkipsPastDatedFood:
             skip_dated_before=TODAY,
         )
         assert taken == []
-        assert by_name["milk"][0].quantity_grams == 500
+        assert by_name[food_key("milk")][0].quantity_grams == 500
 
     def test_without_the_cutoff_fifo_is_unchanged(self) -> None:
         """Reopen passes no cutoff: it takes back what the finish returned."""

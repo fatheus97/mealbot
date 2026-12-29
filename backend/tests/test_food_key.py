@@ -115,6 +115,15 @@ class TestOneFood:
         ("cheddar", "cheddar cheese"),
         ("hrách", "sušený hrách"),
         ("tortilla", "pšeničná tortilla"),
+        ("mléko", "polotučné mléko", "kravské mléko", "milk", "semi-skimmed milk"),
+        ("tvaroh", "polotučný tvaroh"),
+        ("olivový olej", "extra panenský olivový olej", "olive oil", "extra virgin olive oil"),
+        ("mozzarella", "mini mozzarella"),
+        ("parmazán", "strouhaný parmazán", "parmigiano reggiano"),
+        ("kečup", "jemný kečup", "ketchup"),
+        ("lilek", "baklažán"),
+        ("pór", "pórek"),
+        ("mrkev", "karotka", "baby karotka"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -154,7 +163,10 @@ class TestOneFood:
         ("kořen", "koření"),
         ("eidam", "strouhaný eidam", "uzený eidam"),
         ("bread", "sliced bread"),
-        ("šunka", "dušená šunka", "vepřová šunka"),
+        ("šunka", "dušená šunka", "vepřová šunka", "sušená šunka", "prosciutto", "jamón serrano"),
+        ("chléb", "toustový chléb", "celozrnný toustový chléb", "kváskový chléb", "pita chléb"),
+        ("losos", "uzený losos"),
+        ("jogurt", "řecký jogurt"),
         ("tvaroh", "tučný tvaroh", "měkký tvaroh", "tvaroh na strouhání"),
         ("cukr", "třtinový cukr", "moučkový cukr"),
         ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked

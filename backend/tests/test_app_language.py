@@ -109,7 +109,6 @@ class TestTheModelWritesInTheAppsLanguage:
         )
         with (
             patch(f"app.api.fridge.extract_items_from_{source}", new_callable=AsyncMock, return_value=empty) as extract,
-            patch("app.api.fridge.normalize_item_names", new_callable=AsyncMock, return_value=[]),
         ):
             resp = await client.post(
                 f"/api/fridge/scan?source={source}", headers=_headers(app),
