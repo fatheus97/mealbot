@@ -130,6 +130,10 @@ class TestOneFood:
         ("mrkev", "karotka", "baby karotka"),
         ("spaghetti", "dried spaghetti"),
         ("penne", "suché penne", "dry penne"),
+        ("mleté vepřové a hovězí maso", "mleté maso (směs hovězího a vepřového)", "mletá směs", "směs mletého masa",
+         "mleté maso mix", "míchané mleté maso", "mletá směs hovězího a vepřového masa"),
+        ("ground pork and beef", "minced beef and pork", "minced meat (beef and pork mix)", "mixed ground meat"),
+        ("mleté hovězí maso", "mletého hovězího masa"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -181,6 +185,8 @@ class TestOneFood:
         ("tvaroh", "tučný tvaroh", "měkký tvaroh", "tvaroh na strouhání"),
         ("cukr", "třtinový cukr", "moučkový cukr"),
         ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
+        ("mleté maso", "mleté hovězí maso", "mleté vepřové maso", "mletá směs", "mleté kuřecí maso"),
+        ("směs koření", "mleté maso", "koření na mleté maso"),
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
@@ -281,6 +287,7 @@ class TestWhatDoesAsWell:
         ("olivy", "černé olivy"), ("olivy", "zelené olivy bez pecky"), ("těstoviny", "penne"), ("penne", "těstoviny penne"),
         ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("gran moravia", "parmazán"), ("strouhaný čedar", "čedar"),
         ("rajčata v konzervě", "krájená rajčata ve vlastní šťávě"), ("sýr", "gouda"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
+        ("mleté maso", "mleté vepřové a hovězí maso"), ("mleté maso", "mleté hovězí maso"), ("minced meat", "ground beef"),
     ])
     def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
         fridge = [StockItemDTO(name=at_home, quantity_grams=200)]
@@ -297,6 +304,7 @@ class TestWhatDoesAsWell:
         ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
         ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("parmazán", "ementál"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
         ("smetana", "zakysaná smetana"),
+        ("mleté hovězí maso", "mleté vepřové a hovězí maso"), ("mleté hovězí maso", "mleté maso"), ("mleté maso", "mleté kuřecí maso"),
     ])
     def test_what_does_not(self, asked: str, at_home: str) -> None:
         assert _list([_meal((asked, 150))], [StockItemDTO(name=at_home, quantity_grams=200)]) == {asked: 150}
