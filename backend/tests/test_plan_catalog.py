@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -449,12 +449,13 @@ class TestDeletePlan:
     ) -> None:
         """Deleting a confirmed, unfinished plan costs the fridge only what its
         cooked meals took: the row keeps the rest, its date and need_to_use."""
+        date_soon = (date.today() + timedelta(days=1)).isoformat()  # sooner than an open pack's
         resp = await client.put(
             "/api/fridge",
             headers=auth_headers,
             json=[{
                 "name": "chicken breast", "quantity_grams": 1000,
-                "expiration_date": "2099-04-25", "need_to_use": True,
+                "expiration_date": date_soon, "need_to_use": True,
             }],
         )
         assert resp.status_code == 200
@@ -477,7 +478,7 @@ class TestDeletePlan:
         chicken = [i for i in fridge if i["name"] == "chicken breast"]
         assert len(chicken) == 1, chicken
         assert chicken[0]["quantity_grams"] == 800.0
-        assert chicken[0]["expiration_date"] == "2099-04-25"
+        assert chicken[0]["expiration_date"] == date_soon
         assert chicken[0]["need_to_use"] is True
 
     async def test_delete_finished_plan_does_not_return_food_twice(

@@ -206,7 +206,7 @@ class TestAnOpenedPack:
     @pytest.mark.parametrize(
         ("name", "name_en", "days"),
         [
-            ("chicken breast", None, None), ("tvaroh", "quark", None),
+            ("chicken breast", None, 4), ("tvaroh", "quark", None),  # raw meat: as long as fresh
             ("chickpeas", None, 3), ("Kichererbsen", "chickpeas", 3),
         ],
     )
