@@ -6,10 +6,12 @@ from collections.abc import Mapping
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.models.db_models import MachineGeneration, MealPlan, PersonDiet, PlanHealth, User
+from app.services.health_consent import _cleared
 from tests.test_health_data_flows import _forget
 from tests.test_household_eaters import _generate, _member
 from tests.test_people_eat import _person
@@ -76,6 +78,9 @@ class TestAlone:
         assert (await client.delete("/api/users/health-consent")).status_code in (200, 204)
         _forget(db_session)
         assert await _traces(client, db_session, plan_id) == []
+        # A stored request holds none; one that did would lose them too.
+        cleared = _cleared(json.dumps(NUTS))
+        assert cleared is not None and "peanuts" not in cleared
 
     async def test_a_copy_keeps_them_and_takes_a_new_one(self, client: AsyncClient, db_session: AsyncSession) -> None:
         plan_id, _ = await _plan(client, db_session)
@@ -147,12 +152,14 @@ class TestTogether:
         plan = await db_session.get(MealPlan, plan_id)
         diet = await db_session.get(PersonDiet, child)
         assert plan is not None and diet is not None
+        await db_session.execute(delete(PlanHealth).where(col(PlanHealth.meal_plan_id) == plan_id))
+        assert await _traces(client, db_session, plan_id) == []
         plan.request_json = json.dumps({**json.loads(plan.request_json), "health_data_removed": True})
         diet.allergens, diet.traces = ["eggs"], ["eggs"]
         db_session.add_all([plan, diet])
         await db_session.flush()
         _forget(db_session)
-        assert "eggs" in await _traces(client, db_session, plan_id)
+        assert await _traces(client, db_session, plan_id) == ["eggs"]
 
     async def test_they_go_along_when_a_parent_leaves(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
