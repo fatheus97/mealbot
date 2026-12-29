@@ -98,7 +98,8 @@ _PLANT_MEAT: Final = re.compile(
     re.IGNORECASE,
 )
 # "Ham (contains soya)", "chicken with tofu": what comes after these is no word for what the food is.
-_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|with|in|on|and|or|nebo|contains|obsahuje)\s+", re.IGNORECASE)
+_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|with|in|on|and|or|nebo|contains|obsahuje)\s+"
+                              r"|\s+(?:plněn\w*|filled with|stuffed with)\s+", re.IGNORECASE)
 #: "Lamb and mint sausages": one thing, said after what it is made of.
 _ONE_SAUSAGE: Final = re.compile(r"^(\w+) and \w+ (?=(?:sausages?|burgers?|meatballs|salami)$)", re.IGNORECASE)
 #: "Klobása (halal)", "šunka (krůtí)": the kind, said after the name.

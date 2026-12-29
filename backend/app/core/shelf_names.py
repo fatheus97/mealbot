@@ -4,7 +4,7 @@ enough to cook with (owner, 2026-12-29).
 A prompt could not hold that line: every example that made one food more general
 made another too general. So the model only reads the name, and
 data/names/shelf.csv says what a known one is called here. A name the table does
-not have stays as the model gave it.
+not have stays as the model gave it. How the table is kept: docs/food-names.md.
 """
 
 import csv
@@ -33,14 +33,14 @@ def _by_key() -> dict[tuple[str, str], str]:
 
 
 @lru_cache(maxsize=1)
-def _given_up() -> frozenset[str]:
-    return frozenset(name for _, name, shelf in shelf_rows() if name != shelf)
+def _given_up() -> frozenset[tuple[str, str]]:
+    return frozenset((lang, name) for lang, name, shelf in shelf_rows() if name != shelf)
 
 
-def is_given_up(name: str) -> bool:
+def is_given_up(name: str, language: str) -> bool:
     """A name the table replaces, in these very words: a fridge row saved before
     the table knew it. "Sýr eidam" is only another way to write "eidam"."""
-    return name.lower() in _given_up()
+    return (_LANG.get(language, ""), name.lower()) in _given_up()
 
 
 def shelf_name(name: str, name_en: str | None, language: str) -> str:
