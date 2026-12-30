@@ -1,0 +1,201 @@
+"""What our own rules make of answers the AI gave once, measured again for nothing.
+
+    python -m evals.replay                  the numbers now
+    python -m evals.replay --examples 20    and what is behind them
+    python -m evals.replay --write          keep them as the ones to compare with
+
+The steps after the model (screens, wording, names, nutrients) are plain code, so a
+recorded answer measures them as well as a new one would. ``recordings/days.jsonl.gz``
+holds such answers, every one to a made-up request; ``recordings/numbers.txt`` is what
+our code made of them when it last changed, and a test compares the two. A change of a
+rule therefore shows in its pull request as changed numbers, better or worse.
+
+A change of the prompt, or of the model, needs new answers: ``evals.run`` asks only for
+those whose prompt changed and takes the rest from here (``--record`` adds the new ones).
+"""
+
+import argparse
+import gzip
+import hashlib
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from functools import cache
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from app.core.diet_foods import with_diet_allergens
+from app.core.nutrition_reference import nutrition_reference
+from app.models.plan_models import GRAMS_BASIS, MealPlanRequest, PlannedMeal, SingleDayResponse
+from app.services.allergen_screen import screen_meals_for_allergens
+from app.services.czech_slips import correct_czech_slips
+from app.services.diet_screen import foods_off_the_diet, read_by_name
+from app.services.infant_screen import screen_meals_for_infant
+from app.services.nutrition import day_nutrition, missing_key
+from app.services.recipe_wording import mend_letters, tidy_wording
+
+FOLDER = Path(__file__).resolve().parent / "recordings"
+DAYS = FOLDER / "days.jsonl.gz"
+NUMBERS = FOLDER / "numbers.txt"
+
+
+class Recording(BaseModel):
+    """One day as the model wrote it."""
+
+    case: str
+    repeat: int
+    model: str
+    day: date
+    #: ``asked()`` of what was sent. Empty for answers from before it was kept: they
+    #: measure our rules, but never stand in for a new answer.
+    asked: str = ""
+    #: Our own rules of that day had been over it already, so it says nothing about how
+    #: often they have to step in.
+    finished: bool = False
+    request: MealPlanRequest
+    answer: SingleDayResponse
+
+
+def asked(system: str, prompt: str, schema: type[BaseModel]) -> str:
+    """The same for the same question: the prompts and the shape of the answer."""
+    text = "\0".join((system, prompt, str(schema.model_json_schema())))
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def load(path: Path = DAYS) -> list[Recording]:
+    if not path.exists():
+        return []
+    with gzip.open(path, "rt", encoding="utf-8") as lines:
+        return [Recording.model_validate_json(line) for line in lines]
+
+
+def save(recordings: Iterable[Recording], path: Path = DAYS) -> None:
+    """Sorted and without a time stamp, so the same answers make the same file."""
+    rows = sorted(recordings, key=lambda r: (r.case, r.model, r.day, r.repeat))
+    text = "".join(r.model_dump_json(exclude_defaults=True) + "\n" for r in rows)
+    path.write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
+
+
+def add(new: Sequence[Recording], path: Path = DAYS) -> None:
+    """The new answers in place of the same model's older ones to the same cases."""
+    again = {(r.case, r.model) for r in new}
+    save([*(r for r in load(path) if (r.case, r.model) not in again), *new], path)
+
+
+@dataclass
+class Number:
+    step: str
+    what: str
+    value: int = 0
+    of: int = 0
+    examples: list[str] = field(default_factory=list)
+
+    def count(self, hit: bool, example: str = "") -> None:
+        self.of += 1
+        self.value += hit
+        if hit and example:
+            self.examples.append(example)
+
+    def line(self) -> str:
+        share = f"{100 * self.value / self.of:.0f} %" if self.of else "-"
+        return f"{self.step:<16} {self.what:<66} {self.value:>4} of {self.of:<4} {share:>5}"
+
+
+def _screens(recordings: Sequence[Recording]) -> list[Number]:
+    allergens = Number("plan.allergens", "days sent back for an allergen")
+    infants = Number("plan.infants", "days sent back for what a small child must not get")
+    diets = Number("plan.diets", "days sent back for food off the diet")
+    for r in recordings:
+        if r.finished:
+            continue  # they passed these screens already
+        req, meals, where = r.request, r.answer.meals, f"{r.case} ({r.model})"
+        banned = with_diet_allergens(req.allergens, req.diet_types)
+        if banned:
+            hits = screen_meals_for_allergens(meals, banned, language=req.language)
+            allergens.count(bool(hits), f"{where}: " + "; ".join(f"{v.ingredient} ({v.matched_term})" for v in hits))
+        if req.youngest is not None:
+            found = screen_meals_for_infant(meals, language=req.language, youngest=req.youngest)
+            infants.count(bool(found), f"{where}: " + "; ".join(f"{v.ingredient} ({v.matched_term})" for v in found))
+        if read_by_name(req.diet_types):
+            off = foods_off_the_diet(meals, req.diet_types, language=req.language, allowed=())
+            diets.count(bool(off), f"{where}: " + "; ".join(off))
+    return [allergens, infants, diets]
+
+
+def _tidied(meal: PlannedMeal) -> PlannedMeal:
+    meal = meal.model_copy(deep=True)
+    meal.grams_basis = GRAMS_BASIS  # as an answer of today; it only says how the grams are meant
+    mend_letters([meal])
+    correct_czech_slips([meal])
+    tidy_wording([meal])
+    return meal
+
+
+def _wording(recordings: Sequence[Recording]) -> list[Number]:
+    steps = Number("plan.wording", "recipes whose steps our rules put right")
+    names = Number("plan.title", "dishes whose name our rules put right")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = _tidied(meal)
+            if not r.finished:
+                changed = [f"{a}\n      now: {b}" for a, b in zip(meal.steps, tidy.steps, strict=False) if a != b]
+                steps.count(tidy.steps != meal.steps, "\n    ".join(changed))
+            names.count(tidy.name != meal.name, f"{meal.name}\n      now: {tidy.name}")
+    return [steps, names]
+
+
+def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
+    ref = nutrition_reference()
+    out = []
+    for language in ("Czech", "English"):
+        whole = Number("plan.nutrition", f"{language} meals with every figure")
+        none = Number("plan.nutrition", f"{language} meals with no figure at all")
+        for r in recordings:
+            if r.request.language != language:
+                continue
+            day = SingleDayResponse(meals=[_tidied(m) for m in r.answer.meals])
+            [figures] = day_nutrition([day], language=language, people_count=r.request.people_count, ref=ref)
+            for meal, figure in zip(day.meals, figures.meals, strict=True):
+                if meal.leftover_of is not None:
+                    continue
+                lacks = [f"{i.name} ({key[1]}, {i.quantity_grams:g} g)"
+                         for i in meal.ingredients if (key := missing_key(i, language, ref))]
+                whole.count(bool(figure.complete))
+                none.count(figure.withheld_reason is not None, f"{meal.name}: {', '.join(lacks) or figure.withheld_reason}")
+        out += [whole, none]
+    return out
+
+
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _nutrition)
+
+
+@cache
+def numbers() -> tuple[Number, ...]:
+    recordings = load()
+    return tuple(n for measure in STEPS for n in measure(recordings))
+
+
+def table(rows: Iterable[Number]) -> str:
+    return "\n".join(n.line().rstrip() for n in rows) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("--examples", type=int, default=0, metavar="N", help="show N examples behind each number")
+    parser.add_argument("--step", default="", help="only this step, such as plan.nutrition")
+    parser.add_argument("--write", action="store_true", help=f"keep the numbers in {NUMBERS.name}")
+    args = parser.parse_args(argv)
+    if args.write:
+        NUMBERS.write_text(table(numbers()), encoding="utf-8", newline="\n")
+    before = NUMBERS.read_text(encoding="utf-8").splitlines() if NUMBERS.exists() else []
+    for n in numbers():
+        if args.step and n.step != args.step:
+            continue
+        print(n.line().rstrip() + ("" if n.line().rstrip() in before else "   (changed)"))
+        for example in n.examples[: args.examples]:
+            print(f"    {example}")
+
+
+if __name__ == "__main__":
+    main()
