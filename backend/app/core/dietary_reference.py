@@ -343,7 +343,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "matzah", "chapati", "roti", "cake", "muffin", "scone", "cookie", "wafer",
         "ladyfinger", "graham", "pizza base", "pizza crust", "pie crust", "muesli",
         "granola", "cornflake", "corn flake", "breakfast cereal", "freekeh", "emmer",
-        "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin sauce",
+        "wheatgerm", "bechamel", "béchamel", "beer", "lager", "stout", "hoisin",
         "teriyaki", "worcestershire", "ponzu", "gochujang", "tempura", "surimi",
         "crab stick", "imitation crab", "fish finger", "fish stick", "liquorice", "licorice",
         "orecchiette", "conchiglie", "ditalini", "cavatappi", "cavatelli", "casarecce",
@@ -368,7 +368,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
         "imitation crab", "fresh pasta", "fresh tagliatelle", "crabstick", "savoiardi", "scotch egg",
         # Filled pasta is made of egg dough.
-        "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti", "wonton wrapper",
+        "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti", "wonton wrapper", "pancake mix",
         # Bottled dressings of mayonnaise.
         "ranch dressing", "thousand island", "blue cheese dressing", "honey mustard dressing",
     ),
@@ -384,7 +384,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "monkey nut", "mixed nut", "trail mix",
     ),
     Allergen.SOYBEANS: (
-        "teriyaki", "hoisin sauce", "ponzu", "gochujang", "doubanjiang",
+        "teriyaki", "hoisin", "ponzu", "gochujang", "doubanjiang",
         "black bean sauce", "vegetable protein", "yuba", "okara", "kecap manis",
         "vegan mince", "plant-based mince",
     ),
@@ -402,7 +402,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "fromage frais", "raita", "panna cotta", "tiramisu", "cheesecake",
         "butterscotch", "fudge", "carbonara sauce", "vodka sauce", "korma sauce",
         "emmentaler", "emmenthal", "cambozola", "danish blue", "danablu", "red leicester", "double gloucester",
-        "wensleydale", "chevre", "chèvre", "bocconcini", "cordon bleu",
+        "wensleydale", "chevre", "chèvre", "bocconcini", "cordon bleu", "pancake mix",
         "infant formula", "baby formula", "follow-on formula", "stage 1 formula", "stage 2 formula",
     ),
     Allergen.TREE_NUTS: (

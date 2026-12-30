@@ -113,7 +113,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
-        r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr", r"medov\w*\W+horcicn\w* dres",
+        r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr",
+        r"medov\w*\W+horcicn\w* dres", r"dres\w* med a horcic", r"smes\w* na (?:livan|palacin)",
         r"smakoun", r"laskonk", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
@@ -160,6 +161,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
         r"naan", r"nutel", r"(?:cokolad|liskoorisk)\w* pomaz", r"vanock", r"mazan(?:ec|c)",
         r"maasdam", r"parmigian", r"gran\w* moravi", r"philadelphi", r"t(?:z|s)a(?:t|d)?zik", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
+        r"smes\w* na (?:livan|palacin)",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",

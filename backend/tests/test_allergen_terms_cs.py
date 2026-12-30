@@ -232,6 +232,11 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("zelenina pod svíčkovou", "celery"),
         ("studentská směs", "peanuts tree_nuts"),
         ("veganské mleté", "soybeans"),
+        ("hoisin omáčka", "cereals_with_gluten soybeans"),
+        ("worcesterová omáčka", "cereals_with_gluten fish"),
+        ("ranch dresink", "eggs milk"),
+        ("dresink tisíc ostrovů", "eggs"),
+        ("medovo-hořčičný dresink", "eggs mustard"),
         # an accent sent as a character of its own, as some keyboards do
         (unicodedata.normalize("NFD", "máslo"), "milk"),
     ],

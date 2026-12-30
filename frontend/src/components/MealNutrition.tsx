@@ -222,9 +222,9 @@ function Provenance({ figure }: { figure: MealNutrition }) {
                 <td className={styles.num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
                 {/* Ciqual's own letter, or for a label median the number of
                     products behind it: a letter derived from counts would read
-                    as Ciqual's rating. */}
+                    as Ciqual's rating. The USDA gives no such rating. */}
                 <td className={styles.td}>
-                  {ing.label_products !== null ? tn("nutrition.labelMedian", ing.label_products) : ing.confidence}
+                  {ing.label_products !== null ? tn("nutrition.labelMedian", ing.label_products) : ing.usda_id ? "USDA" : ing.confidence}
                 </td>
               </tr>
             ))}

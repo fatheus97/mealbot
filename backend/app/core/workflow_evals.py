@@ -88,6 +88,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC27, "English meals with every figure", "38 %", "67 %", "5 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC30, "English meals with every figure", "81 %", "85 %", "652 recorded meals, not kept aside", 1171),
+    Measured("nutrition.usda", _DEC30, "English meals with every figure", "85 %", "89 %", "652 recorded meals, not kept aside", 1173),
+    Measured("nutrition.usda", _DEC30, "Czech meals with every figure", "91 %", "92 %", "458 recorded meals, not kept aside", 1173),
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
 
     # --- One meal ---------------------------------------------------------------------
