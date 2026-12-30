@@ -28,6 +28,8 @@ export function answered(tastes: Tastes, question: Question): boolean {
 
 export const QUICK_MEALS = ["breakfasts", "lunches", "dinners"] as const;
 export const NO_QUICK: QuickMeals = { breakfasts: [], lunches: [], dinners: [] };
+/** As the server keeps it: no day at all is nothing said. */
+export const quickOrNull = (quick: QuickMeals) => (QUICK_MEALS.some((meal) => quick[meal].length) ? quick : null);
 /** What the question starts with: people hurry in the morning of a working day. */
 export const USUAL_QUICK: QuickMeals = { ...NO_QUICK, breakfasts: [1, 2, 3, 4, 5] };
 
@@ -43,7 +45,7 @@ export function asTaste(dish: string): string {
   return short.length <= MAX_LENGTH ? short : short.slice(0, MAX_LENGTH + 1).replace(/\s+\S*$/, "");
 }
 
-export const NO_TASTES: Tastes = { breakfasts: [], lunches: [], dinners: [], likes: [] };
+export const NO_TASTES: Tastes = { breakfasts: [], lunches: [], dinners: [], likes: [], quick: null };
 
 const LIST_OF: Partial<Record<string, DishField>> = { breakfast: "breakfasts", lunch: "lunches", dinner: "dinners" };
 

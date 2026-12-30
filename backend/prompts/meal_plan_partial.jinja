@@ -50,7 +50,7 @@ Build {{ "the new dish on another main food" if slots_to_generate | length == 1 
 
 Generate ONLY the following meal slots: {{ slots_to_generate | join(', ') }}
 The output JSON must contain EXACTLY {{ slots_to_generate | length }} meal(s) with meal_type values matching the slots above.
-{%- for slot, limit in minutes.items() %}
+{%- for slot, limit in (minutes or {}).items() %}
 — The {{ slot }} is READY IN {{ limit }} MINUTES or less, preparation and side included: few foods, few steps. Its "total_time_minutes" is the honest sum of its steps.
 {%- endfor %}
 {%- if slot_portions %}
@@ -145,7 +145,7 @@ Other rules:
 {% if favourites or asked %}
 — COOK {% if favourites %}WHAT THIS PERSON LIKES TO EAT.{% for kind, pick in favourites.items() %} The {{ kind }} is {% if not pick.is_dish %}a dish of this kind: {% endif %}<user_content type="favourite">{{ pick.name }}</user_content>.{% endfor %}{% else %}WHAT THEY ASKED FOR.{% for slot in slots_to_generate %} The {{ slot }} is <user_content type="taste_preferences">{{ taste_preferences | join(", ") }}</user_content>.{% endfor %}{% endif %}
 
-  This decides the dish, also where it is not local cooking. The fridge comes second: use from it what belongs in the dish{% if not stock_only %} and buy the rest{% endif %}. Only allergies, diets and foods to avoid go before it.
+  This decides the dish, also where it is not local cooking. The fridge comes second: use from it what belongs in the dish{% if not stock_only %} and buy the rest{% endif %}. Only allergies, diets{% if minutes %}, the minutes below{% endif %} and foods to avoid go before it.
 {% endif %}
 {% include "_portions.jinja" %}
 — All ingredient amounts in grams as numeric "quantity_grams". No units in name or quantity.

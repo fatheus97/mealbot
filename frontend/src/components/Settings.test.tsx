@@ -39,6 +39,7 @@ vi.mock('../appstore/mealbotStore', async (importOriginal) => ({
   inApp: vi.fn(() => false),
 }));
 import { inApp } from '../appstore/mealbotStore';
+import type { Tastes } from '../types';
 
 import {
   authFetch,
@@ -258,9 +259,9 @@ describe('Settings on a desktop', () => {
       { need_to_use_enabled: false },
       { waste_tracking_enabled: true },
       { default_day_layout: ['main_course'] },
-      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] } },
-      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: ['pizza'], likes: [] } },
-      { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [] } },
+      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [], quick: null } },
+      { tastes: { breakfasts: ['porridge'], lunches: [], dinners: ['pizza'], likes: [], quick: null } },
+      { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [], quick: null } },
       { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [], quick: { breakfasts: [], lunches: [2], dinners: [] } } },
     ]);
   });
@@ -399,6 +400,37 @@ describe('Settings on a desktop', () => {
     expect(patches()).toEqual([{ show_pieces: true }, { show_pieces: false }]);
     expect(piecesSwitch()).not.toBeChecked();
     expect(server.show_pieces).toBe(false);
+  });
+
+  // The server keeps "no day" and "no taste at all" as nothing. Read back in
+  // another shape than the form sent, it looked like a change from elsewhere,
+  // and the form started again with everything closed.
+  it('stays as it is when the last taste and the last quick day are taken away', async () => {
+    let server: typeof mockProfile & { tastes: Tastes | null } = { ...mockProfile, tastes: null };
+    mockedUpdateProfile.mockImplementation((change: object) => {
+      server = { ...server, ...change };
+      const said = server.tastes;
+      if (said && !said.quick && !said.breakfasts.length) server = { ...server, tastes: null };
+      return Promise.resolve(server);
+    });
+    mockedFetchProfile.mockImplementation(() => Promise.resolve(server));
+    const user = userEvent.setup();
+    renderSettings();
+    await formReady();
+
+    await user.click(screen.getByText('What do you like for breakfast?'));
+    await user.click(screen.getByText('When should a meal be quick?'));
+    const tuesday = () => within(screen.getByRole('group', { name: 'Lunch in 30 minutes' })).getByRole('button', { name: 'Tuesday' });
+    const steps = [() => screen.getByRole('button', { name: 'porridge' }), tuesday, tuesday, () => screen.getByRole('button', { name: 'porridge' })];
+    for (const [n, step] of steps.entries()) {
+      await user.click(step());
+      await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(n + 1));
+      await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
+      await waitFor(() => expect(mockedFetchProfile.mock.calls.length).toBeGreaterThan(n + 1));
+      expect(step()).toHaveFocus();
+      expect(step().closest('details')).toHaveAttribute('open');
+    }
+    expect(server.tastes).toBeNull();
   });
 
   it('puts a switch back, and says why, when its save fails', async () => {

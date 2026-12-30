@@ -255,6 +255,8 @@ export interface FrozenMeal {
 export interface RegeneratePlanRequest {
   frozen_meals: FrozenMeal[];
   content_version?: string | null;
+  /** A date picked for the draft that Confirm has not saved yet. */
+  start_date?: string;
 }
 
 // Body for PATCH /api/plan/{id}/days/{day}/meals/{meal}. meal_type is not

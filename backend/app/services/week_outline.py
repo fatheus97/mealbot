@@ -89,7 +89,8 @@ _BREAKFASTS: Final = frozenset({
 #: days although it is told two, and the titles dropped for that left slots open
 #: for the days to fill. Days written at the same time do not see each other, so
 #: two of them filled theirs with the same dish (2 of 17 test weeks).
-_SPARES: Final = (MealType.SWEET_BREAKFAST,) * 2 + (MealType.MAIN_COURSE,) * 4
+_SPARE_MEALS: Final = 4
+_SPARE_BREAKFASTS: Final = 2
 #: A title goes into the next prompt. Real ones are under 80 characters.
 _MAX_TITLE: Final = 120
 
@@ -328,6 +329,7 @@ def settle_outline(
     req: MealPlanRequest,
     stock: Sequence[StockItemDTO],
     spares: Sequence[Slot] = (),
+    from_home: bool = False,
 ) -> list[OutlineDay] | None:
     """The model's outline, checked and repaired, one entry per day.
 
@@ -379,7 +381,11 @@ def settle_outline(
 
     # Of a goulash it was given, the day's call makes an hour's goulash, though it
     # knows the minutes too. A spare dish comes instead.
-    slow = [s for s, title in titles.items() if takes_longer(title, minutes_for(req, s.meal_type, s.day))]
+    # Not of food from home alone: there is no other dish to make of it.
+    slow = [] if from_home else [
+        s for s, title in titles.items()
+        if takes_longer(title, minutes_for(req, s.meal_type, s.day), req.taste_preferences)
+    ]
     for slot in slow:
         del titles[slot]
     if slow:
@@ -421,6 +427,8 @@ def settle_outline(
         # slots have no types, every meal after the first counts as a main one.
         if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *MAIN_MEALS)):
             continue
+        if slot.again:
+            continue  # nobody told the model that a spare has to be good warmed up
         limit = minutes_for(req, slot.meal_type, slot.day)
         if fits := next((
             e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning and not takes_longer(e[1], limit)
@@ -766,9 +774,11 @@ async def draft_week(
     # Titles are dropped for wanted foods and quick days, and "only from the fridge"
     # leaves nothing to make other dishes of.
     may_drop = req.ingredients_to_use or any(minutes_for(req, s.meal_type, s.day) for s in slots)
+    mornings = [*dict.fromkeys(s.meal_type for s in slots if s.meal_type in _BREAKFASTS)] or [MealType.BREAKFAST]
+    kinds = [mornings[n % len(mornings)] for n in range(_SPARE_BREAKFASTS)] + [MealType.MAIN_COURSE] * _SPARE_MEALS
     spares = [
         Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
-        for n, kind in enumerate(_SPARES, start=1)
+        for n, kind in enumerate(kinds, start=1)
     ] if may_drop and not from_home else []
     mains = _main_cells(layouts, sizes)
     bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
@@ -781,7 +791,7 @@ async def draft_week(
                 user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home, bought),
                 response_model=LlmWeekOutline,
             )
-        return settle_outline(raw, slots, sizes, req, stock, spares)
+        return settle_outline(raw, slots, sizes, req, stock, spares, from_home)
     except Exception:
         # Whatever it was (the chain gave up, the time ran out, an answer nobody
         # foresaw), the days can still be written as they were before.

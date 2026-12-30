@@ -86,7 +86,7 @@ describe('NewQuestions', () => {
     await user.click(await screen.findByRole('button', { name: 'Italian' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(update).toHaveBeenCalledExactlyOnceWith({ tastes: { ...NONE, likes: ['Italian'] }, questions_seen: QUESTIONS_VERSION });
+    expect(update).toHaveBeenCalledExactlyOnceWith({ tastes: { ...NONE, likes: ['Italian'], quick: null }, questions_seen: QUESTIONS_VERSION });
   });
 
   it('asks only what has no answer yet, and keeps the others', async () => {

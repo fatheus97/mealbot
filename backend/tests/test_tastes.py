@@ -76,7 +76,7 @@ async def test_the_quick_days_are_kept_by_a_tab_that_does_not_know_them(client: 
 @pytest.mark.parametrize(("slot", "day", "limit"), [
     ("breakfast", 0, 0), ("sweet_breakfast", 1, 0), ("breakfast", 2, 15), ("savory_breakfast", 6, 15), ("breakfast", 7, 0),
     ("dinner", 0, None), ("cold_dinner", 2, 30), ("main_course", 2, 30), ("main_course", 3, None),
-    ("lunch", 2, None), ("snack", 2, None), ("soup", 2, None), (None, 2, None),
+    ("brunch", 2, 15), ("lunch", 2, None), ("snack", 2, None), ("soup", 2, None), (None, 2, None),
 ])
 def test_how_long_a_meal_may_take(slot: str | None, day: int, limit: int | None) -> None:
     """Day 0 is a Saturday: the breakfasts of the week are quick, and so is Monday's dinner."""
@@ -109,9 +109,9 @@ def test_the_quick_meals_stand_in_the_menu_and_in_the_day() -> None:
 @pytest.mark.parametrize("drawn", [0.0], indirect=True)
 @pytest.mark.parametrize(("wish", "day", "limit"), [(None, 2, ["30"]), (None, 3, []), ("guláš", 2, [])])
 async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, day: int, limit: list[str]) -> None:
-    """Nobody knows how long a favourite dish takes, so a quick meal gets none. Their own words may take longer."""
+    """A favourite that takes long waits for another day. Their own words may take as long as they like."""
     meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
-    req = _req(tastes={**TASTES, "quick": QUICK})
+    req = _req(tastes={"dinners": ["guláš"], "quick": QUICK})
     req.first_day = SATURDAY + timedelta(days=day)
     with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
         ask.return_value = SingleDayResponse(meals=[meal])
@@ -120,6 +120,11 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     prompt = ask.await_args.kwargs["user_prompt"]
     assert re.findall(r"READY IN (\d+) MINUTES", prompt) == limit
     assert ("WHAT THIS PERSON LIKES" in prompt) is (not limit and not wish)
+    if limit:
+        req.tastes = Tastes.model_validate({"dinners": ["omeleta"], "quick": QUICK})
+        with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock, return_value=SingleDayResponse(meals=[meal])) as ask:
+            await generate_partial_day(req, [], ["dinner"])
+        assert ask.await_args is not None and "omeleta" in ask.await_args.kwargs["user_prompt"]
 
 
 @pytest.mark.parametrize(("title", "minutes", "slow"), [
@@ -131,11 +136,19 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     ("Roast beef sandwich with mustard", 30, False), ("Jogurt se sekanými ořechy", 30, False),
     ("Palačinky s tvarohem", 15, True), ("Palačinky s tvarohem", 30, False), ("pancakes with maple syrup", 15, True),
     ("pasta bake with cheddar", 30, True), ("mléčná rýžová kaše s ovocem", 15, True), ("Baked beans on toast", 15, False), ("Čerstvé pečivo se šunkou", 15, False),
+    ("Míchaná vejce se sekanou pažitkou", 15, False), ("Sekaná s bramborovou kaší", 30, True),
+    ("Zapečené toasty se šunkou a sýrem", 30, False), ("Těstoviny zapečené se sýrem", 30, True), ("Brambory zapečené", 30, True),
+    ("Hrachové lusky s krevetami", 30, False), ("Hrachová polévka", 30, True), ("Miso vývar s tofu", 30, False),
+    ("Udon noodles in broth with egg", 30, False), ("Oatmeal with roasted almonds", 15, False),
+    ("Pasta with roasted red pepper sauce", 30, False), ("Roast chicken breast with peas", 30, True),
+    ("Rohlík s pečenou šunkou", 15, False), ("Pečená ovesná kaše", 15, True),
     # There is time, or nobody said a word about it.
     ("Hovězí guláš", 0, False), ("Hovězí guláš", None, False),
 ])
 def test_what_takes_longer(title: str, minutes: int | None, slow: bool) -> None:
     assert takes_longer(title, minutes) is slow
+    # Whoever asks for it by name gets it.
+    assert not takes_longer(title, minutes, [f"{title.lower()} jednou týdně"])
 
 
 async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:

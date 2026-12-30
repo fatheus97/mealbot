@@ -33,6 +33,18 @@ class MealType(StrEnum):
     DESSERT = "dessert"
 
 
+#: What so many meals a day are, for somebody who chose no kinds: what the model made
+#: of a bare number. Said here, because whatever goes by the kind of a meal (a cuisine
+#: for the dinners, a quick breakfast) passed over everybody who had not chosen.
+DAY_OF: Final[tuple[tuple[MealType, ...], ...]] = (
+    (MealType.DINNER,),
+    (MealType.LUNCH, MealType.DINNER),
+    (MealType.BREAKFAST, MealType.LUNCH, MealType.DINNER),
+    (MealType.BREAKFAST, MealType.LUNCH, MealType.SNACK, MealType.DINNER),
+    (MealType.BREAKFAST, MealType.SNACK, MealType.LUNCH, MealType.SNACK, MealType.DINNER),
+    (MealType.BREAKFAST, MealType.SNACK, MealType.LUNCH, MealType.SNACK, MealType.DINNER, MealType.DESSERT),
+)
+
 #: The lunches and dinners that are a whole meal of their own.
 MAIN_MEALS: Final = frozenset({
     MealType.LUNCH, MealType.LIGHT_LUNCH, MealType.MAIN_COURSE, MealType.DINNER, MealType.HOT_DINNER,

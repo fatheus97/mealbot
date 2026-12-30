@@ -66,28 +66,32 @@ _QUICK_MINUTES: Final = {"breakfasts": 15, "lunches": 30, "dinners": 30}
 #: Dishes that are not on the table in half an hour, by what their title says, in
 #: Czech, Slovak and English. The model puts one on about every eighth quick day
 #: although it was told the time (measured 2026-12-30: goulash, broth, shepherd's
-#: pie). A dish named here by mistake costs little, the day gets another one.
+#: pie). Not what is quick with something bought or cooked before: toasts baked over,
+#: noodles in a broth, roasted peppers.
 _SLOW: Final = re.compile(
-    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|vývar|pečeně|kachn|kačic|kačac|husa|husí|kolen[oa]\b"
-    r"|žebírk|žebra|rebr[áa]|nákyp|zapečen|zapékan|zapekan|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč"
-    r"|taj[ií]n|trhan\w+ mas|dušen\w+ hověz|sekan(?:á|ou)\b|plněn\w+ papri|plnen\w+ papri|holub[ck]|hrachov|kynut|kysnut"
+    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|(?<!miso )vývar\b|pečeně|kachn|kačic|kačac|husa|husí|kolen[oa]\b"
+    r"|žebírk|žebra|rebr[áa]|nákyp|zape(?:čen|kan)\w* (?!toas|tous|tortil|chl|rohl|baget|sendvi)|zapečen\w*$|zapékan|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč"
+    r"|taj[ií]n|trhan\w+ mas|dušen\w+ hověz|sekaná\b|plněn\w+ papri|plnen\w+ papri|holub[ck]|hrachov\w+ (?:polév|kaš)|kynut|kysnut"
     r"|bramborov\w+ salát|zemiakov\w+ šalát"
     r"|pečen\w+ (?:kuř|kur[ač]|krůt|vepř|bravč|hověz|hovädz|jehn|brambor|zemiak|zelenin)"
-    r"|goulash|stew|casserole|roast(?! beef)|pie\b|braised|slow-|broth|gratin|bake\b|(?:baked|jacket) potato|meatloaf|pulled |ribs\b)",
+    r"|goulash|stew|casserole|pie\b|braised|slow-|(?:beef|chicken|bone) broth|gratin|bake\b|(?:baked|jacket) potato|meatloaf|pulled |ribs\b"
+    r"|roast(?:ed)? (?:whole |leg |rack )?(?:chicken|turkey|duck|goose|pork|lamb|potato|carrot|parsnip|root|beetroot|squash|veg))",
     re.IGNORECASE,
 )
 #: And those that are more than a quarter of an hour in the morning.
 _SLOW_MORNING: Final = re.compile(
-    r"\b(?:rýžov\w+ kaš|ryžov\w+ kaš|rice pudding|lívan|lievan|palačin|palacin|vafl|bábov|bucht|koláč|bramborá|zemiakové plac|pečen|domácí chl"
+    r"\b(?:rýžov\w+ kaš|ryžov\w+ kaš|rice pudding|lívan|lievan|palačin|palacin|vafl|bábov|bucht|koláč|bramborá|zemiakové plac|pečen\w+ (?:ovesn|vločk|jablk|brambor)|domácí chl"
     r"|pancake|waffle|scone|hash brown|baked (?!beans)|full (?:\w+ )?breakfast)",
     re.IGNORECASE,
 )
 
 
-def takes_longer(title: str, minutes: int | None) -> bool:
-    """Whether a dish of this name cannot be ready in ``minutes`` (``minutes_for``)."""
+def takes_longer(title: str, minutes: int | None, wishes: Sequence[str] = ()) -> bool:
+    """Whether a dish of this name cannot be ready in ``minutes`` (``minutes_for``).
+    One of the ``wishes`` that names it goes first: "goulash once a week"."""
     morning = minutes == _QUICK_MINUTES["breakfasts"]
-    return bool(minutes and (_SLOW.search(title) or (morning and _SLOW_MORNING.search(title))))
+    slow = _SLOW.search(title) or (_SLOW_MORNING.search(title) if morning else None)
+    return bool(minutes and slow and not any(slow[0].strip().lower() in wish.lower() for wish in wishes))
 
 
 def minutes_for(req: MealPlanRequest, slot: str | None, day: int = 0) -> int | None:

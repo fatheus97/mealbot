@@ -255,7 +255,7 @@ describe('Welcome, the questions about taste', () => {
     await user.click(answer('Skip the questions'));
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
-      tastes: { breakfasts: [], lunches: [], dinners: [], likes: ['Italian'] },
+      tastes: { breakfasts: [], lunches: [], dinners: [], likes: ['Italian'], quick: null },
       questions_seen: QUESTIONS_VERSION,
     });
   });

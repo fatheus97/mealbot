@@ -1056,6 +1056,7 @@ async def regenerate_plan(
 
     # 2) What the plan was made for, and its meals
     original_req, original_resp = await _asked_for(session, current_user, plan)
+    original_req.first_day = body.start_date or original_req.first_day
 
     # 3) Build frozen set for fast lookup
     frozen_set: set[tuple[int, int]] = {

@@ -469,7 +469,7 @@ class Tastes(BaseModel):
     @staticmethod
     def lists_for(slot: str) -> tuple[Literal["breakfasts", "lunches", "dinners"], ...]:
         """Which lists are about a meal of this kind (a MealType value)."""
-        if slot.endswith("breakfast"):
+        if slot.endswith("breakfast") or slot == "brunch":
             return ("breakfasts",)
         if slot.endswith("lunch"):
             return ("lunches",)
@@ -1733,6 +1733,14 @@ class RegeneratePlanRequest(BaseModel):
     # Optional for tabs still running the bundle before 2026-12-19, which send
     # none. DELETE the default after 2027-01-31.
     content_version: str | None = Field(default=None, max_length=64)
+    # A day picked for this draft and not saved yet (Confirm does). The new
+    # meals have to be quick on the days it will really be cooked on.
+    start_date: date | None = None
+
+    @field_validator("start_date")
+    @classmethod
+    def _within_range(cls, v: date | None) -> date | None:
+        return validate_plan_start_date(v)
 
 
 class ScannedReceiptItem(BaseModel):

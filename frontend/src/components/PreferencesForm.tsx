@@ -5,7 +5,7 @@ import { useCountries, type Country } from "../hooks/useServerState";
 import { DayLayoutEditor } from "./DayLayoutEditor";
 import { QuickPicker, TastePicker } from "./Tastes";
 import { weekdayLabels } from "../utils/planDates";
-import { NO_QUICK, QUICK_MEALS, TASTE_FIELDS } from "../utils/tastes";
+import { NO_QUICK, QUICK_MEALS, TASTE_FIELDS, quickOrNull } from "../utils/tastes";
 import { useI18n, type TranslationKey } from "../i18n";
 import { countryNamer } from "../i18n/localeFormat";
 import type { Locale } from "../store/useLocaleStore";
@@ -249,7 +249,7 @@ export function PreferencesForm({
               </span>
             </summary>
             <p className={styles.note}>{t("tastes.quick.lead")}</p>
-            <QuickPicker value={quick} onChange={(next) => update({ tastes: { ...values.tastes, quick: next } })} />
+            <QuickPicker value={quick} onChange={(next) => update({ tastes: { ...values.tastes, quick: quickOrNull(next) } })} />
           </details>
         </div>
         <p className={styles.note}>{t("tastes.dietsElsewhere")}</p>

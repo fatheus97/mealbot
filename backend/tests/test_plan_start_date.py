@@ -271,6 +271,21 @@ class TestStartDateThroughRegenerate:
         assert mock_partial.await_args is not None
         assert mock_partial.await_args.args[0].first_day == date(2026, 8, 1)
 
+    @pytest.mark.parametrize(("picked", "days"), [(None, (1, 2)), ("2026-08-08", (8, 9))])
+    @patch("app.api.plan.generate_partial_day", new_callable=AsyncMock)
+    async def test_new_meals_are_made_for_the_days_picked(
+        self, one_day: AsyncMock, client: AsyncClient, picked: str | None, days: tuple[int, int],
+    ) -> None:
+        """The form keeps a new date of a draft to itself until Confirm."""
+        plan = (await _create_plan(client, days=2, start_date="2026-08-01")).json()
+        one_day.side_effect = lambda *_a, **_kw: _fake_day(1)
+        regen = await client.post(f"/api/plan/{plan['plan_id']}/regenerate", json={"start_date": picked})
+        assert regen.status_code == 200, regen.text
+        assert [call.args[0].first_day.day for call in one_day.await_args_list] == list(days)
+        assert regen.json()["start_date"] == "2026-08-01"
+        too_far = await client.post(f"/api/plan/{plan['plan_id']}/regenerate", json={"start_date": "9999-12-31"})
+        assert too_far.status_code == 422
+
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_every_day_knows_its_date(self, one_day: AsyncMock, client: AsyncClient) -> None:
         one_day.return_value = SingleDayResponse(meals=[

@@ -567,7 +567,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     });
 
     regenerateMutation.mutate(
-      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version } },
+      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version, start_date: pickedStartDate || undefined } },
       {
         onError: keepAfterConflict,
         onSuccess: () => {
