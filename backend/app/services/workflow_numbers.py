@@ -228,7 +228,7 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
     for step, label, reached in (
         ("customer.address", "New accounts with a confirmed address", col(User.email_verified_at).is_not(None)),
         ("customer.questions", "New accounts that had the questions", col(User.questions_seen) > 0),
-        ("customer.trial", "New accounts that started a trial or paid at once", ever_subscribed(User)),
+        ("customer.trial", "New accounts that opened a subscription, refused trials too", ever_subscribed(User)),
     ):
         out[step].append(Live(label=label, value=await _count(session, User, *new, reached), of=accounts))
     out["customer.web"].append(Live(label="Pay now, on the web or in an app", value=await _count(session, User, pays_now(datetime.now(UTC))), ever=True))

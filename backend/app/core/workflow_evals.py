@@ -63,7 +63,7 @@ EVALS: Final[tuple[Measured, ...]] = (
 
     Measured("plan.settle", _DEC20, "Places of the week left without a dish", "1, 11 and 5 of 19", "0 or 1 of 19", f"3 and 6 menus, {_LITE}", 854),
     Measured("plan.settle", _DEC28, "Dishes named after a food the day must leave alone", "18", "0", "100 planned days", 1072),
-    Measured("plan.settle", _DEC30, "Slow dishes the AI puts on a quick lunch or dinner", None, "4 of 30. A list of slow dishes takes them out since", f"5 test menus, {_LITE}", 1158),
+    Measured("plan.settle", _DEC30, "Slow dishes on days that should be quick", "4 of 30 lunches and dinners", "3 left in 9 menus, their words added since", f"made-up kitchens, {_LITE}", 1158),
     Measured("plan.leftovers", _DEC28, "Dinners for two meals that are bad when warmed up", "24 of 48", "6 of 48", f"24 test weeks each time, {_LITE}", 1069),
     Measured("plan.tastes", _DEC28, "A dish somebody named as a favourite comes once in the week", None, "every time", f"24 test weeks, {_LITE}", 1060),
     Measured("plan.home", _DEC28, "Meals that take food that is not at home", "16 of 152", "0 of 181", "16 and 25 test plans", 1076),
@@ -78,7 +78,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.allergens", _DEC28, "Harmless foods refused by mistake", None, "39 fewer, and nothing new refused", "6,500 recorded pairs of names", 1081),
     Measured("plan.diets", _DEC28, "Dishes with food the diet leaves out, when the shared fridge is full of it", "31 of 112", "0 of 120", "eight diets, Czech", 1080),
     Measured("plan.diets", _DEC28, "Days for halal and kosher with forbidden food", None, "7 of 47 and 2 of 49. The recipe is asked for again since", "recorded test days", 1089),
-    Measured("plan.infants", _DEC28, "Dishes for a one-year-old with honey or ham from the fridge", "4 of 41", "0 of 30", "two wordings of the same rule, Czech, a fridge full of temptation", 1093),
+    Measured("plan.infants", _DEC28, "Dishes for a one-year-old with honey or ham from the fridge", "4 of 41", "0 of 30", "the rule alone, then such food also taken off the list the AI sees, Czech", 1093),
     Measured("plan.day", _DEC20, "Amounts followed by a word in the wrong Czech form", "71 %", "10 %", f"64 days each time, {_LITE}", 842),
     Measured("plan.wording", _DEC28, "Recipes with a slip in Czech grammar that our code puts right", None, "38 of 904", "recorded test recipes", 1068),
     Measured("plan.day", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),

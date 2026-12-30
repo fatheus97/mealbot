@@ -249,7 +249,7 @@ export function WorkflowsPanel() {
   return (
     <>
       <Choice label="Numbers of the last" options={PERIODS.map(([days, name]) => [days, name] as const)} value={period} onChange={setPeriod} />
-      <p style={{ ...small, margin: "0.5rem 0 0" }}>Everybody counts, us too. Only the steps of new accounts leave us and invited people out.</p>
+      <p style={{ ...small, margin: "0.5rem 0 0" }}>Everybody counts, us too. Only new accounts and “Pay now” leave out us and the people we let in for free.</p>
       <QueryState isLoading={isLoading} error={error}>
       <div style={{ opacity: isPlaceholderData ? 0.5 : 1 }}>
       {flow ? <Diagram key={flow.id} flow={flow} period={PERIODS.find(([days]) => days === period)![2]} back={back} /> : (

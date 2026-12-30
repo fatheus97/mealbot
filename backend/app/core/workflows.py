@@ -279,7 +279,8 @@ _NAMES: Final = Flow(
 
 _SAFE: Final = Flow(
     "safe", KNOWLEDGE, "The rules that keep a plan safe",
-    "Our own lists. The finished recipe is checked against most of them, the rest is only told to the AI.",
+    "Our own lists. Allergens, diets and small children are checked in the finished recipe, the times date "
+    "the food in the fridge, and dried pulses are only told to the AI.",
     (
         (
             Step("safe.allergens", "Words of 14 allergens", "And products that hide one. Checked, all but sulphites.",
