@@ -47,7 +47,7 @@ This household's favourite meals (use as inspiration):
 Your priorities, IN THIS ORDER, are:
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) AVOID ALL ingredients listed in "Ingredients to avoid" and their synonyms and hyponyms.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) Respect EVERY item under "DIETARY REQUIREMENTS" above as a HARD constraint, not a preference. For each line marked "ALLERGEN to EXCLUDE", the plan must contain NO ingredient that is, contains, or is derived from that allergen — check against the listed derivatives/synonyms and exclude those too. Where a "Combination note" flags a contradiction or high risk, honour the STRICTER constraint. If "baby_food" is selected, the INFANT FOOD MODE rules above are also hard constraints, not preferences.{% if youngest and youngest != "6_11_months" %} So are the rules for the child who eats with the others.{% endif %}
-{% if planned_dishes %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) COOK THE PLANNED DISHES. The menu of the whole week is already set: how often the household wants something is counted over the week, and this day's part of it is the planned dishes in the slot list below. Write the recipe for each of them. Taste preferences decide how the dish is seasoned. Change a planned dish only as far as priorities 1 and 2{% if home_meals %} and MEALS FROM HOME{% endif %} require.
+{% if planned_dishes %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) COOK THE PLANNED DISHES. The menu of the whole week is already set: how often the household wants something is counted over the week, and this day's part of it is the planned dishes in the slot list below. Write the recipe for each of them. Taste preferences decide how the dish is seasoned. Change a planned dish only as far as priorities 1 and 2{% if home_meals %} and MEALS FROM HOME{% endif %}{% if minutes | select | list %} and its READY IN{% endif %} require.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. Each item in "Priority ingredients to use this run" goes into the planned dish it belongs to, in a normal amount for that dish.
 {% else %}{% set ns.n = ns.n + 1 %}{{ ns.n }}) HONOR TASTE PREFERENCES STRONGLY. Treat flavor words ("sweet", "savory", "spicy", "mild") and preparation-method words ("baked", "grilled", "fried", "raw", "roasted", "boiled") as hard filters on the dish style, not soft hints. If the user specifies such terms, AT LEAST HALF of the generated meals must clearly match them in both flavor and method. Do NOT override this with generic "variety" or "creativity" reasoning.
 {% set ns.n = ns.n + 1 %}{{ ns.n }}) USE PRIORITY INGREDIENTS. For each item in "Priority ingredients to use this run", build a meal around it (or feature it prominently). Treat these with urgency equal to or higher than URGENT stock items.{% if retrieved_meals %} Do NOT skip them in favour of adapting retrieved meals — adapt a retrieved meal to incorporate them, or build a new dish around them.{% endif %}
@@ -106,6 +106,9 @@ Other rules:
     for exactly {{ people_count }} people, in this order — you MUST emit the meal_type values below verbatim:
 {%- for slot in slot_layout %}
     {{ loop.index }}. {{ slot }}{% if planned_dishes or from_home %}: {{ planned(loop.index0) }}{% endif %}
+{%- if minutes[loop.index0] %}
+       READY IN {{ minutes[loop.index0] }} MINUTES or less, preparation and side included. Make the dish in its fastest way, and if it still takes longer, a simpler one with the same main food. Its "total_time_minutes" is the honest sum of its steps.
+{%- endif %}
 {%- if slot_portions and slot_portions[loop.index0] > 1 %}
        COOK A LARGER BATCH of this meal — {{ slot_portions[loop.index0] }}× the usual:
        give ingredient amounts for {{ people_count * slot_portions[loop.index0] }} people

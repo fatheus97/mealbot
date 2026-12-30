@@ -28,6 +28,7 @@ from sqlmodel import col, select
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
 from app.core.food_key import food_key
+from app.core.meal_types import DAY_OF
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
@@ -798,6 +799,7 @@ async def generate_plan_days(
     payload = payload.model_copy(update={
         "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
         "ingredients_to_use": wanted_foods(payload),
+        "first_day": start_date,
     })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
@@ -806,7 +808,7 @@ async def generate_plan_days(
     # flow is rendered:
     #   1. payload.day_layouts[i]  (explicit per-day override from the form)
     #   2. user.default_day_layout (saved preference)
-    #   3. None                    (legacy meals_per_day path — LLM picks slots)
+    #   3. the usual meals of a day of ``meals_per_day`` (DAY_OF)
     #
     # Partial override (shorter day_layouts than days) is not a supported API
     # contract: POST /api/plan rejects any length mismatch with 422. So
@@ -814,10 +816,10 @@ async def generate_plan_days(
     request_layouts = payload.day_layouts or []
     user_default: list[str] | None = list(user.default_day_layout) if user.default_day_layout else None
 
-    def _resolve_layout(i: int) -> list[str] | None:
+    def _resolve_layout(i: int) -> list[str]:
         if request_layouts:
             return [slot.value for slot in request_layouts[i]]
-        return user_default
+        return user_default or [slot.value for slot in DAY_OF[payload.meals_per_day - 1]]
 
     # Leftover links are decided UP FRONT, from the layouts alone, before any
     # generation happens. That ordering is the whole design: each day is a
@@ -825,16 +827,14 @@ async def generate_plan_days(
     # never author a correct cross-day index — but knowing the links in advance
     # lets us tell day D's call to cook a bigger batch of exactly one slot.
     #
-    # Days with no resolved layout are skipped by the planner (see
-    # plan_leftover_links): without knowing what slot N will be, we can't tell
-    # the model which dish to scale.
+    # Somebody who chose no kinds of meals gets no leftovers, as before.
     layouts: list[list[str] | None] = [_resolve_layout(i) for i in range(days)]
     # The limits vary by DIET, not by preference: a frozen infant puree reheats
     # happily three days later, an adult roast does not. See leftover_policy_for.
     leftover_policy = leftover_policy_for(payload.youngest)
     leftover_plan: list[LeftoverAssignment] = (
         plan_leftover_links(layouts, policy=leftover_policy)
-        if payload.leftover_policy == "auto"
+        if payload.leftover_policy == "auto" and (request_layouts or user_default)
         else []
     )
     if leftover_plan:
@@ -930,6 +930,7 @@ async def generate_plan_days(
     async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
         day_index = day_i0 + 1
         day_req, planned_dishes, kept, home_day = brief
+        day_req = day_req.model_copy(update={"first_day": start_date and start_date + timedelta(days=day_i0)})
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (

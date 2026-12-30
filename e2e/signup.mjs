@@ -132,7 +132,7 @@ try {
   await page.goto(`${base}/app${inBackend(MINT_LINK).split("\n").pop()}`);
   await see("E-mail je potvrzený");
 
-  at("four questions about taste, then the three ways in");
+  at("five questions about taste, then the three ways in");
   await scan("questions about taste");
   await button("lehčí jídla").click();
   await button("Dál").click();
@@ -143,6 +143,9 @@ try {
   await button("Dál").click();
   await see("Co rádi večeříte?");
   await page.getByLabel("Něco jiného").fill("bramboráky");
+  await button("Dál").click();
+  await see("Kdy má být jídlo rychle hotové?");
+  await scan("days for quick meals");
   await button("Hotovo").click();
   await see("Čím začneme?");
   await scan("welcome");

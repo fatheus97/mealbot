@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     Field,
     JsonValue,
@@ -431,6 +432,18 @@ class MealsAtHome(BaseModel):
     meals: int
 
 
+#: 1 = Monday, as date.isoweekday counts.
+_Weekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(max_length=7), AfterValidator(lambda v: sorted(set(v)))]
+
+
+class QuickMeals(BaseModel):
+    """The days on which a meal should be quick (services/tastes.minutes_for says how quick)."""
+
+    breakfasts: _Weekdays = Field(default_factory=list)
+    lunches: _Weekdays = Field(default_factory=list)
+    dinners: _Weekdays = Field(default_factory=list)
+
+
 class Tastes(BaseModel):
     """What a person said they like to eat, asked once after sign-up and
     editable in Settings. A taste, not a menu and not a constraint: diets and
@@ -440,24 +453,36 @@ class Tastes(BaseModel):
     lunches: list[str] = Field(default_factory=list, max_length=10)
     dinners: list[str] = Field(default_factory=list, max_length=10)
     likes: list[str] = Field(default_factory=list, max_length=10, description="Cuisines and ways of eating.")
+    #: None where nobody asked for a quick meal on any day.
+    quick: QuickMeals | None = None
+
+    @field_validator("quick")
+    @classmethod
+    def _none_when_empty(cls, v: QuickMeals | None) -> QuickMeals | None:
+        return v if v and (v.breakfasts or v.lunches or v.dinners) else None
 
     @field_validator(*_TASTE_FIELDS, mode="before")
     @classmethod
     def sanitize_input(cls, v: object, info: ValidationInfo) -> list[str]:
         return _dedup_preserve_order(_sanitized_strings(cls, v, info.field_name))
 
-    def dishes_for(self, slot: str) -> list[str]:
-        """The favourites that suit a meal of this kind (a MealType value)."""
-        if slot.endswith("breakfast"):
-            return self.breakfasts
+    @staticmethod
+    def lists_for(slot: str) -> tuple[Literal["breakfasts", "lunches", "dinners"], ...]:
+        """Which lists are about a meal of this kind (a MealType value)."""
+        if slot.endswith("breakfast") or slot == "brunch":
+            return ("breakfasts",)
         if slot.endswith("lunch"):
-            return self.lunches
+            return ("lunches",)
         if slot.endswith("dinner"):
-            return self.dinners
-        return _dedup_preserve_order(self.lunches + self.dinners) if slot == "main_course" else []
+            return ("dinners",)
+        return ("lunches", "dinners") if slot == "main_course" else ()
+
+    def dishes_for(self, slot: str) -> list[str]:
+        """The favourites that suit it."""
+        return _dedup_preserve_order([dish for name in self.lists_for(slot) for dish in getattr(self, name)])
 
     def said(self) -> bool:
-        return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
+        return bool(self.breakfasts or self.lunches or self.dinners or self.likes or self.quick)
 
 
 class WhoEats(BaseModel):
@@ -543,6 +568,9 @@ class MealPlanRequest(WhoEats):
     # (exclude), which others in the household share: the privacy policy says
     # that everyone's preferences stay their own.
     tastes: Tastes | None = Field(default=None, exclude=True)
+    # The calendar day of the first day this asks for, where the plan has one.
+    # Server-owned too, and kept with the plan as MealPlan.start_date.
+    first_day: date | None = Field(default=None, exclude=True)
     meals_per_day: int = Field(
         ge=1,
         le=6,
@@ -1705,6 +1733,14 @@ class RegeneratePlanRequest(BaseModel):
     # Optional for tabs still running the bundle before 2026-12-19, which send
     # none. DELETE the default after 2027-01-31.
     content_version: str | None = Field(default=None, max_length=64)
+    # A day picked for this draft and not saved yet (Confirm does). The new
+    # meals have to be quick on the days it will really be cooked on.
+    start_date: date | None = None
+
+    @field_validator("start_date")
+    @classmethod
+    def _within_range(cls, v: date | None) -> date | None:
+        return validate_plan_start_date(v)
 
 
 class ScannedReceiptItem(BaseModel):

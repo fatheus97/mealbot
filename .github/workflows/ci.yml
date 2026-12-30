@@ -705,6 +705,24 @@ jobs:
 
       # The same reason once more: the times are data of backend/, the page is
       # HTML of frontend/, and somebody eats by them.
+      # The form says which meals the server will plan for a bare number of them.
+      - name: The usual day of so many meals is the same on both sides
+        run: |
+          python3 - <<'PY'
+          import re, sys
+
+          def days(path: str, start: str, end: str, meal: str, inner: str) -> list[list[str]]:
+              text = open(path, encoding="utf-8").read().split(start, 1)[1].split(end, 1)[0]
+              return [[m.lower() for m in re.findall(meal, day)] for day in re.findall(inner, text)]
+
+          server = days("backend/app/core/meal_types.py", "DAY_OF: Final[", "\n)", r"MealType\.(\w+)", r"\n    \((.*?)\),")
+          form = days("frontend/src/constants/mealTypes.ts", "DAY_OF: MealType[][] = [", "\n];", r'"(\w+)"', r"\n  \[(.*?)\],")
+          # Two empty readings would be equal too.
+          if [len(day) for day in server] != [1, 2, 3, 4, 5, 6] or server != form:
+              print(f"::error::DAY_OF differs: {server} in the backend, {form} in the frontend")
+              sys.exit(1)
+          PY
+
       - name: The page on opened food shows FoodKeeper's times
         run: python3 .github/scripts/check-opened-page.py
 

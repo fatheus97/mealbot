@@ -1,6 +1,6 @@
 """POST /api/plan/{plan_id}/days/{day}/meals: one more meal for a day of a running plan."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import jwt
@@ -110,6 +110,8 @@ async def test_the_lunch_a_move_took_away_is_filled(
     assert [m.name for m in beside] == ["Chicken"] and kinds == ["lunch"]
     assert {"Goulash", "Soup"} <= {*asked.past_meals}
     assert (asked.ingredients_to_use, asked.stock_only) == ([], False)
+    # The plan began yesterday: whether that day is a quick one depends on its weekday.
+    assert asked.first_day == datetime.now(UTC).date() + timedelta(days=1)
     # 1000 g of rice, less what the meals still ahead take.
     assert [i.quantity_grams for i in asked.stock_items] == [400]
 
