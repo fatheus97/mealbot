@@ -64,6 +64,16 @@ export const chart = {
   selling: "#0d9488",
 } as const;
 
+/** Who does a step of a workflow. The word always stands next to it (same validator,
+ *  every pair of neighbours). */
+export const by = {
+  person: "#2563eb",
+  rule: "#0d9488",
+  ai: "#f59e0b",
+  job: "#7c3aed",
+  outside: "#db2777",
+} as const;
+
 export const radius = 8;
 
 /** Reusable card container (stat cards + panel wrappers). */

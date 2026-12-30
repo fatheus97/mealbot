@@ -13,6 +13,7 @@ import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
 import { CostsPanel } from "./CostsPanel";
 import { UsagePanel } from "./UsagePanel";
+import { WorkflowsPanel } from "./WorkflowsPanel";
 import { PageStepsPanel } from "./PageStepsPanel";
 import { QueryState, Section, StatCard } from "./parts";
 import { ShareBars } from "./ShareBars";
@@ -28,13 +29,14 @@ import {
   fetchAdminRevenue,
 } from "../../api";
 
-type TabId = "overview" | "revenue" | "costs" | "usage" | "users" | "invites" | "feedback" | "names" | "notices";
+type TabId = "overview" | "revenue" | "costs" | "usage" | "workflows" | "users" | "invites" | "feedback" | "names" | "notices";
 
 const ADMIN_TABS: TabDef[] = [
   { id: "overview", label: "Overview" },
   { id: "revenue", label: "Revenue" },
   { id: "costs", label: "Costs" },
   { id: "usage", label: "Usage" },
+  { id: "workflows", label: "How it works" },
   { id: "users", label: "User Management" },
   { id: "invites", label: "Invites" },
   { id: "feedback", label: "Feedback" },
@@ -266,6 +268,10 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
 
         <TabPanel id="usage" active={tab === "usage"}>
           <UsagePanel />
+        </TabPanel>
+
+        <TabPanel id="workflows" active={tab === "workflows"}>
+          <WorkflowsPanel />
         </TabPanel>
 
         <TabPanel id="users" active={tab === "users"}>

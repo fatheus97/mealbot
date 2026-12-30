@@ -754,6 +754,8 @@ _ALLOWED_IMPORTERS = (
     "app/services/food_lookup.py", "app/services/learned_foods.py", "app/scripts/", "evals/",
     # Counts how far the food at home goes, from the Ciqual rows alone (tests/test_stock_meals.py).
     "app/services/stock_meals.py",
+    # Counts how many meals have every figure, for the admin.
+    "app/services/workflow_numbers.py",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 

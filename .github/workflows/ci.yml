@@ -708,6 +708,24 @@ jobs:
       - name: The page on opened food shows FoodKeeper's times
         run: python3 .github/scripts/check-opened-page.py
 
+      # The admin draws how the app works from a list in backend/. Its functions
+      # of backend/ are looked up by test_workflows.py; these are the other files.
+      - name: Every file the list of workflows names exists
+        run: |
+          set -uo pipefail
+          files="$(grep -oE '"(frontend|docs|deploy|e2e|\.github|\.claude|CLAUDE\.md)[^" ]*"' backend/app/core/workflows.py \
+            | tr -d '"' | cut -d: -f1 | sort -u)"
+          # An empty list would pass: a changed way of writing them must not.
+          if [ "$(echo "$files" | wc -l)" -lt 10 ]; then
+            echo "::error::could not read the files from backend/app/core/workflows.py"
+            exit 1
+          fi
+          status=0
+          for file in $files; do
+            [ -e "$file" ] || { echo "::error::backend/app/core/workflows.py names $file, which does not exist"; status=1; }
+          done
+          exit $status
+
       # Cook mode shows a line for each category the server returns, through a
       # literal i18n map typed by these unions (frontend/src/types.ts). A
       # category given a figure in rules.csv, or a new source code, that the
