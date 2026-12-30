@@ -894,15 +894,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         {editingMeal != null && <p style={{ margin: "0 14px 10px", fontSize: "0.85em" }}>{t("planner.finishEditFirst")}</p>}
         </>
       )}
-      {!isFinished && (
-        <div className={ui.menuRow}>
-          {/* Opens the finish screen, which says what finishing does before
-              anything happens: no hint needed beside it. */}
-          <button type="button" onClick={() => setFinishOpen(true)} className={ui.menuItem}>
-            {t("planner.finish")}
-          </button>
-        </div>
-      )}
       {isFinished && (
         <div className={ui.menuRow}>
           <button
@@ -918,6 +909,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       )}
     </>
   );
+
+  // Finish, moved out of the ⋯ menu and next to Add meal (ticket #20 — it was
+  // too easy to miss there for an action this significant). Opens the finish
+  // screen, which says what finishing does before anything happens: no
+  // confirmation needed beside it.
+  const finishAction = !isFinished ? (
+    <button type="button" onClick={() => setFinishOpen(true)} className={ui.primary}>
+      {t("planner.finish")}
+    </button>
+  ) : null;
 
   if (!userId) {
     return null; // Don't render the planner if logged out
@@ -1337,6 +1338,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               renderMeal={renderMeal}
               dayExtra={dayExtra}
               menu={planMenu}
+              finishAction={finishAction}
               busy={busy}
               onAdded={() => setPlanChange(t("addMeal.done"))}
             />

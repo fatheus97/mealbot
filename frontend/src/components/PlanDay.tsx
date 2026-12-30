@@ -26,8 +26,12 @@ interface PlanDayProps {
   renderMeal: (day: number, meal: number) => ReactNode;
   /** Under the day heading, e.g. the day's nutrition total. */
   dayExtra?: (day: number) => ReactNode;
-  /** The plan's actions (finish, un-confirm, reopen), in the ⋯ menu. */
+  /** The plan's secondary actions (un-confirm, reopen), in the ⋯ menu. */
   menu?: ReactNode;
+  /** The plan's primary action (Finish plan): shown next to Add meal,
+   *  not tucked into the ⋯ menu (ticket #20) — null once the plan is
+   *  finished, when Reopen in the menu takes its place. */
+  finishAction?: ReactNode;
   /** The day's heading, which takes the focus when Confirm brings the plan
    *  here (MealPlanner). */
   titleRef?: Ref<HTMLHeadingElement>;
@@ -50,7 +54,7 @@ function spotIn(plan: MealPlanResponse, spot: PlanSpot | null): { day: number; m
  * (`/app/recipe`, so Back returns to the day); a desktop shows the day's meals
  * as tabs over the open recipe.
  */
-export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, titleRef, busy = false, onAdded }: PlanDayProps) {
+export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, dayExtra, menu, finishAction, titleRef, busy = false, onAdded }: PlanDayProps) {
   const { t, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   const isMobile = useIsMobile();
@@ -224,8 +228,13 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
       )}
 
       {meals.length === 0 && <p className={styles.empty}>{t("planner.dayEmpty")}</p>}
-      {planId !== null && plan.content_version && !(isMobile && view === "recipe") && (
-        <button type="button" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
+      {!(isMobile && view === "recipe") && (planId !== null && plan.content_version || finishAction) && (
+        <div className={styles.dayActions}>
+          {planId !== null && plan.content_version && (
+            <button type="button" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
+          )}
+          {finishAction}
+        </div>
       )}
       {adding && planId !== null && (
         <AddMeal
