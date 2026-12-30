@@ -154,7 +154,7 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     ("Polévka hrachová", 30, True), ("Bramborová kaše se sekanou", 30, True), ("Trhané vepřové v housce", 30, True),
     ("Francouzské brambory", 30, True), ("Moravský vrabec se zelím", 30, True), ("Slow cooked beef", 30, True),
     ("Husarská pánev", 30, False), ("Yogurt with stewed apples", 15, False), ("No-bake cheesecake cup", 15, False), ("Pasta bake", 30, True),
-    ("Pečená husa se zelím", 30, True), ("Stewed beef with noodles", 30, True),
+    ("Pečená husa se zelím", 30, True), ("Stewed beef with noodles", 30, True), ("Stewed chicken", 30, True), ("Baked ziti", 30, True), ("Stewed vegetables", 30, False),
     # There is time, or nobody said a word about it.
     ("Hovězí guláš", 0, False), ("Hovězí guláš", None, False),
 ])
