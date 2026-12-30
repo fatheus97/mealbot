@@ -106,6 +106,9 @@ Other rules:
     for exactly {{ people_count }} people, in this order — you MUST emit the meal_type values below verbatim:
 {%- for slot in slot_layout %}
     {{ loop.index }}. {{ slot }}{% if planned_dishes or from_home %}: {{ planned(loop.index0) }}{% endif %}
+{%- if minutes[loop.index0] %}
+       READY IN {{ minutes[loop.index0] }} MINUTES or less, preparation and side included. Make the dish in its fastest way, and if it still takes longer, a simpler one with the same main food. Its "total_time_minutes" is the honest sum of its steps.
+{%- endif %}
 {%- if slot_portions and slot_portions[loop.index0] > 1 %}
        COOK A LARGER BATCH of this meal — {{ slot_portions[loop.index0] }}× the usual:
        give ingredient amounts for {{ people_count * slot_portions[loop.index0] }} people

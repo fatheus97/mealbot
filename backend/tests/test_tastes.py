@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterator
+from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -26,10 +27,12 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.meal_planner import generate_partial_day, render_day_prompt
-from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for
+from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for, minutes_for
 from app.services.week_outline import Slot, render_outline_prompt
 
-TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"]}
+TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"], "quick": None}
+QUICK = {"breakfasts": [1, 2, 3, 4, 5], "lunches": [], "dinners": [1]}
+SATURDAY = date(2027, 1, 2)
 
 
 async def _save(client: AsyncClient, tastes: object) -> int:
@@ -44,6 +47,70 @@ async def test_saved_read_and_cleared(client: AsyncClient) -> None:
     assert (await client.patch("/api/users", json={"include_spices": False})).json()["tastes"] == TASTES
     assert await _save(client, {}) == 200
     assert (await client.get("/api/users")).json()["tastes"] is None
+
+
+async def test_the_quick_days_are_kept_by_a_tab_that_does_not_know_them(client: AsyncClient) -> None:
+    async def stored() -> object:
+        return (await client.get("/api/users")).json()["tastes"]
+
+    assert await _save(client, {"quick": {"breakfasts": [5, 1, 1], "dinners": []}}) == 200
+    quick = {"breakfasts": [1, 5], "lunches": [], "dinners": []}
+    assert await stored() == {"breakfasts": [], "lunches": [], "dinners": [], "likes": [], "quick": quick}
+    await _save(client, {"likes": ["Italian"]})
+    assert await stored() == {"breakfasts": [], "lunches": [], "dinners": [], "likes": ["Italian"], "quick": quick}
+    for wrong in ([0], [8], ["Monday"], [1] * 8):
+        assert await _save(client, {"quick": {"lunches": wrong}}) == 422
+    await _save(client, {"quick": {"breakfasts": []}})
+    assert await stored() is None
+
+
+@pytest.mark.parametrize(("slot", "day", "limit"), [
+    ("breakfast", 0, 0), ("sweet_breakfast", 1, 0), ("breakfast", 2, 15), ("savory_breakfast", 6, 15), ("breakfast", 7, 0),
+    ("dinner", 0, None), ("cold_dinner", 2, 30), ("main_course", 2, 30), ("main_course", 3, None),
+    ("lunch", 2, None), ("snack", 2, None), ("soup", 2, None), (None, 2, None),
+])
+def test_how_long_a_meal_may_take(slot: str | None, day: int, limit: int | None) -> None:
+    """Day 0 is a Saturday: the breakfasts of the week are quick, and so is Monday's dinner."""
+    asked = _req(tastes={"quick": QUICK})
+    assert minutes_for(asked, slot, day) is None  # a plan without dates has no Mondays
+    asked.first_day = SATURDAY
+    assert minutes_for(asked, slot, day) == limit
+    for other in (_req(), _req(tastes=None), _req(tastes={"quick": QUICK}, diet_types=["baby_food"])):
+        other.first_day = SATURDAY
+        assert minutes_for(other, slot, day) is None
+
+
+def test_the_quick_meals_stand_in_the_menu_and_in_the_day() -> None:
+    slots = [Slot(number=d * 2 + i + 1, day=d, index=i, meal_type=kind) for d in range(3) for i, kind in enumerate(("breakfast", "dinner"))]
+    req = _req(tastes={"quick": QUICK})
+    req.first_day = SATURDAY
+    menu = render_outline_prompt(req, slots, [], 3)
+    assert re.findall(r"^\d\. day \d, (.+)$", menu, re.MULTILINE) == [
+        "breakfast, with time to cook", "dinner", "breakfast, with time to cook", "dinner", "breakfast, ready in 15 minutes", "dinner, ready in 30 minutes",
+    ]
+    assert 'A slot that says "ready in"' in menu and 'A breakfast "with time to cook"' in menu
+    monday = req.model_copy(update={"first_day": SATURDAY + timedelta(days=2)})
+    for asked, limits in ((req, []), (monday, ["15", "30"])):
+        day = render_day_prompt(asked, slot_layout=["breakfast", "lunch", "dinner"], slot_portions=None)
+        assert re.findall(r"READY IN (\d+) MINUTES", day) == limits
+    plain = render_outline_prompt(_req(), slots, [], 3)
+    assert "ready in" not in plain and "with time to cook" not in plain
+
+
+@pytest.mark.parametrize("drawn", [0.0], indirect=True)
+@pytest.mark.parametrize(("wish", "day", "limit"), [(None, 2, ["30"]), (None, 3, []), ("guláš", 2, [])])
+async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, day: int, limit: list[str]) -> None:
+    """Nobody knows how long a favourite dish takes, so a quick meal gets none. Their own words may take longer."""
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    req = _req(tastes={**TASTES, "quick": QUICK})
+    req.first_day = SATURDAY + timedelta(days=day)
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(req, [], ["dinner"], replaced_meals=[TriedDish(name="Polévka")] if wish else (), wish=wish)
+    assert ask.await_args is not None
+    prompt = ask.await_args.kwargs["user_prompt"]
+    assert re.findall(r"READY IN (\d+) MINUTES", prompt) == limit
+    assert ("WHAT THIS PERSON LIKES" in prompt) is (not limit and not wish)
 
 
 async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:
@@ -78,6 +145,7 @@ async def test_a_plan_is_made_with_them_and_does_not_keep_them(
     assert resp.status_code == 200, resp.text
     assert gen.await_args is not None
     assert gen.await_args.args[0].tastes == Tastes.model_validate(TASTES)
+    assert gen.await_args.args[0].first_day is None
     stored = (await db_session.execute(select(MealPlan.request_json))).scalars().one()
     assert "tastes" not in json.loads(stored)
     assert "guláš" not in stored

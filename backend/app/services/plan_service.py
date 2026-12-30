@@ -798,6 +798,7 @@ async def generate_plan_days(
     payload = payload.model_copy(update={
         "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
         "ingredients_to_use": wanted_foods(payload),
+        "first_day": start_date,
     })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
@@ -930,6 +931,7 @@ async def generate_plan_days(
     async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
         day_index = day_i0 + 1
         day_req, planned_dishes, kept, home_day = brief
+        day_req = day_req.model_copy(update={"first_day": start_date and start_date + timedelta(days=day_i0)})
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (

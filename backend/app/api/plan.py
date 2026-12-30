@@ -1012,6 +1012,7 @@ async def _asked_for(session: AsyncSession, current_user: User, plan: MealPlan) 
     await require_contributor_consent(session, current_user, health_rows, original_req)
     original_req = await with_saved_now(session, current_user, health_rows, original_req)
     original_req.tastes = saved_tastes(current_user)  # whoever asks now: nobody's are stored
+    original_req.first_day = plan.start_date
 
     # Plans stored before the whitelists landed can carry arbitrary strings.
     # Normalize before templating into the system prompt, same as
@@ -1171,6 +1172,7 @@ async def regenerate_plan(
 
         # Build request for partial generation
         day_req = original_req.model_copy()
+        day_req.first_day = original_req.first_day and original_req.first_day + timedelta(days=day_index)
         day_req.past_meals = [*past_meals]
         # Dealt out over the days still to be written, the rest waits for them.
         wanted_today = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
@@ -1423,6 +1425,7 @@ async def add_meal(
     wish = body.wish if before else None
     leftovers = leftover_dependents(plan_obj, day_index, body.instead_of) if body.instead_of is not None else []
     staples = await load_staple_keys(session, kitchen.household_id)
+    asked.first_day = asked.first_day and asked.first_day + timedelta(days=day_index)
     asked.stock_items = eatable(stock, asked)
     asked.past_meals = [
         *asked.past_meals, *await recent_dishes(session, kitchen.household_id),

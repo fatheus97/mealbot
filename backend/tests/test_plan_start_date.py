@@ -268,6 +268,17 @@ class TestStartDateThroughRegenerate:
         )
         assert regen.status_code == 200
         assert regen.json()["start_date"] == "2026-08-01"
+        assert mock_partial.await_args is not None
+        assert mock_partial.await_args.args[0].first_day == date(2026, 8, 1)
+
+    @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
+    async def test_every_day_knows_its_date(self, one_day: AsyncMock, client: AsyncClient) -> None:
+        one_day.return_value = SingleDayResponse(meals=[
+            PlannedMeal(name="Tofu", meal_type=MealType.HOT_DINNER, ingredients=[IngredientAmount(name="tofu", quantity_grams=250)], steps=["Fry"]),
+        ])
+        resp = await client.post("/api/plan?days=2&start_date=2026-08-01", json={"meals_per_day": 1, "people_count": 2})
+        assert resp.status_code == 200, resp.text
+        assert sorted(call.args[0].first_day for call in one_day.await_args_list) == [date(2026, 8, 1), date(2026, 8, 2)]
 
     @patch("app.api.plan.generate_partial_day", new_callable=AsyncMock)
     async def test_a_move_made_while_the_meals_are_made_stays(

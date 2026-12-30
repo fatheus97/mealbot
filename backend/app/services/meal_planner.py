@@ -56,7 +56,7 @@ from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, tidy_wording
 from app.services.stock_meals import makes_a_main, not_enough_for
-from app.services.tastes import Favourite, cuisines_of, favourites_for
+from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
@@ -275,6 +275,7 @@ def render_day_prompt(
         kept_for_other_days=kept_for_other_days,
         from_home=home.foods if home else None,
         beside_home=home.beside if home else [],
+        minutes=[minutes_for(req, slot) for slot in slot_layout or ()],
         **extra,
     )
 
@@ -633,6 +634,7 @@ async def generate_partial_day(
                 slot_portions=slot_portions,
                 bought=bought,
                 favourites=favourites,
+                minutes=minutes,
                 staples=sorted(staples),
             ) + note,
             allergens=req.allergens,
@@ -647,7 +649,12 @@ async def generate_partial_day(
             avoided=(lambda food: holds_avoided(food, req)) if wish else None,
         )
 
-    favourites = {} if wish else favourites_for(req, slots_to_generate, instead_of=replaced_meals)
+    # Their own words may take as long as they take. Of a favourite nobody knows how long it does.
+    minutes = {} if wish else {slot: limit for slot in slots_to_generate if (limit := minutes_for(req, slot))}
+    favourites = {} if wish else {
+        slot: pick for slot, pick in favourites_for(req, slots_to_generate, instead_of=replaced_meals).items()
+        if slot not in minutes or not pick.is_dish
+    }
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.

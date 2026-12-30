@@ -8,11 +8,12 @@ here and handed over as decided."""
 import random
 import re
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Final, NamedTuple
 
 from app.core.ages import AgeBand
 from app.core.food_words import same_food
-from app.models.plan_models import MealPlanRequest, TriedDish
+from app.models.plan_models import MealPlanRequest, Tastes, TriedDish
 
 #: How many of the single meals are one of the dishes named. The others follow
 #: the kinds of food liked, or three favourites would be all somebody ever eats.
@@ -57,6 +58,25 @@ def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
     count = min(len(mains), round(len(mains) * len(cuisines) / 3))
     # In turn, so two of a kind stand apart.
     return {slot: cuisines[n % len(cuisines)] for n, slot in enumerate(sorted(random.sample(mains, count)))}
+
+
+#: How long a quick meal takes at most, with its preparation (the owner's decision, Q120).
+_QUICK_MINUTES: Final = {"breakfasts": 15, "lunches": 30, "dinners": 30}
+
+
+def minutes_for(req: MealPlanRequest, slot: str | None, day: int = 0) -> int | None:
+    """How many minutes the meal ``slot`` may take ``day`` days after ``req.first_day``.
+    0: any, it is a breakfast there is time for, of somebody who wants it quick on
+    other days. None: they said nothing about it, or the plan has no dates."""
+    quick = req.tastes.quick if req.tastes else None
+    if quick is None or req.first_day is None or slot is None or req.youngest == AgeBand.BABY:
+        return None
+    weekday = (req.first_day + timedelta(days=day)).isoweekday()
+    lists = Tastes.lists_for(slot)
+    for name in lists:
+        if weekday in getattr(quick, name):
+            return _QUICK_MINUTES[name]
+    return 0 if lists == ("breakfasts",) and quick.breakfasts else None
 
 
 class Favourite(NamedTuple):

@@ -34,7 +34,7 @@ from app.services.allergen_screen import (
 from app.services.health_consent import merged_request_json, plan_health_rows
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.kitchen import HouseholdId
-from app.services.tastes import is_cuisine
+from app.services.tastes import is_cuisine, minutes_for
 from app.services.week_outline import may_be_eaten
 
 logger = logging.getLogger(__name__)
@@ -223,6 +223,7 @@ def place_favourites(
             and portions[d][i] == makes
             and (last is None or first_day + timedelta(days=d) - last >= rest)
             and d not in {day for day, _ in placed}
+            and not (0 < (minutes_for(req, slot, d) or 0) < (meal.total_time_minutes or 60))
         ]
         if not fits or not _may_be_served(favourite, req):
             continue

@@ -64,7 +64,7 @@ from app.services.stock_meals import (
     not_enough_for,
     portion_grams,
 )
-from app.services.tastes import deal_cuisines, is_cuisine
+from app.services.tastes import deal_cuisines, is_cuisine, minutes_for
 
 logger = logging.getLogger(__name__)
 
@@ -685,6 +685,7 @@ def render_outline_prompt(
         youngest=req.youngest,
         tastes=req.tastes,
         cuisines=cuisines,
+        minutes={slot.number: minutes_for(req, slot.meal_type, slot.day) for slot in slots},
         likes=[like for like in req.tastes.likes if not (cuisines and is_cuisine(like))] if req.tastes else [],
         days=days,
         slots=slots,
