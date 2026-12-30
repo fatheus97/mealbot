@@ -274,6 +274,9 @@ this text there: whoever changes it here has to paste it there again.
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
 - [x] The app asks before it uses AI (#830).
+- [ ] **The build is chosen.** On the page of version 1.0, under Build, "Add Build": number 2 or newer. Build 1
+      has no "Add meals cooked before", which the reviewer notes name. (Build 2, from commit 498f9c57, is in
+      TestFlight since 2026-12-30. Nothing is chosen yet.)
 - [x] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
       the owner's phone (2026-12-26). The first real purchase then only confirms it.
 - [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went
