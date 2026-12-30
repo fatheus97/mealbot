@@ -91,6 +91,9 @@ final class AlarmTests: XCTestCase {
             picture("health-1-question")
             all.tap()
             app.buttons["Allow"].firstMatch.tap()
+            // An iPad with no iCloud account says on top that Health data stay on it.
+            let later = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Not Now'")).firstMatch
+            if later.waitForExistence(timeout: 8) { later.tap() }
         }
         says(app, "Past meals: {\"saved\":true}")
         press(app, "Save two past meals", "Past meals: {\"saved\":true}")
