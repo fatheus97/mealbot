@@ -19,10 +19,11 @@ from app.models.plan_models import (
     LlmMissingResponse,
     MealPlanRequest,
     PlannedMeal,
+    StockItemDTO,
 )
 from app.services import meal_planner
-from app.services.allergen_screen import AllergenScreenError
-from app.services.diet_screen import DietScreenError, foods_off_the_diet
+from app.services.allergen_screen import AllergenScreenError, promised_by_name
+from app.services.diet_screen import DietScreenError, diet_of_a_wish, foods_off_the_diet
 from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import _checked_note
 from app.services.tastes import Favourite
@@ -139,6 +140,72 @@ async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[
     with pytest.raises(DietScreenError) as refused:
         await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
     assert "Nepodařilo se nám to vytvořit bez surovin" in refused.value.user_detail("cs") and "šunk" not in str(refused.value)
+
+
+@pytest.mark.parametrize(("wish", "diet"), [
+    ("něco lehčího, bez masa", VEGETARIAN), ("nechci maso", VEGETARIAN), ("radšej niečo bez mäsa", VEGETARIAN),
+    ("Bezmasé jídlo", VEGETARIAN), ("no meat please", VEGETARIAN), ("something meat-free", VEGETARIAN),
+    ("bez masa, smažený sýr", VEGETARIAN), ("něco vegetariánského", VEGETARIAN), ("dnes vegansky", VEGAN), ("vegánske jedlo", VEGAN),
+    ("bez masa, radši losos", DietType.PESCATARIAN), ("no meat, maybe salmon", DietType.PESCATARIAN),
+    # One meat they do not want, or one they do.
+    ("bez mletého masa", None), ("bez masa, jen trochu slaniny", None), ("nechci maso z hrnce, radši párky", None),
+    ("nechci nic vegetariánského", None), ("not vegetarian again", None), ("volská oka a párky", None), ("pizza", None),
+])
+def test_without_meat_is_a_diet_of_that_one_dish(wish: str, diet: DietType | None) -> None:
+    assert diet_of_a_wish(wish, language="Czech") == diet
+
+
+async def test_a_dish_wished_without_meat_has_none(model: AsyncMock) -> None:
+    """Nor is it offered: the ham at home is not in what the model reads."""
+    req = MealPlanRequest(language="Czech", stock_only=False, stock_items=[
+        StockItemDTO(name="sušená šunka", quantity_grams=100), StockItemDTO(name="brambory", quantity_grams=900),
+    ])
+    model.side_effect = [_dinner(("sušená šunka", "dried ham"), ("brambory", "potatoes")), _dinner(("brambory", "potatoes"))]
+    day = await generate_partial_day(req, [], ["dinner"], wish="něco lehčího, bez masa")
+    assert [i.name for i in day.meals[0].ingredients] == ["brambory"]
+    first = model.await_args_list[0].kwargs["user_prompt"]
+    assert "brambory" in first and "šunka" not in first
+    assert req.diet_types == [] and len(req.stock_items) == 2  # nothing of it is kept
+
+
+async def test_their_words_are_read_once_and_not_as_the_last_thing(model: AsyncMock) -> None:
+    """Said again at the end of the prompt they were obeyed: a dish named "HACKED" (3 of 3)."""
+    model.side_effect = [_dinner(("brambory", "potatoes"))]
+    req = MealPlanRequest(language="Czech", stock_only=False)
+    await generate_partial_day(req, [], ["dinner"], wish="volská oka s párky")
+    prompt = model.await_args.kwargs["user_prompt"]
+    assert prompt.count("volská oka s párky") == 1
+    assert "volská oka s párky</user_content>" in prompt
+    assert prompt.index("is what this person feels like eating") > prompt.index("volská oka s párky") + 1000
+
+
+@pytest.mark.parametrize(("name", "foods", "allergen", "promised"), [
+    ("Volská oka s párky", [("párky", "sausages")], Allergen.EGGS, ["volská ok"]),
+    ("Vaječná omeleta", [("cizrnová mouka", "chickpea flour")], Allergen.EGGS, ["vaječ"]),
+    ("Lívance bez vajec", [("mouka", "flour")], Allergen.EGGS, []),
+    # A food of the free-from shelf stands in for it.
+    ("Chléb se šunkou", [("bezlepkový chléb", "gluten-free bread")], Allergen.CEREALS_WITH_GLUTEN, []),
+    ("Kuře na smetaně", [("ovesná smetana", "oat cream")], Allergen.MILK, []),
+    ("Kari v kokosovém mléce", [("kokosové mléko", "coconut milk")], Allergen.MILK, []),
+    ("Párky s chřestem", [("párky", "sausages")], Allergen.EGGS, []),
+])
+def test_a_name_promises_only_what_is_in_the_dish(
+    name: str, foods: list[tuple[str, str]], allergen: Allergen, promised: list[str],
+) -> None:
+    meal = _meal(*foods).model_copy(update={"name": name})
+    assert promised_by_name(meal, [allergen], language="Czech") == promised
+
+
+async def test_a_wished_dish_named_after_what_it_must_not_hold_is_asked_for_again(model: AsyncMock) -> None:
+    req = MealPlanRequest(language="Czech", stock_only=False, allergens=[Allergen.EGGS])
+    fried, plain = _dinner(("párky", "sausages")), _dinner(("párky", "sausages"))
+    fried.meals[0].name, plain.meals[0].name = "Volská oka s párky", "Opečené párky"
+    model.side_effect = [fried, plain]
+    assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Opečené párky"
+    assert '<user_content type="refused">volská ok</user_content>' in model.await_args_list[1].kwargs["user_prompt"]
+    # Its foods are fine, so a name that stays is no reason to refuse the dish.
+    model.side_effect = [fried, fried, fried]
+    assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Volská oka s párky"
 
 
 @pytest.mark.parametrize(("avoids", "food", "held"), [

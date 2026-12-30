@@ -25,13 +25,14 @@ from app.core.diet_foods import allergens_of, is_off_the_diet
 from app.core.dietary import DietType
 from app.core.error_copy import ERROR_COPY
 from app.core.food_key import food_key
+from app.core.meal_types import MealType
+from app.models.plan_models import IngredientAmount, PlannedMeal
 from app.services.allergen_screen import ScreenError, screen_meals_for_allergens
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
 
     from app.core.i18n import Locale
-    from app.models.plan_models import IngredientAmount, PlannedMeal
 
 _BY_NAME: Final = frozenset({
     DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.HALAL, DietType.KOSHER,
@@ -98,3 +99,33 @@ def foods_off_the_diet(
         ing.name for meal in meals for ing in meal.ingredients
         if food_key(ing.name) not in fine and is_off(ing, meal)
     ))
+
+
+#: "Bez masa", "meatless". Not "bez mletého masa": that is one meat they do not want.
+_NO_MEAT: Final = re.compile(
+    r"\b(?:bez|žádn\w+|nechc\w+|nejím\w*|without|no)\s+(?:(?:žádn\w+|jakéhokoli\w*|any)\s+)?(?:m[aä]s[ao]|meat)\b|"
+    r"\bbezm[aä]s\w+|\bmeat(?:less|[- ]free)\b",
+    re.IGNORECASE,
+)
+_PLANTS: Final = re.compile(r"\b(?:vegetari|veg[aá]n)\w*", re.IGNORECASE)
+_NOT_PLANTS: Final = re.compile(r"\b(?:ne\w*|žádn\w+|not?|don'?t)\b[^,.;!?]{0,20}\b(?:vegetari|veg[aá]n)", re.IGNORECASE)
+
+
+def diet_of_a_wish(wish: str, *, language: str | None) -> DietType | None:
+    """The diet that one dish made from ``wish`` keeps to: told "bez masa", the model
+    still put dried ham into it, twice of two (measured 2026-12-30). None where they
+    name a meat after all: "bez masa, jen trochu slaniny"."""
+    plants = None if _NOT_PLANTS.search(wish) else _PLANTS.search(wish)
+    if not plants and not _NO_MEAT.search(wish):
+        return None
+    rest = _PLANTS.sub(" ", _NO_MEAT.sub(" ", wish)).strip() or "-"
+    said = PlannedMeal.model_construct(name="", meal_type=MealType.DINNER, steps=[], ingredients=[
+        IngredientAmount.model_construct(name=rest, name_en=rest, quantity_grams=1),
+    ])
+    if foods_off_the_diet([said], [DietType.PESCATARIAN], language=language):
+        return None
+    if plants and plants.group().lower().startswith(("vegan", "vegán")):
+        return DietType.VEGAN
+    # "Bez masa, radši losos".
+    fish = foods_off_the_diet([said], [DietType.VEGETARIAN], language=language)
+    return DietType.PESCATARIAN if fish else DietType.VEGETARIAN

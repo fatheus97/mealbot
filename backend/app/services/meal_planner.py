@@ -37,10 +37,16 @@ from app.services.allergen_screen import (
     hit_counts,
     is_english_language,
     label_free_from_products,
+    promised_by_name,
     screen_meals_for_allergens,
 )
 from app.services.czech_slips import correct_czech_slips
-from app.services.diet_screen import DietScreenError, foods_off_the_diet, read_by_name
+from app.services.diet_screen import (
+    DietScreenError,
+    diet_of_a_wish,
+    foods_off_the_diet,
+    read_by_name,
+)
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -397,6 +403,12 @@ async def ask_and_screen[A: _DayAnswer](
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
         if avoided:
             off_diet += [i.name for meal in response.meals for i in meal.ingredients if avoided(i)]
+        if avoided and not (last or last_infant or off_diet):
+            # Asked for fried eggs, it left the eggs out for an allergy and kept the name.
+            promised = [word for meal in response.meals for word in promised_by_name(meal, allergens, language=language)]
+            if promised and attempt < max_retries:
+                refused += promised
+                continue
         if not last and not last_infant:
             if not off_diet:
                 return finished(raw, response)
@@ -560,8 +572,11 @@ async def generate_partial_day(
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import holds_avoided  # which imports this module
+    from app.services.week_outline import eatable, holds_avoided  # which imports this module
 
+    if wish and (diet := diet_of_a_wish(wish, language=req.language)):
+        req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
+        req.stock_items = eatable(req.stock_items, req)
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     kept = {
