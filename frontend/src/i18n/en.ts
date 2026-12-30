@@ -637,7 +637,7 @@ export const en = {
     "pizza, roasted vegetables, curry, burgers, omelettes, soup, salads, pasta bake, tacos, baked potatoes",
   "tastes.likes.title": "Which cuisines do you like?",
   "tastes.likes.examples":
-    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, French, Greek, lighter meals, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
+    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, French, Greek, restaurant-style dishes, hearty home-style food, lighter meals, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
   "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",

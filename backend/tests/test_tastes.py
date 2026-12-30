@@ -144,6 +144,32 @@ def test_the_cuisines_stand_at_their_meals(from_home: bool) -> None:
     assert f'<user_content type="likes">{left}</user_content>' in prompt
 
 
+@pytest.mark.parametrize(("likes", "there"), [
+    (["jídla jako z restaurace"], True), (["restaurant-style dishes"], True), (["Gourmet"], True), (["jedlá ako z reštaurácie"], True),
+    (["poctivá domácí jídla", ITALIAN], False), ([], False),
+])
+@pytest.mark.parametrize("variability", ["traditional", "experimental"])
+def test_food_as_in_a_restaurant_is_asked_for_by_the_rule_itself(likes: list[str], there: bool, variability: str) -> None:
+    """One of the likes only, it lost to "dishes people really cook at home"."""
+    slots = [Slot(number=1, day=0, index=0, meal_type="dinner")]
+    req = _req(country="Czechia", variability=variability, tastes={"likes": likes})
+    prompt = render_outline_prompt(req, slots, [], 1)
+    assert ("a good restaurant would have on its menu" in prompt) is there
+    assert ("really cook at home" in prompt or "Inventive dishes" in prompt) is not there
+    # Not of what happens to be at home, nor for a baby.
+    for other in (
+        render_outline_prompt(req, slots, [], 1, from_home=True),
+        render_outline_prompt(_req(tastes={"likes": likes}, diet_types=["baby_food"]), slots, [], 1),
+    ):
+        assert "a good restaurant" not in other
+
+
+def test_a_cuisine_from_a_restaurant() -> None:
+    slots = [Slot(number=n, day=n, index=0, meal_type="dinner") for n in (1, 2, 3)]
+    for likes, said in (([ITALIAN], "well-known everyday dish"), ([ITALIAN, "jídla jako z restaurace"], "dish a good restaurant of that cuisine serves")):
+        assert f"next to it gets a {said}" in render_outline_prompt(_req(tastes={"likes": likes}), slots, [], 3)
+
+
 async def test_one_day_and_one_meal_know_the_cuisines_too() -> None:
     line = f'(<user_content type="cuisines">{ASIAN}</user_content>)'
     meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
