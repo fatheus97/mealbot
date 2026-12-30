@@ -114,6 +114,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   // that an open editor and the cook mode go by.
   const over = isDayOver(plan.start_date, day, today);
   const planId = isFinished || busy || over ? null : plan.plan_id;
+  const canAddMeal = planId !== null && plan.content_version;
 
   const goToDay = (next: number) => {
     setDay(next);
@@ -228,9 +229,9 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
       )}
 
       {meals.length === 0 && <p className={styles.empty}>{t("planner.dayEmpty")}</p>}
-      {!(isMobile && view === "recipe") && (planId !== null && plan.content_version || finishAction) && (
+      {!(isMobile && view === "recipe") && (canAddMeal || finishAction) && (
         <div className={styles.dayActions}>
-          {planId !== null && plan.content_version && (
+          {canAddMeal && (
             <button type="button" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
           )}
           {finishAction}
