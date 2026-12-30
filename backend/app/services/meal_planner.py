@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from itertools import zip_longest
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
@@ -277,7 +278,11 @@ def render_day_prompt(
         kept_for_other_days=kept_for_other_days,
         from_home=home.foods if home else None,
         beside_home=home.beside if home else [],
-        minutes=[minutes_for(req, slot) for slot in slot_layout or ()],
+        # A slow dish on the menu was asked for by name, or is what there is at home.
+        minutes=[
+            None if takes_longer(dish or "", limit) else limit
+            for limit, dish in zip_longest((minutes_for(req, slot) for slot in slot_layout or ()), planned_dishes or ())
+        ],
         **extra,
     )
 

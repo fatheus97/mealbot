@@ -33,8 +33,8 @@ class MealType(StrEnum):
     DESSERT = "dessert"
 
 
-#: What so many meals a day are, for somebody who chose no kinds: what the model made
-#: of a bare number. Said here, because whatever goes by the kind of a meal (a cuisine
+#: What so many meals a day are, for somebody who chose no kinds (mirrored in the
+#: frontend's mealTypes.ts, whose form says so). Said here, because whatever goes by the kind of a meal (a cuisine
 #: for the dinners, a quick breakfast) passed over everybody who had not chosen.
 DAY_OF: Final[tuple[tuple[MealType, ...], ...]] = (
     (MealType.DINNER,),

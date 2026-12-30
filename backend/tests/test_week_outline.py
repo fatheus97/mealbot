@@ -172,6 +172,13 @@ def test_a_goulash_is_not_for_a_quick_day() -> None:
     week = settle_outline(LlmWeekOutline(meals=meals + more), _slots(2, layout), [2, 2], req, [], spares)
     assert week is not None
     assert [day.dishes for day in week] == [["müsli s jogurtem", "losos s kuskusem"], ["palačinky s ovocem", "vepřový guláš"]]
+    # A spare of the same kind first, whichever stands first.
+    kinds = [MealType.SAVORY_BREAKFAST, MealType.SWEET_BREAKFAST]
+    sweet = [Slot(1, 0, 0, MealType.SWEET_BREAKFAST), *_slots(2, layout)[1:]]
+    both = [Slot(5, -1, 1, kinds[0]), Slot(6, -1, 2, kinds[1])]
+    more_mornings = [_meal(5, "chléb s vejcem"), _meal(6, "müsli s jogurtem")]
+    week = settle_outline(LlmWeekOutline(meals=meals + more_mornings), sweet, [2, 2], req, [], both)
+    assert week is not None and week[0].dishes[0] == "müsli s jogurtem"
     # Nobody told the model that a spare has to be good warmed up.
     slots = _slots(2, layout)
     slots[1] = Slot(2, 0, 1, MealType.DINNER, again="day 2, lunch")

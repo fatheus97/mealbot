@@ -7,6 +7,7 @@ on read, never persisted inside response_json.
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -128,7 +128,10 @@ describe('a plan made only from what is at home', () => {
     await user.click(onlyStock());
     await user.click(screen.getByRole('switch', { name: 'Only for some meals' }));
     const [breakfast, lunch, , , , , last] = within(screen.getByRole('group', { name: 'Only for some meals' })).getAllByRole('button');
-    expect(breakfast).toHaveAccessibleName(/^Meal 1, /);
+    expect(breakfast).toHaveAccessibleName(/^Breakfast, /);
+    // The number of meals says which ones, too.
+    const count = screen.getByRole('spinbutton', { name: 'Meals per day' });
+    expect(count).toHaveAccessibleDescription('Breakfast, Lunch, Dinner');
     for (const chip of [breakfast, lunch, last, last]) await user.click(chip);
     expect(breakfast).toHaveAttribute('aria-pressed', 'true');
     expect(last).toHaveAttribute('aria-pressed', 'false');

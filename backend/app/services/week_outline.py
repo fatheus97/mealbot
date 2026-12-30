@@ -98,8 +98,8 @@ _MAX_TITLE: Final = 120
 @dataclass(frozen=True)
 class Slot:
     """One meal to plan. ``day`` and ``index`` are 0-based, ``number`` is how the
-    prompt and the answer call it. ``meal_type`` is None on the legacy
-    meals_per_day path, where the day's call picks the slots itself."""
+    prompt and the answer call it. ``meal_type`` is None where the day's call
+    picks the kinds of its meals; no plan is made that way since DAY_OF."""
     number: int
     day: int
     index: int
@@ -430,8 +430,11 @@ def settle_outline(
         if slot.again:
             continue  # nobody told the model that a spare has to be good warmed up
         limit = minutes_for(req, slot.meal_type, slot.day)
+        # A savoury breakfast for a savoury one, as long as there is one.
+        kind = slot.meal_type
+        alike = [e for e in extra if e[0].meal_type == kind] + [e for e in extra if e[0].meal_type != kind]
         if fits := next((
-            e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning and not takes_longer(e[1], limit)
+            e for e in alike if (e[0].meal_type in _BREAKFASTS) is morning and not takes_longer(e[1], limit)
         ), None):
             extra.remove(fits)
             titles[slot], uses[slot] = fits[1], fits[2]

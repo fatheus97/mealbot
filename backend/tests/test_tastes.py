@@ -119,6 +119,11 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     assert ask.await_args is not None
     prompt = ask.await_args.kwargs["user_prompt"]
     assert re.findall(r"READY IN (\d+) MINUTES", prompt) == limit
+    # On the menu of the week a goulash is there because somebody asked for it by name.
+    if limit:
+        for dish, minutes in (("hovězí guláš", []), ("losos s rýží", limit), (None, limit)):
+            day_prompt = render_day_prompt(req, slot_layout=["dinner"], slot_portions=None, planned_dishes=[dish])
+            assert re.findall(r"READY IN (\d+) MINUTES", day_prompt) == minutes
     assert ("WHAT THIS PERSON LIKES" in prompt) is (not limit and not wish)
     if limit:
         req.tastes = Tastes.model_validate({"dinners": ["omeleta"], "quick": QUICK})
@@ -142,12 +147,18 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     ("Udon noodles in broth with egg", 30, False), ("Oatmeal with roasted almonds", 15, False),
     ("Pasta with roasted red pepper sauce", 30, False), ("Roast chicken breast with peas", 30, True),
     ("Rohlík s pečenou šunkou", 15, False), ("Pečená ovesná kaše", 15, True),
+    ("Toasty zapečené se šunkou a sýrem", 30, False), ("Zapečené celozrnné toasty", 30, False), ("Zapečený žitný chléb s vejcem", 15, False),
+    ("Zapečená quesadilla", 30, False), ("Wrap s pečeným kuřetem", 30, False), ("Roast turkey sandwich", 30, False),
+    ("Udon noodles in chicken broth with egg", 30, False), ("Chicken broth with noodles", 30, True), ("Kuřecí vývar s nudlemi", 30, True),
+    ("Roast leg of lamb", 30, True), ("Roasted sweet potatoes with feta", 30, True), ("Sunday roast", 30, True), ("Hrachovka", 30, True),
+    ("Polévka hrachová", 30, True), ("Bramborová kaše se sekanou", 30, True), ("Trhané vepřové v housce", 30, True),
+    ("Francouzské brambory", 30, True), ("Moravský vrabec se zelím", 30, True), ("Slow cooked beef", 30, True),
     # There is time, or nobody said a word about it.
     ("Hovězí guláš", 0, False), ("Hovězí guláš", None, False),
 ])
 def test_what_takes_longer(title: str, minutes: int | None, slow: bool) -> None:
     assert takes_longer(title, minutes) is slow
-    # Whoever asks for it by name gets it.
+    # Whoever asks for it by name gets it (in another form too: the test below).
     assert not takes_longer(title, minutes, [f"{title.lower()} jednou týdně"])
 
 
@@ -467,3 +478,14 @@ async def test_cook_now_knows_them_and_what_was_cooked_lately(
     asked: MealPlanRequest = gen.await_args.args[0]
     assert asked.tastes == Tastes.model_validate(TASTES)
     assert asked.past_meals == lately
+
+
+@pytest.mark.parametrize(("wish", "title", "kept"), [
+    ("plněné papriky", "Plněná paprika v rajské omáčce", True), ("bramborový salát", "Vídeňský řízek s bramborovým salátem", True),
+    ("pečené brambory", "Kuřecí řízek s pečenými bramborami", True), ("pečená kuřata", "Pečené kuře s rýží", True),
+    ("roast chicken once a week", "Roasted chicken with peas", True), ("zapékané těstoviny", "Těstoviny zapečené se sýrem", True),
+    ("gulas jednou tydne", "Hovězí guláš", True), ("svickova", "Svíčková na smetaně", True),
+    ("kuře dvakrát týdně", "Pečené kuře s rýží", False), ("steak twice a week", "Beef stew", False), ("víc brambor", "Francouzské brambory", False),
+])
+def test_a_wish_names_a_dish_in_any_form(wish: str, title: str, kept: bool) -> None:
+    assert takes_longer(title, 30, [wish]) is not kept

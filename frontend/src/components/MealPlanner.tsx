@@ -42,7 +42,7 @@ import { HomeMeals } from "./HomeMeals";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
-import { type MealType } from "../constants/mealTypes";
+import { DAY_OF, type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
@@ -543,9 +543,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // As the server reads it: the saved layout before the count.
-  const everyDay: (MealType | null)[] = profile?.default_day_layout?.length
+  const everyDay: MealType[] = profile?.default_day_layout?.length
     ? profile.default_day_layout
-    : Array.from({ length: mealsPerDay }, () => null);
+    : DAY_OF[Math.min(Math.max(mealsPerDay, 1), DAY_OF.length) - 1];
   const homeMeals = useHomeMeals(
     customizeDays ? resizeLayouts(dayLayouts, days, userDefaultLayout) : Array.from({ length: days }, () => everyDay),
     stockOnly,
@@ -986,6 +986,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           <Stepper
             label={t("planner.mealsPerDay")}
             hint={<InfoHint text={t("planner.mealsPerDayHint")} label={t("planner.mealsPerDayHintLabel")} />}
+            note={customizeDays ? undefined : everyDay.map((type) => t(`mealType.${type}` as const)).join(", ")}
             value={mealsPerDay}
             min={1}
             max={5}
