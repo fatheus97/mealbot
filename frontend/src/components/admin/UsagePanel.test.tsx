@@ -30,14 +30,16 @@ describe("UsagePanel", () => {
     expect(text(chart.querySelector('[data-bar="3 Dec"]'))).toContain("7,5");
     const what = () => within(inSection("What for")).getAllByRole("listitem").map(text);
     expect(what()).toEqual(["Plans10,00 Kč · 80 % · 1 call", "Scans of receipts and food2,50 Kč · 20 % · 4 calls"]);
-    expect(screen.getByText("25 % more than the 30 days before")).toBeInTheDocument();
+    const cards = () => text(document.body)!.match(/Spent12,50 Kč25 % more|Tokens250 000100 % more|200 000 in, 50 000 out/g);
+    expect(cards()).toEqual(["Spent12,50 Kč25 % more", "Tokens250 000100 % more", "200 000 in, 50 000 out"]);
+    expect(screen.getByText(/^6,25.Kč each on average$/)).toBeInTheDocument();
     expect(screen.getByText(/2,50.Kč each$/)).toBeInTheDocument();
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Tokens" }));
     expect(text(screen.getByRole("figure", { name: "Tokens" }).querySelector('[data-bar="3 Dec"]'))).toContain("150k");
     // The order follows what is shown.
     expect(what()).toEqual(["Scans of receipts and food200 000 · 80 % · 4 calls", "Plans50 000 · 20 % · 1 call"]);
-    expect(screen.getByText("100 % more than the 30 days before")).toBeInTheDocument();
+    expect(cards()).toEqual(["Tokens250 000100 % more", "200 000 in, 50 000 out", "Spent12,50 Kč25 % more"]);
   });
 
   it("names people with both their crowns and tokens", async () => {
@@ -67,7 +69,7 @@ describe("UsagePanel", () => {
       totals: none, previous: none, people: 0, series: [{ period: "2026-12-01", ...none }], by_surface: [], by_model: [], by_payer: [], top_people: [],
     }));
     renderWithProviders(<UsagePanel />);
-    expect(await screen.findByText("nothing in the 30 days before")).toBeInTheDocument();
+    expect(await screen.findAllByText(/^nothing in the 30 days before/)).toHaveLength(2);
     expect(screen.getByText("Nobody in this period")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
   });

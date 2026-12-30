@@ -55,6 +55,22 @@ export function UsagePanel() {
     rows.map((r) => ({ label: names[r.key] ?? r.key, value: of(r), note: calls(r.calls) }));
   const data = usage.data;
   const each = (n: number, by: number) => (by ? n / by : 0);
+  const ofPeople = data?.by_payer.filter((p) => p.key !== "job").reduce((sum, p) => sum + of(p), 0) ?? 0;
+  const spent = data && (
+    <StatCard key="czk" label="Spent" value={czk(data.totals.czk)} sub={change(data.totals.czk, data.previous.czk, period)} />
+  );
+  const tokens = data && (
+    <StatCard
+      key="tokens" label="Tokens" value={count(data.totals.total_tokens)}
+      sub={
+        <>
+          {change(data.totals.total_tokens, data.previous.total_tokens, period)}
+          <br />
+          {count(data.totals.prompt_tokens)} in, {count(data.totals.total_tokens - data.totals.prompt_tokens)} out
+        </>
+      }
+    />
+  );
 
   return (
     <>
@@ -72,12 +88,9 @@ export function UsagePanel() {
           <div style={{ opacity: usage.isPlaceholderData ? 0.6 : 1 }}>
             <div style={{ marginTop: "1rem" }}>
               <StatRow>
-                <StatCard label={unit === "czk" ? "Spent" : "Tokens"} value={say(of(data.totals))} sub={change(of(data.totals), of(data.previous), period)} />
-                <StatCard label={unit === "czk" ? "Tokens" : "Spent"} value={unit === "czk" ? count(data.totals.total_tokens) : czk(data.totals.czk)}
-                  sub={`${count(data.totals.prompt_tokens)} in, ${count(data.totals.total_tokens - data.totals.prompt_tokens)} out`} />
+                {unit === "czk" ? [spent, tokens] : [tokens, spent]}
                 <StatCard label="Calls" value={count(data.totals.calls)} sub={`${say(each(of(data.totals), data.totals.calls))} each`} />
-                <StatCard label="People" value={count(data.people)}
-                  sub={`${say(each(data.top_people.reduce((sum, p) => sum + of(p), 0), data.top_people.length))} each on average`} />
+                <StatCard label="People" value={count(data.people)} sub={`${say(each(ofPeople, data.people))} each on average`} />
               </StatRow>
             </div>
 

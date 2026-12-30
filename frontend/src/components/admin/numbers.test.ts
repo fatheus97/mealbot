@@ -13,7 +13,7 @@ describe("the admin's numbers", () => {
     expect([0, 0.3, -0.3, 0.6, 1234, -1234].map((n) => plain(statement(n)))).toEqual(["0", "< 1", "> −1", "1", "1 234", "−1 234"]);
   });
   it.each([[0, 0, "0 %"], [1, 400, "< 1 %"], [1, 4, "25 %"]])("%s of %s is %s", (part, of, text) => expect(percent(part, of)).toBe(text));
-  it.each([[0, 1], [0.35, 0.5], [1, 1], [101, 200], [230, 250], [260, 500], [7800, 10_000]])("an axis up to %s ends at %s", (max, top) => {
+  it.each([[0, 1], [0.35, 0.4], [1, 1], [101, 150], [230, 300], [2700, 3000], [7800, 8000], [8100, 10_000]])("an axis up to %s ends at %s", (max, top) => {
     expect(niceTop(max)).toBeCloseTo(top);
   });
   it("counts months over the new year", () => {

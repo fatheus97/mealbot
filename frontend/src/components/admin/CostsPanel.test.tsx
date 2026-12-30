@@ -44,7 +44,9 @@ describe("CostsPanel", () => {
   it("says how many customers are missing and, with a goal, how many a month", async () => {
     const user = await open();
     expect(screen.getByText("3 more paying customers and the fixed costs are covered.")).toBeInTheDocument();
-    expect(cells(/^paying yearly/).slice(1)).toEqual(["74,75 Kč", "2,19 Kč", "5,00 Kč", "67,56 Kč", "7 customers"]);
+    expect(cells(/^Payment fee -/)).toEqual(["-9,25 Kč", "-2,19 Kč"]);
+    expect(cells(/^Leaves us/)).toEqual(["111 Kč", "67,56 Kč"]);
+    expect(cells(/^Customers to cover 450/)).toEqual(["5", "7"]);
     vi.mocked(api.fetchAdminCosts).mockResolvedValue(costStats({ break_even: { ...costStats().break_even, in_profit_by: "2027-02-01" } }));
     await user.selectOptions(screen.getByLabelText("In profit by"), "2027-02-01");
     expect(api.writeAdminCosts).toHaveBeenCalledWith("PUT", "/admin/costs/goal", { in_profit_by: "2027-02-01" });

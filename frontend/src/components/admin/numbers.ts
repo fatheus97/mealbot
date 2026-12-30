@@ -53,9 +53,9 @@ export function monthsBetween(from: string, to: string): number {
   return index(to) - index(from);
 }
 
-/** The top of an axis: the next 1, 2, 2.5 or 5 with zeros after it. */
+/** The top of an axis: the next round number, with a round half too. */
 export function niceTop(max: number): number {
   if (max <= 0) return 1;
   const step = 10 ** Math.floor(Math.log10(max));
-  return [1, 2, 2.5, 5, 10].map((k) => k * step).find((top) => top >= max * 0.999) ?? max;
+  return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((k) => k * step).find((top) => top >= max * 0.999) ?? max;
 }

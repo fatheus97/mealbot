@@ -15,8 +15,8 @@ describe("BarChart", () => {
   });
 
   it("writes every number down, with an axis, before anybody points at it", () => {
-    const { container } = render(<BarChart data={[{ label: "Mon", value: 1500 }, { label: "Tue", value: 400 }, { label: "Wed", value: 0 }]} title="Tokens" />);
-    expect(bar(container, "Mon")).toHaveTextContent("1,5k");
+    const { container } = render(<BarChart data={[{ label: "Mon", value: 1900 }, { label: "Tue", value: 400 }, { label: "Wed", value: 0 }]} title="Tokens" />);
+    expect(bar(container, "Mon")).toHaveTextContent("1,9k");
     expect(bar(container, "Tue")).toHaveTextContent("400");
     expect(bar(container, "Wed").textContent).toBe("Wed");
     for (const tick of ["2k", "1k"]) expect(screen.getByText(tick)).toBeInTheDocument();

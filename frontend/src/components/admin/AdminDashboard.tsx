@@ -186,11 +186,11 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                       <StatCard
                         label="Total tokens"
                         value={overview.data.total_tokens.toLocaleString()}
-                        sub={`${overview.data.prompt_tokens.toLocaleString()} in · ${overview.data.completion_tokens.toLocaleString()} out`}
+                        sub={`${overview.data.prompt_tokens.toLocaleString()} in · ${(overview.data.total_tokens - overview.data.prompt_tokens).toLocaleString()} out`}
                         hint={
                           <InfoHint
                             label="About the LLM call and token counts"
-                            text="A lower bound on AI spend. Feedback triage isn't counted, failed requests record nothing, and deleted accounts take their usage with them."
+                            text="A lower bound on AI spend. Feedback triage and requests cut off halfway aren't counted, and a deleted account takes its usage along. Out includes the model's thinking."
                           />
                         }
                       />

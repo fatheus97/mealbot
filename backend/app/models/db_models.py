@@ -1916,7 +1916,7 @@ class PageStepCount(SQLModel, table=True):
 
 class ProviderBill(SQLModel, table=True):
     """What an AI provider says a month cost so far, all keys of ours together
-    (app.services.ai_costs). Typed in with app.scripts.provider_bill: Google has
+    (app.services.ai_costs). Typed in on the admin's Costs tab: Google has
     no API for it. What the app did not use of it are our own tests."""
 
     month: date = Field(primary_key=True)  # its first day

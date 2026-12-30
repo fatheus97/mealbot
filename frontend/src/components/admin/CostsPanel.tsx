@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchAdminCosts, writeAdminCosts } from "../../api";
-import type { CostCategory, CostEvery, CostItem, CostItemBody, CostMonth, CostStatsResponse } from "../../types";
+import type { CostCategory, CostEvery, CostItem, CostItemBody, CostMonth, CostStatsResponse, PlanMargin } from "../../types";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { InfoHint } from "../InfoHint";
 import { AiCostPanel } from "./AiCostPanel";
@@ -164,17 +164,22 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
       <div style={{ overflowX: "auto" }}>
         <table style={table}>
           <thead>
-            <tr>{["One customer a month", "Pays", "Payment fee", "AI", "Leaves us", `To cover ${czk(fixed_czk)}`].map((h, i) => <th key={h} style={{ ...head, ...(i === 0 && leftward) }}>{h}</th>)}</tr>
+            <tr>
+              <th style={{ ...head, ...leftward }}>One customer a month</th>
+              {plans.map((p) => <th key={p.plan} style={head}>{p.plan === "monthly" ? "Pays monthly" : "Pays yearly"}</th>)}
+            </tr>
           </thead>
           <tbody>
-            {plans.map((p) => (
-              <tr key={p.plan}>
-                <td style={{ ...cell, ...leftward }}>{p.plan === "monthly" ? "paying monthly" : "paying yearly"}</td>
-                <td style={cell}>{czk(p.price_czk)}</td>
-                <td style={cell}>{czk(p.fee_czk)}</td>
-                <td style={cell}>{czk(p.ai_czk)}</td>
-                <td style={{ ...cell, fontWeight: 600 }}>{czk(p.left_czk)}</td>
-                <td style={cell}>{p.needed === null ? "never" : `${count(p.needed)} customers`}</td>
+            {([
+              ["Pays", (p) => czk(p.price_czk)],
+              ["Payment fee", (p) => czk(-p.fee_czk)],
+              ["AI", (p) => czk(-p.ai_czk)],
+              ["Leaves us", (p) => czk(p.left_czk), true],
+              [`Customers to cover ${czk(fixed_czk)} of fixed costs`, (p) => (p.needed === null ? "never" : count(p.needed)), true],
+            ] satisfies [string, (p: PlanMargin) => string, true?][]).map(([name, of, strong]) => (
+              <tr key={name}>
+                <th scope="row" style={{ ...cell, ...leftward, whiteSpace: "normal", fontWeight: strong ? 700 : 400 }}>{name}</th>
+                {plans.map((p) => <td key={p.plan} style={{ ...cell, fontWeight: strong ? 700 : 400 }}>{of(p)}</td>)}
               </tr>
             ))}
           </tbody>
@@ -227,7 +232,7 @@ function Statement({ stats }: { stats: CostStatsResponse }) {
                   {[null, ...months].map((m) => {
                     const amount = m ? line.of(m) : months.reduce((all, one) => all + line.of(one), 0);
                     return (
-                      <td key={m?.month ?? "all"} style={{ ...cell, fontWeight: line.strong ? 700 : 400, color: amount < 0 ? colors.danger : colors.text }}>
+                      <td key={m?.month ?? "all"} style={{ ...cell, fontWeight: line.strong ? 700 : 400, color: amount < 0 ? colors.danger : amount === 0 ? colors.textMuted : colors.text }}>
                         {statement(amount)}{m && line.aside?.(m)}
                       </td>
                     );
@@ -260,18 +265,18 @@ function CostItems({ items }: { items: CostItem[] }) {
         <div style={{ overflowX: "auto" }}>
           <table style={table}>
             <thead>
-              <tr>{["What", "Kind", "Crowns", "How often", "From", "Until", ""].map((h, i) => <th key={h} style={{ ...head, ...(i !== 2 && leftward) }}>{h}</th>)}</tr>
+              <tr>{["What", "Crowns", "How often", "Kind", "From", "Until", ""].map((h, i) => <th key={h} style={{ ...head, ...(i !== 1 && leftward) }}>{h}</th>)}</tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
-                  <td style={{ ...cell, ...leftward, whiteSpace: "normal", minWidth: 180 }}>
+                  <td style={{ ...cell, ...leftward, whiteSpace: "normal", minWidth: 120 }}>
                     {item.name}
                     {item.note && <div style={{ fontSize: 12, color: colors.textMuted }}>{item.note}</div>}
                   </td>
-                  <td style={{ ...cell, ...leftward }}>{CATEGORIES[item.category]}</td>
                   <td style={cell}>{czk(item.czk)}</td>
                   <td style={{ ...cell, ...leftward }}>{EVERY[item.every]}</td>
+                  <td style={{ ...cell, ...leftward }}>{CATEGORIES[item.category]}</td>
                   <td style={{ ...cell, ...leftward }}>{fullDay(item.starts)}</td>
                   <td style={{ ...cell, ...leftward }}>{item.ends && fullDay(item.ends)}</td>
                   <td style={cell}>
