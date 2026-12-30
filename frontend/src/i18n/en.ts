@@ -599,7 +599,7 @@ export const en = {
   "phoneHealth.import.done_one": "{count} meal added.",
   "phoneHealth.import.done_other": "{count} meals added.",
   "phoneHealth.import.none": "No cooked meal with complete figures yet.",
-  "phoneHealth.import.failed": "That did not work, nothing was added. Please try again.",
+  "phoneHealth.import.failed": "That did not work. Please try again, no meal is added twice.",
   "phoneHealth.apple.refused":
     "Mealbot is not allowed to write there. Open the Health app, tap your profile, then Apps, then Mealbot, and allow it.",
   "phoneHealth.google.refused":

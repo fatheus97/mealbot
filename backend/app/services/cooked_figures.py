@@ -64,10 +64,9 @@ def _figures(
     meals = []
     for entry, plan in rows:
         days = known.get(entry.meal_plan_id, [])
-        try:
-            figure = days[entry.day_index - 1].meals[entry.meal_index - 1]
-        except IndexError:
+        if not (0 < entry.day_index <= len(days) and 0 < entry.meal_index <= len(days[entry.day_index - 1].meals)):
             continue
+        figure = days[entry.day_index - 1].meals[entry.meal_index - 1]
         if entry.id is None or entry.cooked_at is None or figure.per_serving is None or not figure.complete:
             continue
         meals.append(CookedMealFigures(

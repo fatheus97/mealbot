@@ -33,7 +33,8 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         save([call.jsObjectRepresentation], call)
     }
 
-    /// Many at once, for the ones cooked before (Settings): all of them or none.
+    /// Many at once, for the ones cooked before (Settings): all of them are written or none.
+    /// What they replace goes first, so after a failure the import has to run again.
     @objc func saveMeals(_ call: CAPPluginCall) {
         guard let meals = call.getArray("meals", JSObject.self), !meals.isEmpty, meals.count <= 1_000 else {
             call.reject("meals must be a list of 1 to 1000", "BAD_INPUT")

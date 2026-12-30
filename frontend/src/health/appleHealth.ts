@@ -24,7 +24,7 @@ interface Meal {
 interface MealHealthPlugin {
   /** An entry the app wrote for the same id before is replaced. */
   saveMeal(meal: Meal): Promise<{ saved: boolean }>;
-  /** All of them or none, at most MANY. Not in an app from before 2026-12-30: canImportMeals(). */
+  /** At most MANY, all of these or none. Not in an app from before 2026-12-30: canImportMeals(). */
   saveMeals(meals: { meals: Meal[] }): Promise<{ saved: boolean }>;
   removeMeal(meal: { id: string }): Promise<void>;
 }

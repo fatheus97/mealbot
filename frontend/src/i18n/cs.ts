@@ -553,7 +553,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.import.done_many": "{count} jídla přidáno.",
   "phoneHealth.import.done_other": "{count} jídel přidáno.",
   "phoneHealth.import.none": "Zatím tu není žádné uvařené jídlo s\u00a0úplnými údaji.",
-  "phoneHealth.import.failed": "Nepovedlo se to a\u00a0nic se nepřidalo. Zkuste to prosím znovu.",
+  "phoneHealth.import.failed": "Nepovedlo se to. Zkuste to prosím znovu, žádné jídlo se nepřidá dvakrát.",
   "phoneHealth.apple.refused":
     "Mealbot tam nemá povoleno zapisovat. Otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot, a\u00a0povolte to.",
   "phoneHealth.google.refused":

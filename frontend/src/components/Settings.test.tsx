@@ -634,7 +634,7 @@ describe('Settings: nutrition section', () => {
 
     it.each([
       ['none', { meals: [], incomplete: 4 }, true, 'No cooked meal with complete figures yet.'],
-      ['a failure', {}, false, 'That did not work, nothing was added. Please try again.'],
+      ['a failure', {}, false, 'That did not work. Please try again, no meal is added twice.'],
     ])('%s is said without a dialog', async (_, body, ok, said) => {
       figures(body, ok);
       await ask();
