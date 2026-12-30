@@ -94,7 +94,7 @@ _NOT_KOSHER: Final = _words(
 )
 _PLANT_MEAT: Final = re.compile(
     r"\b(?:veg[aá]n\w*|vegán\w*|vege|veggie\w*|vegetari\w*|vegetarián\w*|rostlinn\w*|rastlinn\w*|sój\w*|soya?(?![- ](?:glazed|marinated|braised))|bezmas\w*|"
-    r"plant(?:[- ]based)?|meat(?:[- ]free|less)|tofu|tempeh?|seitan|robi|quorn)\b",
+    r"plant(?:[- ]based)?|meat(?:[- ]free|less)|tofu|temp(?:eh\w*|e)|seitan\w*|robi|quorn)\b",
     re.IGNORECASE,
 )
 # "Ham (contains soya)", "chicken with tofu": what comes after these is no word for what the food is.

@@ -21,6 +21,7 @@ from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
+    IngredientAmount,
     LlmDayResponse,
     MealPlanRequest,
     PlannedMeal,
@@ -36,10 +37,16 @@ from app.services.allergen_screen import (
     hit_counts,
     is_english_language,
     label_free_from_products,
+    promised_by_name,
     screen_meals_for_allergens,
 )
 from app.services.czech_slips import correct_czech_slips
-from app.services.diet_screen import DietScreenError, foods_off_the_diet, read_by_name
+from app.services.diet_screen import (
+    DietScreenError,
+    diet_of_a_wish,
+    foods_off_the_diet,
+    read_by_name,
+)
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -286,6 +293,15 @@ def _refused_note(refused: Sequence[str]) -> str:
     )
 
 
+def _misnamed_note(words: Sequence[str]) -> str:
+    """For a dish whose foods are fine and only its name says an allergen."""
+    said = ", ".join(dict.fromkeys(words)).replace("<", "").replace(">", "")
+    return (
+        '\n\n— An earlier answer had a dish named after <user_content type="misnamed">' + said + "</user_content>, "
+        'which must not be in it. The "name" says only what the dish is made of.'
+    )
+
+
 class _DayAnswer(Protocol):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse: ...
 
@@ -302,6 +318,7 @@ async def _generate_and_screen(
     mock_context: dict[str, object] | None = None,
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
+    avoided: Callable[[IngredientAmount], bool] | None = None,
 ) -> SingleDayResponse:
     """One day from the LLM, through ``ask_and_screen``."""
 
@@ -316,6 +333,7 @@ async def _generate_and_screen(
     _, day = await ask_and_screen(
         ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
         youngest=youngest, language=language, owned=owned, max_retries=max_retries, refused=refused,
+        avoided=avoided,
     )
     return day
 
@@ -331,6 +349,7 @@ async def ask_and_screen[A: _DayAnswer](
     owned: Sequence[str],
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
+    avoided: Callable[[IngredientAmount], bool] | None = None,
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens and those of a gluten-free or dairy-free diet
@@ -351,7 +370,9 @@ async def ask_and_screen[A: _DayAnswer](
     the screens and does EXACTLY one call regardless of ``max_retries``.
     ``LLM_MOCK`` does NOT skip them: a canned dish with a declared allergen fails
     closed, like any other answer. Food off a diet never ends in a refusal: of several
-    answers the last one without an allergen is served. ``owned`` are the foods the model was shown:
+    answers the last one without an allergen is served. Except with ``avoided``, for a dish made
+    from somebody's own words, which may ask for just that: there it does, and so does a food to
+    avoid, read by its name. ``owned`` are the foods the model was shown:
     what the fridge may offer is not refused here.
     ``template_name`` is carried only for log attribution.
     """
@@ -361,6 +382,7 @@ async def ask_and_screen[A: _DayAnswer](
     last_infant: list[InfantViolation] = []
     off_diet: list[str] = []
     spare: tuple[A, SingleDayResponse] | None = None
+    misnamed = ""
 
     def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
         correct_czech_slips(day.meals)
@@ -370,9 +392,10 @@ async def ask_and_screen[A: _DayAnswer](
 
     for attempt in range(max_retries + 1):
         try:
-            raw = await ask(_refused_note(refused))
+            raw = await ask(_refused_note(refused) + misnamed)
         except Exception:
-            # The model is down, or answered nothing usable: a dish that broke only the diet is at hand.
+            # The model is down, or answered nothing usable: a dish that broke only the diet, or
+            # has only the wrong name, is at hand.
             if spare is None:
                 raise
             logger.warning("Asking %s again failed", template_name, exc_info=True)
@@ -383,16 +406,25 @@ async def ask_and_screen[A: _DayAnswer](
         # A child must reach the screen even with NO declared allergen —
         # that is the COMMON case, and gating on `allergens` alone would have
         # shipped the infant screen inert.
-        if not allergens and youngest is None and not read_by_name(diet_types):
+        if not allergens and youngest is None and not read_by_name(diet_types) and avoided is None:
             return finished(raw, response)
 
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
         last_infant = screen_meals_for_infant(response.meals, language=language, youngest=youngest)
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
+        if avoided:
+            off_diet += [i.name for meal in response.meals for i in meal.ingredients if avoided(i)]
+        if avoided and not (last or last_infant or off_diet):
+            # Asked for fried eggs, it left the eggs out for an allergy and kept the name.
+            promised = [word for meal in response.meals for word in promised_by_name(meal, allergens, language=language)]
+            if promised and attempt < max_retries:
+                spare, misnamed = (raw, response), _misnamed_note(promised)
+                continue
         if not last and not last_infant:
             if not off_diet:
                 return finished(raw, response)
-            spare = raw, response
+            if avoided is None:
+                spare = raw, response
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens %s; infant %s; diet %d hit(s)",
             template_name,
@@ -418,7 +450,7 @@ async def ask_and_screen[A: _DayAnswer](
 
     # Not after a single try: its caller asks again without the planned dish.
     if spare and max_retries:
-        logger.warning("Served %s with food off the diet", template_name)
+        logger.warning("Served %s as an earlier try had it: off the diet, or named after what it lacks", template_name)
         return finished(*spare)
 
     # Allergen first when both tripped: the user explicitly declared those, so
@@ -526,6 +558,7 @@ async def generate_partial_day(
     one_of_many: bool = False,
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
+    wish: str | None = None,
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -543,16 +576,24 @@ async def generate_partial_day(
     again, or several are in here, the food to use up soon stays: the next one
     can still be another dish of it.
 
+    A ``wish`` is what they said they feel like instead of the last of those. It
+    decides the dish, so it may be made of the same food: fried eggs for an omelette.
+
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
+    from app.services.week_outline import eatable, holds_avoided  # which imports this module
+
+    if wish and (diet := diet_of_a_wish(wish, language=req.language)):
+        req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
+        req.stock_items = eatable(req.stock_items, req)
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     kept = {
         food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
     } if one_of_many or len(slots_to_generate) > 1 else set()
-    built_on = [] if req.stock_only else [
+    built_on = [] if req.stock_only or wish else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
         if food_key(food) not in kept and not any(same_food(wish, food) for wish in asked)
     ]
@@ -567,7 +608,7 @@ async def generate_partial_day(
     if built_on and req.stock_items and req.youngest != AgeBand.BABY:
         # After a few tries what is left is carrots and rice, and it cooked just those.
         missing |= {*range(sum(makes_a_main(i.name, req.language) for i in req.stock_items), len(mains))}
-    bought = [slots_to_generate[mains[n]] for n in sorted(missing)]
+    bought = [] if wish else [slots_to_generate[mains[n]] for n in sorted(missing)]
 
     async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
@@ -585,7 +626,9 @@ async def generate_partial_day(
                 czech=locale_for_language(req.language) == "cs",
                 frozen_meals=[m.model_dump() for m in frozen_meals],
                 slots_to_generate=slots_to_generate,
-                replaced_meals=[dish.model_dump() for dish in replaced_meals],
+                replaced_meals=[] if wish else [dish.model_dump() for dish in replaced_meals],
+                turned_down=replaced_meals[-1].name if replaced_meals else None,
+                wish=wish,
                 built_on=built_on,
                 slot_portions=slot_portions,
                 bought=bought,
@@ -601,9 +644,10 @@ async def generate_partial_day(
                 "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
             },
             max_retries=max_retries,
+            avoided=(lambda food: holds_avoided(food, req)) if wish else None,
         )
 
-    favourites = favourites_for(req, slots_to_generate, instead_of=replaced_meals)
+    favourites = {} if wish else favourites_for(req, slots_to_generate, instead_of=replaced_meals)
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.

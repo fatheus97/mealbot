@@ -771,7 +771,6 @@ class TestAWriteSaysWhichPlanItSaw:
             "from_cookbook": True,
             "as_generated": True,
             "day_slot": "5 dinner 1",
-            "added": True,
             "tried": [{"name": "Soup", "foods": ["leek"]}],
             "wording": 1,
         })

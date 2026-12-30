@@ -230,6 +230,17 @@
   border-top: 1px solid var(--line);
 }
 
+/* Alone in a dialog, under its message. */
+.asked {
+  border-top: 0;
+  padding: 4px 0 0;
+}
+
+.asked > textarea {
+  padding-block: 10px;
+  line-height: 20px;
+}
+
 .label {
   display: inline-flex;
   align-items: center;
