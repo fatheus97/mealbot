@@ -16,8 +16,7 @@ export function short(n: number): string {
   const size = Math.abs(n);
   if (size >= 1e6) return `${upToOne.format(n / 1e6)}M`;
   if (size >= 1e3) return `${upToOne.format(n / 1e3)}k`;
-  if (size >= 10 || Number.isInteger(n)) return whole.format(n);
-  return size >= 0.1 ? upToOne.format(n) : n.toLocaleString("cs-CZ", { maximumSignificantDigits: 1 });
+  return size >= 10 ? whole.format(n) : n.toLocaleString("cs-CZ", { maximumSignificantDigits: 2 });
 }
 
 /** A cell of the income statement: whole crowns, a zero as a zero. */
@@ -53,9 +52,9 @@ export function monthsBetween(from: string, to: string): number {
   return index(to) - index(from);
 }
 
-/** The top of an axis: the next round number, with a round half too. */
+/** The top of an axis: the next round number, whose half reads well too. */
 export function niceTop(max: number): number {
   if (max <= 0) return 1;
   const step = 10 ** Math.floor(Math.log10(max));
-  return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map((k) => k * step).find((top) => top >= max * 0.999) ?? max;
+  return [1, 2, 3, 4, 5, 6, 8, 10].map((k) => k * step).find((top) => top >= max * 0.999) ?? max;
 }

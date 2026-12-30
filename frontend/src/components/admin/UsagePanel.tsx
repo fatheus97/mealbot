@@ -146,9 +146,9 @@ export function UsagePanel() {
           {activity.data && (
             <>
               <BarChart data={activity.data.series.map((b) => ({ label: when(b.period), value: b.generations }))} title="Plans, recipes and scans" height={120} />
-              <div style={{ marginTop: "1.25rem" }}>
+              {activity.data.by_surface.length > 0 && <div style={{ marginTop: "1.25rem" }}>
                 <ShareBars rows={activity.data.by_surface.map((s) => ({ label: FEATURES[s.surface] ?? s.surface, value: s.count }))} />
-              </div>
+              </div>}
             </>
           )}
         </QueryState>

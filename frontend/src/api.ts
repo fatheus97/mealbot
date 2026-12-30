@@ -630,7 +630,7 @@ export async function writeAdminCosts(
     method,
     ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw new Error(await extractErrorDetail(res, `Not saved: ${res.status}`));
+  if (!res.ok) throw new Error(await adminErrorDetail(res, "Not saved"));
 }
 
 export async function fetchAdminAds(): Promise<AdMoneyResponse> {

@@ -165,7 +165,7 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
         <table style={table}>
           <thead>
             <tr>
-              <th style={{ ...head, ...leftward }}>One customer a month</th>
+              <th style={{ ...head, ...leftward, whiteSpace: "normal" }}>One customer a month</th>
               {plans.map((p) => <th key={p.plan} style={head}>{p.plan === "monthly" ? "Pays monthly" : "Pays yearly"}</th>)}
             </tr>
           </thead>
