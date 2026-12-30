@@ -8,6 +8,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
 
 from app.core.config import settings
 from app.models.cost_schemas import CostMonth
@@ -339,8 +340,9 @@ async def test_a_bill_is_typed_in_and_a_later_figure_replaces_it(client: AsyncCl
         assert (await client.put("/api/admin/costs/bill", json=body)).status_code == 204
     bill = (await db_session.execute(select(ProviderBill))).scalar_one()
     assert (bill.month, bill.czk, bill.read_on) == (date(2026, 12, 1), Decimal("123.45"), datetime.now(UTC).date())
-    wrong = {"month": "2026-12-01", "provider": "somebody", "czk": 1}
-    assert (await client.put("/api/admin/costs/bill", json=wrong)).status_code == 422
+    ahead = f"{datetime.now(UTC).date() + timedelta(days=31)}"
+    for wrong in ({"provider": "somebody"}, {"month": ahead}):
+        assert (await client.put("/api/admin/costs/bill", json={**body, **wrong})).status_code == 422
 
 
 @pytest.mark.usefixtures("admin")
@@ -350,6 +352,8 @@ async def test_the_goal_is_one_month_that_can_be_moved_or_dropped(client: AsyncC
         assert (await client.get("/api/admin/stats/costs")).json()["break_even"]["in_profit_by"] == kept
     for _ in range(2):
         assert (await client.put("/api/admin/costs/goal", json={"in_profit_by": None})).status_code == 204
+    said = [row.detail for row in (await db_session.execute(select(AdminAuditLog).order_by(col(AdminAuditLog.id)))).scalars()]
+    assert said == [{"in_profit_by": "2027-09-01"}, {"in_profit_by": "2027-06-01"}, None, None]
     assert (await db_session.execute(select(MoneyGoal))).first() is None
 
 
