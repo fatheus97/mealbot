@@ -39,6 +39,17 @@ Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
 belongs to Monash), and everything about diabetes, losing weight, pregnancy and
 babies. We do not give medical advice.
 
+## The front pages
+
+Their titles name what people type ("jídelníček na týden", "meal planner"), and what is ours: from
+the food at home. Until 30 December 2026 they led with the allergen check, which nobody searches for
+who does not know us. The headline on the page itself is written for the visitor and may differ.
+
+Robots of the assistants need nothing special (read on 30 December 2026): OpenAI, Anthropic and
+Perplexity each have one robot for search that has to be allowed, and `robots.txt` allows everybody.
+Google says it reads no `llms.txt` and needs no extra markup for its AI answers. A page has to be
+indexed and worth quoting.
+
 ## Rules for a page
 
 **It must be useful to somebody who never signs up.**
