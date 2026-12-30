@@ -13,6 +13,10 @@ Results (every answer, every check) land in evals/results/ as JSON for human
 review, next to the scorecard as Markdown. ``--report`` merges saved runs
 into one scorecard, so models run at different times can be compared.
 See evals/README.md.
+
+A question a model has answered before (same prompt, same answer shape) is not
+paid for again: its recorded answer is taken (``evals/replay.py``). ``--count``
+says how many calls are left, ``--record`` keeps the new answers.
 """
 
 import argparse
@@ -22,10 +26,10 @@ import re
 import statistics
 import sys
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
@@ -39,6 +43,7 @@ from app.services.llm_cost import MODEL_COST_RATES, cost_of
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, render_day_prompt
 from evals.graders import SAFETY_CHECKS, Check, grade
 from evals.meal_plan_cases import CASES, EvalCase
+from evals.replay import Recording, add, asked, load
 
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
@@ -60,6 +65,28 @@ class RunResult:
     checks: list[Check] = field(default_factory=list)
     #: The generated day, for a human to read when a check looks wrong.
     output: dict[str, object] = field(default_factory=dict)
+    #: ``replay.asked()`` of what was sent.
+    asked: str = ""
+    #: Taken from the recordings: graded like any other, but it says nothing
+    #: about today's speed and cost nothing.
+    reused: bool = False
+
+
+#: Recorded answers by model, case, repeat and what was asked.
+Recorded = Mapping[tuple[str, str, int, str], SingleDayResponse]
+
+
+def recorded() -> Recorded:
+    return {(r.model, r.case, r.repeat, r.asked): r.answer for r in load() if r.asked}
+
+
+def prompt_of(case: EvalCase) -> str:
+    """Production's own prompt for the case."""
+    req = case.request
+    # Production deals the fridge to the meals; one day may take any of it here.
+    home = HomeDay([req.stock_items] * req.meals_per_day, [], shared=True) if req.stock_only else None
+    # As production since 2026-12-30: scorecards from before it are not comparable.
+    return render_day_prompt(req, slot_layout=[*DAY_OF[req.meals_per_day - 1]], slot_portions=None, home=home)
 
 
 def label(entry: ModelEntry) -> str:
@@ -152,13 +179,15 @@ async def run_one(
     mock: bool,
     pacer: Pacer | None = None,
     max_waits: int = 4,
+    known: Recorded | None = None,
 ) -> RunResult:
-    result = RunResult(label(entry), case.id, repeat, ok=False)
-    req = case.request
-    # Production deals the fridge to the meals; one day may take any of it here.
-    home = HomeDay([req.stock_items] * req.meals_per_day, [], shared=True) if req.stock_only else None
-    # As production since 2026-12-30: scorecards from before it are not comparable.
-    prompt = render_day_prompt(req, slot_layout=[*DAY_OF[req.meals_per_day - 1]], slot_portions=None, home=home)
+    prompt = prompt_of(case)
+    result = RunResult(label(entry), case.id, repeat, ok=False, asked=asked(SYSTEM_PROMPT, prompt, LlmDayResponse))
+    if known and (answer := known.get((result.model, case.id, repeat, result.asked))):
+        result.ok = result.reused = True
+        result.checks = grade(case.request, answer.meals)
+        result.output = answer.model_dump(mode="json")
+        return result
     for attempt in range(max_waits + 1):
         if pacer and pacer.exhausted:
             result.rate_limited = True
@@ -210,6 +239,7 @@ async def run_suite(
     concurrency: int,
     mock: bool,
     rpm: float | None = None,
+    known: Recorded | None = None,
 ) -> list[RunResult]:
     results: list[RunResult] = []
     for entry in entries:
@@ -227,13 +257,15 @@ async def run_suite(
             pacer: Pacer = pacer,
         ) -> RunResult:
             async with gate:
-                return await run_one(entry, case, repeat, mock=mock, pacer=pacer)
+                return await run_one(entry, case, repeat, mock=mock, pacer=pacer, known=known)
 
         with pinned(entry):
             done = await asyncio.gather(*(bounded(c, r) for c in cases for r in range(1, repeats + 1)))
         results.extend(done)
         limited = sum(r.rate_limited for r in done)
         note = f", {limited} rate-limited (not graded)" if limited else ""
+        if reused := sum(r.reused for r in done):
+            note += f", {reused} of them recorded earlier"
         print(f"done {label(entry)}: {sum(r.ok for r in done)}/{len(done)} answered{note}")
     return results
 
@@ -280,10 +312,10 @@ def scorecard(results: Sequence[RunResult]) -> str:
     row("names that do not open with the taste", mean_score("plain_names"))
     row("seconds p50 / p95", lambda rs: (
         f"{statistics.median(t):.1f} / {sorted(t)[max(0, round(0.95 * len(t)) - 1)]:.1f}"
-        if (t := [r.seconds for r in rs if r.ok]) else "-"))
+        if (t := [r.seconds for r in rs if r.ok and not r.reused]) else "-"))
     row("tokens in / out (mean)", lambda rs: (
         f"{statistics.mean(r.prompt_tokens for r in ok):.0f} / {statistics.mean(r.completion_tokens for r in ok):.0f}"
-        if (ok := [r for r in rs if r.ok]) else "-"))
+        if (ok := [r for r in rs if r.ok and not r.reused]) else "-"))
     row("EUR per day (mean)", lambda rs: (
         f"{statistics.mean(c):.5f}" if (c := [r.cost_eur for r in rs if r.cost_eur is not None])
         else "no rate in llm_cost.py"))
@@ -301,6 +333,20 @@ def scorecard(results: Sequence[RunResult]) -> str:
     if errors:
         lines += ["", "### Errors", *errors]
     return "\n".join(lines)
+
+
+def record(results: Sequence[RunResult], today: date) -> int:
+    """Keep the new answers for next time. One whole case at a time: a case with an
+    answer missing keeps what it had."""
+    requests = {c.id: c.request for c in CASES}
+    broken = {(r.model, r.case_id) for r in results if not r.ok}
+    fresh = {(r.model, r.case_id) for r in results if not r.reused} - broken
+    kept = [Recording(case=r.case_id, repeat=r.repeat, model=r.model, day=today, asked=r.asked,
+                      request=requests[r.case_id], answer=SingleDayResponse.model_validate(r.output))
+            for r in results if (r.model, r.case_id) in fresh]
+    if kept:
+        add(kept)
+    return len(kept)
 
 
 def select(case_ids: Sequence[str], tags: Sequence[str]) -> list[EvalCase]:
@@ -322,6 +368,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--rpm", type=float, default=None,
                         help="start at most this many calls a minute (free-tier keys: about 8)")
     parser.add_argument("--mock", action="store_true", help="use the mock LLM: tests the harness, not a model")
+    parser.add_argument("--fresh", action="store_true", help="ask again even where a recorded answer would do")
+    parser.add_argument("--count", action="store_true", help="only say how many calls this would pay for")
+    parser.add_argument("--record", action="store_true", help="keep the new answers in evals/recordings")
     parser.add_argument("--out", type=Path, default=RESULTS_DIR, help="where results go (default evals/results)")
     parser.add_argument("--report", type=Path, nargs="+", metavar="RESULTS_JSON",
                         help="run nothing: merge these saved results into one scorecard")
@@ -334,11 +383,21 @@ def main(argv: Sequence[str] | None = None) -> None:
     else:
         entries: list[ModelEntry] = args.model or list(settings.model_chain)
         cases = select(args.case, args.tag)
+        known = {} if args.fresh or args.mock else recorded()
         print(f"{len(cases)} cases x {args.repeats} repeats x {len(entries)} models")
+        if args.count:
+            keys = {c.id: asked(SYSTEM_PROMPT, prompt_of(c), LlmDayResponse) for c in cases}
+            for entry in entries:
+                new = sum((label(entry), c.id, r, keys[c.id]) not in known
+                          for c in cases for r in range(1, args.repeats + 1))
+                print(f"{label(entry)}: {new} calls, {len(cases) * args.repeats - new} answers recorded already")
+            return
         results = asyncio.run(run_suite(entries, cases, repeats=args.repeats, concurrency=args.concurrency,
-                                        mock=args.mock, rpm=args.rpm))
+                                        mock=args.mock, rpm=args.rpm, known=known))
         (args.out / f"meal_plan-{stamp}.json").write_text(
             json.dumps([asdict(r) for r in results], ensure_ascii=False, indent=1), encoding="utf-8")
+        if args.record and not args.mock:
+            print(f"{record(results, datetime.now(UTC).date())} answers recorded, now run: python -m evals.replay --write")
     card = scorecard(results)
     print(card)
     (args.out / f"meal_plan-{stamp}.md").write_text(card + "\n", encoding="utf-8")

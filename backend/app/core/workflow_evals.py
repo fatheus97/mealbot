@@ -108,7 +108,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Cooking ------------------------------------------------------------------------
     Measured("cook.mode", date(2026, 12, 25), "Timers that rang on a locked iPhone and iPad", None, "40 of 40", "simulators", 1014),
     Measured("release.android", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
-    Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "on time in the emulator, a real phone still to be tried", "one timer of two minutes", 1156),
+    Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "0.03 s", "one timer on a real phone", 1156),
 
     # --- Food knowledge -----------------------------------------------------------------
     Measured("nutrition.table", date(2026, 11, 15), "Meals with at least a figure of their energy", None, "84 %", "827 test answers, the ones the table was made from", 600),

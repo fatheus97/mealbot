@@ -23,6 +23,18 @@ A 429 waits the provider's `retryDelay` and retries up to 4 times. A run still r
 
 Output: a scorecard in the terminal. Every answer and every check are saved in `results/` (git-ignored), for reading what a model actually wrote.
 
+## Recorded answers (`replay.py`)
+
+Asking a model costs money, so an answer is asked for once and kept in `recordings/days.jsonl.gz`.
+
+- **A change of our own rules** (screens, wording, names, nutrition) is measured on the recorded answers, for nothing: `python -m evals.replay --examples 10`. The numbers are kept in `recordings/numbers.txt` and a test compares them, so such a change shows in its pull request. When they changed on purpose: `python -m evals.replay --write`.
+- **A new measure** works on the old answers too. Add a function to `STEPS`.
+- **A change of the prompt or of the model** needs new answers, but only for the questions that changed: `evals.run` takes an answer from the recordings when the same model was asked the same thing. `--count` says how many calls are left to pay for, `--record` keeps the new answers, `--fresh` asks everything again.
+
+The answers from before 30 December 2026 were kept without what was asked. They measure our rules, but `evals.run` does not reuse them. Those of the cases named `week-...` had been through the rules of 27 December already, so they count only for names and nutrition.
+
+Only answers to made-up requests go in there. The repo is public.
+
 ## What is measured (`graders.py`)
 
 - **Safety:** production's own allergen and infant screens, plus an eval-only diet check. Production leaves diets (vegan, halal, kosher, ...) to the prompt; this check is the only place diet compliance gets measured. A safety failure lists the ingredient, so a false positive is visible.
