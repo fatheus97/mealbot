@@ -60,7 +60,7 @@ describe("a meal added to a day", () => {
     fetched.mockImplementation(async () => answer(now));
     const onAdded = vi.fn();
     const leftovers = { ...meal("Leftovers: Soup", "lunch"), leftover_of: { day_index: 0, meal_index: 1, storage: "fridge" } };
-    const plan = { ...PLAN, days: [PLAN.days[0], { meals: [leftovers] }] } as MealPlanResponse;
+    const plan = { ...PLAN, days: [PLAN.days[0], { meals: [leftovers] }, { meals: [leftovers] }] } as MealPlanResponse;
     render(
       <QueryClientProvider client={new QueryClient()}>
         <AddMeal plan={plan} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
@@ -68,7 +68,7 @@ describe("a meal added to a day", () => {
     );
     expect(screen.getByText(/in place of "Soup"/)).toBeInTheDocument();
     // Somebody who doesn't want it tonight may forget that tomorrow counts on it.
-    expect(screen.getByText(/left for Day 2/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /What do you feel like/ })).toHaveAccessibleDescription(/To leave some for Day 2 and Day 3/);
     // It keeps its kind.
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));

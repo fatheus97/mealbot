@@ -30,8 +30,10 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
   const wishId = useId();
   const [wish, setWish] = useState("");
   const asked = wish.trim() || undefined;
-  const rest = plan.days.findIndex((d) => d.meals.some(({ leftover_of: of }) => of?.day_index === day && of.meal_index === insteadOf));
   const dayName = (index: number) => dayDateLabel(plan.start_date, index, locale) ?? t("planner.day", { n: index + 1 });
+  const later = plan.days.flatMap(({ meals }, index) => (
+    old && meals.some(({ leftover_of: of }) => of?.day_index === day && of.meal_index === insteadOf) ? [dayName(index)] : []
+  ));
   return (
     <ConfirmDialog
       title={t(old ? "addMeal.anotherTitle" : "addMeal.title")}
@@ -62,12 +64,14 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
           value={wish}
           maxLength={FIELD_LIMITS.mealWish}
           placeholder={t("addMeal.wishPlaceholder")}
-          aria-describedby={`${wishId}-note`}
+          aria-describedby={`${wishId}-note${later.length ? ` ${wishId}-later` : ""}`}
           disabled={add.isPending}
           onChange={(e) => setWish(e.target.value)}
         />
         <p id={`${wishId}-note`} className={newForm.note}>{t("addMeal.wishNote")}</p>
-        {rest >= 0 && <p className={newForm.note}>{t("addMeal.anotherRest", { day: dayName(rest) })}</p>}
+        {later.length > 0 && <p id={`${wishId}-later`} className={newForm.note}>
+          {t("addMeal.anotherRest", { days: new Intl.ListFormat(locale).format(later) })}
+        </p>}
       </div>}
       {!old && <div className={newForm.row}>
         <label htmlFor={typeId} className={newForm.rowLabel}>{t("cookNow.mealType")}</label>

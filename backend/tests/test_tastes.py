@@ -251,6 +251,16 @@ async def test_what_they_feel_like_goes_before_every_taste(drawn: bool) -> None:
     assert "FEELS LIKE" not in other and "Polévka" in other and "turned_down_foods" in other
 
 
+@pytest.mark.parametrize(("who", "told"), [({}, False), ({"child_age": "1_year"}, True), ({"diet_types": ["baby_food"]}, True)])
+async def test_the_rules_for_a_child_go_before_what_they_feel_like(who: dict[str, object], told: bool) -> None:
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(_req(**who), [], ["dinner"], wish="volská oka")
+    assert ask.await_args is not None
+    assert ("every rule about the child above" in ask.await_args.kwargs["user_prompt"]) is told
+
+
 async def test_tastes_nobody_can_read_do_not_lock_the_account(
     client: AsyncClient, db_session: AsyncSession, test_user: User
 ) -> None:

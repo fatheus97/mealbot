@@ -1070,9 +1070,6 @@ class PlannedMeal(GeneratedMeal):
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
     day_slot: str | None = Field(default=None, max_length=60)
-    # Added to the running plan on its own (add_meal), so its screen offers
-    # another one in its place.
-    added: bool = False
     # The dishes that stood here before and were turned down, oldest first. The
     # next one must be none of them, not only not the last.
     tried: list[TriedDish] = Field(default_factory=list)

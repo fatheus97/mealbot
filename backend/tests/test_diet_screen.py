@@ -22,7 +22,7 @@ from app.models.plan_models import (
 )
 from app.services import meal_planner
 from app.services.allergen_screen import AllergenScreenError
-from app.services.diet_screen import foods_off_the_diet
+from app.services.diet_screen import DietScreenError, foods_off_the_diet
 from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import _checked_note
 from app.services.tastes import Favourite
@@ -124,6 +124,20 @@ async def test_with_such_food_every_time_the_last_dish_is_served(model: AsyncMoc
     # A food next to a diet is health data or belief, so the log only counts.
     assert "diet 1 hit(s)" in caplog.text
     assert not [food for food in ("šunka", "salám", "párky", "ham", "vegetarian") if food in caplog.text]
+
+
+@pytest.mark.parametrize("keeps", [{"diet_types": [VEGETARIAN]}, {"avoid_ingredients": ["šunka"]}])
+async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[str, object]) -> None:
+    """Somebody asks for ham where another one eats none: asked again, then refused."""
+    req = MealPlanRequest.model_validate({"language": "Czech", "stock_only": False, **keeps})
+    ham, eggs = _dinner(("dušená šunka", "ham"), ("vejce", "egg")), _dinner(("vejce", "egg"))
+    model.side_effect = [ham, eggs]
+    day = await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
+    assert [i.name for i in day.meals[0].ingredients] == ["vejce"]
+    model.side_effect = [ham, ham, ham]
+    with pytest.raises(DietScreenError) as refused:
+        await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
+    assert "nejde dohromady" in refused.value.user_detail("cs") and "šunk" not in str(refused.value)
 
 
 async def test_a_dish_with_an_allergen_is_not_the_one_served(model: AsyncMock) -> None:

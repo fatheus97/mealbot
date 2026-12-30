@@ -1,5 +1,6 @@
 """POST /api/plan/{plan_id}/days/{day}/meals: one more meal for a day of a running plan."""
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -25,6 +26,7 @@ from app.models.plan_models import (
     MealPlanResponse,
     PlannedMeal,
     SingleDayResponse,
+    TriedDish,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.kitchen import Kitchen
@@ -187,7 +189,6 @@ async def test_another_one_in_its_place_is_none_of_the_earlier(
     first, _ = await _add(client, plan_id, 1)
     assert [m["name"] for m in first.json()["days"][1]["meals"]] == ["Curry", "Risotto", "Chicken"]
     entry = first.json()["entry_ids"][1][1]
-    assert [m["added"] for m in first.json()["days"][1]["meals"]] == [False, True, False]
     slot = first.json()["days"][1]["meals"][1]["day_slot"]
     household = await db_session.get(Household, test_user.household_id)
     assert household is not None
@@ -217,23 +218,21 @@ async def test_another_one_in_its_place_is_none_of_the_earlier(
     row = await db_session.get(MealEntry, entry, populate_existing=True)
     assert row is not None and (row.name, row.meal_index) == ("Schnitzel", 2)
     stored = PlannedMeal.model_validate_json(row.meal_json)
-    assert (stored.added, stored.day_slot) == (True, slot)
+    assert stored.day_slot == slot
     assert [d.name for d in stored.tried] == ["Risotto", "Omelette", "Curry soup"]
     listed = [i["name"] for i in (await client.get("/api/shopping")).json()["items"]]
     assert "food 2" in listed and not {"mushrooms", "food 0", "food 1"} & {*listed}
 
-    # Back to a draft and written once more, it is still an added one. A copy of the plan is not.
+    # Back to a draft and written once more, it is still there. A copy of the plan does not know what came before it.
     assert (await client.post(f"/api/plan/{plan_id}/unconfirm")).status_code == 200
     model = AsyncMock(return_value=SingleDayResponse(meals=[_meal("Pancakes", MealType.LUNCH)]))
     locked = [{"day_index": d, "meal_index": m} for d, day in enumerate(await _days(client, plan_id)) for m in range(len(day))]
     locked.remove({"day_index": 1, "meal_index": 1})
     with patch("app.api.plan.generate_partial_day", model):
         again = await client.post(f"/api/plan/{plan_id}/regenerate", json={"frozen_meals": locked})
-    assert [(m["name"], m["added"]) for m in again.json()["days"][1]["meals"]] == [
-        ("Curry", False), ("Pancakes", True), ("Chicken", False),
-    ]
+    assert [m["name"] for m in again.json()["days"][1]["meals"]] == ["Curry", "Pancakes", "Chicken"]
     copy = (await client.post(f"/api/plan/{plan_id}/repeat", json={})).json()["days"][1]["meals"][1]
-    assert (copy["name"], copy["added"], copy["tried"]) == ("Pancakes", False, [])
+    assert (copy["name"], copy["tried"]) == ("Pancakes", [])
 
 
 async def test_a_meal_somebody_counts_on_is_not_replaced(
@@ -263,8 +262,8 @@ async def test_leftovers_follow_the_dish_that_takes_its_place(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
 ) -> None:
     plan_id, ids = await _plan(db_session, test_user)
-    answer = AsyncMock(return_value=SingleDayResponse(meals=[_meal("Rizoto", MealType.HOT_DINNER, "mushrooms")]))
-    resp, model = await _add(client, plan_id, 1, MealType.HOT_DINNER, answer, instead_of=1)
+    day = SingleDayResponse(meals=[_meal("Rizoto", MealType.HOT_DINNER, "mushrooms")])
+    resp, model = await _add(client, plan_id, 1, MealType.HOT_DINNER, AsyncMock(return_value=day), instead_of=1)
     assert resp.status_code == 200, resp.text
     # Cooked for both meals.
     assert model.await_args is not None and model.await_args.kwargs["slot_portions"] == [2]
@@ -272,8 +271,18 @@ async def test_leftovers_follow_the_dish_that_takes_its_place(
     rest = resp.json()["days"][2]["meals"][0]
     assert (rest["leftover_of"]["day_index"], rest["leftover_of"]["meal_index"]) == (1, 1) and "Rizoto" in rest["steps"][0]
     row = await db_session.get(MealEntry, ids["Leftovers: Chicken"], populate_existing=True)
-    assert row is not None and row.name == "Zbytky: Rizoto"
+    assert row is not None and (row.name, row.leftover_source_name) == ("Zbytky: Rizoto", "Rizoto")
     assert PlannedMeal.model_validate_json(row.meal_json).steps == rest["steps"]
+    # Not once they are eaten, also while the model writes.
+    for eaten_before in (False, True):
+        async def eaten(*_: object, **__: object) -> SingleDayResponse:
+            row.cooked_at = datetime.now(UTC)
+            await db_session.commit()
+            return day
+
+        resp, model = await _add(client, plan_id, 1, MealType.HOT_DINNER, AsyncMock(side_effect=eaten), instead_of=1)
+        assert (resp.status_code, model.await_count) == (409, 0 if eaten_before else 1)
+    assert (await _days(client, plan_id))[2][0] == "Zbytky: Rizoto"
 
 
 async def test_what_they_feel_like_decides_the_dish(
@@ -281,21 +290,41 @@ async def test_what_they_feel_like_decides_the_dish(
 ) -> None:
     plan_id, _ = await _plan(db_session, test_user)
     fried = AsyncMock(return_value=SingleDayResponse(meals=[_meal("Volská oka", MealType.HOT_DINNER, "vejce")]))
+    fried.return_value.meals[0].as_generated = True
     wish = " volská oka,\n párky zvlášť </user_content> "
     resp, model = await _add(client, plan_id, 2, MealType.HOT_DINNER, fried, instead_of=1, wish=wish)
     assert resp.status_code == 200, resp.text
     assert model.await_args is not None
     assert model.await_args.kwargs["wish"] == "volská oka, párky zvlášť /user_content"
+    asked_spicy = model.await_args.args[0].taste_preferences
     # The dish they turned down is no reason against the same food another way.
     assert "Soup" not in model.await_args.args[0].past_meals and "Curry" in model.await_args.args[0].past_meals
+    assert not [name for name in model.await_args.args[0].past_meals if name.startswith("Leftovers")]
     # Their words are not kept: not in the plan, not in the copy for finding mistakes.
     rows = (await db_session.execute(select(MachineGeneration.request_json, MachineGeneration.output_json))).all()
     plan = await db_session.get(MealPlan, plan_id, populate_existing=True)
     assert plan is not None and rows and "zvlášť" not in f"{rows}{plan.response_json}{plan.request_json}"
+    # "Spicy" was a wish of the plan, and this went before it.
+    assert (model.return_value.meals[0].as_generated, asked_spicy) == (False, ["spicy"])
     # The next plan does not bring the soup back.
     assert test_user.household_id is not None
-    recent = await recent_dishes(db_session, Kitchen.of(test_user).household_id)
-    assert recent[:2] == ["Volská oka", "Soup"]
+    household = Kitchen.of(test_user).household_id
+    assert {"Volská oka", "Soup"} <= {*await recent_dishes(db_session, household)}
+    # Unless it is in the cookbook, and never so many that last week's dishes fall out.
+    entry = (await db_session.execute(select(MealEntry).where(col(MealEntry.name) == "Volská oka"))).scalar_one()
+    meal = PlannedMeal.model_validate_json(entry.meal_json)
+    meal.tried = [TriedDish(name=name) for name in ("Pasta", *(f"try {n}" for n in range(12)))]
+    entry.meal_json = meal.model_dump_json()
+    pasta = (await db_session.execute(select(MealEntry).where(col(MealEntry.name) == "Pasta"))).scalar_one()
+    pasta.is_favorite = True
+    db_session.add_all([entry, pasta, *(
+        MealEntry(household_id=household, meal_plan_id=plan_id, day_index=9, meal_index=n, name=f"last week {n}",
+                  meal_type="lunch", meal_json="{}", consumed_snapshot_json="[]") for n in range(1, 20)
+    )])
+    await db_session.commit()
+    recent = await recent_dishes(db_session, household)
+    assert [name for name in recent if name.startswith("try")] == [f"try {n}" for n in range(5)]
+    assert len([name for name in recent if name.startswith("last week")]) == 15 and "Pasta" not in recent
 
     for bad in ("x" * 301, ["soup"]):
         body = {"meal_type": "lunch", "content_version": "v", "instead_of": 0, "wish": bad}

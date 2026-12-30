@@ -90,6 +90,7 @@ ErrorKey = Literal[
     "screen_infant_unchecked",
     "screen_child_found",  # $rules
     "screen_child_unchecked",
+    "screen_wish_refused",
     # ── Health-data consent (app/services/health_consent.py) ───────────────
     "health_consent_required",
     "health_consent_version_stale",
@@ -306,6 +307,10 @@ _EN: Final[dict[str, str]] = {
     "screen_child_unchecked": (
         "We couldn't check this meal against our rules for children, so we "
         "didn't show it. Please try generating again."
+    ),
+    "screen_wish_refused": (
+        "What you wrote doesn't go with the diets or the foods to avoid set for "
+        "this plan. Try asking for something else."
     ),
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
@@ -689,6 +694,10 @@ _CS: Final[dict[str, str]] = {
     "screen_child_unchecked": (
         "Tohle jídlo se nám nepodařilo ověřit podle pravidel pro děti, proto ho "
         "neukazujeme. Zkuste ho prosím vytvořit znovu."
+    ),
+    "screen_wish_refused": (
+        "To, co jste napsali, nejde dohromady s dietami nebo surovinami, kterým se "
+        "tento jídelníček vyhýbá. Zkuste si říct o něco jiného."
     ),
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "

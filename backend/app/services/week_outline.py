@@ -172,19 +172,22 @@ def _is_dairy(food: str) -> bool:
     return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
 
 
-def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
-    """Whether the household's diet, allergies and foods to avoid leave a food of
-    the fridge to be cooked. By its name alone; what that does not say, the screens
-    of the finished recipe find."""
+def is_avoided(food: str, req: MealPlanRequest) -> bool:
+    """Whether ``food`` names one of the foods to avoid."""
     said = set(words_of(food))
-    if any(
+    return any(
         (_is_in(avoided, food) or (words := set(words_of(avoided))) and words <= said)
         # Who avoids milk keeps coconut milk for it.
         and not (_is_dairy(avoided) and not _is_dairy(food))
         for avoided in req.avoid_ingredients
-    ):
-        return False
-    if is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
+    )
+
+
+def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
+    """Whether the household's diet, allergies and foods to avoid leave a food of
+    the fridge to be cooked. By its name alone; what that does not say, the screens
+    of the finished recipe find."""
+    if is_avoided(food, req) or is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
         return False
     allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
     # The fridge is in the language of the shop, the recipes in that of the app:

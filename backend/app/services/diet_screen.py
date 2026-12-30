@@ -7,7 +7,8 @@ what the model writes is read once more, and it is asked again for what does not
 
 Not a refusal like an allergen's: after the last try a dish is served as it is. A
 model told twice what to leave out and writing it a third time mostly has a word
-these lists read wrong, and no plan at all is worse than that.
+these lists read wrong, and no plan at all is worse than that. A dish made from
+somebody's own words is refused: there the third time is mostly what they wrote.
 
 Only the diets people keep out of belief, and that rule a food out by its name
 (core/diet_foods.py). Gluten-free and dairy-free are read as strictly as the
@@ -22,12 +23,14 @@ from typing import TYPE_CHECKING, Final
 
 from app.core.diet_foods import allergens_of, is_off_the_diet
 from app.core.dietary import DietType
+from app.core.error_copy import ERROR_COPY
 from app.core.food_key import food_key
 from app.services.allergen_screen import ScreenError, screen_meals_for_allergens
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Sequence
 
+    from app.core.i18n import Locale
     from app.models.plan_models import IngredientAmount, PlannedMeal
 
 _BY_NAME: Final = frozenset({
@@ -52,8 +55,11 @@ _OR: Final = re.compile(
 
 
 class DietScreenError(ScreenError):
-    """This one answer did not keep to the diet. Raised only where the caller asks
-    again without a planned dish, so it never reaches a route."""
+    """This answer did not keep to the diet. It reaches a route only for a dish made
+    from somebody's own words; every other caller asks again without a planned dish."""
+
+    def user_detail(self, locale: Locale) -> str:
+        return ERROR_COPY[locale]["screen_wish_refused"]
 
 
 def read_by_name(diets: Collection[DietType]) -> frozenset[DietType]:

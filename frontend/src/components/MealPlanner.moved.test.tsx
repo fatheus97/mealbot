@@ -291,9 +291,9 @@ describe("a meal that moves to another place in the plan", () => {
       return usual(url, init);
     });
     const dinners = ["goulash"];
-    vi.mocked(fetchUserProfile).mockResolvedValue({
+    vi.mocked(fetchUserProfile).mockImplementation(async () => structuredClone({
       id: 1, email: "test@test.com", onboarding_completed: true, tastes: { breakfasts: [], lunches: [], dinners, likes: ["Italian"] },
-    } as never);
+    }) as never);
     vi.mocked(updateUserProfile).mockResolvedValue({} as never);
     await show();
     await userEvent.click(await within(card()).findByRole("button", { name: "Not in the mood for this" }));
@@ -312,9 +312,10 @@ describe("a meal that moves to another place in the plan", () => {
     const words = screen.getByRole("textbox", { name: "What you like for dinner" });
     expect(words).toHaveValue("Fried eggs");
     await userEvent.type(words, " with asparagus");
+    dinners.push("pizza"); // on another device, since this screen read the lists
     await userEvent.click(screen.getByRole("button", { name: "Remember" }));
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledExactlyOnceWith({
-      tastes: { breakfasts: [], lunches: [], dinners: ["goulash", "Fried eggs with asparagus"], likes: ["Italian"] },
+      tastes: { breakfasts: [], lunches: [], dinners: ["goulash", "pizza", "Fried eggs with asparagus"], likes: ["Italian"] },
     }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });

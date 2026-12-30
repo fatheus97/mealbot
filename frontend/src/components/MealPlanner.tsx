@@ -1232,9 +1232,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           onAdded={(index, now, byWish) => {
             const made = now.days[anotherDay].meals[index];
             setAnother(null);
-            const tastes = profile?.tastes ?? NO_TASTES;
-            const field = byWish && profile ? listFor(made, tastes) : null;
-            if (field) setWished({ name: made.name, field, tastes }); // which names it too
+            const field = byWish && profile ? listFor(made, profile.tastes ?? NO_TASTES) : null;
+            if (field) setWished({ name: made.name, field }); // which names it too
             else setPlanChange(t("addMeal.anotherDone", { name: made.name }));
           }}
         />
