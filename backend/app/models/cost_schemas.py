@@ -43,8 +43,19 @@ class PersonUsage(UsageTotals):
     payer: Payer
 
 
+class OwnTestsCost(BaseModel):
+    """What a provider's bill for a month holds besides the app: our own tests. The
+    bill has no days, so it is always the whole month up to ``read_on``."""
+
+    month: date
+    provider: str
+    czk: float
+    read_on: date
+
+
 class UsageStatsResponse(BaseModel):
-    """The AI the app used in a window. Every part sums up to ``totals``."""
+    """The AI the app used in a window. Every part sums up to ``totals``, which
+    leave out ``tests``: those of every month the window touches."""
 
     from_date: date
     to_date: date
@@ -57,6 +68,7 @@ class UsageStatsResponse(BaseModel):
     by_model: list[UsageShare]
     by_payer: list[UsageShare]
     top_people: list[PersonUsage]
+    tests: list[OwnTestsCost]
 
 
 # --- Costs ---

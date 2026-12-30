@@ -110,6 +110,13 @@ export interface PlannedMeal {
   added?: boolean;
 }
 
+/** A dish to say yes or no to: the plan does not have it yet. `proposal` is the same
+ *  dish signed by the server, sent back with the answer (POST /plan/{id}/days/{day}/meals). */
+export interface MealProposal {
+  meal: PlannedMeal;
+  proposal: string;
+}
+
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).
 // Values are unrounded so the arithmetic can be redone; the UI rounds.
 export interface NutrientValues {
@@ -977,6 +984,8 @@ export interface UsageStatsResponse {
   by_model: UsageShare[];
   by_payer: UsageShare[];
   top_people: PersonUsage[];
+  /** Our own tests: by the bills, so only whole months, of every month the window touches. */
+  tests: { month: string; provider: string; czk: number; read_on: string }[];
 }
 
 export interface ActivityBucket {

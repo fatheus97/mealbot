@@ -1034,6 +1034,13 @@ class TriedDish(BaseModel):
     foods: list[str] = Field(default_factory=list, max_length=4)
 
 
+class TurnedDown(BaseModel):
+    """A dish somebody said no to while one meal was looked for, and their own words
+    about it, if they said any. Never stored."""
+    dish: str = Field(max_length=200)
+    said: str | None = None
+
+
 #: How many turned-down dishes a meal remembers, the latest ones.
 MAX_TRIED: Final = 20
 
@@ -1615,13 +1622,20 @@ class MoveMealRequest(BaseModel):
     content_version: str = Field(max_length=64)
 
 
-class AddMealRequest(BaseModel):
+#: A signed MealProposal: a recipe takes some 5 000 characters of it.
+_Proposal = Annotated[str, Field(max_length=200_000)]
+
+
+class ProposeMealRequest(BaseModel):
     """One more meal for a day of a running plan, or another one in place of a
     meal of that day (its position, 0-based)."""
     meal_type: MealType
     instead_of: int | None = Field(default=None, ge=0, le=100)
-    # What they feel like instead, in their own words. Never stored.
+    # What they feel like instead, in their own words, or what was wrong with
+    # the dish of ``rejected``. Never stored.
     wish: str | None = Field(default=None, max_length=300)
+    #: The proposal they said no to.
+    rejected: _Proposal | None = None
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
 
@@ -1629,6 +1643,18 @@ class AddMealRequest(BaseModel):
     @classmethod
     def _one_plain_line(cls, v: object) -> object:
         return " ".join(str(_strip_prompt_fence_tags(v)).split()) or None if isinstance(v, str) else v
+
+
+class MealProposal(BaseModel):
+    """A dish to say yes or no to. The plan does not have it yet."""
+    meal: PlannedMeal
+    #: The same dish signed (services/meal_proposals.py), to be sent back with the answer.
+    proposal: str
+
+
+class AddMealRequest(BaseModel):
+    """The yes."""
+    proposal: _Proposal
 
 
 class CalendarMeal(BaseModel):
