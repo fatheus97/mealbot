@@ -95,6 +95,8 @@ async def set_bill(
 ) -> Response:
     """What an AI provider says a month cost so far. A later figure replaces it."""
     month = month_of(body.month)
+    if month > datetime.now(UTC).date():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "That month has not started yet.")
     await session.merge(ProviderBill(
         month=month, provider=body.provider.value, czk=body.czk, read_on=datetime.now(UTC).date(),
     ))
@@ -118,6 +120,6 @@ async def set_goal(
             await session.delete(goal)
     else:
         await session.merge(MoneyGoal(id=1, in_profit_by=month))
-    record_admin_action(session, actor=actor, action="cost.goal", detail={"in_profit_by": str(month)})
+    record_admin_action(session, actor=actor, action="cost.goal", detail={"in_profit_by": str(month)} if month else None)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
