@@ -30,7 +30,9 @@ used, and "v nálevu" goes from the steps.
 Beans and chickpeas with no word of how they come. A recipe that says just "black beans" means a tin, unless it
 soaks them: 15 of 58 recorded recipes with beans or chickpeas (2026-12-30), all of
 them warming 240 g or so for minutes. Bought dry they would stay hard, and beans
-that are not soaked and boiled hard make people ill (UK Food Standards Agency). So
+that are not soaked and boiled hard make people ill: five hours in water at least,
+fresh water, ten minutes at a hard boil; tins need nothing (Health Canada, "Lectins in
+Dry Legumes"; the same soaking for chickpeas from the German BfR, read 2026-12-30). So
 the name says it is a tin, and dry ones from home get the step that was missing.
 """
 

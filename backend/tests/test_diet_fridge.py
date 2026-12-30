@@ -34,9 +34,9 @@ async def prompts(client: AsyncClient, test_user: User, monkeypatch: pytest.Monk
         seen.append(user_prompt)
         if response_model is not LlmDayResponse:
             return response_model.model_validate({"meals": []})
-        chickpeas = IngredientAmount(name="cizrna", quantity_grams=100, name_en="chickpeas")
+        lentils = IngredientAmount(name="čočka", quantity_grams=100, name_en="lentils")
         return LlmDayResponse(meals=[
-            GeneratedMeal(name="Večeře", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[chickpeas]),
+            GeneratedMeal(name="Večeře", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[lentils]),
         ])
 
     monkeypatch.setattr(llm_client, "chat_json", cook)
@@ -95,8 +95,8 @@ async def test_what_to_use_instead_of_missing_food(client: AsyncClient, prompts:
 
 async def test_the_shopping_list_still_counts_the_whole_fridge(client: AsyncClient, prompts: list[str]) -> None:
     """What the model was not told of is at home all the same."""
-    await client.put("/api/fridge", json=[{"name": "cizrna", "quantity_grams": 5000}])
-    body = {"people_count": 2, "stock_only": False, "avoid_ingredients": ["cizrna"], "day_layouts": [["dinner"]]}
+    await client.put("/api/fridge", json=[{"name": "čočka", "quantity_grams": 5000}])
+    body = {"people_count": 2, "stock_only": False, "avoid_ingredients": ["čočka"], "day_layouts": [["dinner"]]}
     plan = await client.post("/api/plan?days=1", json=body)
     assert plan.status_code == 200, plan.text
     assert not any("5000" in prompt for prompt in prompts)
