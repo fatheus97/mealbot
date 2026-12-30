@@ -17,7 +17,6 @@ from datetime import UTC, date, datetime
 from typing import Literal
 
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.db_models import RuleCount
@@ -55,7 +54,7 @@ def capture_rules() -> Iterator[Counter[str]]:
 
 async def save_rule_counts(session: AsyncSession, counts: Mapping[str, int], day: date | None = None) -> None:
     """Add them to today's totals. Commits, after the request is done with the session.
-    Never raises over the database: the recipe is on its way already."""
+    Never raises: the recipe is on its way already, or the request has an error of its own."""
     if not counts:
         return
     day = day or datetime.now(UTC).date()
@@ -69,6 +68,6 @@ async def save_rule_counts(session: AsyncSession, counts: Mapping[str, int], day
                 .on_conflict_do_update(index_elements=["day", "rule"], set_={"count": RuleCount.__table__.c.count + times})  # type: ignore[attr-defined]
             )
         await session.commit()
-    except SQLAlchemyError as exc:
-        await session.rollback()
+    except Exception as exc:
+        # The session is at its end, and closing it rolls back.
         logger.warning("rule_counts_not_saved error=%s", type(exc).__name__)
