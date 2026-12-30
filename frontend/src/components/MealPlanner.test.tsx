@@ -3720,6 +3720,10 @@ describe('MealPlanner nutrition (opt-in)', () => {
           entry.cooked_at = new Date().toISOString();
           return json(entry);
         }
+        if (url === '/plan/99/meals/5/uncook') {
+          entry.cooked_at = null;
+          return json(entry);
+        }
         if (url.includes('/meals')) return json([{ ...entry }]);
         return Promise.resolve(okEmpty());
       });
@@ -3745,6 +3749,14 @@ describe('MealPlanner nutrition (opt-in)', () => {
       const user = await cookOne();
       expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('now in Apple Health');
       await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
+    });
+
+    it('takes the notice back with the meal', async () => {
+      mockedSaveCookedMeal.mockResolvedValue(true);
+      const user = await cookOne();
+      expect(await screen.findByText(/now in Apple Health/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cooked', pressed: true }));
       expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
     });
 
