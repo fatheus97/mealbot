@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { NewQuestions } from './NewQuestions';
 import { DEFAULT_LOCALE, useLocaleStore } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import type { UserProfile } from '../types';
-import { QUESTIONS_VERSION, questionsFor } from '../utils/tastes';
+import { NO_QUICK, QUESTIONS_VERSION, questionsFor } from '../utils/tastes';
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ userId: 1 }) }));
 let restockDue = false;
@@ -53,11 +53,12 @@ describe('NewQuestions', () => {
     expect(screen.queryByText(/^We didn't ask you this/)).not.toBeInTheDocument();
     await user.click(button('Next'));
     await user.click(button('Next'));
+    await user.click(button('Next'));
     await user.click(button('Done'));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(update).toHaveBeenCalledExactlyOnceWith({
-      tastes: { ...NONE, likes: ['Italian', 'lighter meals'] },
+      tastes: { ...NONE, likes: ['Italian', 'lighter meals'], quick: { ...NO_QUICK, breakfasts: [1, 2, 3, 4, 5] } },
       questions_seen: QUESTIONS_VERSION,
     });
   });
@@ -85,11 +86,12 @@ describe('NewQuestions', () => {
     await user.click(await screen.findByRole('button', { name: 'Italian' }));
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(update).toHaveBeenCalledExactlyOnceWith({ tastes: { ...NONE, likes: ['Italian'] }, questions_seen: QUESTIONS_VERSION });
+    expect(update).toHaveBeenCalledExactlyOnceWith({ tastes: { ...NONE, likes: ['Italian'], quick: null }, questions_seen: QUESTIONS_VERSION });
   });
 
   it('asks only what has no answer yet, and keeps the others', async () => {
-    open({ tastes: { breakfasts: ['porridge'], lunches: ['soup'], dinners: ['curry'], likes: [] } });
+    const quick = { ...NO_QUICK, dinners: [1] };
+    open({ tastes: { breakfasts: ['porridge'], lunches: ['soup'], dinners: ['curry'], likes: [], quick } });
     const user = userEvent.setup();
     await screen.findByRole('heading', { name: 'Which cuisines do you like?' });
     expect(screen.queryByText(/^Your taste, 1 of/)).not.toBeInTheDocument();
@@ -97,9 +99,36 @@ describe('NewQuestions', () => {
     await user.click(button('Done'));
     await waitFor(() => expect(update).toHaveBeenCalled());
     expect(update.mock.calls[0][0]).toEqual({
-      tastes: { breakfasts: ['porridge'], lunches: ['soup'], dinners: ['curry'], likes: ['Greek'] },
+      tastes: { breakfasts: ['porridge'], lunches: ['soup'], dinners: ['curry'], likes: ['Greek'], quick },
       questions_seen: QUESTIONS_VERSION,
     });
+  });
+
+  it('asks everybody who knows the first questions when a meal should be quick', async () => {
+    const tastes = { ...NONE, likes: ['Greek'], quick: null };
+    open({ questions_seen: 1, tastes });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'When should a meal be quick?' })).toHaveFocus();
+    expect(screen.getByText(/^On the days you mark, Mealbot plans a breakfast of up to 15 minutes/)).toBeInTheDocument();
+    const days = (meal: RegExp) => within(screen.getByRole('group', { name: meal })).getAllByRole('button');
+    const on = (meal: RegExp) => days(meal).filter((d) => d.getAttribute('aria-pressed') === 'true').map((d) => d.getAttribute('aria-label'));
+    // Monday first in English too: working days and the weekend stay together.
+    expect(days(/^Breakfast/).map((d) => d.textContent)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    expect(on(/^Breakfast/)).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']);
+    expect([...on(/^Lunch/), ...on(/^Dinner/)]).toEqual([]);
+    await user.click(days(/^Dinner/)[6]);
+    await user.click(days(/^Dinner/)[0]);
+    await user.click(days(/^Breakfast/)[4]);
+    await user.click(button('Done'));
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({
+      tastes: { ...tastes, quick: { breakfasts: [1, 2, 3, 4], lunches: [], dinners: [1, 7] } }, questions_seen: QUESTIONS_VERSION,
+    }));
+  });
+
+  it('does not take the days it suggests for an answer when they skip', async () => {
+    open({ questions_seen: 1 });
+    await userEvent.click(await screen.findByRole('button', { name: 'Skip the questions' }));
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith({ questions_seen: QUESTIONS_VERSION }));
   });
 
   it('waits while the question about an old fridge is open', async () => {

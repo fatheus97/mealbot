@@ -7,12 +7,14 @@ here and handed over as decided."""
 
 import random
 import re
+import unicodedata
 from collections.abc import Sequence
+from datetime import timedelta
 from typing import Final, NamedTuple
 
 from app.core.ages import AgeBand
-from app.core.food_words import same_food
-from app.models.plan_models import MealPlanRequest, TriedDish
+from app.core.food_words import same_food, words_of
+from app.models.plan_models import MealPlanRequest, Tastes, TriedDish
 
 #: How many of the single meals are one of the dishes named. The others follow
 #: the kinds of food liked, or three favourites would be all somebody ever eats.
@@ -57,6 +59,73 @@ def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
     count = min(len(mains), round(len(mains) * len(cuisines) / 3))
     # In turn, so two of a kind stand apart.
     return {slot: cuisines[n % len(cuisines)] for n, slot in enumerate(sorted(random.sample(mains, count)))}
+
+
+#: How long a quick meal takes at most, with its preparation (the owner's decision, Q120).
+_QUICK_MINUTES: Final = {"breakfasts": 15, "lunches": 30, "dinners": 30}
+
+#: Dishes that are not on the table in half an hour, by what their title says, in
+#: Czech, Slovak and English. The model puts one on about every eighth quick day
+#: although it was told the time (measured 2026-12-30: goulash, broth, shepherd's pie).
+_SLOW: Final = re.compile(
+    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|(?<!miso )vývar\b|pečeně|kachn|kačic|kačac|husa\b|husí|kolen[oa]\b"
+    r"|žebírk|žebra|rebr[áa]|nákyp|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč|moravsk\w+ vrab|francouzsk\w+ brambor"
+    r"|taj[ií]n|trhan\w+ (?:mas|vepř|hověz)|dušen\w+ hověz|sekaná\b|sekanou(?: [as]\b|$)|plněn\w+ papri|plnen\w+ papri|holub[ck]"
+    r"|hrachov\w+ (?:polév|kaš)|polévka hrachov|hrachovk|kynut|kysnut|bramborov\w+ salát|zemiakov\w+ šalát"
+    r"|goulash|stews?\b|stewed (?:beef|lamb|meat|mutton|pork)|casserole|pie\b|braised|slow[- ]cooked|(?<!in )(?:beef|chicken|bone) broth|gratin|(?<!no-)(?<!no )bake\b|(?:baked|jacket) potato"
+    r"|meatloaf|pulled (?:pork|beef|chicken)|ribs\b|sunday roast)",
+    re.IGNORECASE,
+)
+#: Slow when made from scratch, and quick on bread or in a wrap: what was roasted is
+#: bought, and a toast bakes over in ten minutes.
+_SLOW_ALONE: Final = re.compile(
+    r"\b(?:zapečen|zap[eé]kan|pečen\w+ (?:kuř|kur[ač]|krůt|krůtí|vepř|bravč|hověz|hovädz|jehn|brambor|zemiak|zelenin)"
+    r"|roast(?:ed)? (?:whole |leg of |rack of |sweet )?(?:chicken|turkey|duck|goose|pork|lamb|potato|carrot|parsnip|root|beetroot|squash|veg))",
+    re.IGNORECASE,
+)
+_ON_BREAD: Final = re.compile(
+    r"\b(?:toas|tous|topin|tortil|quesadil|wrap|sendvi|sandwich|panini|croissant|baget|baguette|bagel|housk|rohl[ií]|chl[eé]b|chleb)", re.IGNORECASE,
+)
+#: And those that are more than a quarter of an hour in the morning.
+_SLOW_MORNING: Final = re.compile(
+    r"\b(?:rýžov\w+ kaš|ryžov\w+ kaš|rice pudding|lívan|lievan|palačin|palacin|vafl|bábov|bucht|koláč|bramborá|zemiakové plac|pečen\w+ (?:ovesn|vločk|jablk|brambor)|domácí chl"
+    r"|pancake|waffle|scone|hash brown|baked (?!beans)|full (?:\w+ )?breakfast)",
+    re.IGNORECASE,
+)
+
+
+def _plain_words(text: str) -> list[str]:
+    return words_of("".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)))
+
+
+def takes_longer(title: str, minutes: int | None, wishes: Sequence[str] = ()) -> bool:
+    """Whether a dish of this name cannot be ready in ``minutes`` (``minutes_for``).
+    One of the ``wishes`` that names it goes first: "goulash once a week"."""
+    if not minutes:
+        return False
+    slow = _SLOW.search(title) or (None if _ON_BREAD.search(title) else _SLOW_ALONE.search(title))
+    if slow is None and minutes == _QUICK_MINUTES["breakfasts"]:
+        slow = _SLOW_MORNING.search(title)
+    if slow is None:
+        return False
+    # By the first letters: "plněné papriky" asks for "plněná paprika".
+    named = [word[:4] for word in _plain_words(slow[0]) if len(word) > 2]
+    return not any(all(any(said.startswith(start) for said in _plain_words(wish)) for start in named) for wish in wishes)
+
+
+def minutes_for(req: MealPlanRequest, slot: str | None, day: int = 0) -> int | None:
+    """How many minutes the meal ``slot`` may take ``day`` days after ``req.first_day``.
+    0: any, it is a breakfast there is time for, of somebody who wants it quick on
+    other days. None: they said nothing about it, or the plan has no dates."""
+    quick = req.tastes.quick if req.tastes else None
+    if quick is None or req.first_day is None or slot is None or req.youngest == AgeBand.BABY:
+        return None
+    weekday = (req.first_day + timedelta(days=day)).isoweekday()
+    lists = Tastes.lists_for(slot)
+    for name in lists:
+        if weekday in getattr(quick, name):
+            return _QUICK_MINUTES[name]
+    return 0 if lists == ("breakfasts",) and quick.breakfasts else None
 
 
 #: "Jídla jako z restaurace", "restaurant-style dishes".

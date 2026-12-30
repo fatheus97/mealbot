@@ -38,6 +38,7 @@ from app.models.user_schemas import (
     UserCreate,
     UserRead,
     UserUpdate,
+    saved_tastes,
     user_to_read,
 )
 from app.services import email_verification, health_consent, stripe_service
@@ -491,7 +492,10 @@ async def update_user(
         current_user.onboarding_completed = bool(patch.onboarding_completed)
 
     if patch.tastes is not None:
-        current_user.tastes = patch.tastes.model_dump() if patch.tastes.said() else None
+        tastes = patch.tastes
+        if "quick" not in tastes.model_fields_set and (stored := saved_tastes(current_user)):
+            tastes.quick = stored.quick  # a tab from before that question
+        current_user.tastes = tastes.model_dump() if tastes.said() else None
     if patch.questions_seen is not None:
         # Never back: an old tab must not have them asked again.
         current_user.questions_seen = max(current_user.questions_seen, patch.questions_seen)

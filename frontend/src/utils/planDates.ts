@@ -42,12 +42,15 @@ export function firstDayOfWeek(locale: Locale): number {
  * day. Generated from `Intl`, because the hardcoded `["Sun", "Mon", …]` this
  * replaces could only ever be English AND could only ever be Sunday-first.
  */
-export function weekdayLabels(locale: Locale): string[] {
-  const fmt = new Intl.DateTimeFormat(localeTags(locale), { weekday: "short" });
+export function weekdayLabels(
+  locale: Locale,
+  weekday: "short" | "long" = "short",
+  start = firstDayOfWeek(locale),
+): string[] {
+  const fmt = new Intl.DateTimeFormat(localeTags(locale), { weekday });
   // 2026-08-02 is a Sunday, so adding getDay()-style offsets to it names days
   // directly. Any Sunday works; a fixed one keeps this pure.
   const sunday = new Date(2026, 7, 2);
-  const start = firstDayOfWeek(locale);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(sunday);
     d.setDate(sunday.getDate() + ((start + i) % 7));

@@ -655,6 +655,17 @@ describe('MealPlanner', () => {
         body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }] }),
       });
     });
+
+    // Another start picked for the draft: the new meals are for those days.
+    await waitFor(() => expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeEnabled());
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2027-03-06' } });
+    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    await waitFor(() => {
+      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/42/regenerate', {
+        method: 'POST',
+        body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }], start_date: '2027-03-06' }),
+      });
+    });
   });
 
   it('tells someone alone that their saved allergies are not used', async () => {

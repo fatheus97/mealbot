@@ -8,7 +8,7 @@ because of it. How good the outlines are is measured on the real API (the PR).
 import asyncio
 import re
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -33,7 +33,9 @@ from app.models.plan_models import (
     LlmWeekOutline,
     MealPlanRequest,
     OutlineMeal,
+    QuickMeals,
     StockItemDTO,
+    Tastes,
 )
 from app.services import week_outline
 from app.services.allergen_screen import AllergenScreenError
@@ -145,6 +147,43 @@ def _meal(
     slot: int, dish: str, main_en: str = "something", uses: list[str] | None = None, protein_en: str = "",
 ) -> OutlineMeal:
     return OutlineMeal(slot=slot, taste="savory", main_en=main_en, protein_en=protein_en, dish=dish, uses=uses or [])
+
+
+def test_a_goulash_is_not_for_a_quick_day() -> None:
+    """The model puts one there although it knows the time. The day's call then
+    chooses a dish itself; on a day with time to cook the goulash stays."""
+    friday = date(2027, 1, 8)
+    layout = ["breakfast", "dinner"]
+    req = MealPlanRequest(language="Czech", tastes=Tastes(quick=QuickMeals(breakfasts=[5], dinners=[5])))
+    req.first_day = friday
+    meals = [_meal(1, "palačinky"), _meal(2, "hovězí guláš"), _meal(3, "palačinky s ovocem"), _meal(4, "vepřový guláš")]
+    week = _settle(meals, req, days=2, layout=layout)
+    assert week is not None
+    assert [day.dishes for day in week] == [[None, None], ["palačinky s ovocem", "vepřový guláš"]]
+    # Asked for by name, it stays. So it does where nothing can be bought for another one.
+    asked = req.model_copy(update={"taste_preferences": ["guláš jednou týdně"]})
+    asked_week = _settle(meals, asked, days=2, layout=layout)
+    assert asked_week is not None and asked_week[0].dishes == [None, "hovězí guláš"]
+    home = settle_outline(LlmWeekOutline(meals=meals), _slots(2, layout), [2, 2], req, [], from_home=True)
+    assert home is not None and home[0].dishes == ["palačinky", "hovězí guláš"]
+    # The spare dish has to be a quick one too.
+    spares = [Slot(5, -1, 1, MealType.SWEET_BREAKFAST), *(Slot(n, -1, n, MealType.MAIN_COURSE) for n in (6, 7))]
+    more = [_meal(5, "müsli s jogurtem"), _meal(6, "pečené kuře s rýží"), _meal(7, "losos s kuskusem")]
+    week = settle_outline(LlmWeekOutline(meals=meals + more), _slots(2, layout), [2, 2], req, [], spares)
+    assert week is not None
+    assert [day.dishes for day in week] == [["müsli s jogurtem", "losos s kuskusem"], ["palačinky s ovocem", "vepřový guláš"]]
+    # A spare of the same kind first, whichever stands first.
+    kinds = [MealType.SAVORY_BREAKFAST, MealType.SWEET_BREAKFAST]
+    sweet = [Slot(1, 0, 0, MealType.SWEET_BREAKFAST), *_slots(2, layout)[1:]]
+    both = [Slot(5, -1, 1, kinds[0]), Slot(6, -1, 2, kinds[1])]
+    more_mornings = [_meal(5, "chléb s vejcem"), _meal(6, "müsli s jogurtem")]
+    week = settle_outline(LlmWeekOutline(meals=meals + more_mornings), sweet, [2, 2], req, [], both)
+    assert week is not None and week[0].dishes[0] == "müsli s jogurtem"
+    # Nobody told the model that a spare has to be good warmed up.
+    slots = _slots(2, layout)
+    slots[1] = Slot(2, 0, 1, MealType.DINNER, again="day 2, lunch")
+    week = settle_outline(LlmWeekOutline(meals=meals + more), slots, [2, 2], req, [], spares)
+    assert week is not None and week[0].dishes == ["müsli s jogurtem", None]
 
 
 def _settle(
@@ -481,6 +520,26 @@ async def test_where_nothing_is_warmed_up_the_next_day_the_menu_is_not_told_so(
     assert "cooked for two meals" not in model.outline_prompts[0]
 
 
+@pytest.mark.parametrize("count", range(1, 7))
+async def test_a_bare_number_of_meals_is_the_usual_day(
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, count: int,
+) -> None:
+    """Without kinds, a new account got none of the cuisines and quick breakfasts it had asked for."""
+    model = _install(monkeypatch, _varied)
+    tastes = {"likes": ["Italian", "Greek", "Asian food"], "quick": {"breakfasts": [1, 2, 3, 4, 5, 6, 7]}}
+    await client.patch("/api/users", headers=auth_headers, json={"tastes": tastes})
+    today = datetime.now(UTC).date()
+    resp = await client.post(f"/api/plan?days=2&start_date={today}", headers=auth_headers, json=BODY | {"day_layouts": None, "meals_per_day": count})
+    assert resp.status_code == 200, resp.text
+    slots = re.findall(r"^\d+\. day \d, (.*)$", model.outline_prompts[0], re.MULTILINE)
+    assert len(slots) == 2 * count
+    assert all("ready in 15 minutes" in slot for slot in slots if slot.startswith("breakfast"))
+    assert all("cuisine" in slot for slot in slots if slot.startswith(("lunch", "dinner")))
+    assert sum("ready in 15" in slot for slot in slots) == (2 if count > 2 else 0)
+    # No dish for two days unless they chose the kinds of their meals.
+    assert "cooked for two meals" not in model.outline_prompts[0]
+
+
 async def test_the_meals_per_day_path_gets_its_dishes_in_order(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -489,28 +548,33 @@ async def test_the_meals_per_day_path_gets_its_dishes_in_order(
         "/api/plan?days=2", headers=auth_headers, json={"people_count": 2, "meals_per_day": 3},
     )
     assert resp.status_code == 200, resp.text
-    assert "4. day 2, meal 1" in model.outline_prompts[0]
+    assert "4. day 2, breakfast" in model.outline_prompts[0]
     assert re.findall(r'"planned_dish">(.*?)<', model.day_prompts[1]) == ["Dish 4", "Dish 5", "Dish 6"]
 
 
-@pytest.mark.parametrize(("body", "spares"), [
-    ({"ingredients_to_use": ["cod"]}, 6),
-    ({"ingredients_to_use": []}, 0),
-    ({"ingredients_to_use": ["cod"], "stock_only": True}, 0),
+@pytest.mark.parametrize(("body", "quick", "spares"), [
+    ({"ingredients_to_use": ["cod"]}, [], 6),
+    ({"ingredients_to_use": []}, [], 0),
+    ({"ingredients_to_use": []}, [1, 2, 3, 4, 5, 6, 7], 6),
+    ({"ingredients_to_use": ["cod"], "stock_only": True}, [], 0),
 ])
 async def test_spares_are_asked_for_where_titles_can_drop(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
-    body: dict[str, object], spares: int,
+    body: dict[str, object], quick: list[int], spares: int,
 ) -> None:
+    tastes = {"breakfasts": [], "lunches": [], "dinners": [], "likes": [], "quick": {"breakfasts": [], "lunches": [], "dinners": quick}}
+    assert (await client.patch("/api/users", headers=auth_headers, json={"tastes": tastes})).status_code == 200
     model = _install(monkeypatch, _varied)
     await client.put("/api/fridge", headers=auth_headers, json=[
         {"name": "cod", "quantity_grams": 900}, {"name": "rice", "quantity_grams": 900},
     ])
-    resp = await client.post("/api/plan?days=2", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
+    resp = await client.post(f"/api/plan?days=2&start_date={datetime.now(UTC).date()}", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
     assert resp.status_code == 200, resp.text
     numbers = [int(n) for n in re.findall(r"^(\d+)\. spare, ", model.outline_prompts[0], re.MULTILINE)]
     asked = len(re.findall(r"^\d+\. day ", model.outline_prompts[0], re.MULTILINE))
     assert numbers == list(range(asked + 1, asked + 1 + spares))
+    assert ("It is a quick one" in model.outline_prompts[0]) is bool(quick)
+    assert model.outline_prompts[0].count("spare, savory_breakfast") == (2 if spares else 0)
 
 
 def _down(_prompt: str) -> dict[str, object]:
@@ -587,9 +651,9 @@ async def test_with_few_foods_at_home_the_lunches_and_dinners_are_built_on_bough
     [slots] = await _outline_of(client, monkeypatch, MORE, 3)
     marked = ["its main food is bought" in line for line in slots.splitlines() if "breakfast" not in line]
     assert marked[0] is False and marked[-1] is True and marked == sorted(marked)
-    # Without types every meal after the day's first is one of them.
+    # Two meals a day without kinds are a lunch and a dinner.
     [slots] = await _outline_of(client, monkeypatch, FEW, 2, day_layouts=None, meals_per_day=2)
-    assert ["bought" in line for line in slots.splitlines()] == [False, True, False, True]
+    assert slots.count("its main food is bought") == 4
 
 
 @pytest.mark.parametrize(("fridge", "outlines"), [(FEW, 1), (MORE, 0), ([], 0)])

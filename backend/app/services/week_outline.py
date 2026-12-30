@@ -64,7 +64,13 @@ from app.services.stock_meals import (
     not_enough_for,
     portion_grams,
 )
-from app.services.tastes import deal_cuisines, eats_as_in_a_restaurant, is_cuisine
+from app.services.tastes import (
+    deal_cuisines,
+    eats_as_in_a_restaurant,
+    is_cuisine,
+    minutes_for,
+    takes_longer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +89,8 @@ _BREAKFASTS: Final = frozenset({
 #: days although it is told two, and the titles dropped for that left slots open
 #: for the days to fill. Days written at the same time do not see each other, so
 #: two of them filled theirs with the same dish (2 of 17 test weeks).
-_SPARES: Final = (MealType.SWEET_BREAKFAST,) * 2 + (MealType.MAIN_COURSE,) * 4
+_SPARE_MEALS: Final = 4
+_SPARE_BREAKFASTS: Final = 2
 #: A title goes into the next prompt. Real ones are under 80 characters.
 _MAX_TITLE: Final = 120
 
@@ -91,8 +98,8 @@ _MAX_TITLE: Final = 120
 @dataclass(frozen=True)
 class Slot:
     """One meal to plan. ``day`` and ``index`` are 0-based, ``number`` is how the
-    prompt and the answer call it. ``meal_type`` is None on the legacy
-    meals_per_day path, where the day's call picks the slots itself."""
+    prompt and the answer call it. ``meal_type`` is None where the day's call
+    picks the kinds of its meals; no plan is made that way since DAY_OF."""
     number: int
     day: int
     index: int
@@ -322,6 +329,7 @@ def settle_outline(
     req: MealPlanRequest,
     stock: Sequence[StockItemDTO],
     spares: Sequence[Slot] = (),
+    from_home: bool = False,
 ) -> list[OutlineDay] | None:
     """The model's outline, checked and repaired, one entry per day.
 
@@ -371,6 +379,18 @@ def settle_outline(
         logger.warning("Week outline: %d usable titles for %d slots, not used", len(titles), len(slots))
         return None
 
+    # Of a goulash it was given, the day's call makes an hour's goulash, though it
+    # knows the minutes too. A spare dish comes instead.
+    # Not of food from home alone: there is no other dish to make of it.
+    slow = [] if from_home else [
+        s for s, title in titles.items()
+        if takes_longer(title, minutes_for(req, s.meal_type, s.day), req.taste_preferences)
+    ]
+    for slot in slow:
+        del titles[slot]
+    if slow:
+        logger.info("Week outline: %d dishes take longer than their day allows, dropped", len(slow))
+
     # Too many days on one wanted food: keep some, spread over the week, and
     # drop the other titles, since each was built on it.
     for food in wanted:
@@ -407,9 +427,19 @@ def settle_outline(
         # slots have no types, every meal after the first counts as a main one.
         if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *MAIN_MEALS)):
             continue
-        if fits := next((e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning), None):
+        if slot.again:
+            continue  # nobody told the model that a spare has to be good warmed up
+        limit = minutes_for(req, slot.meal_type, slot.day)
+        # A savoury breakfast for a savoury one, as long as there is one.
+        kind = slot.meal_type
+        alike = [e for e in extra if e[0].meal_type == kind] + [e for e in extra if e[0].meal_type != kind]
+        if fits := next((
+            e for e in alike if (e[0].meal_type in _BREAKFASTS) is morning and not takes_longer(e[1], limit)
+        ), None):
             extra.remove(fits)
             titles[slot], uses[slot] = fits[1], fits[2]
+        elif limit:
+            logger.info("Week outline: no quick dish for slot %d, its day chooses", slot.number)
 
     week = [OutlineDay(dishes=[None] * size) for size in layout_sizes]
     for slot, title in titles.items():
@@ -685,6 +715,7 @@ def render_outline_prompt(
         youngest=req.youngest,
         tastes=req.tastes,
         cuisines=cuisines,
+        minutes={slot.number: minutes_for(req, slot.meal_type, slot.day) for slot in slots},
         restaurant=not from_home and eats_as_in_a_restaurant(req),
         likes=[like for like in req.tastes.likes if not (cuisines and is_cuisine(like))] if req.tastes else [],
         days=days,
@@ -745,12 +776,15 @@ async def draft_week(
         )
         for n, (d, i) in enumerate(cells, start=1)
     ]
-    # Titles are dropped for wanted foods only, and "only from the fridge" leaves
-    # nothing to make other dishes of.
+    # Titles are dropped for wanted foods and quick days, and "only from the fridge"
+    # leaves nothing to make other dishes of.
+    may_drop = req.ingredients_to_use or any(minutes_for(req, s.meal_type, s.day) for s in slots)
+    mornings = [*dict.fromkeys(s.meal_type for s in slots if s.meal_type in _BREAKFASTS)] or [MealType.BREAKFAST]
+    kinds = [mornings[n % len(mornings)] for n in range(_SPARE_BREAKFASTS)] + [MealType.MAIN_COURSE] * _SPARE_MEALS
     spares = [
         Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
-        for n, kind in enumerate(_SPARES, start=1)
-    ] if req.ingredients_to_use and not from_home else []
+        for n, kind in enumerate(kinds, start=1)
+    ] if may_drop and not from_home else []
     mains = _main_cells(layouts, sizes)
     bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
     if len(layouts) == 1 and only is None and not bought:
@@ -762,7 +796,7 @@ async def draft_week(
                 user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home, bought),
                 response_model=LlmWeekOutline,
             )
-        return settle_outline(raw, slots, sizes, req, stock, spares)
+        return settle_outline(raw, slots, sizes, req, stock, spares, from_home)
     except Exception:
         # Whatever it was (the chain gave up, the time ran out, an answer nobody
         # foresaw), the days can still be written as they were before.

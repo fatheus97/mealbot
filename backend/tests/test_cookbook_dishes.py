@@ -58,6 +58,15 @@ def _place(
 
 
 class TestWhereADishGoes:
+    @pytest.mark.parametrize(("minutes", "days"), [(30, {0, 1, 2}), (31, {1, 2}), (None, {1, 2})])
+    def test_a_quick_dinner_is_no_roast(self, minutes: int | None, days: set[int]) -> None:
+        """Monday's dinner is to be done in 30 minutes."""
+        got = {
+            cell for _ in range(60)
+            for cell in _place(_dish(minutes=minutes), first_day=MONDAY, tastes={"quick": {"lunches": [1], "dinners": [1]}})
+        }
+        assert {d for d, _ in got} == days
+
     @pytest.mark.parametrize(("kind", "slots"), [
         ("dinner", {"lunch", "dinner"}),
         ("lunch", {"lunch", "dinner"}),

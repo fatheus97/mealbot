@@ -255,6 +255,8 @@ export interface FrozenMeal {
 export interface RegeneratePlanRequest {
   frozen_meals: FrozenMeal[];
   content_version?: string | null;
+  /** A date picked for the draft that Confirm has not saved yet. */
+  start_date?: string;
 }
 
 // Body for PATCH /api/plan/{id}/days/{day}/meals/{meal}. meal_type is not
@@ -841,12 +843,21 @@ export interface AuthState {
   refreshProfile: () => Promise<AuthLoginResponse | null>;
 }
 
+/** The weekdays a meal should be quick on: 1 is Monday, 7 Sunday. */
+export interface QuickMeals {
+  breakfasts: number[];
+  lunches: number[];
+  dinners: number[];
+}
+
 /** What a person likes to eat (server: plan_models.Tastes). */
 export interface Tastes {
   breakfasts: string[];
   lunches: string[];
   dinners: string[];
   likes: string[];
+  /** null: no meal has to be quick. */
+  quick?: QuickMeals | null;
 }
 
 export interface UserProfile extends BillingProfile {

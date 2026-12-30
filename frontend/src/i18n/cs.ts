@@ -582,6 +582,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
     "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, jídla jako z restaurace, poctivá domácí jídla, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+  "tastes.quick.title": "Kdy má být jídlo rychle hotové?",
+  "tastes.quick.lead": "Na označené dny Mealbot naplánuje snídani nejvýš na 15\u00a0minut, oběd nebo večeři nejvýš na 30. V\u00a0ostatní dny může být snídaně pracnější, třeba lívance.",
+  "tastes.quick.breakfasts": "Snídaně do 15\u00a0minut",
+  "tastes.quick.lunches": "Oběd do 30\u00a0minut",
+  "tastes.quick.dinners": "Večeře do 30\u00a0minut",
   "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",

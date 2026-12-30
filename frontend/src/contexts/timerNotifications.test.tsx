@@ -287,6 +287,17 @@ describe("cooking timers on the phone's list", () => {
     await click("1 hour 30 minutes");
     expect(phone.pending).toHaveLength(2);
   });
+
+  it("hands over the next timer though the phone does not say what it has rung for", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    vi.spyOn(LocalNotifications, "getDeliveredNotifications").mockRejectedValue(new Error("no list"));
+    await click("1 hour 30 minutes");
+    expect(phone.pending).toHaveLength(1);
+  });
 });
 
 describe("when the time is up", () => {

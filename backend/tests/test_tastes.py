@@ -5,6 +5,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterator
+from datetime import date, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -28,10 +29,19 @@ from app.models.plan_models import (
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.diet_screen import takes_a_diet_back
 from app.services.meal_planner import generate_partial_day, render_day_prompt
-from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for
+from app.services.tastes import (
+    Favourite,
+    cuisines_of,
+    deal_cuisines,
+    favourites_for,
+    minutes_for,
+    takes_longer,
+)
 from app.services.week_outline import Slot, render_outline_prompt
 
-TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"]}
+TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"], "quick": None}
+QUICK = {"breakfasts": [1, 2, 3, 4, 5], "lunches": [], "dinners": [1]}
+SATURDAY = date(2027, 1, 2)
 
 
 async def _save(client: AsyncClient, tastes: object) -> int:
@@ -46,6 +56,112 @@ async def test_saved_read_and_cleared(client: AsyncClient) -> None:
     assert (await client.patch("/api/users", json={"include_spices": False})).json()["tastes"] == TASTES
     assert await _save(client, {}) == 200
     assert (await client.get("/api/users")).json()["tastes"] is None
+
+
+async def test_the_quick_days_are_kept_by_a_tab_that_does_not_know_them(client: AsyncClient) -> None:
+    async def stored() -> object:
+        return (await client.get("/api/users")).json()["tastes"]
+
+    assert await _save(client, {"quick": {"breakfasts": [5, 1, 1], "dinners": []}}) == 200
+    quick = {"breakfasts": [1, 5], "lunches": [], "dinners": []}
+    assert await stored() == {"breakfasts": [], "lunches": [], "dinners": [], "likes": [], "quick": quick}
+    await _save(client, {"likes": ["Italian"]})
+    assert await stored() == {"breakfasts": [], "lunches": [], "dinners": [], "likes": ["Italian"], "quick": quick}
+    for wrong in ([0], [8], ["Monday"], [1] * 8):
+        assert await _save(client, {"quick": {"lunches": wrong}}) == 422
+    await _save(client, {"quick": {"breakfasts": []}})
+    assert await stored() is None
+
+
+@pytest.mark.parametrize(("slot", "day", "limit"), [
+    ("breakfast", 0, 0), ("sweet_breakfast", 1, 0), ("breakfast", 2, 15), ("savory_breakfast", 6, 15), ("breakfast", 7, 0),
+    ("dinner", 0, None), ("cold_dinner", 2, 30), ("main_course", 2, 30), ("main_course", 3, None),
+    ("brunch", 2, 15), ("lunch", 2, None), ("snack", 2, None), ("soup", 2, None), (None, 2, None),
+])
+def test_how_long_a_meal_may_take(slot: str | None, day: int, limit: int | None) -> None:
+    """Day 0 is a Saturday: the breakfasts of the week are quick, and so is Monday's dinner."""
+    asked = _req(tastes={"quick": QUICK})
+    assert minutes_for(asked, slot, day) is None  # a plan without dates has no Mondays
+    asked.first_day = SATURDAY
+    assert minutes_for(asked, slot, day) == limit
+    for other in (_req(), _req(tastes=None), _req(tastes={"quick": QUICK}, diet_types=["baby_food"])):
+        other.first_day = SATURDAY
+        assert minutes_for(other, slot, day) is None
+
+
+def test_the_quick_meals_stand_in_the_menu_and_in_the_day() -> None:
+    slots = [Slot(number=d * 2 + i + 1, day=d, index=i, meal_type=kind) for d in range(3) for i, kind in enumerate(("breakfast", "dinner"))]
+    req = _req(tastes={"quick": QUICK})
+    req.first_day = SATURDAY
+    menu = render_outline_prompt(req, slots, [], 3)
+    assert re.findall(r"^\d\. day \d, (.+)$", menu, re.MULTILINE) == [
+        "breakfast, with time to cook", "dinner", "breakfast, with time to cook", "dinner", "breakfast, ready in 15 minutes", "dinner, ready in 30 minutes",
+    ]
+    assert 'A slot that says "ready in"' in menu and 'A breakfast "with time to cook"' in menu
+    monday = req.model_copy(update={"first_day": SATURDAY + timedelta(days=2)})
+    for asked, limits in ((req, []), (monday, ["15", "30"])):
+        day = render_day_prompt(asked, slot_layout=["breakfast", "lunch", "dinner"], slot_portions=None)
+        assert re.findall(r"READY IN (\d+) MINUTES", day) == limits
+    plain = render_outline_prompt(_req(), slots, [], 3)
+    assert "ready in" not in plain and "with time to cook" not in plain
+
+
+@pytest.mark.parametrize("drawn", [0.0], indirect=True)
+@pytest.mark.parametrize(("wish", "day", "limit"), [(None, 2, ["30"]), (None, 3, []), ("guláš", 2, [])])
+async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, day: int, limit: list[str]) -> None:
+    """A favourite that takes long waits for another day. Their own words may take as long as they like."""
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    req = _req(tastes={"dinners": ["guláš"], "quick": QUICK})
+    req.first_day = SATURDAY + timedelta(days=day)
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Polévka", said=wish)] if wish else ())
+    assert ask.await_args is not None
+    prompt = ask.await_args.kwargs["user_prompt"]
+    assert re.findall(r"READY IN (\d+) MINUTES", prompt) == limit
+    # On the menu of the week a goulash is there because somebody asked for it by name.
+    if limit:
+        for dish, minutes in (("hovězí guláš", []), ("losos s rýží", limit), (None, limit)):
+            day_prompt = render_day_prompt(req, slot_layout=["dinner"], slot_portions=None, planned_dishes=[dish])
+            assert re.findall(r"READY IN (\d+) MINUTES", day_prompt) == minutes
+    assert ("WHAT THIS PERSON LIKES" in prompt) is (not limit and not wish)
+    if limit:
+        req.tastes = Tastes.model_validate({"dinners": ["omeleta"], "quick": QUICK})
+        with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock, return_value=SingleDayResponse(meals=[meal])) as ask:
+            await generate_partial_day(req, [], ["dinner"])
+        assert ask.await_args is not None and "omeleta" in ask.await_args.kwargs["user_prompt"]
+
+
+@pytest.mark.parametrize(("title", "minutes", "slow"), [
+    ("Hovězí guláš s houskovým knedlíkem", 30, True), ("hovězí vývar s nudlemi", 30, True),
+    ("rýžový nákyp s mlékem", 30, True), ("Vepřový řízek s bramborovým salátem", 30, True),
+    ("Losos s pečenými bramborami", 30, True), ("minced beef shepherd's pie with carrots", 30, True),
+    ("sausages with roasted potatoes", 30, True), ("Bravčový perkelt s haluškami", 30, True),
+    ("Pečený pstruh na másle s vařeným bramborem", 30, False), ("Těstoviny s kolínky a sýrem", 30, False),
+    ("Roast beef sandwich with mustard", 30, False), ("Jogurt se sekanými ořechy", 30, False),
+    ("Palačinky s tvarohem", 15, True), ("Palačinky s tvarohem", 30, False), ("pancakes with maple syrup", 15, True),
+    ("pasta bake with cheddar", 30, True), ("mléčná rýžová kaše s ovocem", 15, True), ("Baked beans on toast", 15, False), ("Čerstvé pečivo se šunkou", 15, False),
+    ("Míchaná vejce se sekanou pažitkou", 15, False), ("Sekaná s bramborovou kaší", 30, True),
+    ("Zapečené toasty se šunkou a sýrem", 30, False), ("Těstoviny zapečené se sýrem", 30, True), ("Brambory zapečené", 30, True),
+    ("Hrachové lusky s krevetami", 30, False), ("Hrachová polévka", 30, True), ("Miso vývar s tofu", 30, False),
+    ("Udon noodles in broth with egg", 30, False), ("Oatmeal with roasted almonds", 15, False),
+    ("Pasta with roasted red pepper sauce", 30, False), ("Roast chicken breast with peas", 30, True),
+    ("Rohlík s pečenou šunkou", 15, False), ("Pečená ovesná kaše", 15, True),
+    ("Toasty zapečené se šunkou a sýrem", 30, False), ("Zapečené celozrnné toasty", 30, False), ("Zapečený žitný chléb s vejcem", 15, False),
+    ("Zapečená quesadilla", 30, False), ("Wrap s pečeným kuřetem", 30, False), ("Roast turkey sandwich", 30, False),
+    ("Udon noodles in chicken broth with egg", 30, False), ("Chicken broth with noodles", 30, True), ("Kuřecí vývar s nudlemi", 30, True),
+    ("Roast leg of lamb", 30, True), ("Roasted sweet potatoes with feta", 30, True), ("Sunday roast", 30, True), ("Hrachovka", 30, True),
+    ("Polévka hrachová", 30, True), ("Bramborová kaše se sekanou", 30, True), ("Trhané vepřové v housce", 30, True),
+    ("Francouzské brambory", 30, True), ("Moravský vrabec se zelím", 30, True), ("Slow cooked beef", 30, True),
+    ("Husarská pánev", 30, False), ("Yogurt with stewed apples", 15, False), ("No-bake cheesecake cup", 15, False), ("Pasta bake", 30, True),
+    ("Pečená husa se zelím", 30, True), ("Stewed beef with noodles", 30, True),
+    # There is time, or nobody said a word about it.
+    ("Hovězí guláš", 0, False), ("Hovězí guláš", None, False),
+])
+def test_what_takes_longer(title: str, minutes: int | None, slow: bool) -> None:
+    assert takes_longer(title, minutes) is slow
+    # Whoever asks for it by name gets it (in another form too: the test below).
+    assert not takes_longer(title, minutes, [f"{title.lower()} jednou týdně"])
 
 
 async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:
@@ -80,6 +196,7 @@ async def test_a_plan_is_made_with_them_and_does_not_keep_them(
     assert resp.status_code == 200, resp.text
     assert gen.await_args is not None
     assert gen.await_args.args[0].tastes == Tastes.model_validate(TASTES)
+    assert gen.await_args.args[0].first_day is None
     stored = (await db_session.execute(select(MealPlan.request_json))).scalars().one()
     assert "tastes" not in json.loads(stored)
     assert "guláš" not in stored
@@ -363,3 +480,14 @@ async def test_cook_now_knows_them_and_what_was_cooked_lately(
     asked: MealPlanRequest = gen.await_args.args[0]
     assert asked.tastes == Tastes.model_validate(TASTES)
     assert asked.past_meals == lately
+
+
+@pytest.mark.parametrize(("wish", "title", "kept"), [
+    ("plněné papriky", "Plněná paprika v rajské omáčce", True), ("bramborový salát", "Vídeňský řízek s bramborovým salátem", True),
+    ("pečené brambory", "Kuřecí řízek s pečenými bramborami", True), ("pečená kuřata", "Pečené kuře s rýží", True),
+    ("roast chicken once a week", "Roasted chicken with peas", True), ("zapékané těstoviny", "Těstoviny zapečené se sýrem", True),
+    ("gulas jednou tydne", "Hovězí guláš", True), ("svickova", "Svíčková na smetaně", True),
+    ("kuře dvakrát týdně", "Pečené kuře s rýží", False), ("steak twice a week", "Beef stew", False), ("víc brambor", "Francouzské brambory", False),
+])
+def test_a_wish_names_a_dish_in_any_form(wish: str, title: str, kept: bool) -> None:
+    assert takes_longer(title, 30, [wish]) is not kept
