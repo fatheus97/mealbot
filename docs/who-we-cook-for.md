@@ -1,7 +1,8 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2:
-the age rules, who eats, and since 2026-12-29 the picker in the forms. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27. Slices 1 to 3 are built: saved people and their screen, the age rules and who
+eats, and with the texts of 2026-12-30 the consent that lets `PEOPLE_ENABLED` take effect. Left are slices 4
+(traces) and 5 (the child's share). The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
