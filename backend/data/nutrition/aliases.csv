@@ -335,6 +335,7 @@ en,chopped walnuts,15005,dried,0,
 en,chorizo,30315,neutral,0,Ciqual's French name for this sausage is 'Chorizo'.
 en,chorizo sausage,30315,neutral,0,
 en,chuck steak,6270,raw,0,Ciqual names it after the first comma.
+en,ciabatta,7001,neutral,0,White wheat bread of the same dough as a baguette.
 en,ciabatta bread,7001,neutral,0,
 en,ciabatta roll,7001,neutral,0,"A white wheat roll, the same as a piece of baguette."
 en,cider vinegar,11018,neutral,0,
@@ -434,7 +435,7 @@ en,crispbread,7410,neutral,0,Crispbread is sold baked.
 en,crisps,4004,neutral,0,Ciqual names it after the first comma.
 en,croissant,7603,neutral,0,
 en,crunchy peanut butter,15202,neutral,0,
-en,crushed canned tomato,20137,canned,0,
+en,crushed canned tomato,20169,canned,0,
 en,crushed red pepper,11088,dried,1,"Crushed red pepper is dried chili in flakes, as the row 'red pepper flakes'."
 en,crushed tomato,20137,canned,0,Crushed tomato is sold canned; the key means the canned product with its juice.
 en,crusty bread,7000,neutral,0,
@@ -1194,6 +1195,7 @@ en,red grapefruit,13040,raw,0,
 en,"red kidney beans, canned",20524,canned,0,
 en,red kuri squash,20132,raw,0,
 en,red leicester,12726,neutral,0,A hard cow's milk cheese made like cheddar.
+en,red leicester cheese,12726,neutral,0,
 en,red lentils,20535,dried,0,
 en,red onion,20238,raw,0,
 en,red pepper,20087,raw,0,
