@@ -581,6 +581,8 @@ export interface ScannedItem extends StockItem {
 export interface ScannedItemsResponse {
   items: ScannedItem[];
   generation_id: number | null;
+  // At most one row to ask about: `read` is what the scan read there.
+  question?: { index: number; read: string } | null;
 }
 
 // Server-side response of POST /api/auth/login. Same shape as
@@ -1025,6 +1027,21 @@ export interface AdMoneyRow {
 export interface AdMoneyResponse {
   window_days: number;
   ads: AdMoneyRow[];
+}
+
+// GET /admin/food-names (backend FoodNameRow): a food name waiting for a decision.
+export interface FoodNameRow {
+  lang: "cs" | "en";
+  name: string;
+  shelf: string;
+  seen: number;
+  good: number;
+  bad: number;
+}
+
+export interface FoodNamesResponse {
+  rows: FoodNameRow[];
+  total: number;
 }
 
 // GET /admin/stats/ai-cost (backend AiCostRow): a month at one AI provider, in crowns.

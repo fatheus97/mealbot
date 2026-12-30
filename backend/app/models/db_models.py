@@ -1948,6 +1948,26 @@ class LearnedFood(SQLModel, table=True):
     closed_at: datetime | None = Field(default=None)
 
 
+class LearnedName(SQLModel, table=True):
+    """A food name a scan read and our table lacks, or one the table changes and
+    somebody answered about (services/food_names.py, docs/food-names.md).
+
+    The name of a food and nothing about who bought it: no account, household or
+    scan, so there is nothing here to export or to delete with an account. Nor does
+    it say what was scanned together: no number that counts up, and only the month.
+    """
+
+    lang: str = Field(primary_key=True, max_length=2)
+    name: str = Field(primary_key=True, max_length=100)  # lower case
+    seen: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    good: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    bad: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    last_month: date = Field(nullable=False)  # of the last scan, its first day
+    # The owner's word. Decided without a shelf name: it is no food.
+    shelf: str | None = Field(default=None, max_length=100)
+    decided_at: datetime | None = Field(default=None)
+
+
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:
     """After create_all has made every table: the test schema gets the same
     household triggers as a migrated database."""
