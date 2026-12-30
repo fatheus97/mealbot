@@ -68,11 +68,11 @@ _QUICK_MINUTES: Final = {"breakfasts": 15, "lunches": 30, "dinners": 30}
 #: Czech, Slovak and English. The model puts one on about every eighth quick day
 #: although it was told the time (measured 2026-12-30: goulash, broth, shepherd's pie).
 _SLOW: Final = re.compile(
-    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|(?<!miso )vývar\b|pečeně|kachn|kačic|kačac|husa|husí|kolen[oa]\b"
+    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|(?<!miso )vývar\b|pečeně|kachn|kačic|kačac|husa\b|husí|kolen[oa]\b"
     r"|žebírk|žebra|rebr[áa]|nákyp|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč|moravsk\w+ vrab|francouzsk\w+ brambor"
     r"|taj[ií]n|trhan\w+ (?:mas|vepř|hověz)|dušen\w+ hověz|sekaná\b|sekanou(?: [as]\b|$)|plněn\w+ papri|plnen\w+ papri|holub[ck]"
     r"|hrachov\w+ (?:polév|kaš)|polévka hrachov|hrachovk|kynut|kysnut|bramborov\w+ salát|zemiakov\w+ šalát"
-    r"|goulash|stew|casserole|pie\b|braised|slow[- ]cooked|(?<!in )(?:beef|chicken|bone) broth|gratin|bake\b|(?:baked|jacket) potato"
+    r"|goulash|stews?\b|stewed (?:beef|lamb|meat|mutton|pork)|casserole|pie\b|braised|slow[- ]cooked|(?<!in )(?:beef|chicken|bone) broth|gratin|(?<!no-)(?<!no )bake\b|(?:baked|jacket) potato"
     r"|meatloaf|pulled (?:pork|beef|chicken)|ribs\b|sunday roast)",
     re.IGNORECASE,
 )

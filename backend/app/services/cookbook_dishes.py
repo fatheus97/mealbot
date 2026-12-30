@@ -223,6 +223,7 @@ def place_favourites(
             and portions[d][i] == makes
             and (last is None or first_day + timedelta(days=d) - last >= rest)
             and d not in {day for day, _ in placed}
+            # A dish that does not say how long it takes is not put on a quick day.
             and not (0 < (minutes_for(req, slot, d) or 0) < (meal.total_time_minutes or 60))
         ]
         if not fits or not _may_be_served(favourite, req):
