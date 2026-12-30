@@ -1,6 +1,7 @@
 lang,key,food,state,seasoning,override_note
 en,70% dark chocolate,31074,neutral,0,
 en,active dry yeast,11045,neutral,0,This yeast is sold dried.
+en,aged cheddar,12726,neutral,0,
 en,alaska pollock,26006,raw,0,
 en,alaska pollock fillet,26006,raw,0,
 en,ale,5001,neutral,0,Ale is a beer.
@@ -12,6 +13,7 @@ en,almond flour,15041,neutral,0,
 en,almond milk,18111,neutral,0,
 en,almond milk (unsweetened),18107,neutral,0,
 en,amaranth,9345,raw,0,
+en,anchovy fillet in oil,26177,neutral,0,The figures are for the fillets taken out of the oil.
 en,apple,13039,raw,0,
 en,apple cider vinegar,11018,neutral,0,
 en,apple juice,2074,neutral,0,
@@ -23,6 +25,7 @@ en,apricot jam,31037,neutral,0,
 en,apricot preserve,31037,neutral,0,Apricot preserve is apricot jam.
 en,arborio rice,9100,raw,0,
 en,artichoke hearts,20155,canned,0,Artichoke hearts are bought canned or in a jar.
+en,artisan bread,7000,neutral,0,
 en,arugula,20217,raw,0,Arugula is the American name of rocket.
 en,asian noodles,9863,raw,0,
 en,asian vegetable mix,20265,raw,0,
@@ -52,6 +55,7 @@ en,baking soda,11507,powder,1,Baking soda is sodium bicarbonate.
 en,balkan cheese,12060,neutral,0,
 en,balkan style cheese,12060,neutral,0,
 en,balsamic vinegar,11091,neutral,0,
+en,bamboo shoot,20198,raw,0,
 en,"bamboo shoots (canned, drained)",20188,canned,0,
 en,banana,13005,raw,0,
 en,barbecue sauce,11100,neutral,0,
@@ -76,6 +80,7 @@ en,beef flank steak,6212,raw,0,
 en,beef joint,6160,raw,0,
 en,beef liver,40104,raw,0,
 en,beef mince,6254,raw,0,
+en,beef ravioli,25157,raw,0,Ciqual files filled pasta under fresh pasta.
 en,beef roast,6160,raw,0,
 en,beef roasting joint,6160,raw,0,
 en,beef round,6160,raw,0,
@@ -101,6 +106,7 @@ en,bell pepper,20168,raw,0,
 en,bell pepper (any color),20168,raw,0,
 en,beluga lentil,20359,dried,0,
 en,bicarbonate of soda,11507,powder,1,
+en,bird's eye chili,20151,raw,0,
 en,bittersweet chocolate,31085,neutral,0,
 en,black beans canned,20524,canned,0,
 en,black beluga lentil,20359,dried,0,
@@ -113,11 +119,15 @@ en,black pepper ground,11015,powder,1,
 en,black pepper powder,11015,powder,1,
 en,black peppercorn,11015,powder,1,"Whole peppercorns are the same spice before grinding, and Ciqual has only the powder."
 en,black peppercorns,11015,powder,1,"Whole peppercorns are the same spice before grinding, and Ciqual has only the powder."
+en,black pudding,8703,neutral,0,
 en,black salt (kala namak),11017,neutral,1,
+en,black tea,18154,neutral,0,
+en,black treacle,31067,neutral,0,The British name of cane molasses.
 en,blackberry,13029,raw,0,
 en,blackcurrant,13007,raw,0,Ciqual writes it as two words.
 en,blanched almond,15041,neutral,0,
 en,blue cheese,12520,neutral,0,
+en,blue stilton cheese,12520,neutral,0,
 en,blueberry,13028,raw,0,
 en,blueberry jam,31068,neutral,0,
 en,boiled beetroot,20003,cooked,0,
@@ -142,6 +152,7 @@ en,brawn,8400,neutral,0,
 en,brazil nut,15008,neutral,0,
 en,bread,7000,neutral,0,
 en,bread (stale),7000,neutral,0,
+en,bread crumbs,7500,neutral,0,Breadcrumbs written as two words.
 en,bread dumpling,off:houskovy-knedlik,neutral,0,
 en,bread flour,9436,neutral,0,
 en,bread loaf,7000,neutral,0,
@@ -150,12 +161,14 @@ en,bread slices,7000,neutral,0,
 en,breadcrumbs,7500,neutral,0,
 en,breakfast cereal,32003,neutral,0,
 en,breakfast sausage,30051,raw,0,
+en,brewed coffee,18004,neutral,0,
 en,brie,12020,neutral,0,
 en,brie cheese,12020,neutral,0,
 en,brioche bread,7746,neutral,0,
 en,broccoli,20057,raw,0,
 en,broccoli floret,20057,raw,0,
 en,broth,25909,neutral,0,
+en,brown bread,7110,neutral,0,
 en,brown lentil,20359,dried,0,
 en,brown lentils dry,20359,dried,0,
 en,brown mushroom,20056,raw,0,
@@ -187,6 +200,7 @@ en,cacao powder,18100,powder,0,
 en,calamari,10001,raw,0,Calamari is squid.
 en,camembert,12001,neutral,0,
 en,camembert cheese,12001,neutral,0,
+en,cane molasses,31067,neutral,0,
 en,cane sugar,31017,neutral,0,
 en,canned artichoke hearts,20155,canned,0,
 en,canned baked beans,20194,canned,0,
@@ -256,6 +270,7 @@ en,cashew,15054,neutral,0,"Cashews are sold roasted or plain, the oil in them is
 en,cashew nut,15054,neutral,0,"Cashews are sold roasted or plain, the oil in them is the same, and Ciqual measured the roasted ones."
 en,caster sugar,31016,neutral,0,
 en,cauliflower,20016,raw,0,
+en,cavolo nero,20346,raw,0,Italian kale.
 en,cayenne,11088,powder,1,"Cayenne is sold and used as the ground spice, Ciqual names it 'Cayenne pepper'."
 en,cayenne pepper,11088,powder,1,Cayenne pepper is sold and used as the ground spice.
 en,celeriac,20055,raw,0,
@@ -263,6 +278,7 @@ en,celery,20023,raw,0,
 en,celery root,20055,raw,0,Celery root = celeriac.
 en,celery stalk,20023,raw,0,
 en,cellophane noodles,9902,raw,0,"Glass noodles are mung bean starch vermicelli, which Ciqual names 'Soy vermicelli'."
+en,certified gluten-free rolled oats,32140,raw,0,
 en,champignon,20056,raw,0,"Champignon is the button mushroom, Ciqual names it in English."
 en,chanterelle,20103,raw,0,
 en,chanterelle mushroom,20103,raw,0,
@@ -270,6 +286,8 @@ en,cheddar,12726,neutral,0,
 en,cheddar cheese,12726,neutral,0,
 en,cheddar cheese slices,12726,neutral,0,
 en,cheese (e.g. edam),12729,neutral,0,
+en,cheese ravioli,25181,raw,0,Ciqual files filled pasta under fresh pasta.
+en,cheese tortellini,25181,raw,0,Ciqual files filled pasta under fresh pasta.
 en,cherry,13008,raw,0,
 en,cherry jam,31038,neutral,0,
 en,cherry tomato,20172,raw,0,
@@ -317,6 +335,9 @@ en,chopped walnuts,15005,dried,0,
 en,chorizo,30315,neutral,0,Ciqual's French name for this sausage is 'Chorizo'.
 en,chorizo sausage,30315,neutral,0,
 en,chuck steak,6270,raw,0,Ciqual names it after the first comma.
+en,ciabatta,7001,neutral,0,White wheat bread of the same dough as a baguette.
+en,ciabatta bread,7001,neutral,0,
+en,ciabatta roll,7001,neutral,0,"A white wheat roll, the same as a piece of baguette."
 en,cider vinegar,11018,neutral,0,
 en,cilantro,11094,raw,0,Cilantro is the American name of coriander leaf.
 en,cinnamon,11025,powder,1,Unmarked cinnamon in recipes is the ground spice (2.8 g average); a stick has the same composition and is not eaten.
@@ -324,6 +345,7 @@ en,cinnamon powder,11025,powder,1,
 en,clarified butter,16401,neutral,0,
 en,clementine,13024,raw,0,
 en,cloves,11052,dried,1,
+en,coarse bulgur,9690,raw,0,Ciqual files bulgur under wheat.
 en,coarse flour,9440,neutral,0,
 en,coarse mustard,11021,neutral,0,
 en,coarse salt,11017,neutral,1,
@@ -342,6 +364,7 @@ en,cod fillet,26043,raw,0,
 en,cod loin,26043,raw,0,
 en,coley,26134,raw,0,Coley is the British name of saithe.
 en,coley fillet,26134,raw,0,Coley is the British name of saithe.
+en,comte cheese,12110,neutral,0,
 en,concentrated tomato paste,20068,canned,0,"Tomato paste is sold concentrated in cans or tubes, the key means that product."
 en,cooked beans,20502,cooked,0,
 en,cooked beet,20003,cooked,0,Beet is the American name of beetroot.
@@ -352,6 +375,7 @@ en,cooked brown lentil,20360,cooked,0,
 en,cooked cannellini bean,20502,cooked,0,
 en,cooked chicken breast,36018,cooked,0,
 en,cooked chickpea,20507,cooked,0,Ciqual writes chick pea as two words.
+en,cooked gammon ham,28900,cooked,0,
 en,cooked green lentil,20360,cooked,0,
 en,cooked ham,28900,cooked,0,
 en,cooked haricot bean,20502,cooked,0,
@@ -369,6 +393,7 @@ en,cooked red beans,20503,cooked,0,
 en,cooked red kidney beans,20503,cooked,0,
 en,cooked red lentil,20589,cooked,0,
 en,cooked rice,9104,cooked,0,
+en,cooked roast chicken breast,36018,cooked,0,
 en,cooked shrimp,10007,cooked,0,
 en,cooked spaghetti,9811,cooked,0,"A shape of dry wheat pasta, cooked."
 en,cooked white beans,20502,cooked,0,
@@ -392,6 +417,7 @@ en,cornflour,9510,neutral,0,"In Britain cornflour is the starch, not the ground 
 en,cornmeal,9614,raw,0,"Cornmeal is maize semolina, the grain ground coarse."
 en,cornstarch,9510,neutral,0,Cornstarch = Ciqual maize/corn starch.
 en,cottage cheese,off:cottage,neutral,0,
+en,country bread,7000,neutral,0,
 en,courgette,20020,raw,0,
 en,couscous,9681,raw,0,"Couscous is sold pre-cooked and dry, so 'pre-cooked' describes how it is made; this is the dry product as weighed into the pan (366 kcal), not cooked couscous (9683, 164 kcal)."
 en,cow's milk,19033,neutral,0,
@@ -404,13 +430,16 @@ en,cream crackers,7351,neutral,0,
 en,creamy peanut butter,15202,neutral,0,
 en,creme fraiche,19410,neutral,0,Crème fraîche is a soured thick cream of about 30% fat.
 en,cremini mushroom,20056,raw,0,
+en,crisp apple,13039,raw,0,
 en,crispbread,7410,neutral,0,Crispbread is sold baked.
 en,crisps,4004,neutral,0,Ciqual names it after the first comma.
 en,croissant,7603,neutral,0,
 en,crunchy peanut butter,15202,neutral,0,
+en,crushed canned tomato,20169,canned,0,
 en,crushed red pepper,11088,dried,1,"Crushed red pepper is dried chili in flakes, as the row 'red pepper flakes'."
 en,crushed tomato,20137,canned,0,Crushed tomato is sold canned; the key means the canned product with its juice.
 en,crusty bread,7000,neutral,0,
+en,crusty bread loaf,7000,neutral,0,
 en,crusty roll,7001,neutral,0,"A white wheat yeast roll is the same dough as baguette, the row 'roll (stale)' sits on it too."
 en,crusty white bread,7000,neutral,0,
 en,crème fraîche,19410,neutral,0,Crème fraîche is a soured thick cream of about 30% fat.
@@ -440,11 +469,13 @@ en,deli turkey breast,28964,neutral,0,"Deli turkey is cooked, Ciqual calls it a 
 en,demerara sugar,31017,neutral,0,
 en,desiccated coconut,15007,dried,0,
 en,diced beef,6231,raw,0,
+en,diced beef chuck,6270,raw,0,
 en,diced chicken,36003,raw,0,
 en,diced lamb,21504,raw,0,
 en,diced tomatoes,20385,raw,0,
 en,diced tomatoes canned,20137,canned,0,
 en,diced turkey,36301,raw,0,
+en,digestive biscuit,24020,neutral,0,
 en,dijon mustard,11013,neutral,0,
 en,dill,11093,raw,0,
 en,dill pickle,11004,neutral,0,A pickle is a gherkin in vinegar.
@@ -458,6 +489,7 @@ en,dried bay leaf,11053,dried,0,"Ciqual names no state; at 353 kcal per 100 g it
 en,dried bay leaves,11053,dried,0,"Ciqual names no state; at 353 kcal per 100 g its bay leaves are dried."
 en,dried beans,20501,dried,0,
 en,dried black beans,20525,dried,0,
+en,dried bread crumbs,7500,neutral,0,Breadcrumbs written as two words. They are always dry.
 en,dried chili,11088,dried,1,A whole dried chili is Ciqual's cayenne row before grinding.
 en,dried chili pepper,11088,dried,1,
 en,dried chili peppers,11088,dried,1,
@@ -477,6 +509,7 @@ en,dried mixed herbs,11060,dried,0,"A dried mix of herbs, like herbes de Provenc
 en,dried navy bean,20501,dried,0,
 en,dried oregano,11035,dried,1,
 en,dried parsley,11024,dried,1,
+en,dried pasta,9810,raw,0,
 en,dried pea,20515,dried,0,
 en,dried pinto beans,20525,dried,0,
 en,dried plum,13042,dried,0,Dried plums are prunes.
@@ -486,6 +519,7 @@ en,dried red kidney beans,20525,dried,0,
 en,dried rosemary,11036,dried,0,
 en,dried sage,11037,dried,1,
 en,dried savory,11062,dried,0,
+en,dried shiitake mushroom,20211,dried,0,
 en,dried tarragon,11050,dried,0,
 en,dried thyme,11038,dried,1,
 en,dried white bean,20501,dried,0,
@@ -503,6 +537,7 @@ en,dry-roasted peanut,15053,cooked,0,
 en,duck breast,36206,raw,0,
 en,duck breast fillet,36206,raw,0,
 en,durum wheat semolina,9610,raw,0,
+en,eating apple,13039,raw,0,
 en,edam,12729,neutral,0,
 en,edam cheese,12729,neutral,0,
 en,egg,22000,raw,0,
@@ -523,6 +558,8 @@ en,extra mature cheddar,12726,neutral,0,
 en,extra virgin olive oil,17270,neutral,0,
 en,extra-firm tofu,20904,neutral,0,
 en,farfalle,9810,raw,0,A shape of dry wheat pasta.
+en,farfalle pasta,9810,raw,0,
+en,farmhouse bread,7000,neutral,0,
 en,fat-free curd cheese,off:tvaroh-odtucneny,neutral,0,Fat-free curd cheese is skimmed quark.
 en,fat-free milk,19051,neutral,0,
 en,fat-free quark,off:tvaroh-odtucneny,neutral,0,
@@ -532,9 +569,12 @@ en,fennel seeds,11066,dried,1,
 en,feta,12066,neutral,0,
 en,feta cheese,12066,neutral,0,
 en,fettuccine,9810,raw,0,A shape of dry wheat pasta.
+en,fettuccine pasta,9810,raw,0,
 en,fig,13012,raw,0,
+en,fig jam,30994,neutral,0,
 en,fillet steak,6116,raw,0,Fillet steak is the tenderloin.
 en,filo pastry,51550,raw,0,
+en,fine bulgur,9690,raw,0,Ciqual files bulgur under wheat.
 en,fine polenta,9614,raw,0,"'Pre-cooked' describes instant polenta sold dry; the row is the raw dry meal, matching the dry-grams rule."
 en,fine sea salt,11017,neutral,1,
 en,firm tofu,20904,neutral,0,
@@ -562,9 +602,12 @@ en,french green lentil,20585,dried,0,
 en,fresh baker's yeast,11010,raw,0,
 en,fresh basil,11033,raw,0,
 en,fresh basil leaves,11033,raw,0,
+en,fresh blackberry,13029,raw,0,
 en,fresh blueberries,13028,raw,0,
 en,fresh champignon,20056,raw,0,"Champignon is the button mushroom, Ciqual names it in English."
 en,fresh cheese,12068,neutral,0,
+en,fresh cheese ravioli,25181,raw,0,
+en,fresh cherry,13008,raw,0,
 en,fresh chili,20151,raw,0,
 en,fresh chives,11003,raw,0,
 en,fresh cilantro,11094,raw,0,Cilantro is the US name for fresh coriander leaves.
@@ -585,10 +628,12 @@ en,fresh orange juice,2013,neutral,0,
 en,fresh parsley,11014,raw,0,
 en,fresh pasta,9815,raw,0,
 en,fresh porcini mushrooms,20160,raw,0,
+en,fresh raspberry,13015,raw,0,
 en,fresh rosemary,11068,raw,0,
 en,fresh sage,11069,raw,0,
 en,fresh sage leaf,11069,raw,0,
 en,fresh spinach,20059,raw,0,
+en,fresh strawberry,13014,raw,0,
 en,fresh tagliatelle,9815,raw,0,A shape of fresh egg pasta.
 en,fresh thyme,11070,raw,0,
 en,fresh tuna,26053,raw,0,
@@ -643,14 +688,25 @@ en,gherkin,11004,neutral,0,
 en,gilthead sea bream,26088,raw,0,
 en,ginger,11074,raw,0,
 en,ginger powder,11006,powder,1,
+en,ginger root,11074,raw,0,
 en,glass noodles,9902,raw,0,"Glass noodles are mung bean starch vermicelli, which Ciqual names 'Soy vermicelli'."
+en,gluten-free baguette,7130,neutral,0,Ciqual files baguette under French bread.
 en,gluten-free beef broth,25930,neutral,0,
 en,gluten-free bread,7130,neutral,0,
+en,gluten-free bread slice,7130,neutral,0,
 en,gluten-free chicken broth,25947,neutral,0,
 en,gluten-free corn flour,9545,neutral,0,
+en,gluten-free fusilli,9874,raw,0,A pasta shape of the usual gluten-free dough.
+en,gluten-free macaroni,9874,raw,0,A pasta shape of the usual gluten-free dough.
+en,gluten-free oat flakes,32140,raw,0,
+en,gluten-free oat flour,32140,raw,0,
+en,gluten-free oats,32140,raw,0,
 en,gluten-free pasta,9874,raw,0,
+en,gluten-free penne,9874,raw,0,A pasta shape of the usual gluten-free dough.
 en,gluten-free rice noodles,9900,raw,0,
 en,gluten-free rolled oats,32140,raw,0,
+en,gluten-free spaghetti,9874,raw,0,A pasta shape of the usual gluten-free dough.
+en,gluten-free yogurt,19600,neutral,0,Ciqual spells it yoghurt.
 en,glutinous rice,9100,raw,0,
 en,gnocchi,26264,raw,0,
 en,goat cheese,12812,neutral,0,
@@ -670,6 +726,8 @@ en,grape tomato,20172,raw,0,
 en,grapefruit,13040,raw,0,
 en,grapes,13395,raw,0,
 en,grated eidam cheese,12729,neutral,0,
+en,grated emmental,12118,neutral,0,
+en,grated emmental cheese,12118,neutral,0,
 en,grated italian-style hard cheese,12123,neutral,0,
 en,greek yogurt,19860,neutral,0,
 en,greek-style yogurt,19860,neutral,0,
@@ -706,6 +764,7 @@ en,ground cinnamon,11025,powder,1,
 en,ground coriander,11026,powder,0,
 en,ground cumin,11042,powder,0,
 en,ground fennel,11066,dried,1,
+en,ground flaxseed,15034,dried,0,
 en,ground ginger,11006,powder,1,
 en,ground pork,28476,raw,0,
 en,ground pork and beef,6256,raw,0,
@@ -752,6 +811,7 @@ en,honey glazed ham,28900,neutral,0,"A cooked ham, the same product as the row '
 en,honeycrisp apple,13039,raw,0,
 en,horseradish,11016,raw,0,
 en,hot dog bun,7259,neutral,0,
+en,hot dog roll,7259,neutral,0,
 en,houmous,25621,neutral,0,The British spelling of hummus.
 en,hummus,25621,neutral,0,
 en,iceberg lettuce,20200,raw,0,
@@ -761,6 +821,8 @@ en,instant coffee,18005,powder,0,Instant coffee is a powder.
 en,instant oats,32140,raw,0,
 en,instant polenta,9614,raw,0,"Polenta is Ciqual's maize semolina, sold dry, the word is in its name."
 en,instant yeast,11045,neutral,0,This yeast is sold dried.
+en,irish cheddar,12726,neutral,0,
+en,irish cheddar cheese,12726,neutral,0,
 en,italian hard cheese,12100,neutral,0,
 en,italian herbs,11060,dried,0,"A dried mix of herbs, like herbes de Provence."
 en,italian parsley,11014,raw,0,
@@ -769,6 +831,7 @@ en,italian-style hard cheese,12123,neutral,0,
 en,jalapeno,20151,raw,0,A jalapeño is a fresh chili pepper.
 en,jalapeño,20151,raw,0,A jalapeño is a fresh chili pepper.
 en,jam,30999,neutral,0,
+en,jamon serrano,28845,neutral,0,The Spanish name of Serrano ham.
 en,jarred roasted red peppers,20275,canned,0,
 en,jasmine rice,9100,raw,0,
 en,jasmine rice (dry),9100,raw,0,
@@ -776,7 +839,9 @@ en,jasmine rice (uncooked),9100,raw,0,
 en,jerusalem artichoke,20196,raw,0,
 en,kaki,13066,raw,0,Kaki is another name of the persimmon.
 en,kalamata olive,13032,neutral,0,
+en,kale,20346,raw,0,
 en,kale leaf,20346,raw,0,
+en,kale leaves,20346,raw,0,
 en,kefir,19865,neutral,0,
 en,ketchup,11008,neutral,0,
 en,"kidney beans, canned",20524,canned,0,
@@ -814,6 +879,7 @@ en,light soy sauce,11104,neutral,0,
 en,lime,13067,raw,0,
 en,lime juice,2031,neutral,0,
 en,linguine,9810,raw,0,A shape of dry wheat pasta.
+en,linguine pasta,9810,raw,0,
 en,linseed,15034,dried,0,Linseed is another name of flaxseed.
 en,linseed oil,17180,neutral,0,
 en,liver pate,8305,neutral,0,
@@ -841,12 +907,15 @@ en,marinara sauce,11207,neutral,0,
 en,marinated herring,26010,neutral,0,
 en,marjoram,11034,dried,1,
 en,marmalade,31039,neutral,0,
+en,marshmallow,31050,neutral,0,
 en,mascarpone,19584,neutral,0,
 en,mascarpone cheese,19584,neutral,0,
 en,mature cheddar cheese,12726,neutral,0,
 en,mayo,11054,neutral,0,Mayo is mayonnaise.
 en,mayonnaise,11054,neutral,0,
 en,meat broth,25909,neutral,0,
+en,meat ravioli,25157,raw,0,Ciqual files filled pasta under fresh pasta.
+en,meat tortellini,25157,raw,0,Ciqual files filled pasta under fresh pasta.
 en,medjool date,13011,dried,0,
 en,milk,19033,neutral,0,
 en,milk (plant-based),18112,neutral,0,
@@ -877,6 +946,7 @@ en,mixed mushrooms,20010,raw,0,
 en,mixed peppers,20168,raw,0,
 en,mixed salad greens,20272,raw,0,
 en,mixed salad leaves,20272,raw,0,
+en,molasses,31067,neutral,0,
 en,mortadella,30789,neutral,0,
 en,mozzarella,19590,neutral,0,
 en,mozzarella ball,19590,neutral,0,
@@ -890,6 +960,7 @@ en,"mushrooms, sliced",20010,raw,0,
 en,mustard,11013,neutral,0,
 en,nachos,38417,neutral,0,Nachos are corn tortilla chips.
 en,napa cabbage,20167,raw,0,
+en,natural greek yogurt,19860,neutral,0,
 en,natural tofu,20904,neutral,0,
 en,natural yogurt,19600,neutral,0,Ciqual spells it yoghurt.
 en,nectarine,13399,raw,0,
@@ -909,6 +980,7 @@ en,oats,32140,raw,0,
 en,octopus,10018,raw,0,
 en,oil,17001,neutral,0,
 en,oil for frying,17001,neutral,0,
+en,okra,58100,raw,0,
 en,old rolls,7001,neutral,0,"Ciqual has no rohlík or houska. Both are white wheat yeast dough like baguette, with a little added fat; baguette is within 4% on energy and 0.5 g on protein of the median of 10 plain Czech rohlík, houska and veka labels, with fat 2.5 g lower. A stale roll is the same food. The labels are from Open Food Facts (ODbL)."
 en,old-fashioned oats,32140,raw,0,
 en,olive,13184,neutral,0,
@@ -928,6 +1000,7 @@ en,oven fries,4044,raw,0,"Sold pre-fried and frozen, still to be baked: raw for 
 en,overripe banana,13005,raw,0,
 en,oyster mushroom,20114,raw,0,
 en,oyster sauce,11223,neutral,0,
+en,paella rice,9100,raw,0,
 en,pak choi,20340,raw,0,"Ciqual files pak choi under Chinese cabbage, and this row names pak choy explicitly."
 en,pancetta,28858,neutral,0,
 en,papaya,13035,raw,0,
@@ -1002,6 +1075,7 @@ en,pitted olive,13184,neutral,0,
 en,pitted prune,13042,dried,0,
 en,pizza dough,37001,raw,0,
 en,pizza sauce,25525,neutral,0,
+en,plain biscuit,24001,neutral,0,
 en,plain flour,9436,neutral,0,
 en,plain flour (for dumplings),9436,neutral,0,
 en,plain greek yogurt,19860,neutral,0,
@@ -1120,6 +1194,8 @@ en,red grape,13395,raw,0,
 en,red grapefruit,13040,raw,0,
 en,"red kidney beans, canned",20524,canned,0,
 en,red kuri squash,20132,raw,0,
+en,red leicester,12726,neutral,0,A hard cow's milk cheese made like cheddar.
+en,red leicester cheese,12726,neutral,0,
 en,red lentils,20535,dried,0,
 en,red onion,20238,raw,0,
 en,red pepper,20087,raw,0,
@@ -1151,9 +1227,11 @@ en,rice vermicelli,9900,raw,0,
 en,rice vermicelli noodles,9900,raw,0,
 en,rice vinegar,11018,neutral,0,
 en,rice wine vinegar,11018,neutral,0,
+en,rich tea biscuit,24001,neutral,0,
 en,ricotta,12071,neutral,0,"Ricotta is an uncured whey cheese, Ciqual's cow's milk ricotta has no energy value, and brousse is the same kind of cheese."
 en,ricotta cheese,12071,neutral,0,
 en,rigatoni,9810,raw,0,A shape of dry wheat pasta.
+en,rigatoni pasta,9810,raw,0,
 en,ripe avocado,13004,raw,0,
 en,ripe mango,13025,raw,0,
 en,ripe tomato,20385,raw,0,
@@ -1161,6 +1239,7 @@ en,risotto rice,9100,raw,0,
 en,roast beef,6210,cooked,0,"Sold sliced and cooked under this name, the raw joint is called a beef roast or joint."
 en,roast beef cold cuts,6210,cooked,0,"Sold sliced and cooked under this name, the raw joint is called a beef roast or joint."
 en,roast beef slices,6210,cooked,0,"Sold sliced and cooked under this name, the raw joint is called a beef roast or joint."
+en,roast chicken breast,36018,cooked,0,Roast says it is cooked.
 en,roasted beetroot,20003,cooked,0,
 en,roasted cashew,15054,neutral,0,
 en,roasted chicken breast,36018,cooked,0,
@@ -1176,6 +1255,8 @@ en,roma tomato,20385,raw,0,
 en,romaine lettuce,20171,raw,0,
 en,romanesco,20280,raw,0,
 en,root celery,20055,raw,0,Root celery is celeriac.
+en,roquefort,12500,neutral,0,
+en,roquefort cheese,12500,neutral,0,
 en,rosemary,11036,dried,0,
 en,rum,1004,neutral,0,
 en,rump steak,6111,raw,0,British rump steak is the American sirloin steak.
@@ -1230,8 +1311,12 @@ en,serrano ham,28845,neutral,0,
 en,sesame oil,17400,neutral,0,
 en,sesame seeds,15010,raw,0,
 en,shallot,20097,raw,0,
+en,sharp cheddar,12726,neutral,0,
 en,sharp cheddar cheese,12726,neutral,0,
+en,sherry vinegar,11018,neutral,0,
+en,shiitake mushroom,20010,raw,0,
 en,short grain rice,9100,raw,0,
+en,shortbread biscuit,24049,neutral,0,
 en,shortcrust pastry,23410,raw,0,
 en,shredded cabbage,20116,raw,0,
 en,shredded carrot,20009,raw,0,
@@ -1251,6 +1336,7 @@ en,sliced bread,7000,neutral,0,
 en,sliced bread dumpling,off:houskovy-knedlik,neutral,0,
 en,sliced deli turkey,28964,neutral,0,"Deli turkey is cooked, Ciqual calls it a turkey ham."
 en,sliced ham,28900,neutral,0,"A cooked ham, the same product as the row 'ham'."
+en,sliced turkey,28964,neutral,0,Turkey sold in slices is the cooked deli kind.
 en,sliced turkey breast,28964,neutral,0,"Sliced turkey breast is the cooked deli meat, Ciqual calls it a turkey ham."
 en,sliced white bread,7200,neutral,0,Sliced white bread is the Ciqual sandwich loaf (pain de mie).
 en,slices of bread,7000,neutral,0,
@@ -1259,6 +1345,8 @@ en,small potatoes,4023,raw,0,
 en,smoked bacon,28502,raw,0,"Smoked bacon (seen as uzena slanina, Raeucherspeck, bucek) = cured smoked pork belly."
 en,smoked bacon lardons,28502,raw,0,"Bacon (slanina, Speck) is cured smoked pork belly, which Ciqual lists under pork belly rather than as bacon."
 en,smoked cheese,12729,neutral,0,
+en,smoked haddock,26090,neutral,0,
+en,smoked haddock fillet,26090,neutral,0,
 en,smoked ham,28803,neutral,0,"Smoked ham as bought is cooked, like Ciqual's row, the word is in its name."
 en,smoked herring,25998,neutral,0,
 en,smoked mackerel,26087,neutral,0,
@@ -1273,6 +1361,8 @@ en,smoked sausage,30780,neutral,0,
 en,smoked streaky bacon,28502,raw,0,"Bacon (slanina, Speck) is cured smoked pork belly, which Ciqual lists under pork belly rather than as bacon."
 en,smoked tempeh,20917,neutral,0,
 en,smoked tofu,20912,neutral,0,
+en,smoked trout,27029,neutral,0,
+en,smoked trout fillet,27029,neutral,0,
 en,smoked turkey breast,28964,neutral,0,"Smoked turkey breast is sold cooked, Ciqual calls it a turkey ham."
 en,smooth peanut butter,15202,neutral,0,
 en,snap peas,20173,raw,0,
@@ -1282,7 +1372,9 @@ en,sodium bicarbonate,11507,powder,1,
 en,soft brown sugar,31017,neutral,0,
 en,soft curd cheese,19664,neutral,0,
 en,soft goat cheese,12812,neutral,0,
+en,soft roll,7259,neutral,0,
 en,soft tofu,20906,neutral,0,
+en,soft white roll,7259,neutral,0,
 en,soft-boiled egg,22010,cooked,0,
 en,sour cherry jam,31038,neutral,0,
 en,sour cream,19431,neutral,0,
@@ -1299,11 +1391,14 @@ en,soya cream,11214,neutral,0,
 en,soya milk,18900,neutral,0,The British spelling of soy.
 en,soya yogurt,19693,neutral,0,Ciqual calls it a fermented soy dessert.
 en,spaghetti,9810,raw,0,Spaghetti is regular dry durum pasta.
+en,spaghetti pasta,9810,raw,0,
 en,spaghetti squash,20145,raw,0,
 en,spelt,9001,raw,0,
 en,spelt flour,9480,neutral,0,
 en,spice mix,11081,powder,1,
 en,spinach,20059,raw,0,
+en,spinach and ricotta ravioli,25182,raw,0,Ciqual files filled pasta under fresh pasta.
+en,spinach and ricotta tortellini,25182,raw,0,Ciqual files filled pasta under fresh pasta.
 en,spirit vinegar,11018,neutral,0,
 en,split pea,20515,dried,0,
 en,split red lentil,20535,dried,0,
@@ -1316,6 +1411,7 @@ en,stale bread,7000,neutral,0,
 en,stale white rolls,7001,neutral,0,"Ciqual has no rohlík or houska. Both are white wheat yeast dough like baguette, with a little added fat; baguette is within 4% on energy and 0.5 g on protein of the median of 10 plain Czech rohlík, houska and veka labels, with fat 2.5 g lower. A stale roll is the same food. The labels are from Open Food Facts (ODbL)."
 en,stewing beef,6231,raw,0,
 en,stewing steak,6231,raw,0,Ciqual names it after the first comma.
+en,stilton,12520,neutral,0,A blue cheese from cow's milk.
 en,stir-fry vegetable mix,20265,raw,0,
 en,stir-fry vegetables,20265,raw,0,
 en,stock,25909,neutral,0,
@@ -1324,6 +1420,7 @@ en,strawberries,13014,raw,0,
 en,strawberry jam,31024,neutral,0,
 en,strawberry yogurt,19677,neutral,0,
 en,streaky bacon,28502,raw,0,"Bacon (slanina, Speck) is cured smoked pork belly, which Ciqual lists under pork belly rather than as bacon."
+en,sub roll,7001,neutral,0,"A white wheat roll, the same as a piece of baguette."
 en,sugar,31016,neutral,0,
 en,sultanas,13046,dried,0,Sultanas are raisins of a seedless grape.
 en,sunflower oil,17440,neutral,0,
@@ -1349,6 +1446,7 @@ en,swordfish,26082,raw,0,
 en,swordfish steak,26082,raw,0,
 en,table salt,11017,neutral,1,
 en,tagliatelle,9810,raw,0,A shape of dry wheat pasta.
+en,tagliatelle pasta,9810,raw,0,
 en,tahini,15203,neutral,0,
 en,tahini paste,15203,neutral,0,
 en,tamari,11104,neutral,0,Tamari is a soy sauce brewed with little or no wheat.
@@ -1437,9 +1535,11 @@ en,vinegar,11018,neutral,0,
 en,vysocina salami,30350,neutral,0,
 en,walnut kernel,15005,dried,0,
 en,walnuts,15005,dried,0,
+en,watercress,20022,raw,0,
 en,watermelon,13036,raw,0,
 en,waxy potato,4008,raw,0,
 en,wheat bran,9621,raw,0,
+en,wheat bread,7000,neutral,0,
 en,wheat crackers,7351,neutral,0,
 en,wheat flour,9436,neutral,0,
 en,wheat flour type 405,9440,neutral,0,
@@ -1455,6 +1555,7 @@ en,white bread,7000,neutral,0,
 en,white bread dumpling,off:houskovy-knedlik,neutral,0,
 en,white bread slice,7000,neutral,0,
 en,white cabbage,20116,raw,0,
+en,white cheddar,12726,neutral,0,
 en,white chocolate,31010,neutral,0,
 en,white chocolate chips,31010,neutral,0,
 en,white fish,26043,raw,0,Cod is the usual white fish.
@@ -1484,6 +1585,8 @@ en,whole milk,19016,neutral,0,
 en,whole peeled tomatoes,20137,canned,0,Whole peeled tomatoes are bought canned.
 en,whole wheat bread,7110,neutral,0,
 en,whole wheat bread slice,7110,neutral,0,
+en,whole wheat bun,7262,neutral,0,
+en,whole wheat burger bun,7262,neutral,0,
 en,whole wheat crackers,7349,neutral,0,
 en,whole wheat flour,9415,neutral,0,
 en,whole wheat pasta,9870,raw,0,
@@ -1498,8 +1601,10 @@ en,wholegrain pasta,9870,raw,0,
 en,wholegrain sandwich bread,7111,neutral,0,
 en,wholegrain toast bread,7111,neutral,0,Toast bread is a sliced sandwich loaf.
 en,wholemeal bread,7110,neutral,0,
+en,wholemeal burger bun,7262,neutral,0,
 en,wholemeal flour,9415,neutral,0,
 en,wholemeal pasta,9870,raw,0,
+en,wholemeal roll,7110,neutral,0,A roll of the same dough as wholemeal bread.
 en,wholemeal sandwich bread,7111,neutral,0,
 en,wholemeal toast bread,7111,neutral,0,Toast bread is a sliced sandwich loaf.
 en,wholewheat flour,9415,neutral,0,

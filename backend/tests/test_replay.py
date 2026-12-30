@@ -63,6 +63,13 @@ def test_new_answers_replace_only_the_same_models_answers_to_the_same_case(tmp_p
         ("a", "m", 1, "new"), ("a", "other", 1, "k"), ("b", "m", 1, "k")]
 
 
+def test_a_run_with_fewer_repeats_keeps_the_other_answers_to_the_same_question(tmp_path: Path) -> None:
+    file = tmp_path / "days.jsonl.gz"
+    save([recording(repeat=1), recording(repeat=2), recording(repeat=3)], file)
+    add([recording(repeat=1, name="Newer")], file)
+    assert [(r.repeat, r.answer.meals[0].name) for r in load(file)] == [(1, "Newer"), (2, "Dish"), (3, "Dish")]
+
+
 def test_another_prompt_or_another_shape_of_answer_is_another_question() -> None:
     base = asked("system", "prompt", LlmDayResponse)
     assert base == asked("system", "prompt", LlmDayResponse)

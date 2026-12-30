@@ -62,7 +62,7 @@ BORROWED: list[tuple[list[DietType], str]] = [
         ginger beer | root beer"""),
 ]
 HIDING: list[tuple[list[DietType], str]] = [
-    ([VEGETARIAN, VEGAN, FISH], """lardons | guanciale | nduja | bresaola | coppa | kielbasa | black pudding | oxtail | tripe | suet | tallow | foie gras |
+    ([VEGETARIAN, VEGAN, FISH], """lardons | guanciale | nduja | bresaola | coppa | kielbasa | black pudding | white pudding | oxtail | tripe | suet | tallow | foie gras |
         bone broth | schnitzel | pheasant | wild boar | čevapčiči | krvavnice | bekon | oškvarky | mleté | mletá směs | moravské uzené |
         anglická | anglická slanina | slanina anglická | šunkové vejce | kačacie prsia | zajačie stehno | diviačia panenka | kuřecí směs s tofu | rýže se šunkou | kabanos"""),
     ([VEGETARIAN, VEGAN], "skate wings | bottarga | lox | red mullet | tuniak | ančovičky"),
@@ -99,7 +99,7 @@ def test_every_meat_of_the_nutrition_table_is_known() -> None:
     # Its codes group the foods: these groups are meat, offal and sausages. Jam shares one of them.
     meat = ("6", "8", "14", "21", "28", "30", "36", "40")
     with Path("data/nutrition/aliases.csv").open(encoding="utf-8") as table:
-        names = [row["key"] for row in csv.DictReader(table) if row["food"][:-3] in meat and row["food"] != "30999"]
+        names = [row["key"] for row in csv.DictReader(table) if row["food"][:-3] in meat and row["food"] not in ("30994", "30999")]
     assert len(names) > 400
     assert [name for name in names if not is_off_the_diet(name, [VEGETARIAN])] == []
 
