@@ -196,6 +196,8 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("bílá čokoláda", "milk"),
         ("dresink Caesar", "eggs fish milk"),
         ("čerstvé těstoviny", "cereals_with_gluten eggs"),
+        ("ravioly se špenátem", "cereals_with_gluten eggs"),
+        ("masové tortellini", "cereals_with_gluten eggs"),
         ("rybí prsty", "cereals_with_gluten fish"),
         ("lékořice", "cereals_with_gluten"),
         ("žlutá kari pasta", "crustaceans"),

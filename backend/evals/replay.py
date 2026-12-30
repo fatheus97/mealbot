@@ -51,14 +51,16 @@ class Recording(BaseModel):
     #: measure our rules, but never stand in for a new answer.
     asked: str = ""
     #: Our own rules of that day had been over it already, so it says nothing about how
-    #: often they have to step in.
+    #: often they have to step in: counted for names and nutrition only.
     finished: bool = False
     request: MealPlanRequest
     answer: SingleDayResponse
 
 
 def asked(system: str, prompt: str, schema: type[BaseModel]) -> str:
-    """The same for the same question: the prompts and the shape of the answer."""
+    """The same for the same question: the prompts and the shape of the answer. The model
+    is kept beside it, and how it is called is fixed per model in ``app/llm/client.py``:
+    after a change there, ask with ``--fresh``."""
     text = "\0".join((system, prompt, str(schema.model_json_schema())))
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
@@ -78,9 +80,12 @@ def save(recordings: Iterable[Recording], path: Path = DAYS) -> None:
 
 
 def add(new: Sequence[Recording], path: Path = DAYS) -> None:
-    """The new answers in place of the same model's older ones to the same cases."""
-    again = {(r.case, r.model) for r in new}
-    save([*(r for r in load(path) if (r.case, r.model) not in again), *new], path)
+    """The new answers in place of the same model's older ones to the same cases. An
+    older one to the very same question stays, unless it is the same repeat."""
+    again = {(r.case, r.model): r.asked for r in new}
+    repeats = {(r.case, r.model, r.repeat) for r in new}
+    save([*(r for r in load(path) if again.get((r.case, r.model), r.asked) == r.asked
+            and (r.case, r.model, r.repeat) not in repeats), *new], path)
 
 
 @dataclass

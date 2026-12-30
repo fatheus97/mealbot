@@ -397,7 +397,6 @@ en,cooked shrimp,10007,cooked,0,
 en,cooked spaghetti,9811,cooked,0,"A shape of dry wheat pasta, cooked."
 en,cooked white beans,20502,cooked,0,
 en,cooked white rice,9104,cooked,0,
-en,cooking apple,13039,raw,0,
 en,cooking cream,19436,neutral,0,
 en,cooking oil,17001,neutral,0,
 en,coriander leaf,11094,raw,0,
@@ -1562,7 +1561,6 @@ en,white fish fillet,26043,raw,0,White fish fillet is a generic lean white fish;
 en,white part of leek,20039,raw,0,
 en,white pepper,11019,powder,0,"White pepper is used ground, and whole white peppercorns have the same composition."
 en,white pepper powder,11019,powder,0,
-en,white pudding,8801,neutral,0,
 en,white rice,9100,raw,0,
 en,white sugar,31016,neutral,0,
 en,white tofu,20904,neutral,0,
@@ -1604,7 +1602,7 @@ en,wholemeal bread,7110,neutral,0,
 en,wholemeal burger bun,7262,neutral,0,
 en,wholemeal flour,9415,neutral,0,
 en,wholemeal pasta,9870,raw,0,
-en,wholemeal roll,7262,neutral,0,
+en,wholemeal roll,7110,neutral,0,A roll of the same dough as wholemeal bread.
 en,wholemeal sandwich bread,7111,neutral,0,
 en,wholemeal toast bread,7111,neutral,0,Toast bread is a sliced sandwich loaf.
 en,wholewheat flour,9415,neutral,0,

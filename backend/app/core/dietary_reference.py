@@ -367,6 +367,8 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "bearnaise", "béarnaise", "custard", "omelette", "omelet", "frittata", "quiche",
         "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
         "imitation crab", "fresh pasta", "fresh tagliatelle", "crabstick", "savoiardi", "scotch egg",
+        # Filled pasta is made of egg dough.
+        "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
@@ -392,7 +394,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "comté", "asiago", "fontina", "taleggio", "jarlsberg", "bryndza", "cotija",
         "queso", "grana padano", "monterey jack", "pepper jack", "pesto",
         "white chocolate", "toffee", "caesar dressing", "ranch dressing", "brioche",
-        "croissant", "naan", "nutella", "chocolate spread", "chocolate hazelnut spread",
+        "croissant", "naan", "shortbread", "nutella", "chocolate spread", "chocolate hazelnut spread",
         "parmigiano", "maasdam", "scamorza", "stracciatella", "oscypek", "limburger",
         "reblochon", "neufchatel", "boursin", "philadelphia", "babybel", "leerdammer",
         "fromage frais", "raita", "panna cotta", "tiramisu", "cheesecake",

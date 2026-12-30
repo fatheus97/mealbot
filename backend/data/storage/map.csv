@@ -60,7 +60,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 8305,,,none,curated,"Pâté, heat-treated and sold ready to eat."
 8400,,,none,curated,
 8703,,,none,curated,"Black pudding, cooked when it is made."
-8801,,,none,curated,"White pudding, cooked when it is made."
 9001,,,none,curated,
 9100,,,none,curated,
 9102,,,none,curated,
