@@ -275,8 +275,8 @@ let queue: Promise<void> = Promise.resolve();
 /**
  * Keeps the phone's alarms or notifications in step with `timers`. `onTap` gets
  * the timer whose notification was tapped, `onAlarms` the timers the phone rings
- * for by itself, `onRung` the ones it has rung for while the page was away. Returns what is wrong with ringing on a locked phone, known from
- * the first timer on.
+ * for by itself, `onRung` the ones it has rung for while the page was away. Returns
+ * what is wrong with ringing on a locked phone, known from the first timer on.
  */
 export function useTimerNotifications(
   timers: CookTimer[],
@@ -302,6 +302,9 @@ export function useTimerNotifications(
         }, async () => {
           try {
             latest.current.onRung(await rung(latest.current.timers));
+          } catch (err) {
+            // Then the page rings once more. The timers still have to get to the phone.
+            console.warn("Could not tell what has rung meanwhile", err);
           } finally {
             asking = false;
             hiddenAt = Infinity;
