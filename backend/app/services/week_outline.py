@@ -438,6 +438,8 @@ def settle_outline(
         ), None):
             extra.remove(fits)
             titles[slot], uses[slot] = fits[1], fits[2]
+        elif limit:
+            logger.info("Week outline: no quick dish for slot %d, its day chooses", slot.number)
 
     week = [OutlineDay(dishes=[None] * size) for size in layout_sizes]
     for slot, title in titles.items():
