@@ -28,11 +28,12 @@ const DATA: WorkflowsResponse = {
         [step("asked", { by: "person" })],
         [
           step("menu", {
-            by: "ai", path: "backend/app/services/week_outline.py", function: "draft_week", back: "a dish that is refused",
+            by: "ai", path: "backend/app/services/week_outline.py", function: "draft_week", back: "A dish that is refused comes back",
             live: [
               { label: "Asked", value: 12, of: null, unit: "count", ever: false },
               { label: "Cost", value: 2.5, of: null, unit: "czk", ever: false },
               { label: "Meals with every figure", value: 3, of: 4, unit: "count", ever: true },
+              { label: "Plans confirmed", value: 0, of: 0, unit: "count", ever: false },
             ],
             measured: [result("Favourites"), result("Cuisines", { before: null, pr: null }), result("Goulash")],
           }),
@@ -63,10 +64,11 @@ describe("WorkflowsPanel", () => {
     await user.click(await screen.findByRole("button", { name: /A plan for the week/ }));
     expect(screen.getByRole("heading", { name: "A plan for the week" })).toHaveFocus();
     const card = screen.getByRole("heading", { name: "Step menu" }).parentElement!;
-    expect(text(card)).toContain("Goes back: a dish that is refused.");
-    expect(within(card).getAllByRole("listitem").slice(0, 3).map(text)).toEqual([
-      "Asked12", "Cost2,50 Kč", "Meals with every figure (today)3 of 4 · 75 %",
+    expect(text(card)).toContain("↩ A dish that is refused comes back.");
+    expect(within(card).getAllByRole("listitem").slice(0, 4).map(text)).toEqual([
+      "Asked12", "Cost2,50 Kč", "Meals with every figure (today)3 of 4 · 75 %", "Plans confirmednone yet",
     ]);
+    expect(within(card).getByText("Last 30 days")).toBeInTheDocument();
     expect(text(card)).toContain("Favourites3 of 9 → 9 of 99 made-up kitchens · 28 Dec 2026 · #1060");
     // Without a "before" there is no arrow, and without a pull request no link.
     expect(text(card)).toContain("Cuisines9 of 99 made-up kitchens · 28 Dec 2026");

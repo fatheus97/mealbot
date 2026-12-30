@@ -79,7 +79,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.diets", _DEC28, "Days for halal and kosher with forbidden food", None, "7 of 47 and 2 of 49, all stopped since", "recorded test days", 1089),
     Measured("plan.infants", _DEC28, "Dishes for a one-year-old with honey or ham from the fridge", "4 of 41", "0 of 30", "Czech, a fridge full of temptation", 1093),
     Measured("plan.wording", _DEC20, "Amounts followed by a word in the wrong Czech form", "71 %", "10 %", f"64 days each time, {_LITE}", 842),
-    Measured("plan.wording", _DEC28, "The rest of them, now put right by our code", "38 of 904 recipes", "0", "recorded test recipes", 1068),
+    Measured("plan.wording", _DEC28, "Slips in Czech grammar that our code now puts right", "38 of 904 recipes", "0", "recorded test recipes", 1068),
     Measured("plan.wording", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),

@@ -113,20 +113,22 @@ _PLAN: Final = Flow(
             Step("plan.allergens", "Allergens", "Reads every ingredient and step against our lists of words, "
                  "in Czech, Slovak and English. Refuses the day when in doubt.",
                  RULE, "app/services/allergen_screen.py:screen_meals_for_allergens",
-                 back="Recipes, up to twice more, with what was refused. Then no plan at all"),
+                 back="Back to the recipes, up to twice, with what was refused. Then no plan at all"),
             Step("plan.infants", "Small children", "Honey, whole nuts, salt and more, by the child's age.",
-                 RULE, "app/services/infant_screen.py:screen_meals_for_infant", back="Recipes, the same way"),
+                 RULE, "app/services/infant_screen.py:screen_meals_for_infant", back="Back to the recipes, the same way"),
             Step("plan.diets", "Diets", "Food that a diet leaves out.",
-                 RULE, "app/services/diet_screen.py:foods_off_the_diet", back="Recipes, the same way"),
+                 RULE, "app/services/diet_screen.py:foods_off_the_diet", back="Back to the recipes, the same way"),
         ),
         (
             Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
                  "whole tins, no words left in English.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
+            Step("plan.share", "A child's own portion",
+                 "How much of the pot is the child's, and what to take out before salting.", RULE, None, PLANNED),
         ),
         (
-            Step("plan.nutrition", "Energy and nutrients", "Worked out from the amounts and the official tables. "
+            Step("plan.nutrition", "Energy and nutrients", "Worked out from the amounts and the official French table of foods. "
                  "Says nothing when it would have to guess.", RULE, "app/services/nutrition.py:plan_nutrition"),
             Step("plan.shopping", "Shopping list", "What the recipes need minus what is at home, in packs as they are sold.",
                  RULE, "app/services/shopping.py:draft_shopping_list"),
@@ -135,9 +137,6 @@ _PLAN: Final = Flow(
               PERSON, "frontend/src/components/PlanDraft.tsx"),),
         (Step("plan.confirmed", "Confirms the plan", "From now on the food at home is reserved for it.",
               PERSON, "app/api/plan.py:confirm_plan"),),
-        (Step("plan.share", "A child's own portion",
-              "How much of the pot is the child's, and what to take out before salting.",
-              RULE, None, PLANNED),),
     ),
 )
 
@@ -152,9 +151,9 @@ _ONE_MEAL: Final = Flow(
         (Step("meal.write", "One recipe", "Knows the rest of the week and every dish turned down so far.",
               AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets, and here also food they avoid.",
-              RULE, "app/services/meal_planner.py:ask_and_screen", back="One recipe, with what was refused"),),
+              RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
         (Step("meal.offered", "Yes, or no and why", "The plan does not change before the yes.",
-              PERSON, "app/services/meal_proposals.py:sign_proposal", back="One recipe, with the no and its reason"),),
+              PERSON, "app/services/meal_proposals.py:sign_proposal", back="Back to the recipe, with the no and its reason"),),
         (Step("meal.in", "Into the plan", "The shopping list and what is reserved at home change with it. "
               "Refused when somebody added an allergy meanwhile.", RULE, "app/api/plan.py:add_meal"),),
         (Step("meal.taste", "Remember it?", "Offers to add what they said to their tastes.",
@@ -170,7 +169,7 @@ _COOK_NOW: Final = Flow(
               PERSON, "frontend/src/components/CookNowForm.tsx"),),
         (Step("now.write", "One recipe", "From what is at home first.", AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets.",
-              RULE, "app/services/meal_planner.py:ask_and_screen", back="One recipe, with what was refused"),),
+              RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
         (Step("now.missing", "“I don't have this”", "A substitute from the food at home, or the recipe written without it.",
               AI, "app/services/missing_ingredient.py:answer_missing"),),
     ),
@@ -180,8 +179,12 @@ _SCAN: Final = Flow(
     "scan", COOKING, "Food into the fridge",
     "A photo of a receipt or of the shopping itself instead of typing.",
     (
-        (Step("scan.photo", "A photo, a PDF or a text", "From the camera, a file or the clipboard.",
-              PERSON, "frontend/src/components/ReceiptScanner.tsx"),),
+        (
+            Step("scan.photo", "A photo, a PDF or a text", "From the camera, a file or the clipboard.",
+                 PERSON, "frontend/src/components/ReceiptScanner.tsx"),
+            Step("scan.shop", "The shop's own receipt", "Straight from the account at an online shop. "
+                 "Waits for its written consent.", OUTSIDE, None, PLANNED),
+        ),
         (
             Step("scan.receipt", "Reads the receipt", "Names, amounts and packs, and leaves out what is no food.",
                  AI, "app/services/receipt_scanner.py:extract_items_from_receipt",
@@ -202,8 +205,6 @@ _SCAN: Final = Flow(
               "frontend/src/components/ReceiptScanner.tsx"),),
         (Step("scan.saved", "Into the fridge", "Joined with the same food that is there already.",
               RULE, "app/services/fridge_service.py:merge_into_fridge_buckets"),),
-        (Step("scan.shop", "The shop's own receipt", "Straight from the account at an online shop. "
-              "Waits for its written consent.", OUTSIDE, None, PLANNED),),
     ),
 )
 
@@ -239,7 +240,7 @@ _NUTRITION: Final = Flow(
     "nutrition", KNOWLEDGE, "Energy of a food nobody has asked about yet",
     "The table of nutrients grows by itself, and an unsure answer waits for a person.",
     (
-        (Step("nutrition.table", "The reviewed table", "Czech, Slovak and English names on the rows of official food tables.",
+        (Step("nutrition.table", "The reviewed table", "Czech, Slovak and English names on the rows of the official French table of foods.",
               RULE, "app/core/nutrition_reference.py:nutrition_reference"),),
         (Step("nutrition.missing", "What is missing", "Names seen in several households that the table lacks.",
               RULE, "app/services/nutrition.py:missing_key"),),
@@ -355,7 +356,7 @@ _RELEASE: Final = Flow(
                  "sign-up to the first plan, and a scan of 26 screens for people who see badly.",
                  RULE, "e2e/signup.mjs"),
             Step("release.review", "A second model reads it", "A serious finding stops the change.",
-                 AI, ".github/workflows/claude-review.yml", back="A change"),
+                 AI, ".github/workflows/claude-review.yml", back="Back to the change"),
             Step("release.secrets", "No keys in it", "", RULE, ".github/workflows/gitleaks.yml"),
         ),
         (Step("release.deploy", "Goes live", "By itself, within a few minutes, the database first.",

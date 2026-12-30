@@ -7,7 +7,10 @@ import { Choice, QueryState, Section, StatCard, StatRow } from "./parts";
 import { by as BY_COLOUR, cardStyle, colors } from "./theme";
 
 const REPO = "https://github.com/fatheus97/mealbot";
-const PERIODS = [["7", "7 days"], ["30", "30 days"], ["90", "90 days"], ["3650", "Since the start"]] as const;
+const PERIODS = [
+  ["7", "7 days", "Last 7 days"], ["30", "30 days", "Last 30 days"], ["90", "90 days", "Last 90 days"],
+  ["3650", "Since the start", "Since the start"],
+] as const;
 type Period = (typeof PERIODS)[number][0];
 
 /** Who does a step, in the order the legend has them. */
@@ -64,7 +67,7 @@ function FlowCard({ flow, open }: { flow: Workflow; open: () => void }) {
       type="button"
       data-flow={flow.id}
       onClick={open}
-      style={{ ...cardStyle, display: "block", width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: colors.textBody }}
+      style={{ ...cardStyle, display: "flex", flexDirection: "column", alignItems: "flex-start", width: "100%", height: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: colors.textBody }}
     >
       <span style={{ display: "block", fontWeight: 600, fontSize: 15, color: colors.text }}>{flow.name}</span>
       <span style={{ display: "block", fontSize: 13, margin: "4px 0 10px" }}>{flow.why}</span>
@@ -85,8 +88,8 @@ function LiveNumber({ live }: { live: WorkflowLive }) {
       <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
         <span>{live.label}{live.ever && <span style={small}> (today)</span>}</span>
         <span style={{ fontWeight: 600, color: colors.text, whiteSpace: "nowrap" }}>
-          {live.unit === "czk" ? czk(live.value) : count(live.value)}
-          {live.of !== null && ` of ${count(live.of)}`}
+          {live.of === 0 ? "none yet" : live.unit === "czk" ? czk(live.value) : count(live.value)}
+          {!!live.of && ` of ${count(live.of)}`}
           {share !== null && <span style={{ ...small, fontWeight: 400 }}> · {percent(live.value, live.of!)}</span>}
         </span>
       </span>
@@ -116,7 +119,7 @@ function Result({ result }: { result: WorkflowEval }) {
 
 const part: CSSProperties = { ...small, fontWeight: 600, marginTop: 10, paddingTop: 8, borderTop: `1px solid ${colors.border}` };
 
-function StepCard({ step }: { step: WorkflowStep }) {
+function StepCard({ step, period }: { step: WorkflowStep; period: string }) {
   const older = step.measured.slice(IN_SIGHT);
   return (
     <div style={{
@@ -127,12 +130,12 @@ function StepCard({ step }: { step: WorkflowStep }) {
         <Mark step={step} />
         {WHO_NAME[step.by]}{step.state !== "live" && ` · ${STATE_NAME[step.state]}`}
       </div>
-      <h5 style={{ margin: "4px 0 2px", fontSize: 14, color: colors.text }}>{step.name}</h5>
+      <h4 style={{ margin: "4px 0 2px", fontSize: 14, color: colors.text }}>{step.name}</h4>
       {step.what && <p style={{ margin: 0, fontSize: 13 }}>{step.what}</p>}
-      {step.back && <p style={{ margin: "6px 0 0", fontSize: 13 }}><span aria-hidden="true">↩ </span>Goes back: {step.back}.</p>}
+      {step.back && <p style={{ margin: "6px 0 0", fontSize: 13 }}><span aria-hidden="true">↩ </span>{step.back}.</p>}
       {step.live.length > 0 && (
         <>
-          <div style={part}>Now</div>
+          <div style={part}>{period}</div>
           <ul style={list}>{step.live.map((live) => <LiveNumber key={live.label} live={live} />)}</ul>
         </>
       )}
@@ -166,7 +169,7 @@ function Arrow() {
 }
 
 /** The steps from the top down. Those next to each other happen at once, or instead of each other. */
-function Diagram({ flow, back }: { flow: Workflow; back: () => void }) {
+function Diagram({ flow, period, back }: { flow: Workflow; period: string; back: () => void }) {
   const title = useRef<HTMLHeadingElement>(null);
   // The card that was tapped is gone, and the diagram starts here.
   useEffect(() => {
@@ -185,7 +188,7 @@ function Diagram({ flow, back }: { flow: Workflow; back: () => void }) {
           <li key={stage[0].id}>
             {n > 0 && <Arrow />}
             <ul style={{ ...list, display: "grid", gap: "0.75rem", gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 240px), ${stage.length === 1 ? "560px" : "1fr"}))`, justifyContent: "center" }}>
-              {stage.map((step) => <li key={step.id}><StepCard step={step} /></li>)}
+              {stage.map((step) => <li key={step.id}><StepCard step={step} period={period} /></li>)}
             </ul>
           </li>
         ))}
@@ -245,8 +248,8 @@ export function WorkflowsPanel() {
 
   return (
     <QueryState isLoading={isLoading} error={error}>
-      <Choice label="Numbers of the last" options={PERIODS} value={period} onChange={setPeriod} />
-      {flow ? <Diagram key={flow.id} flow={flow} back={back} /> : (
+      <Choice label="Numbers of the last" options={PERIODS.map(([days, name]) => [days, name] as const)} value={period} onChange={setPeriod} />
+      {flow ? <Diagram key={flow.id} flow={flow} period={PERIODS.find(([days]) => days === period)![2]} back={back} /> : (
         <div ref={map} style={{ marginTop: "1.25rem" }}>
           <StatRow>
             <StatCard label="Steps live" value={count(liveOf(steps))} sub={`of ${count(steps.length)} in ${flows.length} workflows`} />
