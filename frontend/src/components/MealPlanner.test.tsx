@@ -2302,6 +2302,22 @@ describe('MealPlanner — the finish screen', () => {
     expect(mockedRecordWaste).not.toHaveBeenCalled();
   });
 
+  it("keeps Finish Plan out of the ⋯ menu, as its own prominent button", async () => {
+    loginUser();
+    setProfile(false);
+    routeFetch();
+    render(
+      <MealPlanner show="plan" initialPlan={initialPlan} />,
+      { wrapper: createWrapper() },
+    );
+
+    const finishButton = await screen.findByRole('button', { name: /finish plan/i });
+    // Too significant an action to bury: it must not live inside the ⋯ menu.
+    const menu = screen.getByLabelText('Plan actions').closest('details')!;
+    expect(within(menu).queryByRole('button', { name: /finish plan/i })).not.toBeInTheDocument();
+    expect(finishButton.closest('details')).toBeNull();
+  });
+
   it('asks about food past its date only with the waste preference on', async () => {
     loginUser();
     setProfile(true);

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import { PlanDay } from "./PlanDay";
 import { setMobileViewport } from "../test/media";
 import { navigate } from "../navigation/view";
@@ -23,7 +24,7 @@ const planFrom = (start_date: string | null): MealPlanResponse => ({
   shopping_list: [],
 });
 
-function renderDay(plan: MealPlanResponse, { cooked = [] as string[], menu = true } = {}) {
+function renderDay(plan: MealPlanResponse, { cooked = [] as string[], menu = true, finishAction = undefined as ReactNode } = {}) {
   return render(
     <PlanDay
       plan={plan}
@@ -38,6 +39,7 @@ function renderDay(plan: MealPlanResponse, { cooked = [] as string[], menu = tru
           </>
         ) : undefined
       }
+      finishAction={finishAction}
     />,
   );
 }
@@ -136,6 +138,19 @@ describe("PlanDay on a desktop", () => {
     expect(within(menu).getByRole("button", { name: "Finish Plan" })).toBeInTheDocument();
   });
 
+  it("shows the primary action outside the ⋯ menu, never inside it", () => {
+    renderDay(planFrom(null), { finishAction: <button type="button">Finish Plan (primary)</button> });
+    const primary = screen.getByRole("button", { name: "Finish Plan (primary)" });
+    expect(primary.closest("details")).toBeNull();
+    const menu = screen.getByLabelText("Plan actions").closest("details")!;
+    expect(within(menu).queryByRole("button", { name: "Finish Plan (primary)" })).not.toBeInTheDocument();
+  });
+
+  it("renders nothing for the primary action slot when there is none", () => {
+    renderDay(planFrom(null));
+    expect(screen.queryByRole("button", { name: "Finish Plan (primary)" })).not.toBeInTheDocument();
+  });
+
   it("closes the menu like a menu: Escape, a click elsewhere, or an action", async () => {
     const user = userEvent.setup();
     renderDay(planFrom(null));
@@ -190,6 +205,16 @@ describe("PlanDay on a phone", () => {
     const cards = within(screen.getByRole("list")).getAllByRole("button");
     expect(cards.map((card) => card.textContent)).toEqual(["Breakfast✓ CookedPorridge", "Hot dinnerCurry"]);
     expect(recipe("Porridge")).not.toBeVisible();
+  });
+
+  it("shows the primary action on the day's meal list, but not once a recipe is open", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null), { finishAction: <button type="button">Finish Plan (primary)</button> });
+    expect(screen.getByRole("button", { name: "Finish Plan (primary)" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Curry/ }));
+    expect(window.location.pathname).toBe("/app/recipe");
+    expect(screen.queryByRole("button", { name: "Finish Plan (primary)" })).not.toBeInTheDocument();
   });
 
   it("shows what is left of the day when the meal on screen moves to another", async () => {

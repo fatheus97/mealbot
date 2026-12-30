@@ -632,6 +632,12 @@ describe('Settings: nutrition section', () => {
       expect(screen.getByRole('button', { name: 'Add meals cooked before' })).toHaveFocus();
     });
 
+    it('names a single day once', async () => {
+      figures({ meals: [meal(1, '2026-12-29')], incomplete: 0 });
+      await ask();
+      expect(await screen.findByRole('dialog', { name: 'Add 1 meal?' })).toHaveTextContent('One serving per meal, on December 29, 2026.');
+    });
+
     it.each([
       ['none', { meals: [], incomplete: 4 }, true, 'No cooked meal with complete figures yet.'],
       ['a failure', {}, false, 'That did not work. Please try again, no meal is added twice.'],

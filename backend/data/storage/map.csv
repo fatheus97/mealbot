@@ -27,6 +27,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 6231,41,DOP_Refrigerate,whole_cut,curated,
 6252,,,minced,curated,
 6254,43,DOP_Refrigerate,minced,curated,
+6256,43,DOP_Refrigerate,minced,curated,
 6270,39,DOP_Refrigerate,whole_cut,curated,
 6521,,,whole_cut,curated,
 6583,,,whole_cut,curated,
@@ -35,6 +36,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 7100,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
 7106,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
 7110,,,none,curated,
+7111,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
 7125,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
 7130,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
 7180,,,none,curated,
@@ -282,6 +284,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 16601,,,none,curated,
 17001,,,none,curated,
 17130,,,none,curated,
+17180,,,none,curated,
 17270,,,none,curated,
 17400,,,none,curated,
 17440,,,none,curated,
@@ -386,6 +389,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 20233,,,none,curated,
 20238,294,DOP_Refrigerate,none,curated,
 20260,,,none,curated,
+20265,,,none,curated,"Frozen in its Ciqual name. v1 has no freezer place, so a fresh fridge time would drop the bag from plans."
 20270,415,Refrigerate,none,curated,
 20272,415,Refrigerate,none,curated,
 20275,,,none,curated,
@@ -412,6 +416,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 20585,,,none,curated,
 20589,,,none,curated,
 20904,168,DOP_Refrigerate,none,curated,
+20906,168,DOP_Refrigerate,none,curated,
 20912,168,DOP_Refrigerate,none,curated,
 20916,169,DOP_Refrigerate,none,curated,
 20917,,,none,curated,

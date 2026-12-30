@@ -592,6 +592,7 @@ export const en = {
   "phoneHealth.import.title_other": "Add {count} meals?",
   "phoneHealth.import.text":
     "One serving of each, on its own day, from {from} to {to}. A meal that is there already is not added twice.",
+  "phoneHealth.import.textOneDay": "One serving per meal, on {day}. A meal that is there already is not added twice.",
   "phoneHealth.import.incomplete_one": "{count} more cooked meal has incomplete figures and stays out.",
   "phoneHealth.import.incomplete_other": "{count} more cooked meals have incomplete figures and stay out.",
   "phoneHealth.import.confirm": "Add",
