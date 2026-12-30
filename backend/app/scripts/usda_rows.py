@@ -9,8 +9,8 @@ release of 04/2018, as CSV files somebody downloaded after the owner's yes:
 Its figures follow American labels, so each row is recalculated the European way
 (Reg. 1169/2011), as Ciqual gives them, and keeps the values it was made from:
 
-* protein is nitrogen x 6.25 for every food. The USDA uses a factor of its own
-  for some: 5.18 for almonds.
+* protein is nitrogen x 6.25. The USDA uses a factor of its own for some foods,
+  5.18 for almonds. Where it names none, its protein stays as it is.
 * carbohydrate leaves fibre out. The USDA counts it as what is left of the
   weight, so the change of the protein goes off it too.
 * energy is 4, 4, 9, 2 and 7 kcal for a gram of protein, carbohydrate, fat,
@@ -75,7 +75,7 @@ def food_rows(source: Path, ids: set[str]) -> list[dict[str, str]]:
     if unknown or lacking:
         raise SystemExit(f"not in the USDA files: {sorted(unknown)}; values missing: {lacking}")
     for row in rows.values():
-        if row["protein_factor"] in ("", "0"):  # not given, or a food without protein
+        if row["protein_factor"] in ("", "0"):  # none named
             row["protein_factor"] = "6.25"
         row.update(european(row))
     return sorted(rows.values(), key=lambda row: int(row["usda_id"].removeprefix("usda:")))

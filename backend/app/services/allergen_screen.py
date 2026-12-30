@@ -716,10 +716,12 @@ _FREE_FROM_LABELS: dict[Locale, dict[Allergen, str]] = {
     "en": {
         Allergen.CELERY: "celery-free", Allergen.MUSTARD: "mustard-free",
         Allergen.CEREALS_WITH_GLUTEN: "gluten-free", Allergen.MILK: "dairy-free",
+        Allergen.EGGS: "egg-free", Allergen.SOYBEANS: "soy-free",
     },
     "cs": {
         Allergen.CELERY: "bez celeru", Allergen.MUSTARD: "bez hořčice",
         Allergen.CEREALS_WITH_GLUTEN: "bez lepku", Allergen.MILK: "bez mléka",
+        Allergen.EGGS: "bez vajec", Allergen.SOYBEANS: "bez sóji",
     },
 }
 

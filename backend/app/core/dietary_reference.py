@@ -370,7 +370,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         # Filled pasta is made of egg dough.
         "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti", "wonton wrapper", "pancake mix",
         # Bottled dressings of mayonnaise.
-        "ranch dressing", "thousand island", "blue cheese dressing", "honey mustard dressing",
+        "ranch dressing", "thousand island", "blue cheese dressing",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
@@ -416,7 +416,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
     ),
     Allergen.SESAME: (
         "gomasio", "zaatar", "za'atar", "dukkah", "houmous", "halvah", "furikake",
-        "everything bagel seasoning",
+        "everything bagel seasoning", "hoisin",
     ),
     Allergen.LUPIN: (
         "lupini",
@@ -442,12 +442,14 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
         "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
         "coleslaw|(?:salad|caesar|ranch|thousand island|blue cheese) dressing|barbecue sauce|"
         # Most of what is sold as wasabi is horseradish and mustard.
-        f"wasabi|{_MIXES}|{_SAUSAGES}"
+        f"wasabi|cheese sauce|{_MIXES}|{_SAUSAGES}"
     ),
     Allergen.CEREALS_WITH_GLUTEN: (
         f"{_STOCK}|{_MIXES}|{_SAUSAGES}|meatball|burger patt(?:y|ie)|veggie burger|falafel|"
-        "enchilada sauce|gravy|schnitzel|(?:instant|cream) soup|soup mix"
+        "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|(?:instant|cream) soup|soup mix"
     ),
+    Allergen.EGGS: "honey mustard dressing",
+    Allergen.SOYBEANS: "kimchi|worcester(?:shire)? sauce",
     Allergen.MILK: (
         f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|(?<!black )(?<!white )pudding(?! rice)|"
         "protein powder|caramel"

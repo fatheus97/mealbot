@@ -114,7 +114,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
         r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr",
-        r"medov\w*\W+horcicn\w* dres", r"dres\w* med a horcic", r"smes\w* na (?:livan|palacin)",
+        r"smes\w* na (?:livan|palacin)",
         r"smakoun", r"laskonk", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
@@ -170,9 +170,10 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"studentsk\w* smes", r"nugat", r"nutel", r"cokolad\w* pomaz", r"gianduj", r"pest(?:o|a|u|em)\b",
     ),
     Allergen.CELERY: (r"celer", r"(?:korenov|polevkov)\w* zelenin", r"zelenin\w* (?:do polev|(?:pod|na) svick)"),
-    Allergen.MUSTARD: (r"horcic", r"dijon", r"kremzsk"),
+    Allergen.MUSTARD: (r"horcic", r"medovohorcic", r"dijon", r"kremzsk"),
     Allergen.SESAME: (
         r"sezam", r"tahin", r"hum+us", r"cizrnov\w* pomaz", r"chalv", r"halv(?:a|y|u|ou)\b", r"gomasi",
+        r"hoisin",
     ),
     # "Lupínky" are chips or flakes.
     Allergen.LUPIN: (r"lupin(?!e?k)", r"vlci\w* bob"),

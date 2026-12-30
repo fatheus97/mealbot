@@ -10,7 +10,7 @@ The American figures do not mean the same as the ones on a European packet and i
 
 | figure | the USDA | here |
 |---|---|---|
-| protein | nitrogen times a factor of the food's own, 5.18 for almonds | nitrogen times 6.25 for every food |
+| protein | nitrogen times a factor of the food's own, 5.18 for almonds | nitrogen times 6.25; as the USDA has it where it names no factor (sauces, dressings, wonton wrappers, wheat gluten) |
 | carbohydrate | what is left of the weight, fibre included | without fibre, and without what the protein gained |
 | energy | factors of the food's own | 4 kcal a gram of protein and carbohydrate, 9 of fat, 2 of fibre, 7 of alcohol (kJ: 17, 17, 37, 8, 29) |
 
