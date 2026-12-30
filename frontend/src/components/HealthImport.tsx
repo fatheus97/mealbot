@@ -21,6 +21,7 @@ export function HealthImport() {
   const meals = cooked.data?.meals ?? [];
   const days = meals.map((m) => eatenAt(m.day, m.meal_type, new Date(m.cooked_at)).getTime());
   const day = (ms: number) => new Date(ms).toLocaleDateString(localeTags(locale), { day: "numeric", month: "long", year: "numeric" });
+  const [from, to] = [day(Math.min(...days)), day(Math.max(...days))];
   const refused = add.error !== null && "code" in add.error && add.error.code === "DENIED";
 
   return (
@@ -48,7 +49,7 @@ export function HealthImport() {
         <ConfirmDialog
           title={tn("phoneHealth.import.title", meals.length)}
           message={[
-            t("phoneHealth.import.text", { from: day(Math.min(...days)), to: day(Math.max(...days)) }),
+            from === to ? t("phoneHealth.import.textOneDay", { day: from }) : t("phoneHealth.import.text", { from, to }),
             ...(cooked.data!.incomplete > 0 ? [tn("phoneHealth.import.incomplete", cooked.data!.incomplete)] : []),
           ].join(" ")}
           confirmLabel={t("phoneHealth.import.confirm")}
