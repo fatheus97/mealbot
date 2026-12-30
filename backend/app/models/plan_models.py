@@ -1038,11 +1038,14 @@ class TurnedDown(BaseModel):
     """A dish somebody said no to while one meal was looked for, and their own words
     about it, if they said any. Never stored."""
     dish: str = Field(max_length=200)
-    said: str | None = None
+    said: str | None = Field(default=None, max_length=300)
 
 
 #: How many turned-down dishes a meal remembers, the latest ones.
 MAX_TRIED: Final = 20
+#: How many of the noes with their words one search for a meal goes on with: the
+#: first, which says what they were after, and the latest.
+MAX_TURNED_DOWN: Final = 8
 
 
 class PlannedMeal(GeneratedMeal):

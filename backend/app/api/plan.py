@@ -42,6 +42,7 @@ from app.llm.experiment import pick_arm
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
+    MAX_TURNED_DOWN,
     AddMealRequest,
     AllergenWarning,
     CalendarDay,
@@ -1413,6 +1414,7 @@ async def propose_meal(
     asked, plan_obj = await _asked_for(session, current_user, plan)
     if not 0 <= day_index < len(plan_obj.days):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
+    screened_for = _screened_for(asked)
     there = plan_obj.days[day_index].meals
     rows = [row.id or 0 for row in (
         await _rows_of_day(session, plan_id, day_index) if body.instead_of is None
@@ -1433,6 +1435,8 @@ async def propose_meal(
     refused = no.meal if no else before
     tried = turned_down(refused, asked.language) if refused else []
     said = [*(no.turned_down if no else []), *([TurnedDown(dish=refused.name[:200], said=body.wish)] if refused else [])]
+    if len(said) > MAX_TURNED_DOWN:
+        said = [said[0], *said[1 - MAX_TURNED_DOWN:]]
     wish = any(turn.said for turn in said)
     leftovers = leftover_dependents(plan_obj, day_index, body.instead_of) if body.instead_of is not None else []
     staples = await load_staple_keys(session, kitchen.household_id)
@@ -1477,7 +1481,8 @@ async def propose_meal(
         await session.commit()
     return MealProposal(meal=meal, proposal=sign_proposal(SignedProposal(
         plan_id=plan_id, day=day_index, meal_type=body.meal_type, replaces=replaces, rows=rows,
-        dish=_as_written(before), language=asked.language or "English", meal=meal, turned_down=said,
+        dish=_as_written(before), language=asked.language or "English", screened_for=screened_for,
+        meal=meal, turned_down=said,
     )))
 
 
@@ -1520,6 +1525,9 @@ async def add_meal(
         same = not offer.replaces and offer.day == day_index and len(rows) <= len(offer.rows)
     if not same:
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+    asked, _ = await _asked_for(session, current_user, plan)
+    if _screened_for(asked) != offer.screened_for:
+        raise LocalizedHTTPException(409, "proposal_not_screened")
     if at is not None:
         old = rows[0]
         there = plan_obj.days[day_index].meals
@@ -1573,6 +1581,14 @@ async def _entry_at(session: AsyncSession, plan_id: int, day: int, index: int) -
         col(MealEntry.day_index) == day + 1,
         col(MealEntry.meal_index) == index + 1,
     ).execution_options(populate_existing=True))).scalar_one_or_none()
+
+
+def _screened_for(asked: MealPlanRequest) -> str:
+    """Changes with what a dish is screened for."""
+    about = asked.model_dump(mode="json", include={
+        "allergens", "traces", "diet_type", "diet_types", "avoid_ingredients", "child_age",
+    })
+    return content_version(json.dumps({k: sorted(v) if isinstance(v, list) else v for k, v in about.items()}, sort_keys=True))
 
 
 def _as_written(meal: PlannedMeal | None) -> str:
