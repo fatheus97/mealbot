@@ -905,6 +905,13 @@ class TestProductTerms:
             ("chocolate hazelnut spread", Allergen.MILK),
             ("chocolate spread", Allergen.TREE_NUTS),
             ("soup vegetables", Allergen.CELERY),
+            ("hollandaise sauce", Allergen.MILK),
+            ("carbonara sauce", Allergen.EGGS),
+            ("burger sauce", Allergen.EGGS),
+            ("creamed spinach", Allergen.MILK),
+            ("ready-made crepes", Allergen.MILK),
+            ("ready-made crepes", Allergen.EGGS),
+            ("ice cream cones", Allergen.CEREALS_WITH_GLUTEN),
         ],
     )
     def test_is_flagged_as_an_ingredient(self, name: str, allergen: Allergen) -> None:

@@ -118,6 +118,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Food knowledge -----------------------------------------------------------------
     Measured("nutrition.table", date(2026, 11, 15), "Meals with at least a figure of their energy", None, "84 %", "827 test answers, the ones the table was made from", 600),
     Measured("nutrition.table", date(2026, 11, 15), "Weight of Czech and Slovak plans that is not counted", "9.6 %", "5.1 %", "144 test answers", 607),
+    Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
+    Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),
     Measured("nutrition.choose", _DEC27, "Foods nobody had looked at that get a row", None, "11 of 60", f"{_LITE} and gpt-6-luna", 1047),

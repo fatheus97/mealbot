@@ -193,6 +193,20 @@ class TestOneFood:
         ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
         ("mleté maso", "mleté hovězí maso", "mleté vepřové maso", "mletá směs", "mleté kuřecí maso"),
         ("směs koření", "mleté maso", "koření na mleté maso"),
+        # the figures of one food, and something else to buy (_APART)
+        ("mrkev", "kořenová zelenina"),
+        ("carrot", "root vegetables"),
+        ("bílé zelí", "špičaté zelí"),
+        ("broccoli", "tenderstem broccoli"),
+        ("nutmeg", "mace"),
+        ("kečup", "ostrý kečup"),
+        ("olej", "chilli olej", "česnekový olej", "dýňový olej"),
+        ("vegetable oil", "chili oil", "truffle oil"),
+        ("bílý jogurt", "bílý jogurt bez laktózy"),
+        ("sour cream", "lactose-free sour cream"),
+        ("mozzarella", "mozzarella bez laktózy"),
+        ("sušená cibule", "cibulový prášek"),
+        ("sójová omáčka", "bezlepková sójová omáčka"),
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
