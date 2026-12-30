@@ -18,10 +18,11 @@ VEGETARIAN, VEGAN, FISH = DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATAR
                   "krevety", "bravčové karé", "sekaná", "kuřecí v sójové omáčce", "flank steak", "slanina",
                   "kuřata", "slepičí vývar", "uzeniny", "vuřty", "jelita", "vepřové kotlety", "kuřecí stehna", "tatarák",
                   "masové kuličky", "baranina", "roastbeef", "cheeseburger", "ham (contains soya)", "salám (obsahuje sóju)",
-                  "kuřecí směs s tofu", "nugety na rostlinném oleji", "rýže s kuřecím masem", "řízky"],
+                  "kuřecí směs s tofu", "nugety na rostlinném oleji", "rýže s kuřecím masem", "řízky",
+                  "bramborové knedlíky plněné uzeným masem"],
      ["vejce", "tvrdý sýr", "tofu", "sójové maso", "vegetariánský párek", "bílé fazole", "ananas v plechovce", "hermelín",
       "strouhaný kokos", "medový meloun", "minced garlic", "plant-based burger", "rýže", "květákové karbanátky",
-      "houbová paštika", "hamburgerové housky", "celery ribs", "maso sójové", "červené ledvinové fazole", "kidney beans"]),
+      "houbová paštika", "hamburgerové housky", "celery ribs", "maso sójové", "papriky plněné rýží", "červené ledvinové fazole", "kidney beans"]),
     (VEGAN, ["vejce", "mléko", "tvrdý sýr", "jogurt", "med", "máslo", "losos", "kuřecí prsa"],
      ["tofu", "bílé fazole", "sójové mléko", "rýže", "arašídové máslo"]),
     (FISH, ["kuřecí prsa", "šunka", "hovězí zadní"], ["losos", "tuňákový steak", "krevety", "vejce"]),
@@ -85,7 +86,8 @@ def test_less_usual_names_are_known(diets: list[DietType], names: str) -> None:
 
 def test_smooth_and_ground_nuts_are_for_infants() -> None:
     names = """arašídové máslo | mandlové máslo | mleté mandle | mleté vlašské ořechy | mandlová mouka | cukrový hrášek | muškátový oříšek |
-        jablečné pyré bez cukru | nesolené máslo"""
+        jablečné pyré bez cukru | nesolené máslo | mandlová pasta | mandle mleté | máslo z kešu | mandlová moučka | kokosový oříšek |
+        kukuřice cukrová | hrášek cukrový | jogurt bez přidaných cukrů | muškátový ořech"""
     assert [n for n in _names(names) if not _may(n, DietType.BABY_FOOD)] == []
 
 

@@ -759,11 +759,12 @@ class TestImporters:
         # The scan sees today's importers, so an empty result above is not a blind one.
         assert {"app/api/plan.py", "app/services/nutrition.py", "evals/graders.py"} <= importers
 
-    def test_only_the_fridge_endpoint_imports_fridge_dates(self) -> None:
+    def test_only_the_fridge_endpoint_and_the_cooks_import_fridge_dates(self) -> None:
         """fridge_dates may import the nutrition modules because it hands on
         nothing but a fridge time. One hop further the guard above is blind,
-        so the join keeps one importer, which never imports the nutrition
-        modules itself (the test above)."""
+        so the join keeps the fridge endpoint and the cooks, which split off
+        what is left of an opened pack. None of them but plan.py, which shows
+        the figures, imports the nutrition modules itself (the test above)."""
         importers = {
             path.relative_to(BACKEND).as_posix()
             for path in sorted([*(BACKEND / "app").rglob("*.py"), *(BACKEND / "evals").rglob("*.py")])
@@ -775,7 +776,9 @@ class TestImporters:
                 )
             )
         }
-        assert importers == {"app/api/fridge.py"}
+        assert importers == {
+            "app/api/fridge.py", "app/api/recipe.py", "app/services/opened_packs.py", "app/services/plan_service.py",
+        }
 
     def test_food_key_reads_no_figure(self) -> None:
         """Its answer reaches planning, so the table may lend it names, never

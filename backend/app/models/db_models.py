@@ -243,6 +243,11 @@ class User(SQLModel, table=True):
         sa_column=Column(JSONB, nullable=True),
     )
 
+    # Which version of the first-run questions they have had, answered or not
+    # (QUESTIONS_VERSION in the frontend's utils/tastes.ts). A question added
+    # later is put once to everybody below its number.
+    questions_seen: int = Field(default=0, sa_column_kwargs={"server_default": "0"}, nullable=False)
+
     # Incremented on logout to revoke all outstanding JWTs for this user.
     # Tokens carry the version they were issued under ("tv" claim); requests
     # with a mismatched version are rejected in get_current_user.
@@ -860,6 +865,13 @@ class StockItem(SQLModel, table=True):
     unit: str = Field(default="g", sa_column_kwargs={"server_default": "g"}, nullable=False)
     # Grams of one piece, set only when unit is "ks" (StockItemDTO checks it).
     piece_grams: float | None = Field(default=None)
+    # The day the pack was opened (docs/opened-packs.md). NULL is a closed pack,
+    # or a food that keeps as long either way. expiration_date is already the
+    # shorter one an open pack has.
+    opened_on: date | None = Field(default=None)
+    # Grams of one pack of this row, when a scan read it: 2 x 100 g is 200 g with
+    # 100 here. NULL is not known, and the size is guessed (opened_packs.py).
+    pack_grams: float | None = Field(default=None)
 
 
 class WasteRecord(SQLModel, table=True):
@@ -1146,12 +1158,19 @@ class PlanHealth(SQLModel, table=True):
     # No foreign key on purpose: a cascade would take the row with the person and
     # nobody would notice the lost allergy, and SET NULL would turn it into an
     # entry typed for this plan. An id that finds nobody says what happened.
+    # Negative: a baby nobody chose (health_consent.HealthEntry).
     subject_person_id: int | None = Field(default=None)
     # As the request validator leaves them: diet_types reconciled from the
     # legacy diet_type, in the order typed (it drives the prompt and the screen).
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    # Those of the allergens of which even traces matter. Never screened, nothing
+    # shows them: the recipe and the shopping list say to read the label.
+    # The default is for the release before this column, still running at the deploy.
+    traces: list[str] = Field(
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
 
 
 class HouseholdInvite(SQLModel, table=True):
@@ -1203,6 +1222,9 @@ class DietaryProfile(SQLModel, table=True):
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    traces: list[str] = Field(  # as PlanHealth.traces
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
         nullable=False,
@@ -1256,6 +1278,9 @@ class PersonDiet(SQLModel, table=True):
     diet_types: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     allergens: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     avoid_ingredients: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    traces: list[str] = Field(  # as PlanHealth.traces
+        default_factory=list, sa_column=Column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    )
     # Every save sends back the one it started from (services.people.save_diet).
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(UTC),
@@ -1884,6 +1909,17 @@ class PageStepCount(SQLModel, table=True):
     count: int = Field(nullable=False)
 
 
+class ProviderBill(SQLModel, table=True):
+    """What an AI provider says a month cost so far, all keys of ours together
+    (app.services.ai_costs). Typed in with app.scripts.provider_bill: Google has
+    no API for it. What the app did not use of it are our own tests."""
+
+    month: date = Field(primary_key=True)  # its first day
+    provider: str = Field(primary_key=True, max_length=20)  # as LlmUsage.provider
+    czk: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
+    read_on: date = Field(nullable=False)
+
+
 class LearnedFood(SQLModel, table=True):
     """An ingredient name the reviewed nutrition table lacks, and the row of
     Ciqual a nightly job matched it to (services/learned_foods.py,
@@ -1910,6 +1946,26 @@ class LearnedFood(SQLModel, table=True):
     # Set once the models are done with the row for good: the owner was mailed
     # about it, he settled it, or both models said it is a food of its own.
     closed_at: datetime | None = Field(default=None)
+
+
+class LearnedName(SQLModel, table=True):
+    """A food name a scan read and our table lacks, or one the table changes and
+    somebody answered about (services/food_names.py, docs/food-names.md).
+
+    The name of a food and nothing about who bought it: no account, household or
+    scan, so there is nothing here to export or to delete with an account. Nor does
+    it say what was scanned together: no number that counts up, and only the month.
+    """
+
+    lang: str = Field(primary_key=True, max_length=2)
+    name: str = Field(primary_key=True, max_length=100)  # lower case
+    seen: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    good: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    bad: int = Field(default=0, nullable=False, sa_column_kwargs={"server_default": "0"})
+    last_month: date = Field(nullable=False)  # of the last scan, its first day
+    # The owner's word. Decided without a shelf name: it is no food.
+    shelf: str | None = Field(default=None, max_length=100)
+    decided_at: datetime | None = Field(default=None)
 
 
 def _install_household_triggers(target: MetaData, connection: Connection, **kw: object) -> None:

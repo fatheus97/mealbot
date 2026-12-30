@@ -492,6 +492,9 @@ async def update_user(
 
     if patch.tastes is not None:
         current_user.tastes = patch.tastes.model_dump() if patch.tastes.said() else None
+    if patch.questions_seen is not None:
+        # Never back: an old tab must not have them asked again.
+        current_user.questions_seen = max(current_user.questions_seen, patch.questions_seen)
 
     if patch.default_day_layout is not None:
         # Empty list clears the preference; non-empty stores the raw enum

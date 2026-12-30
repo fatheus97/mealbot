@@ -19,7 +19,7 @@ import styles from "./Settings.module.css";
  */
 export function HealthConsentSettings() {
   const { t, locale } = useI18n();
-  const { healthConsent, healthConsentAt, withdrawHealthConsent } = useAuth();
+  const { healthConsent, healthConsentAt, peopleEnabled, withdrawHealthConsent } = useAuth();
   const onRecord = healthConsent || healthConsentAt !== null;
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,7 @@ export function HealthConsentSettings() {
             : t("settings.healthConsent.given")
           : t("settings.healthConsent.none")}
       </p>
+      {onRecord && !healthConsent && <p>{t("settings.healthConsent.changed")}</p>}
       {!healthConsent && <HealthConsentCheckbox active id="health-consent-settings" />}
       {onRecord && !confirming && (
         <div>
@@ -57,6 +58,7 @@ export function HealthConsentSettings() {
       )}
       {onRecord && confirming && (
         <div className={styles.stack}>
+          {peopleEnabled && <p>{t("settings.healthConsent.confirmPeople")}</p>}
           <p>{t("settings.healthConsent.confirm")}</p>
           <div className={styles.inline}>
             <button type="button" onClick={() => void handleWithdraw()} disabled={busy} className={ui.danger}>

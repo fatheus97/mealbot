@@ -1,7 +1,7 @@
 # The Google Play page: what to type in
 
-Everything Play Console asks for, ready to copy. It needs the account first (ledger T88, an
-organization account: docs/mobile-apps.md, "Google Play"). The rules are from Google's pages, read on
+Everything Play Console asks for, ready to copy. The account is there (an organization account, verified
+on 2026-12-29: docs/mobile-apps.md, "Google Play"), and so is the app, in internal testing. The rules are from Google's pages, read on
 2026-12-23. The iPhone twin is docs/app-store-page.md: a change to one text usually belongs in the
 other too. Everything said here is true of the app on that day. Read it again before you send it.
 

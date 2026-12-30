@@ -2,7 +2,7 @@ import base64
 import json
 import logging
 from datetime import date, datetime, timedelta
-from typing import Literal
+from typing import Final, Literal
 
 from fastapi import (
     APIRouter,
@@ -37,6 +37,8 @@ from app.models.plan_models import (
     KeepTimeRequest,
     KeepTimeResponse,
     MealsAtHome,
+    NameAnswer,
+    NameQuestion,
     ReceiptScanResponse,
     RestockStatus,
     ScannedItemDTO,
@@ -46,6 +48,7 @@ from app.models.plan_models import (
     WasteEntryDTO,
     WasteRecordedResponse,
 )
+from app.services.food_names import count_answer, decided_names, note_unknown, question_for
 from app.services.fridge_dates import FridgeDates, fridge_dates, keep_time_of, scan_date
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
@@ -60,6 +63,7 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import Kitchen
+from app.services.opened_packs import opened_by_hand
 from app.services.planned_food import shown_fridge, stock_for_generation, with_planned
 from app.services.receipt_scanner import (
     MAX_COPIED_TEXT_CHARS,
@@ -212,8 +216,10 @@ async def put_fridge(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     x_fridge_version: str | None = Header(default=None),
+    dates: FridgeDates = Depends(fridge_dates),
 ) -> list[FridgeItemDTO]:
-    """Replace the whole fridge with the client's list. With the version
+    """Replace the whole fridge with the client's list. A row the user has just
+    marked as open is one pack of it (opened_packs.opened_by_hand). With the version
     token of the list it was built from (X-Fridge-Version), refused with 409
     ``fridge_changed`` if anyone wrote the fridge since; without one (an old
     bundle), accepted as before."""
@@ -230,10 +236,13 @@ async def put_fridge(
     expected = expected_version(x_fridge_version, kitchen.household_id, "fridge")
     # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
     await lock_kitchen(session, kitchen)
+    rows = payload
+    if any(row.opened_on is not None for row in payload):
+        rows = opened_by_hand(payload, await get_fridge_items(session, kitchen.household_id), dates)
     saved = await replace_fridge_items(
         session,
         kitchen.household_id,
-        payload,
+        rows,
         commit=False,
         need_to_use_enabled=current_user.need_to_use_enabled,
         expected_version=expected,
@@ -367,6 +376,10 @@ async def record_waste(
     return WasteRecordedResponse(recorded=recorded)
 
 
+# Saffron and yeast come in packs of a few grams.
+_SMALLEST_PACK: Final = 5.0
+
+
 def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
     """The unit a scanned row is shown in, and for pieces the grams of one.
     The model only says how it counts the item; the weight is derived here
@@ -382,15 +395,22 @@ def _scan_unit(item: ScannedReceiptItem) -> tuple[FridgeUnit, float | None]:
     return "g", None
 
 
+def _pack_grams(item: ScannedReceiptItem) -> float | None:
+    """The grams of one pack. None for loose food, where the model counts no
+    packs, and for a count that makes a pack too small to be one."""
+    if item.packs is None or item.quantity_grams / item.packs < _SMALLEST_PACK:
+        return None
+    return item.quantity_grams / item.packs
+
+
 def _scanned_item(
     item: ScannedReceiptItem, base_date: date, language: str, dates: FridgeDates
 ) -> ScannedItemDTO:
     """One scanned row with its date (docs/food-storage-design.md, slice 6).
 
-    * An opened pack from a food photo gets no date and is marked use soon
-      (design check 4): its unopened shelf life no longer applies, and v1
-      shows no after-opening times. need_to_use puts it first in the next
-      plan instead of leaving it undated with no urgency.
+    * An opened pack from a food photo is marked use soon (design check 4):
+      its unopened shelf life no longer applies. It gets the date FoodKeeper
+      gives an open pack, counted from the photo, or none.
     * Otherwise the FoodKeeper time when the table gives one in days or
       weeks and the model's guess does not say the pack keeps far longer
       (estimated_table, fridge_dates.scan_date), else the model's guess
@@ -398,25 +418,30 @@ def _scanned_item(
     """
     unit, piece_grams = _scan_unit(item)
     grams = item.quantity_grams
+    pack_grams = _pack_grams(item)
     # A tin is counted in tins and weighed drained, whichever of its two weights
     # the shop printed (app.core.tins).
     tins = bought_tins(item.name, item.name_en, grams, item.count if item.unit == "ks" else None)
     if tins is not None and MIN_PIECE_GRAMS <= tins[1] <= MAX_PIECE_GRAMS:
-        unit, piece_grams = "ks", tins[1]
+        unit, piece_grams, pack_grams = "ks", tins[1], None
         grams = tins[0] * tins[1]
     # A pack prints 53 to 63 g an egg with its shell. A recipe takes EGG_GRAMS, so
     # two eggs cooked are two eggs gone.
     elif piece_grams and 40 <= piece_grams <= 80 and is_egg(item.name_en or item.name):
-        grams, piece_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS)
+        grams, piece_grams, pack_grams = grams / piece_grams * EGG_GRAMS, float(EGG_GRAMS), None
     if isinstance(item, FoodPhotoItem) and item.opened:
+        opened = dates.once_opened(item.name, item.name_en)
+        until = base_date + timedelta(days=opened.days) if opened and opened.days is not None else None
         return ScannedItemDTO(
             name=item.name,
             quantity_grams=grams,
             need_to_use=True,
             item_type=item.item_type,
-            expiration_date=None,
-            date_kind=None,
+            expiration_date=until,
+            date_kind="estimated_table" if until else None,
             opened=True,
+            opened_on=base_date,
+            pack_grams=pack_grams,
             unit=unit,
             piece_grams=piece_grams,
             name_en=item.name_en,
@@ -432,6 +457,7 @@ def _scanned_item(
         opened=False,
         unit=unit,
         piece_grams=piece_grams,
+        pack_grams=pack_grams,
         name_en=item.name_en,
     )
 
@@ -548,11 +574,10 @@ async def scan_receipt(
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
     fridge_items = await get_fridge_items(session, kitchen.household_id)
-    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items])
-
-    # Filter out ready_to_eat items if user doesn't track snacks
-    if not current_user.track_snacks:
-        items = [item for item in items if item.item_type == "ingredient"]
+    # Snacks are left out for somebody who does not track them.
+    read = [i for i in scan_result.items if current_user.track_snacks or i.item_type == "ingredient"]
+    decided = await decided_names(session, language)
+    items = named_as_at_home(read, [i.name for i in fridge_items], language, decided)
 
     purchase_date = scan_result.purchase_date if isinstance(scan_result, ReceiptScanResponse) else None
     today = date.today()
@@ -562,8 +587,8 @@ async def scan_receipt(
     scanned_items = [_scanned_item(item, base_date, language, dates) for item in items]
 
     # Telemetry: persist the raw scan so /fridge/merge can capture the user's
-    # corrections. This is the ONLY DB write on the scan path (fridge is only
-    # read), so the commit is guarded — a telemetry-insert failure must not 500
+    # corrections. With the names below, the ONLY DB writes on the scan path
+    # (fridge is only read), so the commit is guarded — a telemetry-insert failure must not 500
     # an already-successful, already-paid-for OCR/LLM scan. On failure we roll
     # back and degrade to generation_id=None; the items are returned regardless.
     generation_id: int | None = None
@@ -597,7 +622,34 @@ async def scan_receipt(
         )
         await session.rollback()
 
-    return ScannedItemsResponse(items=scanned_items, generation_id=generation_id)
+    # The names our table lacks, on their own: a failure here must cost neither
+    # the scan nor the record of it above.
+    question: NameQuestion | None = None
+    try:
+        read_names = [item.name for item in read]
+        await note_unknown(session, language, read_names, decided, today)
+        index = await question_for(session, language, read_names, decided)
+        await session.commit()
+        question = None if index is None else NameQuestion(index=index, read=read_names[index])
+    except Exception:
+        logger.exception("Failed to keep the names of a scan")
+        await session.rollback()
+
+    return ScannedItemsResponse(items=scanned_items, generation_id=generation_id, question=question)
+
+
+@router.post("/name-answer", status_code=204)
+@limiter.limit("20/minute", key_func=user_id_key_func)
+async def answer_name_question(
+    request: Request,
+    body: NameAnswer,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Count one answer to a scan's question (services/food_names.py). Kept
+    without the account; the owner decides, not the count."""
+    await count_answer(session, app_language(request), body.name, good=body.good, today=date.today())
+    await session.commit()
 
 
 @router.post("/merge", response_model=list[FridgeItemDTO])

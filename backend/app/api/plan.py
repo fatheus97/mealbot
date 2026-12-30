@@ -93,6 +93,7 @@ from app.services.fridge_service import (
 )
 from app.services.health_consent import (
     CONTRIBUTORS,
+    ToWarnAbout,
     merged_request_json,
     plan_health_rows,
     request_to_store,
@@ -101,6 +102,7 @@ from app.services.health_consent import (
     resolve_eaters,
     saved_about_its_people,
     stored_request_json,
+    traces_to_avoid,
     with_saved_now,
 )
 from app.services.kitchen import (
@@ -134,6 +136,7 @@ from app.services.nutrition import plan_nutrition, reads_czech_first, recipe_key
 from app.services.pantry_service import load_staple_keys
 from app.services.plan_repeat import (
     PlanHealthDataRemovedError,
+    PlanNotForABabyError,
     PlanNotRepeatableError,
     PlanRepeatError,
     PlanUnsafeForEatersError,
@@ -170,8 +173,8 @@ from app.services.planned_food import (
     stock_for_generation,
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
-from app.services.shopping import draft_shopping_list
-from app.services.stock_meals import helping_grams
+from app.services.shopping import draft_shopping_list, hand_ticks_over
+from app.services.stock_meals import helping_grams, turned_down
 from app.services.telemetry import (
     latest_generation_id,
     record_correction,
@@ -210,7 +213,9 @@ def content_version(response_json: str) -> str:
     return hashlib.sha256(response_json.encode()).hexdigest()[:16]
 
 
-def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
+async def _with_row(
+    session: AsyncSession, user: User, response: MealPlanResponse, plan: MealPlan
+) -> MealPlanResponse:
     """The plan as the API answers it: what its row holds, over the inert copy
     in response_json. Every endpoint that answers a plan goes through here: the
     planner shows whichever answer came last, so one that left a field out would
@@ -220,6 +225,7 @@ def _with_row(response: MealPlanResponse, plan: MealPlan) -> MealPlanResponse:
     response.confirmed = plan.confirmed_at is not None
     response.finished_at = plan.finished_at
     response.content_version = content_version(plan.response_json)
+    response.traces = await traces_to_avoid(session, user, [plan])
     return response
 
 
@@ -505,7 +511,7 @@ async def get_plan_detail(
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
 
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, current_user, plan_obj, plan)
 
 
 @router.get("/{plan_id}/nutrition", response_model=PlanNutrition)
@@ -712,7 +718,7 @@ async def repeat_plan_endpoint(
     try:
         copy = await repeat_plan(
             session, current_user, plan, payload.start_date, payload,
-            payload.diet_types, payload.allergens,
+            payload.diet_types, payload.allergens, payload.traces,
         )
     except PlanNotRepeatableError as exc:
         # A Cook Now recipe, not a week. See repeat_plan for why this is a
@@ -720,6 +726,8 @@ async def repeat_plan_endpoint(
         raise LocalizedHTTPException(422, "plan_repeat_not_repeatable") from exc
     except PlanHealthDataRemovedError as exc:
         raise LocalizedHTTPException(409, "plan_repeat_health_data_removed") from exc
+    except PlanNotForABabyError as exc:
+        raise LocalizedHTTPException(409, "plan_repeat_not_for_a_baby") from exc
     except PlanUnsafeForEatersError as exc:
         if exc.meal is None:
             raise LocalizedHTTPException(
@@ -742,7 +750,7 @@ async def repeat_plan_endpoint(
     await session.commit()
     await session.refresh(copy)
 
-    return _with_row(MealPlanResponse.model_validate_json(copy.response_json), copy)
+    return await _with_row(session, current_user, MealPlanResponse.model_validate_json(copy.response_json), copy)
 
 
 # DELETE /api/plan/{plan_id}
@@ -965,7 +973,7 @@ async def plan_meals_for_user(
     # After response_json was serialized, so the stored copy keeps 0.
     response_obj.past_dated_left_out = past_dated_left_out
 
-    return _with_row(response_obj, plan)
+    return await _with_row(session, current_user, response_obj, plan)
 
 
 async def _asked_for(session: AsyncSession, current_user: User, plan: MealPlan) -> tuple[MealPlanRequest, MealPlanResponse]:
@@ -1071,7 +1079,7 @@ async def regenerate_plan(
     # 4) If all meals are frozen, return existing plan unchanged
     total_meals = sum(len(d.meals) for d in original_resp.days)
     if len(frozen_set) >= total_meals:
-        return _with_row(original_resp, plan)
+        return await _with_row(session, current_user, original_resp, plan)
 
     # 5) Re-load current fridge from DB, past-dated food left out (as for a new plan)
     remaining_ingredients, past_dated_left_out = await stock_for_generation(
@@ -1141,10 +1149,10 @@ async def regenerate_plan(
             remaining_ingredients, [m for m in frozen_only if not m.from_home]
         )
 
-        # Capture the meals we're about to replace. Feeding their names to the
-        # prompt — both in a dedicated "rejected" block and in past_meals —
+        # Capture the meals we're about to replace, and what they had replaced
+        # themselves. Feeding them to the prompt — both in a dedicated "rejected" block and in past_meals —
         # stops the LLM from returning a near-identical reskin.
-        replaced_names: list[str] = [day.meals[i].name for i in unfrozen_indices]
+        replaced = [dish for i in unfrozen_indices for dish in turned_down(day.meals[i], original_req.language)]
 
         # Build request for partial generation
         day_req = original_req.model_copy()
@@ -1174,13 +1182,15 @@ async def regenerate_plan(
                         # ``.value``: the prompt and the check of the answer expect
                         # the raw enum values, not "MealType.SNACK".
                         [day.meals[i].meal_type.value for i in indices],
-                        replaced_meals=replaced_names,
+                        replaced_meals=replaced,
+                        one_of_many=total_meals - len(frozen_set) > 1,
                         staples=[name for name in staple_keys if may_be_eaten(name, original_req)],
                     )
                 # New meals fill their slots, frozen ones stay where they are.
                 for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
                     new_meal.home_asked = day.meals[idx].home_asked
-                    new_meal.day_slot = day.meals[idx].day_slot
+                    new_meal.day_slot, new_meal.added = day.meals[idx].day_slot, day.meals[idx].added
+                    new_meal.tried = turned_down(day.meals[idx], original_req.language)
                     merged_meals[idx] = new_meal
                 new_only = [merged_meals[i] for i in indices]
                 frozen_only = [*frozen_only, *new_only]
@@ -1315,7 +1325,7 @@ async def regenerate_plan(
 
     # After serializing response_json above, so the stored copy keeps its inert
     # placeholders; before the commit, while the row's attributes are loaded.
-    _with_row(response_obj, plan)
+    await _with_row(session, current_user, response_obj, plan)
     response_obj.past_dated_left_out = past_dated_left_out
 
     # Telemetry: a regenerate replaces response_json, so it is a *new* machine
@@ -1349,7 +1359,7 @@ async def regenerate_plan(
 
 # POST /api/plan/{plan_id}/days/{day_index}/meals
 @router.post("/{plan_id}/days/{day_index}/meals", response_model=MealPlanResponse)
-@limiter.limit("3/minute", key_func=user_id_key_func)
+@limiter.limit("6/minute", key_func=user_id_key_func)
 async def add_meal(
     request: Request,
     plan_id: int,
@@ -1361,7 +1371,11 @@ async def add_meal(
 ) -> MealPlanResponse:
     """One more meal for a day (0-based) of a running plan, for the same people
     and wishes. Its food joins the shopping list, which is worked out from the
-    entries, and the plan's other meals keep theirs."""
+    entries, and the plan's other meals keep theirs.
+
+    With ``instead_of`` it takes the place of that meal, and the model is told
+    every dish that stood there before. Not of one that is cooked, in the
+    cookbook (its entry is the only copy) or has leftovers planned."""
     kitchen = Kitchen.of(current_user)
 
     async def running() -> MealPlan:
@@ -1379,11 +1393,15 @@ async def add_meal(
     if not 0 <= day_index < len(plan_obj.days):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     there = plan_obj.days[day_index].meals
-    if len(there) >= MAX_MEALS_A_DAY:
+    old = None if body.instead_of is None else await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
+    if old is None and len(there) >= MAX_MEALS_A_DAY:
         raise LocalizedHTTPException(409, "plan_day_full")
 
     # Without what the meals ahead will use, those of this plan included.
-    stock, _left_out = await stock_for_generation(session, kitchen.household_id, current_user.need_to_use_enabled)
+    stock, _left_out = await stock_for_generation(
+        session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=old.id if old else None
+    )
+    tried = turned_down(there[body.instead_of], asked.language) if body.instead_of is not None else []
     staples = await load_staple_keys(session, kitchen.household_id)
     asked.stock_items = eatable(stock, asked)
     asked.past_meals = [
@@ -1395,10 +1413,12 @@ async def add_meal(
     try:
         with first_choice(pick_arm()):
             answer = await generate_partial_day(
-                asked, there, [body.meal_type.value],
+                asked, [m for i, m in enumerate(there) if i != body.instead_of], [body.meal_type.value],
+                replaced_meals=tried,
                 staples=[name for name in staples if may_be_eaten(name, asked)],
             )
         meal = answer.meals[0]
+        meal.added, meal.tried = True, tried
     except HTTPException:
         raise
     except ScreenError as exc:
@@ -1410,6 +1430,26 @@ async def add_meal(
     # Never held across the model; what changed meanwhile shows in the version.
     await lock_kitchen(session, kitchen)
     plan = await running()
+    if body.instead_of is not None:
+        # A star or a cook since then does not change the version.
+        old = await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
+        before = there[body.instead_of]
+        meal.day_slot, meal.added = before.day_slot, before.added
+        there[body.instead_of] = meal
+        plan.response_json = plan_obj.model_dump_json()
+        # A row of its own: whoever cooks or stars the old dish on another phone
+        # has its id, and must not get this one.
+        new = MealEntry(
+            household_id=kitchen.household_id, meal_plan_id=plan_id, day_index=old.day_index, meal_index=old.meal_index,
+            name=meal.name, meal_type=meal.meal_type, meal_json=meal.model_dump_json(), consumed_snapshot_json="[]",
+        )
+        gone = old.id
+        await session.delete(old)
+        session.add_all([plan, new])
+        await session.flush()
+        if gone is not None and new.id is not None:
+            await hand_ticks_over(session, kitchen.household_id, gone, new.id)
+        return await _meal_added(session, current_user, plan, plan_obj, body, usages)
     entries = list((
         await session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))
     ).scalars())
@@ -1426,16 +1466,43 @@ async def add_meal(
         household_id=kitchen.household_id, meal_plan_id=plan_id, day_index=day_index + 1, meal_index=index + 1,
         name=meal.name, meal_type=meal.meal_type, meal_json=meal.model_dump_json(), consumed_snapshot_json="[]",
     )])
-    if current_user.id is not None:
+    return await _meal_added(session, current_user, plan, plan_obj, body, usages)
+
+
+async def _to_replace(
+    session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
+) -> MealEntry:
+    """The row of a meal another one may take the place of. Refuses only where
+    something would be lost; which meals show the button is the screen's choice."""
+    entry = (await session.execute(select(MealEntry).where(
+        col(MealEntry.meal_plan_id) == plan_id,
+        col(MealEntry.day_index) == day + 1,
+        col(MealEntry.meal_index) == index + 1,
+    ).execution_options(populate_existing=True))).scalar_one_or_none()
+    if entry is None or index >= len(plan_obj.days[day].meals):
+        raise LocalizedHTTPException(404, "plan_meal_not_found")
+    if (
+        entry.cooked_at is not None or entry.is_favorite
+        or plan_obj.days[day].meals[index].leftover_of is not None or leftover_dependents(plan_obj, day, index)
+    ):
+        raise LocalizedHTTPException(409, "plan_meal_stays")
+    return entry
+
+
+async def _meal_added(
+    session: AsyncSession, user: User, plan: MealPlan, plan_obj: MealPlanResponse, body: AddMealRequest,
+    usages: list[LlmCallUsage],
+) -> MealPlanResponse:
+    if user.id is not None:
         record_generation(
-            session, user_id=current_user.id, surface="add_meal", output_json=plan.response_json,
-            request_json=body.model_dump_json(), meal_plan_id=plan_id,
+            session, user_id=user.id, surface="add_meal", output_json=plan.response_json,
+            request_json=body.model_dump_json(), meal_plan_id=plan.id,
         )
-        record_llm_usage(session, user_id=current_user.id, surface="add_meal", usages=usages, meal_plan_id=plan_id)
+        record_llm_usage(session, user_id=user.id, surface="add_meal", usages=usages, meal_plan_id=plan.id)
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, user, plan_obj, plan)
 
 
 # POST /api/plan/{plan_id}/confirm
@@ -1589,7 +1656,9 @@ async def cook_meal(
     if entry.cooked_at is None:
         entry.cooked_at = datetime.now(UTC)
         if plan.kind == "planned":
-            await use_food(session, kitchen.household_id, entry)
+            # A past day's meal was cooked on its day, so its packs are open since.
+            day = plan.start_date + timedelta(days=entry.day_index - 1) if plan.start_date else date.max
+            await use_food(session, kitchen.household_id, entry, min(day, users_today(user_date_var.get())))
         session.add(entry)
         await session.commit()
         await session.refresh(entry)
@@ -1704,7 +1773,7 @@ async def move_meal(
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
-    return _with_row(plan_obj, plan)
+    return await _with_row(session, current_user, plan_obj, plan)
 
 
 # POST /api/plan/past-meals/cook
@@ -1725,10 +1794,10 @@ async def cook_past_meals(
     await lock_kitchen(session, kitchen)
     today = users_today(user_date_var.get())
     wanted = set(body.meal_entry_ids)
-    for entry, _day in await past_uncooked(session, kitchen.household_id, today):
+    for entry, day in await past_uncooked(session, kitchen.household_id, today):
         if entry.id in wanted:
             entry.cooked_at = datetime.now(UTC)
-            await use_food(session, kitchen.household_id, entry)
+            await use_food(session, kitchen.household_id, entry, day)
     await session.commit()
     return await _past_meals(session, kitchen)
 
@@ -1885,7 +1954,7 @@ async def _edit_unchecked(
 
 
 def _screen_edited_meal(
-    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: tuple[list[Allergen], AgeBand | None]
+    meal: PlannedMeal, plan: MealPlan, request_json: str, saved_now: ToWarnAbout
 ) -> list[AllergenWarning]:
     """Re-screen a user-edited meal against the allergens and the youngest child
     the PLAN was built for, and those saved about its people since (``saved_now``).
@@ -1900,21 +1969,19 @@ def _screen_edited_meal(
     the edit payload cannot tamper with it.
 
     Never raises: a plan whose request_json predates a schema change must still
-    be editable. A screen we cannot run degrades to no warning, which is exactly
-    the behaviour before this existed.
+    be editable. What is saved now is still read then.
     """
     try:
         original = MealPlanRequest.model_validate_json(request_json)
     except ValidationError:
         logger.warning(
-            "Could not parse request_json for plan %d — skipping edit screen", plan.id
+            "Could not parse request_json for plan %d, edit screened for what is saved now only", plan.id
         )
-        return []
+        original = MealPlanRequest()
 
-    allergens, youngest = saved_now
     return [
-        *edit_warnings(meal, with_diet_allergens([*original.allergens, *allergens], original.diet_types)),
-        *child_warnings(meal, youngest_of({original.youngest, youngest})),
+        *edit_warnings(meal, with_diet_allergens([*original.allergens, *saved_now.allergens], original.diet_types)),
+        *child_warnings(meal, youngest_of({original.youngest, saved_now.youngest})),
     ]
 
 
@@ -2144,6 +2211,8 @@ async def edit_meal(
         grams_basis=existing.grams_basis,
         home_asked=existing.home_asked,
         day_slot=existing.day_slot,
+        added=existing.added,
+        tried=existing.tried,
         wording=existing.wording,
         # Food added by hand, or more of it, may have to be bought.
         from_home=existing.from_home and not takes_more(
@@ -2298,7 +2367,8 @@ async def edit_meal(
     response = MealEditResponse(
         **updated_meal.model_dump(),
         allergen_warnings=_screen_edited_meal(updated_meal, plan, stored_request, saved_now),
-        health_data_removed=unchecked,
+        # Not checked for everybody either way: this notice says so.
+        health_data_removed=unchecked or not saved_now.complete,
         content_version=content_version(plan.response_json),
         previous_content_version=previous_version,
     )
@@ -2365,15 +2435,16 @@ async def _saved_since(
     """What has been saved about the people of a plan since it was made: allergies,
     and a younger child than it knew of. Without what it was made for: its meals
     were written around that, and an edit that brings one back warns by itself."""
-    allergens, youngest = await saved_about_its_people(session, user, plan)
-    if not allergens and youngest is None:
+    saved = await saved_about_its_people(session, user, plan)
+    if not saved.allergens and saved.youngest is None:
         return [], None
     try:
         request = MealPlanRequest.model_validate_json(await stored_request_json(session, plan))
     except ValidationError:
-        return allergens, youngest
-    younger = youngest_of({request.youngest, youngest})
-    return [a for a in allergens if a not in request.allergens], None if younger == request.youngest else younger
+        return saved.allergens, saved.youngest
+    younger = youngest_of({request.youngest, saved.youngest})
+    known = with_diet_allergens(request.allergens, request.diet_types)
+    return [a for a in saved.allergens if a not in known], None if younger == request.youngest else younger
 
 
 def _stored_meal_warnings(

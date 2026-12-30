@@ -16,7 +16,10 @@ bought:
   without it in the state the word describes: fresh mushrooms are mushrooms,
   but ground ginger is not ginger, nor fresh basil the dried "bazalka";
 * foods the table gives several names for are one only when listed in
-  _ONE_PURCHASE. Most are not: all wheat flours are one food there.
+  _ONE_PURCHASE. Most are not: all wheat flours are one food there;
+* names our own table of food names (data/names/shelf.csv) calls the same in the
+  fridge are one food, in both languages. So a case the rules above miss is a
+  row there, not a rule here.
 
 Anything else, unknown names included, keeps a key of its own.
 
@@ -28,6 +31,7 @@ import re
 from functools import lru_cache
 from typing import Final, NamedTuple
 
+from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import normalize_key, nutrition_reference, singular, words
 
 # Foods of the nutrition table whose every name is the same purchase.
@@ -78,9 +82,18 @@ _ONE_PURCHASE: Final = frozenset({
     "19664",  # half-fat tvaroh, which plain "tvaroh" is
     "19590",  # mozzarella
     "12120",  # parmesan
+    "12123",  # Grana Padano and the like, "tvrdý sýr italského typu"
     "17270",  # olive oil
     "11008",  # ketchup
 })
+
+# Shapes that do for plain "těstoviny" and are always dried when a name says no more.
+# Not tagliatelle or fettuccine: they are often made with egg, and the name does
+# not say so.
+_PASTA: Final = (
+    "penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "špagety", "linguine",
+    "macaroni", "spaghetti",
+)
 
 # One purchase under two names the rules below do not join.
 _SAME: Final = {
@@ -94,6 +107,7 @@ _SAME: Final = {
     "mletá uzená paprika": "uzená paprika",
     "sweet paprika powder": "sweet paprika",
     "minced garlic": "garlic",
+    **{f"{dry} {shape}": shape for shape in _PASTA for dry in ("suché", "sušené", "dried", "dry")},
 }
 
 # Words that say how a food comes or is prepared, each with the states (of the
@@ -114,13 +128,16 @@ _WORDS: Final = {
 # Foods no word is dropped from: "fresh pasta" is not "pasta" although the
 # table has pasta raw, "chopped tomatoes" may be a tin, and "sladká paprika"
 # the vegetable or the spice.
-_EVERY_WORD_COUNTS: Final = ("těstoviny", "nudle", "gnocchi", "pasta", "noodle", "rajče", "tomato", "paprika")
+_EVERY_WORD_COUNTS: Final = ("těstoviny", "nudle", "gnocchi", "pasta", "noodle", "rajče", "tomato", "paprika",
+                             *_PASTA, "fettuccine", "lasagne")
 
 _CANNED: Final = ("plechovka", "plechovce", "plechovky", "konzervovaná", "konzervované", "konzervovaný",
-                  "sterilovaná", "sterilované", "sterilovaný")
+                  "sterilovaná", "sterilované", "sterilovaný", "nálev", "nálevu")
 _IRREGULAR: Final = {
     "rajčata": "rajče", "vajíčko": "vejce", "vajíčka": "vejce", "vajec": "vejce", "prso": "prsa",
-    "majeránka": "majoránka", "majránka": "majoránka",
+    "masa": "maso", "majeránka": "majoránka", "majránka": "majoránka",
+    # Their Czech stem is the English word "pork".
+    **dict.fromkeys(("porek", "porky", "porku", "porkem"), "leek"),
     **dict.fromkeys(_CANNED, "konzerva"),
 }
 # "cizrna v konzervě" and "cizrna z konzervy".
@@ -148,7 +165,7 @@ class _Row(NamedTuple):
 def _tokens(name: str) -> list[str]:
     # "citrón" is "citron" and "sójový" "sojový". The plural "peppers" is the
     # vegetable, "pepper" the spice.
-    text = _PURPOSE.sub(" ", normalize_key(name)).replace("ó", "o").replace("peppers", "bell pepper")
+    text = _PURPOSE.sub(" ", normalize_key(name)).replace("ó", "o").replace("peppers", "bell pepper").replace(" %", "%")
     return [w for w in words(text) if w not in _IN]
 
 
@@ -157,6 +174,8 @@ def _stem(word: str) -> str:
     (lilek, lilky). Not the long í: "koření" is not "kořen", "vaření" not
     "vařená"."""
     word = _IRREGULAR.get(word, word)
+    if word.endswith(("ého", "ího")):  # "směs hovězího a vepřového", "300 g mletého masa"
+        word = word[:-2]
     if len(word) > 4 and word[-1] in "aeiouyáéěúůý":
         word = word[:-1]
     if len(word) > 4 and word.endswith(("ek", "ev")):
@@ -227,10 +246,93 @@ def _names() -> _Names:
     return _Names()
 
 
+@lru_cache(maxsize=16384)  # the table of food names alone fills half of it
+def own_key(name: str) -> str:
+    """The key of the words alone, before the table of food names is asked."""
+    return _names().key(name)
+
+
+@lru_cache(maxsize=1)
+def _joined() -> dict[str, str]:
+    """An own_key to the one of the food that data/names/shelf.csv says it is.
+    Followed to the end, because the languages meet: "eidam" is "edam"."""
+    to: dict[str, str] = {}
+
+    def end(key: str) -> str:
+        while key in to:
+            key = to[key]
+        return key
+
+    for _, *row in shelf_rows():
+        # "sweet paprika" is "paprika" in English, which in Czech is the vegetable.
+        if "paprika" not in row:
+            name, shelf = (end(own_key(text)) for text in row)
+            if name != shelf:
+                to[name] = shelf
+    return {key: end(key) for key in to}
+
+
+@lru_cache(maxsize=8192)
 def food_key(name: str) -> str:
     """The key two names share when they are one thing to buy. Never shown or
-    stored: it changes with the rules and the table."""
-    return _names().key(name)
+    stored: it changes with the rules and the tables."""
+    key = own_key(name)
+    return _joined().get(key, key)
+
+
+# Foods that do as well as one another, and foods that do for a looser name. Not
+# one purchase: two of them in one plan stay two lines on the list. But with one
+# at home nobody has to buy the other.
+_EDAM: Final = ("eidam", "eidam 20%", "eidam 30%", "eidam 40%", "eidam 45%", "strouhaný eidam", "grated edam")
+_GOUDA: Final = ("gouda", "gouda 48%", "strouhaná gouda")
+_EMMENTAL: Final = ("ementál", "strouhaný ementál")
+_CHEDDAR: Final = ("čedar", "strouhaný čedar", "grated cheddar")
+# The last one is what a scan calls Grana Padano, Gran Moravia and their kind
+# (data/names/shelf.csv).
+_ITALIAN_HARD: Final = ("parmazán", "tvrdý sýr italského typu", "pecorino")
+# Edam is no hard cheese, whatever recipes call it, and Parmesan is one.
+_HARD_CHEESE: Final = (*_ITALIAN_HARD, *_EMMENTAL, *_CHEDDAR)
+_SEMI_HARD_CHEESE: Final = (*_EDAM, *_GOUDA)
+_BLACK_OLIVES: Final = ("černé olivy", "kalamata olivy", "black olives", "kalamata olives")
+_GREEN_OLIVES: Final = ("zelené olivy", "green olives")
+_ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
+    _EDAM, _GOUDA, _EMMENTAL, _CHEDDAR, _ITALIAN_HARD, _BLACK_OLIVES, _GREEN_OLIVES,
+    ("listový salát", "hlávkový salát", "salát"),
+    ("toustový chléb", "celozrnný toustový chléb"),
+)
+# What a recipe asks for, and what else does. One way: "olives" are any olives,
+# but black ones are not green.
+_ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
+    (("tvrdý sýr", "strouhaný tvrdý sýr", "tvrdý strouhaný sýr", "hard cheese"), ("tvrdý sýr", *_HARD_CHEESE)),
+    (("polotvrdý sýr", "semi-hard cheese"), _SEMI_HARD_CHEESE),
+    # The one a kitchen grates by the handful first, Parmesan after it.
+    (("strouhaný sýr", "grated cheese", "sýr", "cheese"), ("polotvrdý sýr", *_SEMI_HARD_CHEESE, "tvrdý sýr", *_HARD_CHEESE)),
+    (("olivy", "olives"), ("olivy", "olives", *_BLACK_OLIVES, *_GREEN_OLIVES)),
+    (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), _PASTA),
+    # Not poultry: a recipe that means it says so.
+    (("mleté maso", "ground meat", "minced meat"), ("mleté vepřové a hovězí maso", "mleté hovězí maso", "mleté vepřové maso",
+                                                    "ground pork and beef", "ground beef", "ground pork")),
+    (("chléb",), ("žitný chléb", "kváskový chléb", "kmínový chléb", "celozrnný chléb")),
+    (("listový salát", "hlávkový salát", "salát"), ("ledový salát", "římský salát")),
+)
+
+
+@lru_cache(maxsize=1)
+def _does_as_well() -> dict[str, tuple[str, ...]]:
+    found: dict[str, dict[str, None]] = {}
+    for asked, others in (*((group, group) for group in _ANY_OF), *_ALSO):
+        keys = dict.fromkeys(map(food_key, others))
+        for key in map(food_key, asked):
+            found.setdefault(key, {}).update(keys)
+    return {key: tuple(k for k in keys if k != key) for key, keys in found.items()}
+
+
+def does_as_well(key: str) -> tuple[str, ...]:
+    """The food_keys of what can be cooked with when a recipe asks for the food
+    ``key`` and there is none: Parmesan for "tvrdý sýr", one tin of
+    tomatoes for another. The best match is always the food itself, so callers
+    look for that first."""
+    return _does_as_well().get(key, ())
 
 
 def is_water(name: str, name_en: str | None = None) -> bool:

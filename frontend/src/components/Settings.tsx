@@ -15,6 +15,7 @@ import {
   useView,
   type SettingsSection,
 } from "../navigation/view";
+import { useHealthStore } from "../store/useHealthStore";
 import { LOCALE_NAMES, UI_LOCALES, useLocaleStore } from "../store/useLocaleStore";
 import type { FeedbackContext, MeasurementSystem } from "../types";
 import { preferencesFromProfile } from "../utils/preferences";
@@ -29,6 +30,7 @@ import { FeedbackModal } from "./FeedbackModal";
 import { HealthConsentSettings } from "./HealthConsentSettings";
 import { HouseholdSettings } from "./HouseholdSettings";
 import { InfoHint } from "./InfoHint";
+import { NutritionSettings } from "./NutritionSettings";
 import { PantryStaples } from "./PantryStaples";
 import { PreferencesForm, type PreferenceField, type PreferencesFormValues } from "./PreferencesForm";
 import { useSaveTracker } from "../hooks/useSaveTracker";
@@ -118,6 +120,8 @@ export function Settings() {
   } = useAuth();
   const { t, tn, locale } = useI18n();
   const setLocale = useLocaleStore((s) => s.setLocale);
+  const healthOn = useHealthStore((s) => s.on);
+  const onOff = (name: string, on: boolean) => t(on ? "settings.summary.on" : "settings.summary.off", { name });
   const isMobile = useIsMobile();
   const titleId = useId();
   const noReward = isComped || Boolean(appleSubscription) || Boolean(googleSubscription) || inApp();
@@ -274,15 +278,20 @@ export function Settings() {
       body: <HealthConsentSettings />,
     },
     {
-      // Apple Health or Health Connect, in the phone apps. Nothing to switch: the phone asks and
-      // remembers.
-      key: "phoneHealth",
+      key: "nutrition",
       group: "cooking",
-      shown: canSaveMeals(),
-      title: t(`phoneHealth.${thisShop()}.title`),
-      summary: t("phoneHealth.summary"),
-      description: t(`phoneHealth.${thisShop()}.text`),
-      body: <p className={styles.note}>{t(`phoneHealth.${thisShop()}.change`)}</p>,
+      shown: true,
+      title: t("settings.section.nutrition"),
+      summary: profile
+        ? [
+            onOff(t("settings.summary.onScreen"), profile.show_nutrition ?? false),
+            canSaveMeals() && onOff(t(`phoneHealth.${thisShop()}.title`), healthOn),
+          ]
+            .filter(Boolean)
+            .join(", ")
+        : "",
+      description: canSaveMeals() ? t("phoneHealth.alone") : undefined,
+      body: <NutritionSettings />,
     },
     {
       key: "account",

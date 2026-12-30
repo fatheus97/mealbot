@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
 from app.core.food_key import food_key
-from app.models.db_models import Household
+from app.models.db_models import Household, MealPlan, User
 from app.models.plan_models import (
     PlannedMeal,
     SharedShoppingList,
@@ -39,6 +39,7 @@ from app.models.plan_models import (
     StockItemDTO,
 )
 from app.services.fridge_service import get_fridge_items, plannable_stock
+from app.services.health_consent import traces_to_avoid
 from app.services.kitchen import HouseholdId
 from app.services.pantry_service import load_staple_keys
 from app.services.planned_food import meals_ahead, plan_options
@@ -76,6 +77,8 @@ class SharedList:
     items: list[ShoppingListItem]
     # Per food key: the meals that need it and how much each (StoredTick.meals).
     meals: dict[str, dict[int, float]]
+    # The plans the list is for.
+    plan_ids: frozenset[int]
 
 
 def _without_spices(meal: PlannedMeal) -> PlannedMeal:
@@ -93,6 +96,7 @@ class _Kitchen:
     # The fridge food they can count on.
     stock: list[StockItemDTO]
     staples: frozenset[str]
+    plan_ids: frozenset[int]
 
     def lacking(self, more: list[PlannedMeal] | None = None) -> list[ShoppingListItem]:
         """What the meals, and ``more`` after them, need and the stock lacks."""
@@ -113,6 +117,7 @@ async def _kitchen(session: AsyncSession, household_id: HouseholdId, today: date
         },
         stock=fridge,
         staples=await load_staple_keys(session, household_id),
+        plan_ids=frozenset(a.plan_id for a in ahead),
     )
 
 
@@ -135,7 +140,7 @@ async def shared_shopping_list(
         for key, grams in _needs(meal).items():
             if grams > _EPSILON:
                 meals.setdefault(key, {})[entry_id] = grams
-    return SharedList(items=kitchen.lacking(), meals=meals)
+    return SharedList(items=kitchen.lacking(), meals=meals, plan_ids=kitchen.plan_ids)
 
 
 async def draft_shopping_list(
@@ -251,10 +256,14 @@ def apply_lines(
     return out
 
 
-def shared_response(shared: SharedList, live: dict[str, StoredTick]) -> SharedShoppingList:
+async def shared_response(
+    session: AsyncSession, user: User, shared: SharedList, live: dict[str, StoredTick]
+) -> SharedShoppingList:
+    plans = (await session.execute(select(MealPlan).where(col(MealPlan.id).in_(shared.plan_ids)))).scalars().all()
     return SharedShoppingList(
         items=shared.items,
         ticked=[i.name for i in shared.items if food_key(i.name) in live],
+        traces=await traces_to_avoid(session, user, plans),
     )
 
 
@@ -269,6 +278,20 @@ async def save_ticks(
             name: tick.model_dump(mode="json") for name, tick in ticks_by_line(shared, ticks).items()
         })
     )
+
+
+async def hand_ticks_over(session: AsyncSession, household_id: HouseholdId, old: int, new: int) -> None:
+    """The meal ``new`` takes the place of ``old`` (MealEntry ids), also in the
+    basket: what was put in there for the old one is there for the new. Staged;
+    the caller holds lock_kitchen and commits."""
+    ticks = await stored_ticks(session, household_id)
+    if any(old in tick.meals for tick in ticks.values()):
+        await session.execute(update(Household).where(col(Household.id) == household_id).values(shopping_ticks={
+            key: StoredTick(
+                missing_grams=tick.missing_grams, meals={new if i == old else i: g for i, g in tick.meals.items()},
+            ).model_dump(mode="json")
+            for key, tick in ticks.items()
+        }))
 
 
 async def prune_ticks(session: AsyncSession, household_id: HouseholdId, today: date) -> None:

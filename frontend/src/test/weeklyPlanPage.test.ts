@@ -3,23 +3,15 @@
 // unlike the ad landings (adLandings.test.ts), which must stay out of search.
 // Two things make the page worth having, and both rot silently when somebody
 // edits a recipe: the one shopping list covers every recipe, and nothing on it
-// has gluten. Rules for the next such page: docs/search-pages.md.
-import { existsSync, readFileSync } from "node:fs";
+// has gluten. What every page for search must hold is in searchPages.test.ts.
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FORBIDDEN_CS } from "./forbiddenCs";
 
-const NAME = "bezlepkovy-jidelnicek";
-const FILE = `cs/${NAME}.html`;
-const URL = `https://trymealbot.com/cs/${NAME}`;
-
-const read = (file: string): string => readFileSync(resolve(process.cwd(), file), "utf-8");
-const html = read(FILE);
+const html = readFileSync(resolve(process.cwd(), "cs/bezlepkovy-jidelnicek.html"), "utf-8");
 const doc = new DOMParser().parseFromString(html, "text/html");
 const all = <T extends HTMLElement>(selector: string, root: ParentNode = doc): T[] => [...root.querySelectorAll<T>(selector)];
 const clean = (node: Element | null): string => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
-const main = doc.querySelector("main")!;
-const mainText = clean(main);
 const recipes = all("article.recipe").filter((a) => a.querySelector(".ing"));
 const shopping = all(".shop li");
 
@@ -34,49 +26,6 @@ const GLUTEN =
   /(?<!\p{L})(pšeni|žit[oan]|ječm|ječn|ov(es|sa|se)|špald|kamut|tritikal|kuskus|bulgur|krupk|krup(?!ic)|kroup|strouhan|seitan|semolin|slad(?![kiu])|cereáli|knedl|rohlík|housk|polohrub|hladk[áéo]u? mouk|hrub[áéo]u? mouk|sójov[áéo]u? omáčk)/iu;
 /** Foods that exist both with gluten and without: only the labelled ones do. */
 const NEEDS_LABEL = /chl[eé]b|těstovin|gnocchi|mouk|krupic|pohank|jáh[le]|bujón/i;
-
-describe("the page in search", () => {
-  it("is indexable, with a canonical to itself and no hreflang twin", () => {
-    expect(doc.querySelector('meta[name="robots"]')).toBeNull();
-    expect(doc.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(URL);
-    expect(html).not.toMatch(/hreflang=/);
-    expect(doc.documentElement.lang).toBe("cs");
-    expect(doc.title).toMatch(/^Bezlepkový jídelníček na týden .* \| Mealbot$/);
-    expect(doc.querySelector('meta[name="description"]')?.getAttribute("content")?.length).toBeLessThanOrEqual(160);
-  });
-
-  it("is in the sitemap once, claiming no equivalent in another language", () => {
-    const blocks = [...read("public/sitemap.xml").matchAll(/<url>[\s\S]*?<\/url>/g)].map((m) => m[0]);
-    const own = blocks.filter((b) => b.includes(`<loc>${URL}</loc>`));
-    expect(own).toHaveLength(1);
-    expect(own[0]).not.toContain("xhtml:link");
-  });
-
-  it("is served by nginx from its own file, not the app's catch-all", () => {
-    expect(read("nginx.conf")).toMatch(
-      new RegExp(`location = /cs/${NAME} \\{\\s*try_files /cs/${NAME}\\.html =404;\\s*\\}`),
-    );
-  });
-
-  it("is linked from the Czech home page", () => {
-    expect(read("cs/index.html")).toContain(`<a href="/cs/${NAME}">`);
-  });
-
-  it("has one h1, unique ids, and no jump that leads nowhere", () => {
-    expect(all("h1").map(clean)).toEqual(["Bezlepkový jídelníček na týden"]);
-    const ids = all("[id]").map((el) => el.id);
-    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
-    const jumps = all("a[href^='#']").map((a) => a.getAttribute("href")!.slice(1));
-    expect(jumps.length).toBeGreaterThan(30);
-    expect(jumps.filter((id) => !ids.includes(id))).toEqual([]);
-  });
-
-  it("carries the brand stylesheet of /cs byte for byte", () => {
-    const brand = (page: string): string => page.match(/<style>[\s\S]*?<\/style>/)?.[0].replace(/\r\n/g, "\n") ?? "";
-    expect(brand(html).length).toBeGreaterThan(5000);
-    expect(brand(html)).toBe(brand(read("cs/index.html")));
-  });
-});
 
 describe("the week", () => {
   it("has three meals on each of seven days, in the overview and below it", () => {
@@ -189,51 +138,12 @@ describe("gluten", () => {
   });
 });
 
-describe("the text and the invitation", () => {
-  it("writes Czech typography and makes no claim the app does not back", () => {
-    // An en dash only in a range of numbers.
-    expect(mainText.replace(/(\d)–(?=\d)/g, "$1")).not.toMatch(/[—–…”"]/);
-    expect(mainText.match(/„/g)?.length).toBe(mainText.match(/“/g)?.length);
-    for (const pattern of FORBIDDEN_CS) expect(mainText).not.toMatch(pattern);
-    expect(mainText).not.toMatch(/(^|[^\p{L}])koukn/iu);
-  });
-
-  it("shows its own title and the Czech card when somebody sends the link on", () => {
-    const of = (name: string) => doc.querySelector(`meta[property="${name}"], meta[name="${name}"]`)?.getAttribute("content");
-    expect(of("og:url")).toBe(doc.querySelector('link[rel="canonical"]')?.getAttribute("href"));
-    expect(`${of("og:title")} | Mealbot`).toBe(doc.title);
-    expect(of("og:description")).toBe(of("description"));
-    expect(of("og:image")).toBe("https://trymealbot.com/og-cs.png");
-  });
-
-  it("invites once, with the button, price and trial of the other landings", () => {
-    expect(html).toContain('<a id="cta-primary" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>');
-    expect(all(".btn-big")).toHaveLength(1);
-    expect(mainText.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
-    const note = clean(doc.getElementById("cta-note"));
-    expect(note).toContain("4,99 € měsíčně, nebo 35,88 € za rok");
-    expect(note).toContain("Kartu zadáte na začátku");
-    // What cta.ts rewrites when registration closes.
-    for (const id of ["access", "access-heading", "access-intro", "access-form"]) expect(doc.getElementById(id), id).not.toBeNull();
-  });
-
+describe("on paper", () => {
   it("prints the week, the list and the recipes, and nothing to click", () => {
     const print = /@media print \{[\s\S]*?\n {6}\}/.exec(html.replace(/\r\n/g, "\n"))![0];
     const hidden = /([^{}]+)\{\s*display: none;/.exec(print)![1];
     for (const part of [".site-head", ".jump", "#start", "#access", "footer", "#auth-modal"]) expect(hidden).toContain(part);
     expect(hidden).not.toMatch(/recipe|shop|week/);
     expect(print).toMatch(/\.recipe,[^{}]*\{\s*break-inside: avoid;/);
-  });
-});
-
-// Built output: what nginx serves. ci.yml builds before it tests.
-describe("the built page", () => {
-  const dist = resolve(process.cwd(), "dist", FILE);
-  it("is built (run `npm run build` first) and loads hashed assets only", () => {
-    expect(existsSync(dist)).toBe(true);
-    const built = readFileSync(dist, "utf-8");
-    expect(built).not.toContain("/src/");
-    expect(built).toMatch(/<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
-    expect(built).not.toMatch(/name="robots"/);
   });
 });

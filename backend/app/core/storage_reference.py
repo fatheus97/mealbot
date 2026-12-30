@@ -11,6 +11,8 @@ README.md):
 * ``map.csv``: one row per nutrition food (foods.csv and off/foods.csv, the
   same ids) naming its cook category, or ``none``, and the FoodKeeper
   product and fridge field that say how long it usually keeps, or nothing.
+* ``opened.csv``: the foods sold in a pack that goes off sooner once it is
+  opened, each with the FoodKeeper product that says how soon, or nothing.
 * ``cook_keys.csv``: ingredient names the nutrition table can never resolve,
   because its waste gate keeps names that need bone, shell or peel arithmetic
   out of aliases.csv, with their cook category: whole birds and fish and
@@ -46,7 +48,7 @@ Confidence = Literal["verified", "sourced", "curated"]
 CONFIDENCES: Final[tuple[Confidence, ...]] = get_args(Confidence)
 # FoodKeeper columns a map row may point at (design, "Data model"). The
 # first two time an item from the day it is bought; the third only once it
-# is opened, which v1 does not show (design, owner decision 1).
+# is opened, and only the products of opened.csv are read for that.
 AFTER_OPENING: Final = "Refrigerate_After_Opening"
 FK_FIELDS: Final = frozenset({"DOP_Refrigerate", "Refrigerate", AFTER_OPENING})
 FOODKEEPER_FILE: Final = "foodkeeper_en_v128.json"
@@ -65,6 +67,7 @@ RULE_COLUMNS: Final = (
     "source", "url", "quote", "retrieved", "confidence", "override_note",
 )
 MAP_COLUMNS: Final = ("food", "fk_id", "fk_field", "cook_category", "confidence", "override_note")
+OPENED_COLUMNS: Final = ("food", "fk_id", "note")
 COOK_KEY_COLUMNS: Final = ("lang", "key", "cook_category")
 # The nutrition indexes a key can come from (nutrition_reference.Lang).
 KEY_LANGS: Final = ("en", "cs")
@@ -147,6 +150,9 @@ class StorageReference:
     rules: Mapping[CookCategory, CookRule]  # in rules.csv order
     foods: Mapping[str, FoodRow]
     cook_keys: Mapping[tuple[str, str], CookCategory]  # (lang, key) as written
+    # A food whose pack goes off sooner once it is opened, and how soon. None:
+    # it does, but FoodKeeper has no usable figure for it.
+    opened: Mapping[str, FridgeTime | None]
 
     def cook_rules(self, categories: Iterable[CookCategory | None]) -> list[CookRule]:
         """The rules for these categories, each once and in rules.csv order."""
@@ -301,6 +307,24 @@ def _map_rows(path: Path, fridge_times: Mapping[tuple[str, str], FridgeTime]) ->
     return foods
 
 
+def _opened_rows(
+    path: Path, foods: Mapping[str, FoodRow], fridge_times: Mapping[tuple[str, str], FridgeTime]
+) -> dict[str, FridgeTime | None]:
+    opened: dict[str, FridgeTime | None] = {}
+    for row in _rows(path, OPENED_COLUMNS):
+        food, fk_id = row["food"], row["fk_id"]
+        where = f"opened.csv {food}"
+        if food not in foods or food in opened:
+            raise StorageDataError(f"{where}: not a food of map.csv, or repeated")
+        if not fk_id and not row["note"]:
+            raise StorageDataError(f"{where}: a row without a product says why")
+        time = fridge_times.get((fk_id, AFTER_OPENING)) if fk_id else None
+        if fk_id and (time is None or time.low_days() is None):
+            raise StorageDataError(f"{where}: product {fk_id} has no days or weeks once opened")
+        opened[food] = time
+    return opened
+
+
 def _cook_key_rows(path: Path) -> dict[tuple[str, str], CookCategory]:
     keys: dict[tuple[str, str], CookCategory] = {}
     for row in _rows(path, COOK_KEY_COLUMNS):
@@ -314,12 +338,14 @@ def _cook_key_rows(path: Path) -> dict[tuple[str, str], CookCategory]:
 
 def load_storage(data_dir: Path = DATA_DIR) -> StorageReference:
     rules = _rule_rows(data_dir / "rules.csv")
-    foods = _map_rows(data_dir / "map.csv", _fridge_times(data_dir / FOODKEEPER_FILE))
+    fridge_times = _fridge_times(data_dir / FOODKEEPER_FILE)
+    foods = _map_rows(data_dir / "map.csv", fridge_times)
     cook_keys = _cook_key_rows(data_dir / "cook_keys.csv")
     named = {r.cook_category for r in foods.values() if r.cook_category is not None} | set(cook_keys.values())
     if unruled := named - set(rules):
         raise StorageDataError(f"map.csv or cook_keys.csv names categories rules.csv lacks: {sorted(unruled)}")
-    return StorageReference(rules=rules, foods=foods, cook_keys=cook_keys)
+    opened = _opened_rows(data_dir / "opened.csv", foods, fridge_times)
+    return StorageReference(rules=rules, foods=foods, cook_keys=cook_keys, opened=opened)
 
 
 @lru_cache(maxsize=1)

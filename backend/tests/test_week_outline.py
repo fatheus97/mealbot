@@ -379,11 +379,12 @@ class TestSpares:
 class TestDayShare:
     def test_an_urgent_food_waits_for_its_day_and_stays_urgent_after_it(self) -> None:
         req = MealPlanRequest(
-            stock_items=[StockItemDTO(name="Spinach", quantity_grams=300, need_to_use=True),
-                         StockItemDTO(name="milk", quantity_grams=500, need_to_use=True)],
+            stock_items=[StockItemDTO(name="Spinach", quantity_grams=300, need_to_use=True, opened_on=date.today()),
+                         StockItemDTO(name="milk", quantity_grams=500, need_to_use=True, opened_on=date.today())],
         )
         week = [OutlineDay(dishes=["A"]), OutlineDay(dishes=["B"], foods={"spinach"}), OutlineDay(dishes=["C"])]
-        urgent = [[s.name for s in day_share(req, week, d)[0].stock_items if s.need_to_use] for d in range(3)]
+        urgent = [[s.name for s in day_share(req, week, d)[0].stock_items if s.need_to_use or s.opened_on]
+                  for d in range(3)]
         assert urgent == [["milk"], ["Spinach", "milk"], ["Spinach", "milk"]]
 
     def test_a_day_without_a_title_gets_no_planned_dishes(self) -> None:
@@ -402,6 +403,27 @@ def test_the_outline_prompt_gives_dated_food_the_days_it_is_good_for() -> None:
     assert "spinach: 250 g, use on day 1 or 2\n" in prompt
     assert "rice: 1000 g\n" in prompt
     assert prompt.index("spinach") < prompt.index("rice")
+
+
+def test_the_outline_prompt_puts_open_food_after_what_has_a_day() -> None:
+    def food(name: str, days: int | None, open_: bool = False) -> StockItemDTO:
+        return StockItemDTO(
+            name=name, quantity_grams=100, opened_on=date.today() if open_ else None,
+            expiration_date=None if days is None else date.today() + timedelta(days=days),
+        )
+
+    # As stock_for_generation sends them: the open ones first.
+    stock = [food("olives", 13, True), food("feta", 1, True), food("rice", None), food("ham", 2), food("eggs", 9)]
+    prompt = render_outline_prompt(MealPlanRequest(), _slots(3), stock, 3 + 1)
+    fridge = [line.strip() for line in prompt.splitlines() if ": 100 g" in line]
+    assert fridge == [
+        "- feta: 100 g, use on day 1 or 2", "- ham: 100 g, use on day 1 or 2 or 3",
+        "- olives: 100 g, already open", "- rice: 100 g", "- eggs: 100 g",
+    ]
+
+
+def test_the_outline_prompt_asks_for_an_english_main() -> None:
+    prompt = render_outline_prompt(MealPlanRequest(language="Czech"), _slots(7), [], 7)
     # The allergen check of a title reads main_en, so it must stay English.
     assert '"main_en" is always a plain English word' in prompt.splitlines()[-1]
 

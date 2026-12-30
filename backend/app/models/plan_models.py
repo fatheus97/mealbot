@@ -274,6 +274,12 @@ class StockItemDTO(BaseModel):
     piece_grams: float | None = Field(
         default=None, gt=0, le=MAX_PIECE_GRAMS, allow_inf_nan=False
     )
+    # The day the pack was opened, None for a closed one (docs/opened-packs.md).
+    # A missing key keeps the stored day on PUT, like date_kind.
+    opened_on: date | None = None
+    # Grams of one pack of the row, None when nobody knows. A missing key keeps
+    # the stored size on PUT.
+    pack_grams: float | None = Field(default=None, ge=1, allow_inf_nan=False)
     # StockItem.id, round-tripped GET -> edit -> PUT so fridge_service can match
     # an incoming item back to the row it came from even if name/expiration_date
     # (its only other identity) changed in the same edit — see
@@ -518,6 +524,9 @@ class MealPlanRequest(WhoEats):
         max_length=_MAX_ALLERGENS,
         description="EU-14 major allergens the user must avoid (hard constraint).",
     )
+    # Those of the allergens of which even traces matter (PlanHealth.traces). The
+    # model is not told: neither it nor a check can see a trace.
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     # Server-set: True once diets, allergens and ingredients to avoid were
     # removed from this STORED request (consent withdrawn or never given; see
     # app.services.health_consent). Regenerating such a plan would ask the
@@ -652,6 +661,7 @@ class MealPlanRequest(WhoEats):
             self.diet_type, self.diet_types,
         )
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -665,7 +675,7 @@ class IngredientAmount(BaseModel):
     # allow_inf_nan=False, matching StockItemDTO/ScannedItemDTO above. Without it
     # NaN passes validate_realistic_amount outright — NaN <= 0 and NaN > 30000
     # are BOTH False — and then poisons the FIFO debit: allocate_fifo computes
-    # min(NaN, batch) = NaN, and flatten_fridge_batches' `> 0` filter drops the
+    # min(NaN, batch) = NaN, and the cook's `> 0` filter drops the
     # whole batch, silently deleting the user's stock with a 200 response.
     # Verified reachable: json.loads (Starlette's body parser) accepts a bare NaN
     # literal, so any client-write path carrying an IngredientAmount could send
@@ -830,6 +840,8 @@ class SharedShoppingList(BaseModel):
     rows without normalising anything."""
     ticked: list[str]
     items: list[ShoppingListItem]
+    # As MealPlanResponse.traces, for all of those plans.
+    traces: list[Allergen]
 
 
 class SharedTickResult(SharedShoppingList):
@@ -870,6 +882,11 @@ class ConsumedBatch(BaseModel):
     # was shown. Defaults so snapshots stored before the fields still parse.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    opened_on: date | None = None
+    pack_grams: float | None = None
+    # What the cook left in a pack it opened, as the row it made of it: an
+    # uncook closes that pack again (opened_packs.put_back).
+    left_open: StockItemDTO | None = None
 
     @model_validator(mode="after")
     def _a_doubtful_unit_restores_as_grams(self) -> ConsumedBatch:
@@ -981,6 +998,18 @@ class GeneratedMeal(BaseModel):
 GRAMS_BASIS: Final = 1
 
 
+class TriedDish(BaseModel):
+    """A dish somebody turned down for another one, as the model hears of it."""
+    name: str = Field(max_length=200)
+    # What it was built on, then the rest from the heaviest, so that "something
+    # else" is not the same food under a new name.
+    foods: list[str] = Field(default_factory=list, max_length=4)
+
+
+#: How many turned-down dishes a meal remembers, the latest ones.
+MAX_TRIED: Final = 20
+
+
 class PlannedMeal(GeneratedMeal):
     """A meal as stored and served: the generated content plus server-assigned
     fields the LLM never produces.
@@ -1041,6 +1070,12 @@ class PlannedMeal(GeneratedMeal):
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
     day_slot: str | None = Field(default=None, max_length=60)
+    # Added to the running plan on its own (add_meal), so its screen offers
+    # another one in its place.
+    added: bool = False
+    # The dishes that stood here before and were turned down, oldest first. The
+    # next one must be none of them, not only not the last.
+    tried: list[TriedDish] = Field(default_factory=list)
 
     @property
     def is_leftover(self) -> bool:
@@ -1275,6 +1310,9 @@ class MealPlanResponse(BaseModel):
     # write can say which one the person saw. Stamped the same way; the stored
     # copy says null.
     content_version: str | None = None
+    # What somebody it is for must avoid even in traces (health_consent.
+    # traces_to_avoid), read on every answer. Health data: never in the stored copy.
+    traces: list[Allergen] = Field(default_factory=list)
     # The MealEntry of every meal, day by day as in `days`; null for a draft,
     # which has none. Stamped the same way.
     entry_ids: list[list[int | None]] | None = None
@@ -1486,6 +1524,7 @@ class PlanRepeatRequest(WhoEats):
     # Missing means nothing new to check (plan_repeat.repeat_plan).
     diet_types: list[DietType] = Field(default_factory=list, max_length=_MAX_DIET_TYPES)
     allergens: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
 
     @field_validator("start_date")
     @classmethod
@@ -1496,6 +1535,7 @@ class PlanRepeatRequest(WhoEats):
     def _dedup(self) -> PlanRepeatRequest:
         self.diet_types = _dedup_preserve_order(self.diet_types)
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -1551,8 +1591,10 @@ class MoveMealRequest(BaseModel):
 
 
 class AddMealRequest(BaseModel):
-    """One more meal for a day of a running plan."""
+    """One more meal for a day of a running plan, or another one in place of a
+    meal of that day (its position, 0-based)."""
     meal_type: MealType
+    instead_of: int | None = Field(default=None, ge=0, le=100)
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
 
@@ -1674,6 +1716,11 @@ class ScannedReceiptItem(BaseModel):
         description="'ks' for items counted in pieces (with count), 'ml' for liquids, else 'g'",
     )
     count: int | None = Field(default=None, description="Number of pieces, only with unit 'ks'")
+    # 2 x 100 g is opened a pack at a time (docs/opened-packs.md). Optional and
+    # lenient like count: without it the pack size stays unknown.
+    packs: int | None = Field(
+        default=None, description="Number of separate packs quantity_grams is made of, none for loose food",
+    )
 
     @field_validator("unit", mode="before")
     @classmethod
@@ -1681,7 +1728,7 @@ class ScannedReceiptItem(BaseModel):
         unit = v.strip().lower() if isinstance(v, str) else v
         return unit if unit in ("g", "ml", "ks") else None
 
-    @field_validator("count", mode="before")
+    @field_validator("count", "packs", mode="before")
     @classmethod
     def _lenient_count(cls, v: object) -> object:
         # bool is an int in Python; a float like 6.0 is a fine count.
@@ -1747,15 +1794,19 @@ class ScannedItemDTO(BaseModel):
     # Food photos only: an opened package. quantity_grams is the full package
     # size, and the review step asks the user how much is left.
     opened: bool = False
+    # The day of the photo for an opened package: nobody knows the real one.
+    opened_on: date | None = None
     # No scan reads a printed date: "estimated_table" is the FoodKeeper time,
-    # "estimated_ai" the model's shelf-life guess, and None an opened pack,
-    # which gets no date (fridge.py, design check 4). Defaults to None so
-    # stored scan output still parses.
+    # "estimated_ai" the model's shelf-life guess, and None an opened pack that
+    # FoodKeeper has no time for (fridge.py, design check 4). Defaults to None
+    # so stored scan output still parses.
     date_kind: DateKind | None = None
     # The unit the review shows the row in (fridge.py _scan_unit): "ks" with the
     # grams of one piece, "ml", or "g". Defaults so stored scan output parses.
     unit: FridgeUnit = "g"
     piece_grams: float | None = None
+    # Grams of one pack, when the scan could count them.
+    pack_grams: float | None = None
     # Only for `tin`: a name that does not say "canned" itself. Never sent.
     name_en: str | None = Field(default=None, exclude=True)
 
@@ -1789,6 +1840,13 @@ class KeepTimeResponse(BaseModel):
     tin: Tin | None = None
 
 
+class NameQuestion(BaseModel):
+    """Is ``items[index]`` named right? ``read`` is what the scan read; it became
+    the item's name, or is still it when we do not know the food yet."""
+    index: int
+    read: str
+
+
 class ScannedItemsResponse(BaseModel):
     """Result of POST /api/fridge/scan — the parsed receipt items plus the id of
     the persisted receipt_scan generation.
@@ -1799,6 +1857,14 @@ class ScannedItemsResponse(BaseModel):
     """
     items: list[ScannedItemDTO]
     generation_id: int | None = None
+    # At most one name of the scan to ask the person about, None mostly.
+    question: NameQuestion | None = None
+
+
+class NameAnswer(BaseModel):
+    """POST /api/fridge/name-answer: the answer to a NameQuestion."""
+    name: str = Field(..., min_length=1, max_length=100)
+    good: bool
 
 
 class SingleRecipeRequest(WhoEats):
@@ -1825,6 +1891,7 @@ class SingleRecipeRequest(WhoEats):
         max_length=_MAX_ALLERGENS,
         description="EU-14 major allergens the user must avoid (hard constraint).",
     )
+    traces: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     people_count: int = Field(ge=1, le=10, default=2)
     taste_preferences: list[str] = Field(default_factory=list, max_length=20)
     avoid_ingredients: list[str] = Field(default_factory=list, max_length=50)
@@ -1855,6 +1922,7 @@ class SingleRecipeRequest(WhoEats):
             self.diet_type, self.diet_types,
         )
         self.allergens = _dedup_preserve_order(self.allergens)
+        self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -2153,6 +2221,9 @@ class DietaryProfileBody(BaseModel):
     diet_types: list[DietType] = Field(default_factory=list, max_length=_MAX_DIET_TYPES)
     allergens: list[Allergen] = Field(default_factory=list, max_length=_MAX_ALLERGENS)
     avoid_ingredients: list[str] = Field(default_factory=list, max_length=50)
+    # Missing from a screen that does not know it yet, which must not untick it
+    # (kept_traces). DELETE the None after 2027-01-31.
+    traces: list[Allergen] | None = Field(default=None, max_length=_MAX_ALLERGENS)
 
     @field_validator(*_PROFILE_SANITIZED_FIELDS, mode="before")
     @classmethod
@@ -2164,6 +2235,8 @@ class DietaryProfileBody(BaseModel):
         self.diet_types = _dedup_preserve_order(self.diet_types)
         self.allergens = _dedup_preserve_order(self.allergens)
         self.avoid_ingredients = _dedup_preserve_order(self.avoid_ingredients)
+        if self.traces is not None:
+            self.traces = [a for a in self.allergens if a in self.traces]
         return self
 
 
@@ -2175,6 +2248,7 @@ class DietaryProfileRead(BaseModel):
     diet_types: list[str]
     allergens: list[str]
     avoid_ingredients: list[str]
+    traces: list[str]
     updated_at: datetime | None
 
 

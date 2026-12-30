@@ -19,9 +19,10 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi import Depends
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
-from sqlmodel import col, delete
+from sqlmodel import col, delete, select
 
 from app.api.deps import get_current_user
 from app.core import legal
@@ -31,7 +32,7 @@ from app.core.food_key import food_key
 from app.core.legal import HEALTH_CONSENT_VERSION
 from app.core.security import get_password_hash
 from app.db import get_session
-from app.models.db_models import MealEntry, MealPlan, User
+from app.models.db_models import Household, MealEntry, MealPlan, PlanHealth, User
 from app.models.plan_models import (
     IngredientAmount,
     LeftoverRef,
@@ -115,12 +116,8 @@ async def kitchen(
     rv = Rendezvous()
     try:
         # get_fridge_items in plan_service is where a cook (and taking out what
-        # is missing) reads the fridge to rewrite it, restore_consumed_batches is
-        # an uncook's; get_fridge_items in the fridge router is Merge's read.
-        monkeypatch.setattr(
-            "app.services.plan_service.restore_consumed_batches",
-            _held(rv, fridge_service.restore_consumed_batches),
-        )
+        # is missing, and an uncook) reads the fridge to rewrite it; in the fridge
+        # router it is Merge's read.
         monkeypatch.setattr(
             "app.services.plan_service.get_fridge_items",
             _held(rv, fridge_service.get_fridge_items),
@@ -184,6 +181,55 @@ async def _race(rv: Rendezvous, *calls: Awaitable[Response]) -> list[int]:
 async def _stock(c: AsyncClient, grams: float) -> None:
     r = await c.put("/api/fridge", json=[{"name": "chicken breast", "quantity_grams": grams}])
     assert r.status_code == 200, r.text
+
+
+async def test_two_accounts_of_a_household_deleted_at_once(test_engine: AsyncEngine) -> None:
+    """A delete needs the other's row too, to hand over the rows that only say whom a
+    plan is for. One that held its own while it waited for that would deadlock."""
+    async with AsyncSession(test_engine, expire_on_commit=False) as s:
+        home = Household()
+        s.add(home)
+        await s.flush()
+        users = [
+            User(email=e, normalized_email=e, hashed_password="x", household_id=home.id)
+            for e in ("both-gone-1@example.com", "both-gone-2@example.com")
+        ]
+        s.add_all(users)
+        await s.flush()
+        first, second = (u.id for u in users)
+        assert home.id is not None and first is not None and second is not None
+        plan = MealPlan(
+            household_id=home.id, created_by_user_id=second, confirmed_at=datetime.now(UTC),
+            request_json="{}", response_json="{}", days=1, meals_per_day=1, people_count=1,
+        )
+        s.add(plan)
+        await s.flush()
+        assert plan.id is not None
+        s.add_all(
+            PlanHealth(
+                meal_plan_id=plan.id, entered_by_user_id=by, subject_person_id=person,
+                diet_types=[], allergens=[], avoid_ingredients=[],
+            )
+            for person, by in enumerate((first, second), 1)
+        )
+        await s.commit()
+    try:
+        async with AsyncSession(test_engine) as one, AsyncSession(test_engine) as other:
+            await one.execute(select(col(User.id)).where(col(User.id) == first).with_for_update())
+            waits = asyncio.create_task(health_consent.forget_before_delete(other, second))
+            await asyncio.sleep(0.3)
+            assert not waits.done()
+            await one.execute(text("SET LOCAL lock_timeout = '2s'"))
+            await health_consent.forget_before_delete(one, first)
+            await one.execute(delete(User).where(col(User.id) == first))
+            await one.commit()
+            await waits
+            await other.execute(delete(User).where(col(User.id) == second))
+            await other.commit()
+    finally:
+        async with AsyncSession(test_engine) as s:
+            await s.execute(delete(User).where(col(User.id).in_([first, second])))
+            await s.commit()
 
 
 class TestConcurrentWritesSerialize:
@@ -724,6 +770,8 @@ class TestAWriteSaysWhichPlanItSaw:
             "from_cookbook": True,
             "as_generated": True,
             "day_slot": "5 dinner 1",
+            "added": True,
+            "tried": [{"name": "Soup", "foods": ["leek"]}],
             "wording": 1,
         })
         # Apart, because a leftover has no ingredients.

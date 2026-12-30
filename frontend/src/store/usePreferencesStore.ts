@@ -11,6 +11,8 @@ interface PreferencesState {
   // slice 5). Replaced the old single `dietType` — see the persist `migrate`.
   dietTypes: DietType[];
   allergens: Allergen[];
+  // Even traces of them.
+  avoidTraces: boolean;
   mealsPerDay: number;
   peopleCount: number;
   // Which people peopleCount was set by hand for (EaterChoice's `who`): for any
@@ -28,9 +30,10 @@ interface PreferencesState {
   setDays: (days: number) => void;
   toggleDietType: (diet: DietType) => void;
   toggleAllergen: (allergen: Allergen) => void;
+  setAvoidTraces: (avoidTraces: boolean) => void;
   setMealsPerDay: (meals: number) => void;
   setPeopleCount: (count: number, who: string) => void;
-  toggleLeftOut: (key: string) => void;
+  setLeftOut: (keys: string[]) => void;
   setTastePreferences: (tastes: string) => void;
   setAvoidIngredients: (avoids: string) => void;
   setStockOnly: (stockOnly: boolean) => void;
@@ -44,6 +47,7 @@ export const DEFAULT_PREFERENCES = {
   // "balanced, varied nutrition" default (equivalent to the old "balanced").
   dietTypes: [] as DietType[],
   allergens: [] as Allergen[],
+  avoidTraces: false,
   mealsPerDay: 3,
   peopleCount: 2,
   peopleCountFor: null as string | null,
@@ -77,9 +81,10 @@ export const usePreferencesStore = create<PreferencesState>()(
         set((s) => ({ dietTypes: toggle(s.dietTypes, diet) })),
       toggleAllergen: (allergen) =>
         set((s) => ({ allergens: toggle(s.allergens, allergen) })),
+      setAvoidTraces: (avoidTraces) => set({ avoidTraces }),
       setMealsPerDay: (mealsPerDay) => set({ mealsPerDay }),
       setPeopleCount: (peopleCount, who) => set({ peopleCount, peopleCountFor: who }),
-      toggleLeftOut: (key) => set((s) => ({ leftOut: toggle(s.leftOut, key) })),
+      setLeftOut: (leftOut) => set({ leftOut }),
       setTastePreferences: (tastePreferences) => set({ tastePreferences }),
       setAvoidIngredients: (avoidIngredients) => set({ avoidIngredients }),
       setStockOnly: (stockOnly) => set({ stockOnly }),

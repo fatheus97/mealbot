@@ -27,6 +27,8 @@ import type {
   FeedbackSubmitResponse,
   FunnelStatsResponse,
   AdMoneyResponse,
+  AiCostResponse,
+  FoodNamesResponse,
   PageStepsResponse,
   FavoriteRecipeRequest,
   InviteCreateRequest,
@@ -351,7 +353,7 @@ export async function fetchUserProfile(): Promise<UserProfile> {
 }
 
 export async function updateUserProfile(
-  data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "onboarding_completed" | "default_day_layout" | "tastes">>
+  data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "onboarding_completed" | "default_day_layout" | "tastes" | "questions_seen">>
 ): Promise<UserProfile> {
   const res = await authFetch("/users", {
     method: "PATCH",
@@ -614,6 +616,12 @@ export async function fetchAdminFunnel(): Promise<FunnelStatsResponse> {
 export async function fetchAdminSteps(): Promise<PageStepsResponse> {
   const res = await authFetch("/admin/stats/steps");
   if (!res.ok) throw new Error(`Admin steps failed: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchAdminAiCost(): Promise<AiCostResponse> {
+  const res = await authFetch("/admin/stats/ai-cost");
+  if (!res.ok) throw new Error(`Admin AI cost failed: ${res.status}`);
   return res.json();
 }
 
@@ -984,6 +992,18 @@ export async function changePassword(
 
 // --- Access requests (admin triage of the public landing form) ---
 
+export async function fetchFoodNames(): Promise<FoodNamesResponse> {
+  const res = await authFetch("/admin/food-names");
+  if (!res.ok) throw new Error(`Admin food names failed: ${res.status}`);
+  return res.json();
+}
+
+/** What the fridge calls a name from now on; null: it is no food. */
+export async function decideFoodName(lang: "cs" | "en", name: string, shelf: string | null): Promise<void> {
+  const res = await authFetch("/admin/food-names", { method: "PATCH", body: JSON.stringify({ lang, name, shelf }) });
+  if (!res.ok) throw new Error(await adminErrorDetail(res, "Could not save the name"));
+}
+
 export async function fetchAccessRequests(
   status?: AccessRequestStatus,
 ): Promise<AccessRequestListResponse> {
@@ -1174,6 +1194,15 @@ export async function fetchRestockStatus(): Promise<RestockStatus> {
   const res = await authFetch("/fridge/restock");
   if (!res.ok) throw new Error(`Restock status failed: ${res.status}`);
   return res.json();
+}
+
+/** Whether a scan named a food right. Only counted, so a failure is nobody's problem. */
+export async function answerNameQuestion(name: string, good: boolean): Promise<void> {
+  try {
+    await authFetch("/fridge/name-answer", { method: "POST", body: JSON.stringify({ name, good }) });
+  } catch {
+    // Offline: the next scan asks again.
+  }
 }
 
 /** Either answer to the prompt. A failure shows nothing: the prompt is already

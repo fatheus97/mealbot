@@ -464,6 +464,20 @@ describe('plan writes refresh both the plan list and the calendar', () => {
   });
 });
 
+describe('useRepeatPlan', () => {
+  it('reads the household again when refused: somebody it names may be gone', async () => {
+    mockedAuthFetch.mockResolvedValueOnce({ ok: false, status: 422, json: () => Promise.resolve({ detail: 'Somebody is gone.' }) });
+    const { wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useRepeatPlan(), { wrapper });
+    act(() => result.current.mutate({ planId: 3, startDate: null, who: { eaters: [1], people: [5] } }));
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
+  });
+});
+
 describe('useDeletePlan', () => {
   it('refetches the fridge, since deleting an unfinished plan returns food to it', async () => {
     mockedAuthFetch.mockResolvedValueOnce({ ok: true, status: 204 });
@@ -600,13 +614,16 @@ describe('the saved dietary profile', () => {
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
 
     const { result } = renderHook(() => useSaveDietaryProfile(), { wrapper });
-    result.current.mutate({ body: { diet_types: [], allergens: ['milk'], avoid_ingredients: [] }, copy });
+    result.current.mutate({ body: { diet_types: [], allergens: ['milk'], avoid_ingredients: [], traces: [] }, copy });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['household'] });
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
+    // The line about traces stands at the plan and in the list.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['openPlan'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
   });
 
   it('refreshes the household after a removal', async () => {
@@ -622,6 +639,9 @@ describe('the saved dietary profile', () => {
     // And the cookbook, which warns about the allergies saved in it.
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['cookbook'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['mealEntries'] });
+    // The line about traces stands at the plan and in the list.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['openPlan'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['sharedShopping'] });
   });
 });
 
@@ -793,6 +813,26 @@ describe('the shared shopping list follows the meals, the fridge and the staples
     rerender({ userId: 1 });
     await waitFor(() => expect(readKeptList()).toEqual(list));
     expect(mockedAuthFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps no answer to a read that left before the change', async () => {
+    const before = { items: [{ name: 'old', quantity_grams: 1 }], ticked: [], traces: ['peanuts'] };
+    const after = { items: [{ name: 'rice', quantity_grams: 100 }], ticked: [], traces: [] };
+    window.localStorage.setItem('mealbot_user_id', '1');
+    let answer = () => {};
+    let reads = 0;
+    mockedAuthFetch.mockReset().mockImplementation((url: string) => {
+      if (!url.startsWith('/shopping?')) return Promise.resolve(ok([]));
+      reads += 1;
+      return reads > 1 ? Promise.resolve(ok(after)) : new Promise((resolve) => { answer = () => resolve(ok(before)); });
+    });
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => { useReadShoppingAtStart(1); return useUpdateStaples(); }, { wrapper });
+    await waitFor(() => expect(reads).toBe(1));
+    act(() => result.current.mutate({ userId: 1, items: [], token: null } as never));
+    await waitFor(() => expect(readKeptList()).toEqual(after));
+    await act(async () => { answer(); await Promise.resolve(); });
+    expect(readKeptList()).toEqual(after);
   });
 
   it('is read in a browser without AbortSignal.timeout, as Safari before 16 is', async () => {

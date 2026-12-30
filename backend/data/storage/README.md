@@ -14,6 +14,7 @@ The data behind the cooking temperatures in cook mode and the fridge times (docs
 - **cook_keys.csv** has one row per ingredient name the nutrition table can never resolve, with its cook category: whole birds and fish and bone-in pieces, which nutrition's waste gate keeps out of `../nutrition/aliases.csv` because their figures would need bone, shell or peel arithmetic. Cook mode reads it for cook categories only; a Czech name in it decides first on a Czech recipe, an English one when nutrition finds nothing.
   - Names are written as a recipe writes them. A row matches its words in any order, English words in the singular: "chicken thighs, bone-in, skin-on" also covers "bone-in, skin-on chicken thighs". Czech words keep their form, so "stehno" and "stehna" need a row each. The tests refuse two rows with the same words.
   - A name the waste gate would let into aliases.csv belongs there, where its figures are reviewed too. The tests refuse it here, and refuse a name the nutrition table already resolves.
+- **opened.csv** has one row per nutrition food that goes off sooner once its pack is opened, with the FoodKeeper product whose after-opening time it takes (see "Once opened" below).
 - **foodkeeper_en_v128.json** is the FoodKeeper export, committed verbatim (see "Fridge times").
 
 ## Which figure wins
@@ -32,12 +33,21 @@ The loader reads only the three fridge fields. A suggestion uses the low end of 
 
 Choosing the pair for a food:
 - `DOP_Refrigerate` (from the day it is bought) or `Refrigerate` times the food as it comes home.
-- `Refrigerate_After_Opening` is how a pack that keeps in the cupboard until opened (a can, a jar, UHT milk) names its product. v1 shows no after-opening times (owner decision 1), so the loader gives such a row no time, and a gate holds every product with both a pantry time and an after-opening field to that field.
+- `Refrigerate_After_Opening` is how a pack that keeps in the cupboard until opened (a can, a jar, UHT milk) names its product. The loader gives such a row no time for the closed pack, and a gate holds every product with both a pantry time and an after-opening field to that field.
 - A food kept at room temperature gets no product: the fridge list holds the whole kitchen, and a date in the past leaves food out of the plan, so a fridge time that FoodKeeper's own pantry time exceeds, or one that holds only for ripe fruit, would drop potatoes or bananas early. Bread too, whose FoodKeeper figure is for US packaged bread. A gate checks the pantry rule on every row; the dropped rows carry an `override_note`.
 - A food usually kept frozen gets no product: peas, whose keys include "peas (fresh or frozen)", and raw shrimp, sold almost only frozen in Czechia. v1 has no freezer place, so a fresh fridge time would drop the bag from plans. A gate refuses a product for any food with a frozen key; shrimp has none, so a spot check holds it.
 - A cooked food gets no product: it is a leftover, which the design keeps 2 days (rice 1). Meat bought cooked is the exception: cooked ham, which carries a pack date, and frankfurters (párky), often sold loose at the counter with no pack date, so they take FoodKeeper's cooked smoked links (1 week) rather than its sealed hot-dog pack (2 weeks). The gate sees only names that say cooked, so it lists the hams; a new exception is checked by hand.
 
 Every food was matched against the product list, each match was checked a second time against the list, and the 152 matches were then read by hand. The rules above removed 20 of them, and a review before the PR moved lemon juice and frankfurters to the products above and added lime juice. That leaves 133 rows with a product, 88 of which give a date.
+
+## Once opened
+
+opened.csv says how long a pack keeps from the day it is opened (docs/opened-packs.md). It is a file of its own because the product that times a closed pack is often not the one that times an open one, and because most foods need no row.
+
+- `fk_id` is a product whose `Refrigerate_After_Opening` is in days or weeks, and the date takes the low end. The loader refuses any other product.
+- A row without `fk_id` needs a `note`. The food goes off once opened, but there is no figure to use: the app then keeps its date and marks it to use soon.
+- Wine, kefir and coconut water are such rows although FoodKeeper times them, because its low end is one day: the food would be past its date the day after. A gate holds every figure to two days or more.
+- Not in the file: food that keeps for months open or closed (ketchup, mustard, jam, soy sauce), food with no pack or one that opening does not change (vegetables, eggs, bread, butter), raw meat and fish, whose figure is the one map.csv already gives them fresh (`FridgeDates.once_opened` reads it there, two days at the least), and frozen food, whose rest goes back into the freezer. Gates hold the frozen foods, and that no food whose own product has a time in days or weeks once opened is forgotten.
 
 ## Sources
 

@@ -205,6 +205,8 @@ export const en = {
     "Your plans, recipes, cookbook, fridge, pantry staples and preferences are deleted.",
   "auth.deleteAccount.pointHousehold":
     "Your preferences are deleted. Your household keeps the confirmed plans, recipes, cookbook, fridge and pantry staples you share. Your unconfirmed drafts are deleted. Plans made with your diets or allergies keep their meals but lose all their diet and allergy details.",
+  "auth.deleteAccount.pointPeople":
+    "What you filled in about the children and guests you cook for is deleted too. Their names and ages stay in your household.",
   "auth.deleteAccount.pointCovering":
     "The others in your household use Mealbot through your access, and they lose it with your account.",
   "auth.deleteAccount.pointSubscription":
@@ -244,10 +246,10 @@ export const en = {
   // The label IS the consent text: changing what it says about recipients or
   // purpose means bumping HEALTH_CONSENT_VERSION (src/legal.ts + backend).
   "healthConsent.label":
-    "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the household I share, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of that household. This information can reveal my health or religion. I can withdraw this consent at any time in Settings. More in the {privacy}.",
+    "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the people I cook for, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of my household. This information can reveal my health or religion, or theirs. I can withdraw this consent at any time in Settings. More in the {privacy}.",
   "healthConsent.privacyLink": "Privacy Policy",
   "healthConsent.note":
-    "Only enter other people's needs if they agree, or if you are their parent or guardian. Without this consent you can still generate plans, just without these restrictions.",
+    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
@@ -260,12 +262,12 @@ export const en = {
     "The AI writes your meal plans and recipes, reads the receipts and food photos you scan, and sorts your feedback.",
   "aiAsk.sent": "So we send this to Google, and sometimes to OpenAI:",
   "aiAsk.sentPlan":
-    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for and what is in your fridge, the names of the dishes in your recent plans, and when something in a recipe is missing, that recipe and your pantry staples",
+    "what you enter for a plan or a recipe, such as your tastes, how many people you cook for, the age group of the youngest child and what is in your fridge, the names of the dishes in your recent plans, and when something in a recipe is missing, that recipe and your pantry staples",
   "aiAsk.sentScan": "the receipts, photos and copied text you scan",
   "aiAsk.sentFeedback": "the text of your feedback",
   "aiAsk.anthropic": "AI from Anthropic reads the text of your feedback too, but only if you allow it in the feedback form.",
   "aiAsk.identity": "We never add your name or email address.",
-  "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only if you give a separate consent.",
+  "aiAsk.health": "Diets, allergies and ingredients to avoid are sent only with a separate consent: yours, or that of the member of your household who saved them.",
   "aiAsk.healthWhen": "We ask for it the first time you add any.",
   "aiAsk.more": "More in the {privacy}.",
   "aiAsk.more.privacyLink": "Privacy Policy",
@@ -356,6 +358,10 @@ export const en = {
   "settings.section.language": "App language",
   // The nav and the phone row; the pane itself is headed staples.title.
   "settings.section.pantry": "Pantry",
+  "settings.section.nutrition": "Nutrition",
+  "settings.summary.on": "{name}: on",
+  "settings.summary.off": "{name}: off",
+  "settings.summary.onScreen": "On screen",
   "settings.preferencesText": "Mealbot uses these to make your meals and to show the fridge and the shopping list.",
   // True at generation: staples are left off every new shopping list.
   "settings.summary.pantry_one": "{count} item, never on the shopping list",
@@ -430,7 +436,6 @@ export const en = {
   "staples.loadFailed": "Couldn't load your staples: {message}",
   "prefs.groupRecipes": "Recipes",
   "prefs.groupFridge": "Fridge and shopping",
-  "prefs.groupPlan": "Meal plan",
   "eaters.title": "Who's eating",
   "eaters.titleRepeat": "Who to repeat a plan for",
   "eaters.hintLabel": "How meals for several people are cooked",
@@ -443,13 +448,14 @@ export const en = {
   "eaters.summaryTitleRepeat": "Their saved diets and allergies, which the copy is made for:",
   "eaters.summaryDiets": "Diets: {list}",
   "eaters.summaryAllergies": "Allergies: {list}",
+  "eaters.summaryTraces": "Traces too: {list}",
   "eaters.summaryAvoid": "Avoid: {list}",
   "eaters.summaryNone": "The people ticked have no diets or allergies saved.",
   "eaters.babyFood": "Baby food applies to every meal for everyone eating, not just one person.",
   "eaters.smallChild": "The food is also checked for what a child under 5 should not get, such as whole nuts.",
   "eaters.baby": "{name}: tick a baby and everything is cooked as baby food, for everyone.",
   "eaters.babyRepeat": "{name}: tick a baby and only plans of baby food can be copied.",
-  "eaters.tooYoung": "{name}: we don't plan meals for a baby under six months.",
+  "eaters.tooYoung": "{name}: we don't plan meals for a baby under six months. You can tick them from {date}.",
   "eaters.unknown": "{name}: nobody has filled in what to avoid yet. Fill it in in Settings, under Household, or untick them.",
   "eaters.needsYourConsentFor":
     "{name}: what you saved is used only with your consent. Tick the consent box below, or untick them.",
@@ -461,6 +467,12 @@ export const en = {
     "Your saved diets and allergies are used only with your consent: tick the consent box below, or untick yourself to cook without them.",
   "eaters.needsConsent":
     "{email} hasn't confirmed consent to use their diets and allergies. Untick them to cook without them, or ask them to confirm it in Settings.",
+  "notChecked.yours": "The diets and allergies you saved are not used right now, because the consent text has changed.",
+  "notChecked.confirm": "Confirm it again",
+  "notChecked.others": "We don't know what these people must avoid, or can't use it right now: {list}.",
+  "notChecked.settings": "Show in Settings",
+  "household.memberNeedsConsent":
+    "Their diets and allergies are not used until they confirm their consent, in their own Settings under Diet and allergy data.",
   "household.title": "Household",
   "household.hint":
     "Everyone in a household shares one fridge, pantry staples, confirmed plans and cookbook, and sees each other's saved diets and allergies. Plans made before someone joined don't take theirs into account. Each of you keeps your own account, and one subscription covers everyone.",
@@ -483,9 +495,9 @@ export const en = {
   "household.revoke": "Revoke",
   "household.joinTitle": "Join a household",
   "household.joinHint":
-    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
+    "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinInvited":
-    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge and staples come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
+    "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinCode": "Invite",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
@@ -528,7 +540,8 @@ export const en = {
   "people.months_other": "{count} months",
   "people.years_one": "{count} year",
   "people.years_other": "{count} years",
-  "people.nothing": "Nothing to avoid.",
+  "people.nothing": "No diets or allergies.",
+  "people.gone": "Somebody else has removed this person meanwhile.",
   "people.unknown": "Fill in what they must avoid.",
   "people.hidden":
     "Another member filled in what they must avoid. You see it once that member confirms their consent again.",
@@ -550,36 +563,43 @@ export const en = {
   "people.month": "Month of birth",
   "people.year": "Year of birth",
   "people.mustAvoid": "What they must avoid",
-  "people.nothingNote": "If you choose nothing and tick the box below, we take it that they can eat anything.",
+  "people.nothingNote": "If you choose nothing and tick the box below, we take it that they have no diet and no allergy.",
   "people.vouchChild": "I am this child's parent or guardian, or a parent agreed that I save this.",
   "people.vouchAdult": "This person knows that I save this about them, and agreed.",
   "people.save": "Save",
   "people.along": "Who comes with you?",
   "people.alongNote":
-    "What you filled in about them leaves with you, even if they stay. What others filled in stays here. Names and ages stay here too.",
+    "What you filled in about them goes with those you take along and is deleted for the others. What others filled in stays here. Names and ages stay here too.",
   // Apple Health and Health Connect, only in the phone apps.
   "phoneHealth.apple.title": "Apple Health",
   "phoneHealth.google.title": "Health Connect",
-  "phoneHealth.summary": "Meals you mark as cooked are added there",
+  "phoneHealth.alone": "Each switch works on its own.",
+  "phoneHealth.apple.switch": "Add cooked meals to Apple Health",
+  "phoneHealth.google.switch": "Add cooked meals to Health Connect",
+  "phoneHealth.off": "Nothing new is added. Meals added before stay there until you unmark them.",
   "phoneHealth.apple.text":
     "When you mark a meal as cooked, Mealbot adds one serving of it to Apple Health: energy, protein, fat and carbohydrate. If you unmark it on the same iPhone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Apple Health.",
   "phoneHealth.google.text":
     "When you mark a meal as cooked, Mealbot adds one serving of it to Health Connect: energy, protein, fat and carbohydrate. If you unmark it on the same phone, the entry is removed. Meals with incomplete figures are not added. Mealbot reads nothing from Health Connect.",
   "phoneHealth.apple.change":
-    "Your iPhone asks the first time. To change it later, open the Health app, tap your profile, then Apps, then Mealbot.",
+    "Your iPhone asks the first time. If you refused and changed your mind, open the Health app, tap your profile, then Apps, then Mealbot.",
   "phoneHealth.google.change":
-    "Your phone asks the first time. To change it later, search for Health Connect in the phone's settings, then open App permissions and Mealbot.",
+    "Your phone asks the first time. If you refused and changed your mind, search for Health Connect in the phone's settings, then open App permissions and Mealbot.",
   "phoneHealth.apple.added":
-    "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
+    "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. You can switch it off in Settings, under Nutrition.",
   "phoneHealth.google.added":
-    "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. More about it in Settings.",
+    "One serving of this meal is now in Health Connect. Mealbot does this when you mark a meal as cooked. You can switch it off in Settings, under Nutrition.",
   "settings.healthConsent.givenOn":
-    "On {date} you consented to Mealbot processing your diets, allergies and ingredients to avoid.",
+    "On {date} you consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter.",
   "settings.healthConsent.given":
-    "You consented to Mealbot processing your diets, allergies and ingredients to avoid.",
+    "You consented to Mealbot processing the diets, allergies and ingredients to avoid that you enter.",
   "settings.healthConsent.none":
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
+  "settings.healthConsent.changed":
+    "The consent text has changed since then. Until you confirm it again, your saved diets and allergies are not used.",
   "settings.healthConsent.withdraw": "Withdraw consent",
+  "settings.healthConsent.confirmPeople":
+    "What you filled in about the children and guests you cook for is deleted too. Until somebody fills it in again, you can't cook for them.",
   "settings.healthConsent.confirm":
     "Withdrawing deletes your saved diets, allergies and ingredients to avoid. Plans that used them lose all their diet and allergy details, other people's too. They keep their meals, but can no longer be checked for allergies, regenerated or repeated. Withdraw your consent?",
   "settings.healthConsent.confirmButton": "Withdraw",
@@ -601,6 +621,9 @@ export const en = {
   // Settings. The examples are one list each, separated by ", ", and need not
   // match between the languages: each names what its readers really eat. Taps
   // are saved as these words and go to the model.
+  "tastes.newTitle": "Your taste",
+  "tastes.close": "Close",
+  "tastes.newLead": "We didn't ask you this when you signed up. You don't have to answer, and you can change it any time in Preferences.",
   "tastes.step": "Your taste, {n} of {total}",
   "tastes.lead": "Pick what you like or add your own. Mealbot will cook it now and then, and add dishes in the same spirit.",
   "tastes.breakfasts.title": "What do you like for breakfast?",
@@ -612,9 +635,9 @@ export const en = {
   "tastes.dinners.title": "What do you like for dinner?",
   "tastes.dinners.examples":
     "pizza, roasted vegetables, curry, burgers, omelettes, soup, salads, pasta bake, tacos, baked potatoes",
-  "tastes.likes.title": "What kind of food do you like?",
+  "tastes.likes.title": "Which cuisines do you like?",
   "tastes.likes.examples":
-    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
+    "home classics, Italian, Asian, Indian, Mexican, Mediterranean, French, Greek, lighter meals, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
   "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",
@@ -653,7 +676,7 @@ export const en = {
   "prefs.cuisineStyle": "Cuisine Style",
   "prefs.traditional": "Traditional",
   "prefs.experimental": "Experimental",
-  "prefs.traditionalHint": "Classic dishes typical for your country",
+  "prefs.traditionalHint": "Well-known dishes of your country and of the cuisines you like",
   "prefs.experimentalHint": "Creative combinations, fusion cuisine, and novel techniques",
 
   "prefs.units": "Units in recipe steps",
@@ -754,6 +777,12 @@ export const en = {
     "Recipes are screened against your selected allergens and their common derivatives — this is a helper, not a guarantee. Always check product labels yourself.",
   "diet.sectionDiets": "Diets (combine any)",
   "diet.sectionAllergies": "Allergies to avoid",
+  // One tick for all of somebody's allergies. Nothing here can see a trace.
+  "diet.traces": "Avoid traces too",
+  "diet.tracesNote":
+    "Mealbot cannot see traces. With this on, the recipe and the shopping list remind you to check the label of everything packaged.",
+  "diet.tracesToo": "traces too",
+  "diet.tracesLine": "Even traces must be avoided: {list}. Check the label of everything packaged.",
   "diet.sulphiteHintLabel": "About sulphite screening",
   "diet.sulphiteHintText":
     "Sulphites are handled differently. We tell the AI to avoid them, but unlike the other 13 allergens there is no automatic check afterwards. Whether sulphites must be declared depends on how much is left in the finished product, which can't be worked out from a recipe. Check labels on wine, vinegar and dried fruit yourself.",
@@ -1026,11 +1055,15 @@ export const en = {
   "move.empty": "The plan will then be missing a {meal} ({day}). Fill it with \"{button}\".",
   "addMeal.open": "Add a meal",
   "addMeal.title": "Add a meal to the plan?",
-  "addMeal.message": "Mealbot writes one meal for {day}, for the same people and with the same wishes as the rest of the plan. What you don't have at home goes on the shopping list.",
+  "addMeal.message": "Mealbot writes one meal for {day}, for the same people and with the same wishes as the rest of the plan. What you don't have at home goes on the shopping list. If you don't like it, you can try another one.",
   "addMeal.confirm": "Create the meal",
   "addMeal.making": "Writing the meal…",
   "addMeal.failed": "The meal could not be added. Check your connection and try again.",
   "addMeal.done": "The meal is in your plan.",
+  "addMeal.another": "Try another one",
+  "addMeal.anotherTitle": "Try another meal?",
+  "addMeal.anotherMessage": "Mealbot writes something else in place of \"{name}\", different from what it has suggested here so far. The shopping list follows.",
+  "addMeal.anotherDone": "In your plan instead: {name}",
   "move.longer": "Your plan then ends on {day}.",
   "move.taken": "You have another plan for {day}. The calendar shows both.",
   "move.expired": "Past its date already: {foods}. Check it before you cook, or buy it again.",
@@ -1129,6 +1162,8 @@ export const en = {
   "storage.kindHintLabel": "About this date",
   "storage.kindHintTable":
     "An estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge. The date on the pack always wins.",
+  "storage.kindHintOpened":
+    "This pack is open. The date is an estimate from USDA FoodKeeper (US): the short end of how long this food usually keeps in a fridge, once opened if the table says so. What the pack says always wins.",
   "storage.kindHintAi": "Estimated by AI, not read from the pack. The date on the pack always wins.",
   // The manual-add prefill. Read with tn(key, high, { low }); a range always
   // has high of 2 or more, so its _one forms exist only for the type.
@@ -1375,6 +1410,7 @@ export const en = {
   "fridge.sortQty": "Qty",
   "fridge.sortExpires": "Date",
   "fridge.useSoon": "use soon",
+  "fridge.opened": "opened",
   // The right panel's + on a use-soon row while a New form is on screen (B6);
   // a toggle, so the label stays and aria-pressed says it is in.
   "fridge.addToPlan": "Add {name} to the ingredients to use up",
@@ -1488,6 +1524,9 @@ export const en = {
   // Under the date of an add once Use by or Best before is picked and the
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
+  "fridgeItem.opened": "Open pack",
+  "fridgeItem.openedNote": "If we know how long the food keeps once open, we shorten its date. Of several packs, one is opened.",
+  "fridgeItem.closedNote": "The date stays as it is. Set it from the pack.",
   "fridgeItem.needToUse": "Need to use",
   "fridgeItem.needToUseNote": "New meal adds it to the ingredients to use.",
   "fridgeItem.save": "Save",
@@ -1520,7 +1559,7 @@ export const en = {
   "receipt.selectFile": "Select receipt image or PDF",
   "receipt.fromClipboard": "From the clipboard",
   "receipt.clipboardReading": "Reading the clipboard…",
-  "receipt.clipboardEmpty": "There is no picture or text in the clipboard. Copy a screenshot or the text of an order first.",
+  "receipt.clipboardEmpty": "There is no picture or text in the clipboard. Copy a screenshot or the text of an order first. For a PDF press Ctrl+V on a computer, or choose it as a file.",
   "receipt.clipboardFailed": "Couldn't read the clipboard. Allow pasting, or choose a file instead.",
   "receipt.openingCamera": "Opening camera…",
   "receipt.cameraPreview": "Camera preview",
@@ -1535,7 +1574,7 @@ export const en = {
   // No prompt reads a printed date.
   "receipt.expiresHintLabel": "About these dates",
   "receipt.expiresHint":
-    "Dates are estimates, not read from the package. When Mealbot matches a food to USDA FoodKeeper (US) and the table gives a fridge time in days or weeks, the date is the short end of that time. Any other food, or a pack AI judges to keep far longer, such as a frozen one, gets an AI estimate. Both count from the receipt's date, or from today. An opened package gets no date and is marked use soon. Correct a date if the package says otherwise.",
+    "Dates are estimates, not read from the package. When Mealbot matches a food to USDA FoodKeeper (US) and the table gives a fridge time in days or weeks, the date is the short end of that time. Any other food, or a pack AI judges to keep far longer, such as a frozen one, gets an AI estimate. Both count from the receipt's date, or from today. An opened package is marked use soon, and gets a date only if the table has a time for it once opened. Correct a date if the package says otherwise.",
   "receipt.noItems": "No food items found in receipt.",
   "receipt.qty": "Qty",
   "receipt.expires": "Date",
@@ -1567,6 +1606,12 @@ export const en = {
   "receipt.takePhoto": "Take photo",
   "receipt.heading": "Scan into fridge",
   "receipt.openedAsk": "Opened package ({amount}). How much is left?",
+  "receipt.nameNew": "\"{name}\" is new to us. Is that the right name for it?",
+  "receipt.nameChanged": "We read \"{read}\" and call it \"{name}\". Is that right?",
+  "receipt.nameYes": "Yes",
+  "receipt.nameNo": "No",
+  "receipt.nameThanks": "Thank you.",
+  "receipt.nameThanksNo": "Thank you. You can write the right name in the row.",
   "receipt.leftAlmostEmpty": "almost nothing",
   "receipt.itemLeft": "Item {n}: {amount} left",
   "receipt.rowNeedsQty": "Row {n} ({name}) needs a quantity greater than 0.",
@@ -1575,7 +1620,7 @@ export const en = {
   "receipt.sourceReceipt": "Receipt",
   "receipt.sourceFoodPhoto": "Food photo",
   "receipt.foodPhotoHintLabel": "About food photos",
-  "receipt.foodPhotoHint": "Take a photo of the food itself: a shelf, a shopping bag, or a single package. Amounts are estimates, so check them. For an opened package you will be asked how much is left. It gets no date and is marked use soon.",
+  "receipt.foodPhotoHint": "Take a photo of the food itself: a shelf, a shopping bag, or a single package. Amounts are estimates, so check them. For an opened package you will be asked how much is left, and it is marked use soon.",
   "receipt.selectFoodPhoto": "Select a photo of your food",
   "receipt.scanningFoodPhoto": "Looking at your photo... This may take a few seconds.",
   "receipt.noItemsFoodPhoto": "No food found in the photo.",
@@ -1803,7 +1848,9 @@ export const en = {
   // AllergenEditWarning, `unchecked`. The body is for shared households only.
   "planner.editUncheckedHeadline": "This edit was not checked for allergies.",
   "planner.editUncheckedBody":
-    "The diets and allergies this plan was made for were removed, so there was nothing to check your edit against. We saved your change.",
+    "Somebody this plan is for has diets or allergies we can't use right now, or they were deleted. We may not have compared your edit with everything they must avoid. We saved your change.",
+  "planner.editUncheckedAlso":
+    "We may not have checked it for everybody: some diets or allergies can't be used right now, or were deleted.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Something went wrong",

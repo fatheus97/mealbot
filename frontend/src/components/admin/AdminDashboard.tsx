@@ -8,9 +8,11 @@ import { RevenuePanel } from "./RevenuePanel";
 import { UserManagementPanel } from "./UserManagementPanel";
 import { InvitePanel } from "./InvitePanel";
 import { FeedbackPanel } from "./FeedbackPanel";
+import { FoodNamesPanel } from "./FoodNamesPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
+import { AiCostPanel } from "./AiCostPanel";
 import { PageStepsPanel } from "./PageStepsPanel";
 import { Tabs } from "./Tabs";
 import { tabButtonId, tabPanelId, type TabDef } from "./tabIds";
@@ -25,6 +27,7 @@ import {
   fetchAdminActivity,
   fetchAdminFunnel,
   fetchAdminAds,
+  fetchAdminAiCost,
   fetchAdminSteps,
   fetchAdminOverview,
   fetchAdminRevenue,
@@ -41,7 +44,7 @@ function fmtDay(iso: string): string {
   return `${MONTHS[Number(parts[1])] ?? parts[1]} ${Number(parts[2])}`;
 }
 
-type TabId = "overview" | "revenue" | "generation" | "users" | "invites" | "feedback" | "notices";
+type TabId = "overview" | "revenue" | "generation" | "users" | "invites" | "feedback" | "names" | "notices";
 
 const ADMIN_TABS: TabDef[] = [
   { id: "overview", label: "Overview" },
@@ -50,6 +53,7 @@ const ADMIN_TABS: TabDef[] = [
   { id: "users", label: "User Management" },
   { id: "invites", label: "Invites" },
   { id: "feedback", label: "Feedback" },
+  { id: "names", label: "Food names" },
   { id: "notices", label: "Notices" },
 ];
 
@@ -185,6 +189,12 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     enabled: isAdmin,
   });
 
+  const aiCost = useQuery({
+    queryKey: ["admin", "aiCost"],
+    queryFn: fetchAdminAiCost,
+    enabled: isAdmin,
+  });
+
   const backButton = (
     <button
       onClick={onExit}
@@ -306,6 +316,20 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                   </>
                 )}
               </QueryState>
+
+              <Section
+                title="AI costs"
+                hint={
+                  <InfoHint
+                    label="About AI costs"
+                    text="In crowns, months in UTC. The app is worked out from its own calls at list prices, so it is a little under the bill. Billed is what the provider's page says for all our keys, typed in by hand on the day under it. Our tests are the difference; a question mark means that nobody has typed the bill in yet."
+                  />
+                }
+              >
+                <QueryState isLoading={aiCost.isLoading} error={aiCost.error}>
+                  {aiCost.data && <AiCostPanel rows={aiCost.data.rows} />}
+                </QueryState>
+              </Section>
 
               <Section
                 title="Before sign-up, last 30 days"
@@ -454,6 +478,10 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
 
         <TabPanel id="feedback" active={tab === "feedback"}>
           <FeedbackPanel />
+        </TabPanel>
+
+        <TabPanel id="names" active={tab === "names"}>
+          <FoodNamesPanel />
         </TabPanel>
 
         <TabPanel id="notices" active={tab === "notices"}>

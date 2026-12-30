@@ -15,6 +15,7 @@ const PAGES = [
   { file: "cs/lednice.html", path: "/cs/lednice", lang: "cs", login: false },
   { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", login: false },
   { file: "cs/bezlepkovy-jidelnicek.html", path: "/cs/bezlepkovy-jidelnicek", lang: "cs", login: false },
+  { file: "cs/jak-dlouho-vydrzi-po-otevreni.html", path: "/cs/jak-dlouho-vydrzi-po-otevreni", lang: "cs", login: false },
 ] as const;
 
 let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
@@ -125,11 +126,13 @@ it("sends no tags for a plain visit", async () => {
 
 // People find the search page without a tagged link, so it would drown in the
 // "no tags" row of the admin's table. A tag in the link still wins (above).
-it("counts a plain visit to the search page under the page's own name", async () => {
+it.each([
+  [PAGES[4], "bezlepkovy-jidelnicek"],
+  [PAGES[5], "jak-dlouho-vydrzi-po-otevreni"],
+] as const)("counts a plain visit to a search page under the page's own name (%#)", async (page, utm_content) => {
   stubFetch();
-  await load(PAGES[4], "");
+  await load(page, "");
   $("cta-primary").click();
-  const utm_content = "bezlepkovy-jidelnicek";
   expect(sent.map((s) => s.body)).toEqual([
     { step: "landing", utm_content },
     { step: "register_open", utm_content },

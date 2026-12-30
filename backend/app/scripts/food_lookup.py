@@ -52,6 +52,7 @@ from app.services.food_lookup import (
     match_names,
     same_foods,
 )
+from app.services.food_names import forget_names
 from app.services.nutrition import learned_key
 from app.services.token_usage import record_llm_usage
 
@@ -303,6 +304,8 @@ async def _run(args: argparse.Namespace) -> str:
     gaps = rank_gaps(await stored_plans(), nutrition_reference(), min_households=1)[0] if args.job == "nightly" else []
     async with async_session_factory() as session:
         if args.job == "nightly":
+            await forget_names(session, now.date())
+            await session.commit()
             return await learn(session, gaps, now)
         if args.job == "weekly":
             return await tidy(session, now, send_email)

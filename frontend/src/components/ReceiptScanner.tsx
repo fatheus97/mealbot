@@ -1,5 +1,6 @@
-import { useState, useRef, useEffect, useId, useCallback } from "react";
+import { useState, useRef, useEffect, useEffectEvent, useId, useCallback } from "react";
 import type { ChangeEvent, ReactNode } from "react";
+import { answerNameQuestion } from "../api";
 import { useScanReceipt, useMergeFridge } from "../hooks/useServerState";
 import { useAuth } from "../contexts/AuthContext";
 import { useBilling } from "../hooks/useBilling";
@@ -11,9 +12,9 @@ import { DateKindHint } from "./DateKindHint";
 import { TAB_BAR_TOP_EDGE } from "./nav/Navigation";
 import { useI18n } from "../i18n";
 import { inApp, thisShop } from "../appstore/mealbotStore";
-import { clipboardFile } from "../utils/clipboardFile";
+import { clipboardFile, pastedFile } from "../utils/clipboardFile";
 import { isExpired } from "../utils/expiry";
-import { UNIT_LABEL, formatStockAmount, inputValue, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
+import { UNIT_LABEL, formatStockAmount, inputValue, packsText, parseAmount, shownUnit, toGrams } from "../utils/fridgeUnits";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import styles from "./ReceiptScanner.module.css";
@@ -63,10 +64,13 @@ interface ReviewItem {
   needToUse: boolean;
   itemType?: ScannedItemType;
   expirationDate: string | null;
-  // "estimated_table" or "estimated_ai" from the scan, null for an opened
-  // pack (no date). A date the user retypes becomes null (unknown): it may
-  // come from the pack, but not which kind it is. A rename makes it null too.
+  // "estimated_table" or "estimated_ai" from the scan, null for a pack with no
+  // date. A date the user retypes becomes null (unknown): it may come from the
+  // pack, but not which kind it is. A rename makes it null too.
   dateKind: DateKind | null;
+  // The day of the photo for an opened pack, else null.
+  openedOn: string | null;
+  packGrams: number | null;
   // Set for an opened package from a food photo: its full size in grams. The
   // row asks how much is left, and addedQty starts empty until answered.
   packageGrams?: number;
@@ -74,6 +78,8 @@ interface ReviewItem {
   // "also in another scan" flag and the group it is listed under.
   scan: number;
   source: ScanSource;
+  // The one row of a scan we ask about: what the scan read and what it became.
+  asked?: { read: string; name: string; good?: boolean };
 }
 
 // Quick answers to "how much is left?" for an opened package. "Almost nothing"
@@ -83,8 +89,11 @@ const ALMOST_EMPTY_FRACTION = 0.05;
 
 const parseQty = (s: string): number => parseAmount(s) || NaN;
 
-// Review rows for `scanned`, each with the fridge row it merges into, matched
-// by (name, expiration date) as the merge does.
+// The merge's key: an opened and a closed pack of one date stay two rows.
+const rowKey = (item: StockItem) =>
+  `${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}|${item.opened_on ?? ""}`;
+
+// Review rows for `scanned`, each with the fridge row it merges into.
 const toReviewItems = (
   scanned: ScannedItem[],
   fridge: StockItem[],
@@ -93,11 +102,10 @@ const toReviewItems = (
 ): ReviewItem[] => {
   const fridgeLookup = new Map<string, StockItem>();
   for (const item of fridge) {
-    fridgeLookup.set(`${item.name.trim().toLowerCase()}|${item.expiration_date ?? ""}`, item);
+    fridgeLookup.set(rowKey(item), item);
   }
   return scanned.map((item) => {
-    const expDate = item.expiration_date ?? null;
-    const existing = fridgeLookup.get(`${item.name.trim().toLowerCase()}|${expDate ?? ""}`);
+    const existing = fridgeLookup.get(rowKey(item));
     const unit = shownUnit(item.unit, item.piece_grams);
     const pieceGrams = unit === "ks" ? (item.piece_grams ?? null) : null;
     return {
@@ -110,12 +118,14 @@ const toReviewItems = (
       existingQty: existing?.quantity_grams ?? 0,
       existingUnit: shownUnit(existing?.unit, existing?.piece_grams),
       existingPieceGrams: existing?.piece_grams ?? null,
-      // The server marks an opened pack use soon instead of dating it
-      // (design check 4); an existing row's flag still carries over.
+      // The server marks an opened pack use soon; an existing row's flag
+      // still carries over.
       needToUse: item.need_to_use || (existing?.need_to_use ?? false),
       itemType: item.item_type,
-      expirationDate: expDate,
+      expirationDate: item.expiration_date ?? null,
       dateKind: item.date_kind ?? null,
+      openedOn: item.opened_on ?? null,
+      packGrams: item.pack_grams ?? null,
       packageGrams: item.opened ? item.quantity_grams : undefined,
       scan,
       source,
@@ -362,18 +372,18 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
     setState(scanCount > 0 ? "review" : "idle");
   };
 
-  const scanClipboard = async () => {
+  const scanClipboard = async (read: () => Promise<File | null>) => {
     if (refused()) return;
     setPasting(true);
     setErrorMessage("");
     try {
-      const file = await clipboardFile();
+      const file = await read();
       // Left the screen while the browser was asking.
       if (!mountedRef.current || !activeRef.current) return;
       if (!file) {
         fail(t("receipt.clipboardEmpty"));
-      } else if (file.type === "text/plain") {
-        // Text is never a photo of food.
+      } else if (!file.type.startsWith("image/")) {
+        // Neither text nor a PDF is ever a photo of food.
         setSource("receipt");
         void handleScan(file, "receipt");
       } else {
@@ -402,6 +412,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       });
       const id = scanResponse.generation_id;
       const items = toReviewItems(scanResponse.items, currentFridge, scanCount + 1, as);
+      const asked = scanResponse.question && items[scanResponse.question.index];
+      if (asked) asked.asked = { read: scanResponse.question!.read, name: asked.name };
 
       setReviewItems((prev) => (adding ? [...prev, ...items] : items));
       setGenerationIds((prev) => [...(adding ? prev : []), id]);
@@ -442,6 +454,8 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       need_to_use: item.needToUse,
       expiration_date: item.expirationDate,
       date_kind: item.dateKind,
+      opened_on: item.openedOn,
+      pack_grams: item.packGrams,
       unit: item.unit,
       piece_grams: item.pieceGrams,
     }));
@@ -530,6 +544,20 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // Source, file and camera: always on top, for the first scan and the next.
   const acquiring = cameraOpening || pasting;
   const busy = scanMutation.isPending || acquiring || confirming;
+  const pasteAnywhere = useEffectEvent((e: ClipboardEvent) => {
+    const at = e.target instanceof Element ? e.target : null;
+    const data = e.clipboardData;
+    // Another field's own paste, or a dialog's (the feedback form takes pictures).
+    if (!data || busy || state === "camera" || e.defaultPrevented || at?.closest("dialog, [role=dialog]")) return;
+    if (data.files.length === 0 && at?.matches("textarea, [contenteditable], input:not([type=radio], [type=file])")) return;
+    e.preventDefault();
+    void scanClipboard(() => pastedFile(data));
+  });
+  useEffect(() => {
+    if (!active) return;
+    document.addEventListener("paste", pasteAnywhere);
+    return () => document.removeEventListener("paste", pasteAnywhere);
+  }, [active]);
   const scanPickers = (
     <>
       <div className={styles.source}>
@@ -564,7 +592,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           </button>
         )}
         {clipboardSupported && (
-          <button type="button" onClick={() => void scanClipboard()} disabled={busy} className={ui.secondary}>
+          <button type="button" onClick={() => void scanClipboard(clipboardFile)} disabled={busy} className={ui.secondary}>
             {pasting ? t("receipt.clipboardReading") : t("receipt.fromClipboard")}
           </button>
         )}
@@ -677,14 +705,48 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
       </div>
     );
   };
+  // "Did we name it right?", at one row of a scan at most. The buttons stay after
+  // the answer, so the focus does, and a renamed row is an answer of its own.
+  const namePrompt = (item: ReviewItem, index: number) => {
+    const { asked } = item;
+    if (!asked || (item.name !== asked.name && asked.good === undefined)) return null;
+    const answer = (good: boolean) => {
+      if (asked.good !== undefined) return;
+      void answerNameQuestion(asked.read, good);
+      setReviewItems((prev) => prev.map((row, i) => (i === index ? { ...row, asked: { ...asked, good } } : row)));
+    };
+    return (
+      <div className={styles.left}>
+        <span>
+          {asked.read.toLowerCase() === asked.name.toLowerCase()
+            ? t("receipt.nameNew", { name: asked.name })
+            : t("receipt.nameChanged", { read: asked.read, name: asked.name })}
+        </span>
+        {([[true, "receipt.nameYes"], [false, "receipt.nameNo"]] as const).map(([good, label]) => (
+          <button
+            key={label}
+            type="button"
+            onClick={() => answer(good)}
+            aria-pressed={asked.good === good}
+            className={styles.leftChoice}
+          >
+            {t(label)}
+          </button>
+        ))}
+        <span role="status">
+          {asked.good !== undefined && t(asked.good ? "receipt.nameThanks" : "receipt.nameThanksNo")}
+        </span>
+      </div>
+    );
+  };
   // Which estimate a row's date is: the intro hint explains the dates in
   // general, this says per row whether the table or the AI set it. A retyped
-  // date and an opened pack have no kind and show nothing.
+  // date and a pack with no date have no kind and show nothing.
   const estimateTag = (item: ReviewItem) =>
     item.dateKind === "estimated_table" || item.dateKind === "estimated_ai" ? (
       <span className={styles.estimate}>
         <span className={ui.tag}>{t("storage.kindEstimate")}</span>
-        <DateKindHint kind={item.dateKind} />
+        <DateKindHint kind={item.dateKind} opened={item.openedOn !== null} />
       </span>
     ) : null;
   const onQtyChange = (index: number) => (e: ChangeEvent<HTMLInputElement>) => {
@@ -698,6 +760,10 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
   // each field. Not the viewport: Start fresh holds it in a narrower dialog.
   const row = (item: ReviewItem, index: number) => {
     const { isInvalid, isNew, resultLabel } = derive(item);
+    const packs = packsText(
+      { quantity_grams: item.grams, unit: item.unit, piece_grams: item.pieceGrams, pack_grams: item.packGrams },
+      { t, tn, locale },
+    );
     return (
       <li key={index} className={styles.row}>
         <div className={styles.name}>
@@ -727,6 +793,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
             </span>
           </label>
           <span className={isNew ? styles.resultNew : styles.result}>{resultLabel}</span>
+          {packs && <span className={ui.tag}>{packs}</span>}
         </div>
         <div>
           <label className={styles.field}>
@@ -759,6 +826,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           ×
         </button>
         {leftPrompt(item, index)}
+        {namePrompt(item, index)}
       </li>
     );
   };

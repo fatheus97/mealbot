@@ -737,7 +737,7 @@ describe("PlanCatalog — repeat this week", () => {
 
   describe("with diets and allergies set in the planner", () => {
     const setUp = (healthConsent: boolean) => {
-      usePreferencesStore.setState({ dietTypes: ["baby_food"], allergens: ["tree_nuts"] });
+      usePreferencesStore.setState({ dietTypes: ["baby_food"], allergens: ["tree_nuts"], avoidTraces: true });
       vi.spyOn(AuthCtx, "useAuth").mockReturnValue({
         userId: 1,
         healthConsent,
@@ -761,7 +761,7 @@ describe("PlanCatalog — repeat this week", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent("Nut roast may not fit.");
       expect(mockedAuthFetch).toHaveBeenCalledWith("/plan/1/repeat", {
         method: "POST",
-        body: JSON.stringify({ start_date: null, diet_types: ["baby_food"], allergens: ["tree_nuts"] }),
+        body: JSON.stringify({ start_date: null, diet_types: ["baby_food"], allergens: ["tree_nuts"], traces: ["tree_nuts"] }),
       });
     });
 
@@ -818,7 +818,7 @@ describe("PlanCatalog — repeat this week", () => {
     it("copies for a child without an account, and reads its allergies instead of the form's", async () => {
       const [me] = shared().members;
       setUp({ ...shared(), members: [me], people: [{
-        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: true,
+        id: 5, name: "Max", born: null, diet_hidden: false, diet_yours: false,
         diet: { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], updated_at: null },
       }] }, false);
       usePreferencesStore.setState({ allergens: ["milk"] });

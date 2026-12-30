@@ -120,7 +120,7 @@ class TestIngredientAmountValidation:
         """NaN passes BOTH cap comparisons (NaN <= 0 and NaN > 30000 are each
         False), so without allow_inf_nan=False it validates clean and then
         poisons the FIFO debit: allocate_fifo computes min(NaN, batch) = NaN and
-        flatten_fridge_batches' `> 0` filter drops the whole batch, silently
+        the cook's `> 0` filter drops the whole batch, silently
         deleting the user's stock. Reachable from every client-write path
         carrying an IngredientAmount, since json.loads accepts a bare NaN."""
         with pytest.raises(ValidationError):

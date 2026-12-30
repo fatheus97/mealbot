@@ -54,7 +54,7 @@ function draftServer(list: { name: string; quantity_grams: number; canonical_nam
 
 function show(props: Partial<Parameters<typeof DraftShoppingList>[0]> = {}) {
   const user = userEvent.setup();
-  const view = renderWithProviders(<DraftShoppingList planId={PLAN} startDate="2026-12-03" {...props} />);
+  const view = renderWithProviders(<DraftShoppingList planId={PLAN} startDate="2026-12-03" traces={[]} {...props} />);
   return { ...view, user };
 }
 
@@ -88,6 +88,12 @@ describe('DraftShoppingList', () => {
     expect(moduleRule('.draft')).toMatch(/color: var\(--primary-text\);/);
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
     await screen.findByText('Leeks');
+  });
+
+  it('says to read the labels where even traces must be avoided', async () => {
+    draftServer();
+    show({ traces: ['peanuts', 'something_dropped_later'] });
+    expect(await screen.findByText('Even traces must be avoided: Peanuts. Check the label of everything packaged.')).toBeInTheDocument();
   });
 
   it('names an undated draft without a date', async () => {
@@ -258,7 +264,7 @@ function sharedServer(
   list = [{ name: 'chicken', quantity_grams: 350 }, { name: 'rice', quantity_grams: 100 }, { name: 'leek', quantity_grams: 50 }],
   ticked: string[] = [],
 ) {
-  const saved = { items: list, ticked: [...ticked] };
+  const saved = { items: list, ticked: [...ticked], traces: [] as string[] };
   const puts: Line[][] = [];
   // `gate`: PUTs answer only once it resolves (the save is "in flight").
   // `getGate`: the same for the list's reads.
@@ -275,7 +281,7 @@ function sharedServer(
       if (net.failGets) return reply(500, { detail: 'down' });
       if (net.getGate) await net.getGate;
       saved.ticked = saved.ticked.filter((n) => n !== net.drop);
-      return reply(200, { items: saved.items, ticked: [...saved.ticked] });
+      return reply(200, { ...saved, ticked: [...saved.ticked] });
     }
     if (url !== '/shopping/ticks' || init?.method !== 'PUT') return reply(404, null);
     const { lines } = JSON.parse(String(init.body)) as { lines: Line[] };
@@ -290,7 +296,7 @@ function sharedServer(
     }
     // As the server: the lines this save ticked or unticked, in list order.
     const changed = saved.items.map((i) => i.name).filter((n) => before.has(n) !== saved.ticked.includes(n));
-    return reply(200, { items: saved.items, ticked: [...saved.ticked], changed });
+    return reply(200, { ...saved, ticked: [...saved.ticked], changed });
   });
   return { saved, puts, net, days };
 }
@@ -510,7 +516,8 @@ describe('SharedShoppingList', () => {
     });
 
     it('keeps a saved tick on the list it keeps, though no read came after it', async () => {
-      const { net } = sharedServer();
+      const { net, saved } = sharedServer();
+      saved.traces = ['peanuts'];
       const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
       const chicken = await screen.findByRole('checkbox', { name: 'chicken 350 g' });
       net.failGets = true;
@@ -520,6 +527,7 @@ describe('SharedShoppingList', () => {
       net.noSignal = true;
       showShared((ms) => vi.advanceTimersByTime(ms));
       expect(await screen.findByRole('checkbox', { name: 'chicken 350 g' })).toBeChecked();
+      expect(screen.getByText(/^Even traces must be avoided: Peanuts\./)).toBeInTheDocument();
     });
 
     it('shows a waiting tick when the list comes back after its copy in memory is gone', async () => {
@@ -553,6 +561,22 @@ describe('SharedShoppingList', () => {
       open();
       await wait(1000);
       expect(screen.queryByText('Loading the shopping list...')).not.toBeInTheDocument();
+    });
+
+    // The label is read in the shop, so the line has to survive there as the list does.
+    it.each(['read', 'ticked'])('still says which traces to avoid on a list last %s before', async (how) => {
+      const { net, saved } = sharedServer();
+      saved.traces = ['peanuts'];
+      const { user, unmount } = showShared((ms) => vi.advanceTimersByTime(ms));
+      const rice = await screen.findByRole('checkbox', { name: 'rice 100 g' });
+      if (how === 'ticked') await user.click(rice);
+      await wait(1000);
+      unmount();
+      net.noSignal = true;
+      showShared((ms) => vi.advanceTimersByTime(ms));
+      await wait(5000);
+      expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeInTheDocument();
+      expect(screen.getByText(/Even traces must be avoided: Peanuts/)).toBeInTheDocument();
     });
 
     it('writes nothing back when the answer comes after the sign-out', async () => {
@@ -829,8 +853,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     const [rows, ids] = vi.mocked(mergeFridgeItems).mock.calls[0];
     expect(rows).toEqual([
-      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
-      { name: 'rice', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
     ]);
     expect(ids).toEqual([]);
     // The list reads again: what reached the fridge is off it.
@@ -1025,7 +1049,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 55 },
+      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'ks', piece_grams: 55 },
     ]);
   });
 
@@ -1052,8 +1076,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: dated, date_kind: 'estimated_table', unit: 'g', piece_grams: null },
-      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'chicken', quantity_grams: 350, need_to_use: false, expiration_date: dated, date_kind: 'estimated_table', opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
     ]);
   });
 
@@ -1069,7 +1093,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'canned beans', quantity_grams: 480, need_to_use: false, expiration_date: null, date_kind: null, unit: 'ks', piece_grams: 240 },
+      { name: 'canned beans', quantity_grams: 480, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'ks', piece_grams: 240 },
     ]);
   });
 
@@ -1100,7 +1124,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
     ]);
   });
 

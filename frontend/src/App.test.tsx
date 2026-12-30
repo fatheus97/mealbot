@@ -168,6 +168,7 @@ vi.mock("./components/Welcome", async () => {
     },
   };
 });
+vi.mock("./components/NewQuestions", () => ({ NewQuestions: () => <div>NEW_QUESTIONS</div> }));
 // RestockPrompt reads react-query; the stub shows what MainLayout hands it.
 vi.mock("./components/RestockPrompt", () => ({
   RestockPrompt: (p: { restockOpen: boolean; onStartRestock: () => void }) => (
@@ -287,6 +288,19 @@ describe("MainLayout first run", () => {
     expect(screen.queryByText("WELCOME")).not.toBeInTheDocument();
     expect(within(screen.getByTestId("planner-empty")).getByText(/No plan is open/)).toBeInTheDocument();
     expect(emailBanner()).toBeInTheDocument();
+  });
+
+  it("puts questions added since the sign-up to a returning user, on Today only", () => {
+    mockAuth = firstRun;
+    const first = render(<App />);
+    expect(screen.queryByText("NEW_QUESTIONS")).not.toBeInTheDocument(); // Welcome asks them
+    first.unmount();
+
+    mockAuth = { ...firstRun, onboardingCompleted: true };
+    render(<App />);
+    expect(screen.getByText("NEW_QUESTIONS")).toBeInTheDocument();
+    act(() => navigate("new"));
+    expect(screen.queryByText("NEW_QUESTIONS")).not.toBeInTheDocument();
   });
 
   it("does not send somebody with no plans to open one of them", () => {

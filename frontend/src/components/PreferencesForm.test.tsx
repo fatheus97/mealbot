@@ -20,7 +20,6 @@ const defaultValues: PreferencesFormValues = {
   measurement_system: 'metric',
   include_spices: true,
   show_pieces: false,
-  show_nutrition: false,
   track_snacks: true,
   need_to_use_enabled: true,
   waste_tracking_enabled: false,
@@ -105,7 +104,6 @@ describe('PreferencesForm', () => {
         measurement_system: 'metric',
         include_spices: false,
         show_pieces: false,
-        show_nutrition: false,
         track_snacks: true,
         need_to_use_enabled: true,
         waste_tracking_enabled: false,
@@ -125,19 +123,6 @@ describe('PreferencesForm', () => {
     expect(onChange).toHaveBeenCalledWith({ need_to_use_enabled: false }, expect.anything());
   });
 
-  it('toggles show_nutrition on and reports the change', async () => {
-    const user = userEvent.setup();
-    const onChange = vi.fn();
-    render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
-
-    // Opt-in (nutrition design, owner decision 3): starts unticked.
-    const box = screen.getByRole('checkbox', { name: /show approximate nutrition/i });
-    expect(box).not.toBeChecked();
-    await user.click(box);
-
-    expect(onChange).toHaveBeenCalledWith({ show_nutrition: true }, expect.anything());
-  });
-
   it('toggles waste_tracking_enabled on and reports the change', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -154,7 +139,7 @@ describe('PreferencesForm', () => {
   it('shows correct description for traditional variability', () => {
     render(<PreferencesForm initialValues={defaultValues} onChange={vi.fn()} />);
 
-    expect(screen.getByText(/classic dishes/i)).toBeInTheDocument();
+    expect(screen.getByText(/well-known dishes of your country/i)).toBeInTheDocument();
   });
 
   it('shows correct description for experimental variability', async () => {

@@ -147,6 +147,11 @@ export function planDayIndex(startISO: string | null | undefined, iso: string, d
   return index >= 0 && index < days ? index : null;
 }
 
+/** Whether a plan's day (0-based) is over. Never of an unscheduled plan. */
+export function isDayOver(startISO: string | null | undefined, day: number, today: string): boolean {
+  return !!startISO && addDaysISO(startISO, day) < today;
+}
+
 /** Confirmed and not finished: its meals are the ones to shop and cook for. */
 export function isConfirmed(plan: { status: string }): boolean {
   return plan.status !== "draft" && plan.status !== "finished";

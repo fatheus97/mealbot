@@ -25,6 +25,7 @@ vi.mock('../api', () => ({
   fetchUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   scanReceipt: vi.fn(),
+  answerNameQuestion: vi.fn(),
   mergeFridgeItems: vi.fn(),
 }));
 
@@ -34,7 +35,7 @@ vi.mock('../appstore/mealbotStore', async (original) => ({
   thisShop: vi.fn(() => 'apple'),
 }));
 
-import { scanReceipt, mergeFridgeItems } from '../api';
+import { answerNameQuestion, scanReceipt, mergeFridgeItems } from '../api';
 import { inApp, thisShop } from '../appstore/mealbotStore';
 
 const mockedScanReceipt = scanReceipt as ReturnType<typeof vi.fn>;
@@ -177,9 +178,9 @@ describe('ReceiptScanner', () => {
       mockedScanReceipt.mockResolvedValue({
         generation_id: 4,
         items: [
-          // As the server sends an opened pack: no date, marked use soon.
-          { name: 'cane sugar', quantity_grams: 500, need_to_use: true, item_type: 'ingredient' as const, opened: true },
-          { name: 'penne', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const },
+          // As the server sends an opened pack: the day of the photo, marked use soon.
+          { name: 'cane sugar', quantity_grams: 500, need_to_use: true, item_type: 'ingredient' as const, opened: true, opened_on: '2026-12-29' },
+          { name: 'penne', quantity_grams: 500, need_to_use: false, item_type: 'ingredient' as const, pack_grams: 250 },
         ],
       });
       mockedMergeFridge.mockResolvedValue([]);
@@ -189,6 +190,8 @@ describe('ReceiptScanner', () => {
       await user.click(screen.getByRole('radio', { name: /food photo/i }));
       await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
 
+      // Two packs are said in the row, so a misread shows.
+      expect(await screen.findByText('2 × 250 g')).toBeInTheDocument();
       expect(await screen.findByText(/opened package \(500 g\)\. how much is left\?/i)).toBeInTheDocument();
       // The opened row starts empty (no full-bag guess); the sealed one is prefilled.
       expect(screen.getAllByDisplayValue('500')).toHaveLength(1);
@@ -208,10 +211,31 @@ describe('ReceiptScanner', () => {
 
       await user.click(screen.getByRole('button', { name: /add to fridge/i }));
       await waitFor(() => expect(mockedMergeFridge).toHaveBeenCalledTimes(1));
-      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean }>;
+      const merged = mockedMergeFridge.mock.calls[0][0] as Array<{ name: string; quantity_grams: number; need_to_use: boolean; opened_on: string | null; pack_grams: number | null }>;
+      expect(merged.map((i) => i.pack_grams)).toEqual([null, 250]);
       expect(merged.map((i) => [i.name, i.quantity_grams])).toEqual([['cane sugar', 30], ['penne', 500]]);
-      // The use-soon flag the server set on the opened pack reaches the fridge.
-      expect(merged.map((i) => i.need_to_use)).toEqual([true, false]);
+      // What the server said of the opened pack reaches the fridge.
+      expect(merged.map((i) => [i.need_to_use, i.opened_on])).toEqual([[true, '2026-12-29'], [false, null]]);
+    });
+
+    it("adds an opened pack to the fridge's opened one, never to a closed one of the same date", async () => {
+      const olives = { name: 'olives', need_to_use: false, expiration_date: '2027-01-12', date_kind: 'estimated_table' as const };
+      const opened = { ...olives, quantity_grams: 200, item_type: 'ingredient' as const, opened: true, opened_on: '2026-12-29' };
+      mockedScanReceipt.mockResolvedValue({ generation_id: 4, items: [opened] });
+      const user = userEvent.setup();
+      renderWithProviders(
+        <ReceiptScanner
+          currentFridge={[{ ...olives, quantity_grams: 700 }, { ...olives, quantity_grams: 40, opened_on: '2026-12-29' }]}
+        />,
+      );
+      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
+      await user.click(await screen.findByRole('button', { name: 'Item 1: ½ left' }));
+
+      expect(screen.getByText(/140/)).toBeInTheDocument();
+      expect(screen.queryByText(/800/)).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'About this date' }));
+      expect(screen.getByRole('tooltip')).toHaveTextContent(/This pack is open/);
     });
 
     it('a camera capture in food photo mode is scanned as a food photo', async () => {
@@ -365,7 +389,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
       expect(screen.getByText(/items added to fridge/i)).toBeInTheDocument();
     });
@@ -390,7 +414,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'olive oil', quantity_grams: 500, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [], expect.anything());
     });
   });
@@ -416,8 +440,8 @@ describe('ReceiptScanner', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toEqual([
       [
-        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
-        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'Eggs', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+        { name: 'Milk', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ],
       [],
     ]);
@@ -566,7 +590,7 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'yeast', quantity_grams: 12.5, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });
@@ -689,8 +713,8 @@ describe('ReceiptScanner', () => {
 
     await waitFor(() => {
       expect(mockedMergeFridge).toHaveBeenCalledWith([
-        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', unit: 'g', piece_grams: null },
-        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, unit: 'g', piece_grams: null },
+        { name: 'milk', quantity_grams: 1000, need_to_use: false, expiration_date: '2099-01-10', date_kind: 'estimated_ai', opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
+        { name: 'ham', quantity_grams: 200, need_to_use: false, expiration_date: '2099-01-08', date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
       ], [7], expect.anything());
     });
   });
@@ -1230,6 +1254,50 @@ describe('ReceiptScanner', () => {
   });
 });
 
+describe('the one name it asks about', () => {
+  const scan = async (question: { index: number; read: string } | null) => {
+    vi.mocked(answerNameQuestion).mockClear();
+    mockedScanReceipt.mockResolvedValue({
+      generation_id: 7, question,
+      items: ['milk', 'hard Italian cheese'].map((name) => (
+        { name, quantity_grams: 100, need_to_use: false, item_type: 'ingredient' as const }
+      )),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+    await screen.findByDisplayValue('milk');
+    return user;
+  };
+  const inRow = (name: string) => within(screen.getByDisplayValue(name).closest('li')!);
+
+  it('asks at that row only, and counts the first answer', async () => {
+    const user = await scan({ index: 1, read: 'Grana Padano' });
+    const row = inRow('hard Italian cheese');
+    expect(row.getByText('We read "Grana Padano" and call it "hard Italian cheese". Is that right?')).toBeInTheDocument();
+    expect(inRow('milk').queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'No' }));
+    expect(row.getByRole('status')).toHaveTextContent('Thank you. You can write the right name in the row.');
+    expect(row.getByRole('button', { name: 'No' })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: 'Yes' }));
+    expect(vi.mocked(answerNameQuestion).mock.calls).toEqual([['Grana Padano', false]]);
+    expect(row.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says when a name is new to us, and stops asking once it is rewritten', async () => {
+    const user = await scan({ index: 0, read: 'Milk' });
+    expect(inRow('milk').getByText('"milk" is new to us. Is that the right name for it?')).toBeInTheDocument();
+    await user.type(screen.getByDisplayValue('milk'), 'y');
+    expect(screen.queryByText(/new to us/)).not.toBeInTheDocument();
+  });
+
+  it('asks nothing when the server has no question', async () => {
+    await scan(null);
+    expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
+  });
+});
+
 describe('from the clipboard', () => {
   const button = () => screen.queryByRole('button', { name: 'From the clipboard' });
   /** What the browser holds, by type. Set after userEvent.setup(), which brings a clipboard of its own. */
@@ -1334,6 +1402,44 @@ describe('from the clipboard', () => {
     unmount();
     await act(async () => answer([{ types: ['text/plain'], getType: () => Promise.resolve(new Blob(['milk'])) }]));
     expect(mockedScanReceipt).not.toHaveBeenCalled();
+  });
+
+  const paste = (at: Element, { files = [], text = '' }: { files?: File[]; text?: string }) =>
+    fireEvent.paste(at, { clipboardData: { files, getData: () => text } });
+  const pdf = new File(['%PDF'], 'order.pdf', { type: 'application/pdf' });
+
+  it('scans a PDF pasted with the keyboard as a receipt, whatever is chosen', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.click(screen.getByLabelText('Food photo'));
+    paste(document.activeElement!, { files: [pdf] }); // the radio has the focus
+    const { file, source } = await scanned();
+    expect([file, source]).toEqual([pdf, 'receipt']);
+    expect(await screen.findByDisplayValue('milk')).toBeInTheDocument();
+  });
+
+  it('scans pasted text, but leaves a paste into a field or a dialog alone', async () => {
+    renderWithProviders(<><ReceiptScanner currentFridge={[]} /><input aria-label="other" /><div role="dialog"><button>ok</button></div></>);
+    expect(paste(screen.getByLabelText('other'), { text: 'milk' })).toBe(true);
+    expect(paste(screen.getByRole('button', { name: 'ok' }), { files: [pdf] })).toBe(true);
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+    // On the button for the source, where the keyboard leaves the focus. Taken: the page does nothing else with it.
+    expect(paste(screen.getByLabelText('Receipt'), { text: ' 2x milk ' })).toBe(false);
+    expect(await (await scanned()).file.text()).toBe('2x milk');
+  });
+
+  it('scans nothing pasted while a scan runs or on another screen', async () => {
+    mockedScanReceipt.mockReturnValue(new Promise(() => {}));
+    const { rerender } = renderWithProviders(<ReceiptScanner currentFridge={[]} active={false} />);
+    expect(paste(document.body, { files: [pdf] })).toBe(true); // not taken from the screen that is on
+    await act(async () => {});
+    expect(mockedScanReceipt).not.toHaveBeenCalled();
+    rerender(<ReceiptScanner currentFridge={[]} />);
+    paste(document.body, { files: [pdf] });
+    await scanned();
+    paste(document.body, { files: [pdf] });
+    await act(async () => {});
+    expect(mockedScanReceipt).toHaveBeenCalledTimes(1);
   });
 
   it('is not offered where it cannot work: an old browser, our Android app', () => {

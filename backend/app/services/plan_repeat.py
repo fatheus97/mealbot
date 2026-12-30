@@ -36,7 +36,7 @@ from datetime import date
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.ages import AgeBand
+from app.core.ages import AgeBand, youngest_of
 from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.models.db_models import MealPlan, User
@@ -85,6 +85,10 @@ class PlanNotRepeatableError(ValueError):
 
 class PlanHealthDataRemovedError(ValueError):
     """The source's diets and allergies were removed (``health_data_removed``)."""
+
+
+class PlanNotForABabyError(ValueError):
+    """A baby eats now and the source is no plan of baby food."""
 
 
 class PlanUnsafeForEatersError(ValueError):
@@ -171,7 +175,8 @@ def _with_own(entries: list[HealthEntry], new: HealthEntry) -> list[HealthEntry]
             own = replace(
                 entry,
                 diet_types=[*entry.diet_types, *new.diet_types],
-                allergens=[*entry.allergens, *new.allergens],
+                allergens=list(dict.fromkeys([*entry.allergens, *new.allergens])),
+                traces=list(dict.fromkeys([*entry.traces, *new.traces])),
             )
             return [*entries[:i], own, *entries[i + 1 :]]
     return [*entries, new]
@@ -185,6 +190,7 @@ async def repeat_plan(
     who: WhoEats | None = None,
     diet_types: Sequence[DietType] = (),
     allergens: Sequence[Allergen] = (),
+    traces: Sequence[Allergen] = (),
 ) -> MealPlan:
     """Build and stage a new MealPlan copying ``source``'s meals. Caller commits.
 
@@ -257,9 +263,16 @@ async def repeat_plan(
         require_health_consent(user, added)
         new = HealthEntry.typed_by(kitchen.user_id, added)
         _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
-        entries = _with_own(entries, new)
+        even = [a.value for a in traces]
+        entries = _with_own(_with_own(entries, new), HealthEntry(kitchen.user_id, None, [], even, [], traces=even))
+        written_for_the_age = True
     else:
         entries = for_eaters.entries
+        # Names do not say that a dish is mashed, mild and without salt: only a plan
+        # of baby food is copied for a baby.
+        if for_eaters.youngest == AgeBand.BABY and request.youngest != AgeBand.BABY:
+            raise PlanNotForABabyError(f"plan_id={source.id}")
+        written_for_the_age = youngest_of({request.youngest, for_eaters.youngest}) == request.youngest
         # Whoever is a year older by now, or was not there then.
         request.child_age = for_eaters.youngest
         _screen_for_eaters(original, entries, request.language, request.allergens, request.child_age)
@@ -271,11 +284,15 @@ async def repeat_plan(
     )
 
     diets, allergens_now, avoid = merge_entries(entries)
-    same_wishes = {*diets} <= {*request.diet_types} and {*avoid} <= {*request.avoid_ingredients}
+    same_wishes = (
+        written_for_the_age
+        and {*diets} <= {*request.diet_types} and {*avoid} <= {*request.avoid_ingredients}
+    )
     for day in original.days:
         for meal in day.meals:
             # Said of the fridge and the cookbook of that week.
-            meal.from_home = meal.home_asked = meal.from_cookbook = False
+            meal.from_home = meal.home_asked = meal.from_cookbook = meal.added = False
+            meal.tried = []
             # The screen above looks for allergens only.
             meal.as_generated = meal.as_generated and same_wishes
     label_free_from_products(

@@ -22,6 +22,7 @@ from app.core.storage_reference import (
     COOK_KEY_COLUMNS,
     FOODKEEPER_FILE,
     MAP_COLUMNS,
+    OPENED_COLUMNS,
     RULE_COLUMNS,
     FridgeTime,
     load_storage,
@@ -93,6 +94,8 @@ def table(tmp_path: Path) -> Iterator[FridgeDates]:
     (tmp_path / "rules.csv").write_text("\n".join([",".join(RULE_COLUMNS), *rules]) + "\n", encoding="utf-8")
     (tmp_path / "map.csv").write_text("\n".join([",".join(MAP_COLUMNS), *foods]) + "\n", encoding="utf-8")
     (tmp_path / "cook_keys.csv").write_text(",".join(COOK_KEY_COLUMNS) + "\n", encoding="utf-8")
+    opened = [",".join(OPENED_COLUMNS), f"{CHICKPEA},904,", f"{TVAROH},,no figure"]
+    (tmp_path / "opened.csv").write_text("\n".join(opened) + "\n", encoding="utf-8")
     (tmp_path / FOODKEEPER_FILE).write_text(
         json.dumps({"sheets": [{"name": "Product", "data": products}]}), encoding="utf-8",
     )
@@ -200,9 +203,18 @@ class TestTableDatesOnScans:
 class TestAnOpenedPack:
     """Design check 4: an opened pack never gets the unopened shelf life."""
 
-    async def test_it_gets_no_date_and_goes_first(self, client: AsyncClient) -> None:
+    @pytest.mark.parametrize(
+        ("name", "name_en", "days"),
+        [
+            ("chicken breast", None, 4), ("tvaroh", "quark", None),  # raw meat: as long as fresh
+            ("chickpeas", None, 3), ("Kichererbsen", "chickpeas", 3),
+        ],
+    )
+    async def test_it_goes_first_with_the_date_of_an_open_pack_or_none(
+        self, client: AsyncClient, name: str, name_en: str | None, days: int | None
+    ) -> None:
         photo = FoodPhotoScanResponse(items=[
-            FoodPhotoItem(name="chicken breast", quantity_grams=500, item_type="ingredient", shelf_life_days=3, opened=True),
+            FoodPhotoItem(name=name, name_en=name_en, quantity_grams=500, item_type="ingredient", shelf_life_days=3, opened=True),
             FoodPhotoItem(name="chicken breast", quantity_grams=400, item_type="ingredient", shelf_life_days=3),
         ])
         with (
@@ -213,10 +225,13 @@ class TestAnOpenedPack:
             )
         assert resp.status_code == 200
         opened, sealed = resp.json()["items"]
-        assert (opened["opened"], opened["expiration_date"], opened["date_kind"], opened["need_to_use"]) == (True, None, None, True)
+        assert (opened["opened"], opened["opened_on"], opened["need_to_use"]) == (True, date.today().isoformat(), True)
+        assert (opened["expiration_date"], opened["date_kind"]) == (
+            (None, None) if days is None else ((date.today() + timedelta(days=days)).isoformat(), "estimated_table")
+        )
         # The sealed pack of the same food still gets the table's date.
-        assert (sealed["opened"], sealed["expiration_date"], sealed["date_kind"], sealed["need_to_use"]) == (
-            False, (date.today() + timedelta(days=4)).isoformat(), "estimated_table", False,
+        assert (sealed["opened"], sealed["opened_on"], sealed["expiration_date"], sealed["date_kind"], sealed["need_to_use"]) == (
+            False, None, (date.today() + timedelta(days=4)).isoformat(), "estimated_table", False,
         )
 
 

@@ -11,6 +11,7 @@ vi.mock("@capacitor/core", () => ({
   registerPlugin: () => ({ saveMeal, removeMeal }),
 }));
 
+import { useHealthStore } from "../store/useHealthStore";
 import { firstMealSaved, removeCookedMeal, saveCookedMeal } from "./appleHealth";
 
 const nutrition = (over: Partial<MealNutrition> = {}): MealNutrition => ({
@@ -41,6 +42,18 @@ describe("saveCookedMeal", () => {
     expect(saveMeal).toHaveBeenCalledWith({
       id: "5", name: "Porridge with raspberries", kcal: 540, protein: 21.5, fat: 12.25, carbohydrate: 80,
     });
+  });
+
+  it("switched off, writes nothing and never asks the phone, but still takes back an older entry", async () => {
+    useHealthStore.setState({ on: false });
+    try {
+      await expect(saveCookedMeal(5, "Porridge", nutrition())).resolves.toBe(false);
+      expect(saveMeal).not.toHaveBeenCalled();
+      await removeCookedMeal(5);
+      expect(removeMeal).toHaveBeenCalledWith({ id: "5" });
+    } finally {
+      useHealthStore.setState({ on: true });
+    }
   });
 
   it("does nothing in a browser, where the plugin is missing", async () => {

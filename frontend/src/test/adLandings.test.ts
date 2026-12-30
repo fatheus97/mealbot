@@ -94,6 +94,8 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     const imgs = [...html.matchAll(/<img ([^>]*)\/>/g)].map((m) => m[1]);
     expect(imgs.length).toBeGreaterThanOrEqual(3);
     expect(imgs.length).toBeLessThanOrEqual(5);
+    // Three seconds is all many give it: the first frame shows food, not a form or a wait.
+    expect(imgs[0]).toMatch(/shots\/(plan-day|recipe|fridge-use-soon)\.webp/);
     let bytes = 0;
     for (const attrs of imgs) {
       const src = /src="\/(src\/landing\/shots\/[a-z-]+\.webp)"/.exec(attrs)?.[1];
@@ -124,8 +126,10 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     // "Free" is said on the button only, in the ad's words, with the price after
     // the trial right below it. The trial takes a card, so the page says that too.
     expect(text.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
-    expect(text.replace(/&nbsp;/g, " ")).toContain("Potom 4,99 € měsíčně. Kartu zadáte na začátku, zrušit můžete kdykoli.");
-    expect(text).toContain("Kartu zadáte na začátku");
+    expect(text.replace(/&nbsp;/g, " ")).toContain("Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99 € měsíčně, zrušit můžete kdykoli.");
+    // Said twice on the page, and nowhere as a card to sign up with.
+    expect(text.match(/Kartu zadáte/g)).toHaveLength(2);
+    expect(text).not.toMatch(/Kartu zadáte (?!až po registraci)/);
     expect(text).not.toMatch(/bez (platební )?karty/i);
     for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
     // Non-standard spoken forms (csRegister.test.ts bans these on /cs).

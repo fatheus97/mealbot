@@ -10,6 +10,7 @@ import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
 import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
+import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
 import { MoveMeal } from "./MoveMeal";
 import { missingFromMeal } from "../api";
@@ -30,7 +31,9 @@ import { useI18n } from "../i18n";
 import { CookNowForm } from "./CookNowForm";
 import { NotCookedFor, WhoEats } from "./EaterPicker";
 import { EndedPlanNotice } from "./EndedPlanNotice";
-import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
+import { NotChecked } from "./NotChecked";
+import { headCount, savedAbout, useEaterChoice } from "../hooks/useEaterChoice";
 import type { PlanSpot, TodayAsk } from "../hooks/useOpenPlan";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { HomeMeals } from "./HomeMeals";
@@ -40,7 +43,7 @@ import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
-import { addDaysISO, dayDateLabel, dayTitleLabel, planDayIndex, todayISO } from "../utils/planDates";
+import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
 import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
@@ -48,6 +51,7 @@ import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { useHealthStore } from "../store/useHealthStore";
 import { thisShop } from "../appstore/mealbotStore";
 import { Toast } from "./auth/Toast";
 
@@ -367,7 +371,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // from the profile query, not an AuthContext mirror, so a Settings save shows
   // on the open plan without a reload.
   const showNutrition = profile?.show_nutrition ?? false;
-  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, currentPlan?.content_version ?? null, showNutrition || canSaveMeals());
+  const healthOn = useHealthStore((s) => s.on);
+  const { data: nutrition, isLoading: nutritionLoading } = usePlanNutrition(planId, currentPlan?.content_version ?? null, showNutrition || (canSaveMeals() && healthOn));
   // What shows is gated on the setting too: a disabled query still hands back
   // its cached answer, which would outlive switching it off.
   const mealFigures = nutrition?.available ? nutrition.days : null;
@@ -377,6 +382,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const {
     days, setDays,
     dietTypes, allergens, toggleDietType, toggleAllergen,
+    avoidTraces, setAvoidTraces,
     mealsPerDay, setMealsPerDay,
     peopleCount: byHand, peopleCountFor, setPeopleCount,
     tastePreferences, setTastePreferences,
@@ -481,6 +487,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       ingredients_to_use: ingredientsToUse,
       diet_types: dietTypes,
       allergens,
+      traces: avoidTraces ? allergens : [],
       ...eaterChoice.request,
       meals_per_day: mealsPerDay,
       people_count: peopleCount,
@@ -637,7 +644,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // this does nothing (health/appleHealth.ts).
   const [healthTold, setHealthTold] = useState(false);
   const [moving, setMoving] = useState<{ planId: number; entryId: number; name: string } | null>(null);
-  // One notice for both, so that a second one never lies over the first.
+  const [another, setAnother] = useState<{ planId: number; entryId: number } | null>(null);
+  // Its place now: somebody else can have moved it.
+  const anotherDay = another?.planId === planId ? currentPlan?.entry_ids?.findIndex((d) => d.includes(another.entryId)) ?? -1 : -1;
+  // One notice for all, so that a second one never lies over the first.
   const [planChange, setPlanChange] = useState<string | null>(null);
   const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
     const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
@@ -786,6 +796,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         nutrition={showNutrition ? figuresAt(idx, mealIdx) : null}
         nutritionSource={nutrition?.source ?? null}
         nutritionPending={showNutrition && nutritionLoading}
+        traces={currentPlan.traces}
         cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
         cookPending={cookMutation.isPending}
         favoritePending={favoriteMutation.isPending}
@@ -811,6 +822,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         isToday={planDayIndex(currentPlan.start_date, today, currentPlan.days.length) === idx}
         onMove={planId && entry && !meal.leftover_of
           ? () => setMoving({ planId, entryId: entry.id, name: meal.name }) : undefined}
+        // Not where the server keeps the meal: its star, its leftovers. Nor on a
+        // day that is over, whose food nobody buys (as "Add a meal" in PlanDay).
+        onAnother={planId && meal.added && entry && !entry.is_favorite && !isDayOver(currentPlan.start_date, idx, today) && !leftoverStorageOf(currentPlan, idx, mealIdx)
+          ? () => setAnother({ planId, entryId: entry.id }) : undefined}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
           setEditingMeal(null);
@@ -911,7 +926,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // confirmed plan (Q86). Each has an empty line of its own.
   const shoppingList = draftId !== null ? (
     // A draft's dates are the form's until Confirm saves them, as in PlanDraft.
-    <DraftShoppingList planId={draftId} startDate={startDate || null} />
+    <DraftShoppingList planId={draftId} startDate={startDate || null} traces={currentPlan?.traces} />
   ) : (
     <SharedShoppingList />
   );
@@ -1054,6 +1069,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             allergens={allergens}
             onToggleDiet={toggleDietType}
             onToggleAllergen={toggleAllergen}
+            traces={avoidTraces}
+            onTraces={setAvoidTraces}
             unused={eaterChoice.unusedProfile}
           />
           <MoreWishes summary={t("form.morePlan")}>
@@ -1118,7 +1135,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         </button>
         {atHome.dialog}
         {generatePlanMutation.isError && !(generatePlanMutation.error instanceof PaywallError) && (
-          <div role="alert" className={ui.alert}>
+          <div role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>
             <strong>{t("planner.errorPrefix")}</strong>{" "}
             {generatePlanMutation.error?.message}
           </div>
@@ -1132,10 +1149,12 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const sentPlan = wait.shown ? generatePlanMutation.variables : undefined;
   const askedPlan = (sent: NonNullable<typeof sentPlan>): AskedRow[] => {
     const req = sent.request;
-    const diets = [
-      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
-      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
-    ];
+    // The server adds what is saved about whoever eats.
+    const saved = savedAbout(eaterChoice.all.filter((e) => e.ticked), t);
+    const diets = [...new Set([
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)), ...saved.diets,
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)), ...saved.allergens,
+    ])];
     // Without day layouts the server takes the saved default layout, or the
     // count when there is none (the customize-days hint says the same).
     const savedLayout = profile?.default_day_layout ?? [];
@@ -1193,6 +1212,19 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               if (currentView() === "recipe") navigate("today", { replace: true });
             });
             focusIfLost(dayTitleRef.current, true);
+          }}
+        />
+      )}
+      {another && planId && currentPlan?.entry_ids && anotherDay >= 0 && (
+        <AddMeal
+          plan={currentPlan}
+          planId={planId}
+          day={anotherDay}
+          insteadOf={currentPlan.entry_ids[anotherDay].indexOf(another.entryId)}
+          onClose={() => setAnother(null)}
+          onAdded={(index, now) => {
+            setPlanChange(t("addMeal.anotherDone", { name: now.days[anotherDay].meals[index].name }));
+            setAnother(null);
           }}
         />
       )}
@@ -1281,7 +1313,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           {/* Regenerate lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
-          {planError && <div ref={intoView} role="alert" className={ui.alert}>{planError.message}</div>}
+          {planError && <div ref={intoView} role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>{planError.message}</div>}
+          <NotChecked />
           {(currentPlan.past_dated_left_out ?? 0) > 0 && (
             <p style={{ fontSize: "0.85em", color: T.fgMuted, margin: "0 0 1rem 0" }}>
               {tn("expired.leftOut", currentPlan.past_dated_left_out ?? 0)}

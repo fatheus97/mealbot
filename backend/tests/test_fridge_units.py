@@ -323,9 +323,9 @@ class TestScan:
         item = _scanned(unit="ks", count=count).model_copy(update={"quantity_grams": grams})
         assert _scan_unit(item) == ("g", None)
 
-    def test_the_schema_adds_two_optional_fields_and_no_bounds(self) -> None:
+    def test_the_schema_adds_three_optional_fields_and_no_bounds(self) -> None:
         props = ScannedReceiptItem.model_json_schema()["properties"]
-        for field in ("unit", "count"):
+        for field in ("unit", "count", "packs"):
             assert field not in ScannedReceiptItem.model_json_schema().get("required", [])
             assert "minimum" not in str(props[field]) and "maximum" not in str(props[field])
 
@@ -346,6 +346,33 @@ class TestScan:
         got = {i["name"]: (i["quantity_grams"], i["unit"], i["piece_grams"]) for i in resp.json()["items"]}
         # An egg is stored at the weight a recipe takes for one.
         assert got == {"eggs": (550, "ks", 55), "milk": (1000, "ml", None), "flour": (1000, "g", None)}
+
+    @pytest.mark.parametrize(
+        ("fields", "pack"),
+        [
+            ({"name": "eidam", "quantity_grams": 200, "packs": 2}, 100),
+            ({"name": "eidam", "quantity_grams": 200, "packs": 1}, 200),
+            ({"name": "banana", "quantity_grams": 864}, None),
+            # A count nobody means, and one that is no count.
+            ({"name": "eidam", "quantity_grams": 200, "packs": 40}, 5),
+            ({"name": "eidam", "quantity_grams": 200, "packs": 90}, None),
+            ({"name": "eidam", "quantity_grams": 200, "packs": "two"}, None),
+            ({"name": "eidam", "quantity_grams": 200, "packs": 0}, None),
+            # Counted and weighed anew, so the size of the shop's pack is gone.
+            ({"name": "kidney beans in brine", "quantity_grams": 800, "packs": 2, "unit": "ks", "count": 2}, None),
+            ({"name": "eggs", "quantity_grams": 1200, "packs": 2, "unit": "ks", "count": 20}, None),
+        ],
+    )
+    @patch("app.api.fridge.extract_items_from_receipt", new_callable=AsyncMock)
+    async def test_the_scan_says_how_big_a_pack_is(
+        self, mock_extract: AsyncMock, client: AsyncClient, fields: dict[str, Any], pack: float | None
+    ) -> None:
+        mock_extract.return_value = ReceiptScanResponse(purchase_date=None, items=[_scanned(**fields)])
+        resp = await client.post(
+            "/api/fridge/scan", files={"file": ("r.jpg", b"\xff\xd8\xff\xe0" + b"\x00" * 64, "image/jpeg")}
+        )
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["items"][0]["pack_grams"] == pack
 
     @patch("app.api.fridge.extract_items_from_food_photo", new_callable=AsyncMock)
     async def test_an_opened_pack_keeps_its_pieces_and_full_grams(
@@ -389,6 +416,28 @@ class TestMealPlanPrompt:
             "— milk: 1000.0 g",
             "— rice: 500.0 g",
         ]
+
+    @pytest.mark.parametrize("template", ["meal_plan.jinja", "meal_plan_partial.jinja"])
+    def test_open_food_has_its_own_list(self, template: str) -> None:
+        today = date.today()
+        stock = [
+            StockItemDTO(name="olives", quantity_grams=130, opened_on=today),
+            StockItemDTO(name="feta", quantity_grams=80, opened_on=today, need_to_use=True),
+            StockItemDTO(name="rice", quantity_grams=500),
+        ]
+
+        def lists(items: list[StockItemDTO]) -> dict[str, list[str]]:
+            req = MealPlanRequest(meals_per_day=1, people_count=2, stock_items=items)
+            out = _prompts_env.get_template(template).render(
+                **req.model_dump(), youngest=None, frozen_meals=[], slots_to_generate=["main_course"], replaced_meals=[],
+            )
+            return {
+                kind: re.findall(r"— (\w+)", rows)
+                for kind, rows in re.findall(r'<user_content type="(\w*stock)">(.*?)</user_content>', out, re.S)
+            }
+
+        assert lists(stock) == {"urgent_stock": ["feta"], "open_stock": ["olives"], "stock": ["rice"]}
+        assert lists(stock[2:]) == {"urgent_stock": ["none"], "stock": ["rice"]}
 
     def test_the_simulated_fridge_keeps_the_unit(self) -> None:
         meal = PlannedMeal(

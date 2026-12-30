@@ -37,7 +37,8 @@ import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
 import card from "./MealCard.module.css";
 import { NotCookedFor, WhoEats } from "./EaterPicker";
-import { headCount, useEaterChoice } from "../hooks/useEaterChoice";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
+import { headCount, savedAbout, useEaterChoice } from "../hooks/useEaterChoice";
 import { HealthConsentCheckbox } from "./HealthConsentCheckbox";
 import { Generating, type AskedRow } from "./Generating";
 import { useWaitScreen } from "../hooks/useWait";
@@ -50,6 +51,8 @@ import type {
   PlannedMeal,
   SingleRecipeRequest,
 } from "../types";
+import { TracesNote } from "./TracesNote";
+import { tracesOf } from "../utils/dietDraft";
 
 // Cook Now has a single transient recipe on screen, so one fixed cook-mode
 // storage key is enough — it's cleared whenever a new recipe is generated or
@@ -90,8 +93,9 @@ export function CookNowForm() {
   const [mealType, setMealType] = useState<MealType>("main_course");
   // Shared with Plan ahead: an allergy ticked there and missing here would be
   // left out of this recipe without a word.
-  const { dietTypes, allergens, toggleDietType, toggleAllergen, avoidIngredients, setAvoidIngredients } =
-    usePreferencesStore();
+  const {
+    dietTypes, allergens, toggleDietType, toggleAllergen, avoidTraces, setAvoidTraces, avoidIngredients, setAvoidIngredients,
+  } = usePreferencesStore();
   // Set by hand, and for whom (headCount).
   const [byHand, setByHand] = useState<{ count: number; who: string | null }>({ count: 2, who: null });
   const peopleCount = headCount(eaterChoice, byHand.count, byHand.who);
@@ -172,6 +176,7 @@ export function CookNowForm() {
     meal_type: mealType,
     diet_types: dietTypes,
     allergens,
+    traces: avoidTraces ? allergens : [],
     people_count: peopleCount,
     taste_preferences: parseList(tastePreferences),
     avoid_ingredients: avoid,
@@ -307,10 +312,12 @@ export function CookNowForm() {
   // What was sent, read from the request itself rather than the form.
   const sent = wait.shown ? generateMutation.variables : undefined;
   const asked = (req: SingleRecipeRequest): AskedRow[] => {
-    const diets = [
-      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
-      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
-    ];
+    // The server adds what is saved about whoever eats.
+    const saved = savedAbout(eaterChoice.all.filter((e) => e.ticked), t);
+    const diets = [...new Set([
+      ...(req.diet_types ?? []).map((d) => t(`diet.${d}` as const)), ...saved.diets,
+      ...(req.allergens ?? []).map((a) => t(`allergen.${a}` as const)), ...saved.allergens,
+    ])];
     return [
       { label: t("cookNow.mealType"), value: t(`mealType.${req.meal_type}` as const) },
       { label: t("cookNow.people"), value: String(req.people_count) },
@@ -382,6 +389,8 @@ export function CookNowForm() {
                 allergens={allergens}
                 onToggleDiet={toggleDietType}
                 onToggleAllergen={toggleAllergen}
+                traces={avoidTraces}
+                onTraces={setAvoidTraces}
                 unused={eaterChoice.unusedProfile}
               />
               <MoreWishes summary={t("form.moreCook")}>
@@ -453,7 +462,7 @@ export function CookNowForm() {
             </button>
             {atHome.dialog}
             {generateMutation.isError && !(generateMutation.error instanceof PaywallError) && (
-              <div role="alert" className={ui.alert}>
+              <div role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>
                 {generateMutation.error?.message ?? t("cookNow.generateFailed")}
               </div>
             )}
@@ -532,6 +541,18 @@ export function CookNowForm() {
                 <section>
                   <h4 className={card.sectionLabel}>{t("editor.ingredients")}</h4>
                   <IngredientsList ingredients={recipe.ingredients} />
+                  {/* What was asked for, and what is saved about whoever it was
+                      made for: a missing list is everybody. The ticks can have
+                      changed since. */}
+                  <TracesNote
+                    traces={tracesOf([
+                      pendingRequest,
+                      ...eaterChoice.all
+                        .filter((e) => (e.isPerson ? pendingRequest?.people : pendingRequest?.eaters)?.includes(e.id) ?? true)
+                        .map((e) => e.profile),
+                    ])}
+                    className={card.notice}
+                  />
                   {/* Saved or cooked, it keeps its place, so what is below
                       stays under the finger. */}
                   {!cooking && recipe.ingredients.length > 0 && (

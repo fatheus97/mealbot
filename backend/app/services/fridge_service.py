@@ -7,7 +7,8 @@ functions; tests import the pure helpers directly.
 """
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from itertools import chain
@@ -20,7 +21,7 @@ from sqlmodel import col, delete, select
 
 from app.core.error_copy import ErrorKey
 from app.core.errors import LocalizedHTTPException
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.models.db_models import Household, StockItem, User, WasteRecord
@@ -38,16 +39,16 @@ __all__ = [
     "Saved",
     "allocate_fifo",
     "expected_version",
-    "flatten_fridge_batches",
     "get_fridge_items",
     "group_and_sort_fridge",
     "lock_kitchen",
+    "fridge_bucket",
     "merge_into_fridge_buckets",
     "record_waste_entries",
     "replace_fridge_items",
-    "restore_consumed_batches",
     "shelf_version",
     "stock_key",
+    "taken_from",
     "version_token",
 ]
 
@@ -292,12 +293,17 @@ def stock_key(name: str) -> str:
     return unicodedata.normalize("NFC", name).strip().lower()
 
 
+def fridge_bucket(item: StockItemDTO | ConsumedBatch) -> tuple[str, date | None, date | None]:
+    return stock_key(item.name), item.expiration_date, item.opened_on
+
+
 def merge_into_fridge_buckets(
     existing: list[StockItemDTO],
     incoming: Iterable[StockItemDTO | ConsumedBatch],
 ) -> list[StockItemDTO]:
     """Merge ``incoming`` into ``existing`` fridge buckets keyed by
-    (stock_key(name), expiration_date).
+    (stock_key(name), expiration_date, opened_on): an open pack and a closed
+    one stay two rows even with one date.
 
     On a key match, quantities sum, need_to_use ORs, the stricter date kind
     wins (``stricter_kind``) and the bucket keeps its own unit and piece weight
@@ -307,11 +313,11 @@ def merge_into_fridge_buckets(
     (ConsumedBatch input) so the two paths can never key the fridge differently.
     Returns a fresh list; callers persist via replace_fridge_items.
     """
-    merged: dict[tuple[str, date | None], StockItemDTO] = {}
+    merged: dict[tuple[str, date | None, date | None], StockItemDTO] = {}
     # Existing rows too: two can share a key (a join brings both sides' batches),
     # and a dict built from them directly kept only the last.
     for item in chain(existing, incoming):
-        key = (stock_key(item.name), item.expiration_date)
+        key = fridge_bucket(item)
         if key in merged:
             merged[key] = StockItemDTO(
                 name=merged[key].name,
@@ -321,6 +327,8 @@ def merge_into_fridge_buckets(
                 date_kind=stricter_kind(merged[key].date_kind, item.date_kind),
                 unit=merged[key].unit,
                 piece_grams=merged[key].piece_grams,
+                opened_on=merged[key].opened_on,
+                pack_grams=_one_pack(merged[key].pack_grams, item.pack_grams),
             )
         else:
             merged[key] = StockItemDTO(
@@ -331,21 +339,18 @@ def merge_into_fridge_buckets(
                 date_kind=item.date_kind,
                 unit=item.unit,
                 piece_grams=item.piece_grams,
+                opened_on=item.opened_on,
+                pack_grams=item.pack_grams,
             )
     return list(merged.values())
 
 
-def flatten_fridge_batches(
-    batches_by_name: dict[str, list[StockItemDTO]],
-) -> list[StockItemDTO]:
-    """Flatten grouped FIFO batches back to a flat fridge list, dropping any
-    fully-consumed (quantity_grams <= 0) batch: the fridge after a cook."""
-    return [
-        item
-        for batches in batches_by_name.values()
-        for item in batches
-        if item.quantity_grams > 0
-    ]
+def _one_pack(a: float | None, b: float | None) -> float | None:
+    """The pack size of a row two batches share: the one that is known, none
+    when their packs differ."""
+    if a is None or b is None:
+        return a or b
+    return a if abs(a - b) <= 0.02 * a else None
 
 
 async def get_fridge_items(
@@ -380,6 +385,8 @@ async def get_fridge_items(
             date_kind=cast("DateKind | None", r.date_kind),
             unit=cast("FridgeUnit", r.unit),
             piece_grams=r.piece_grams,
+            opened_on=r.opened_on,
+            pack_grams=r.pack_grams,
         ))
     return items
 
@@ -448,7 +455,8 @@ async def replace_fridge_items(
     ``unit`` and ``piece_grams`` likewise: an item whose payload has no ``unit``
     key keeps the stored unit and piece weight, matched by id (a new date keeps
     them: the unit belongs to the food, not the date), else by
-    (name, expiration_date) among the unclaimed rows, else grams.
+    (name, expiration_date) among the unclaimed rows, else grams. And so does
+    ``opened_on``, else a closed pack, and ``pack_grams``, else unknown.
 
     The caller must hold ``lock_kitchen`` for this household in this transaction,
     taken before it read whatever ``items`` was computed from. Writing without
@@ -489,21 +497,21 @@ async def replace_fridge_items(
 
         items = [it.model_copy(update={"need_to_use": _preserved(it)}) for it in items]
 
-    if any(not {"date_kind", "unit"} <= it.model_fields_set for it in items):
+    if any(not {"date_kind", "unit", "opened_on", "pack_grams"} <= it.model_fields_set for it in items):
         stored = await get_fridge_items(session, household_id)
         stored_by_row = {s.id: s for s in stored if s.id is not None}
         # A row the payload already carries by id is not up for a key match: an
         # id-less item beside it is a new batch, and its kind is unknown.
         claimed = {it.id for it in items if it.id is not None}
         kind_by_key: dict[tuple[str, date | None], DateKind | None] = {}
-        # The lowest-id unclaimed row of a key gives its unit.
-        unit_by_key: dict[tuple[str, date | None], StockItemDTO] = {}
+        # The lowest-id unclaimed row of a key gives its unit, opened day and pack.
+        row_by_key: dict[tuple[str, date | None], StockItemDTO] = {}
         for s in sorted(stored, key=lambda s: s.id or 0):
             if s.id in claimed:
                 continue
             k = (s.name.strip().lower(), s.expiration_date)
             kind_by_key[k] = stricter_kind(kind_by_key[k], s.date_kind) if k in kind_by_key else s.date_kind
-            unit_by_key.setdefault(k, s)
+            row_by_key.setdefault(k, s)
 
         def _stored_kind(it: StockItemDTO) -> DateKind | None:
             row = stored_by_row.get(it.id) if it.id is not None else None
@@ -511,17 +519,18 @@ async def replace_fridge_items(
                 return row.date_kind if row.expiration_date == it.expiration_date else None
             return kind_by_key.get((it.name.strip().lower(), it.expiration_date))
 
-        def _stored_unit(it: StockItemDTO) -> dict[str, object]:
-            row = stored_by_row.get(it.id) if it.id is not None else None
-            row = row or unit_by_key.get((it.name.strip().lower(), it.expiration_date))
-            return {"unit": row.unit, "piece_grams": row.piece_grams} if row else {"unit": "g", "piece_grams": None}
-
         def _kept(it: StockItemDTO) -> StockItemDTO:
+            row = stored_by_row.get(it.id) if it.id is not None else None
+            row = row or row_by_key.get((it.name.strip().lower(), it.expiration_date))
             update: dict[str, object] = {}
             if "date_kind" not in it.model_fields_set:
                 update["date_kind"] = _stored_kind(it)
             if "unit" not in it.model_fields_set:
-                update.update(_stored_unit(it))
+                update |= {"unit": row.unit if row else "g", "piece_grams": row.piece_grams if row else None}
+            if "opened_on" not in it.model_fields_set:
+                update["opened_on"] = row.opened_on if row else None
+            if "pack_grams" not in it.model_fields_set:
+                update["pack_grams"] = row.pack_grams if row else None
             return it.model_copy(update=update) if update else it
 
         items = [_kept(it) for it in items]
@@ -543,6 +552,8 @@ async def replace_fridge_items(
                 date_kind=it.date_kind,
                 unit=it.unit,
                 piece_grams=it.piece_grams,
+                opened_on=it.opened_on,
+                pack_grams=it.pack_grams,
             )
         )
 
@@ -555,15 +566,23 @@ async def replace_fridge_items(
     )
 
 
-async def restore_consumed_batches(
-    session: AsyncSession, household_id: HouseholdId, batches: list[ConsumedBatch],
-) -> list[StockItemDTO]:
-    """Add ConsumedBatch entries back into the fridge, preserving each batch's
-    expiration_date and need_to_use. Merges into an existing fridge bucket keyed
-    by (name.lower(), expiration_date); creates a fresh bucket otherwise."""
-    existing = await get_fridge_items(session, household_id)
-    merged = merge_into_fridge_buckets(existing, batches)
-    return (await replace_fridge_items(session, household_id, merged, commit=False)).items
+def taken_from(row: StockItemDTO, grams: float, left_open: StockItemDTO | None = None) -> ConsumedBatch:
+    return ConsumedBatch(
+        name=row.name,
+        quantity_grams=grams,
+        expiration_date=row.expiration_date,
+        need_to_use=row.need_to_use,
+        date_kind=row.date_kind,
+        unit=row.unit,
+        piece_grams=row.piece_grams,
+        opened_on=row.opened_on,
+        pack_grams=row.pack_grams,
+        left_open=left_open,
+    )
+
+
+def _past(batch: StockItemDTO, day: date | None) -> bool:
+    return day is not None and batch.expiration_date is not None and batch.expiration_date < day
 
 
 def allocate_fifo(
@@ -571,44 +590,50 @@ def allocate_fifo(
     ingredients: list[IngredientAmount],
     *,
     skip_dated_before: date | None = None,
+    day: date | None = None,
+    spoken_for: Mapping[str, float] | None = None,
 ) -> list[ConsumedBatch]:
     """Deduct `ingredients` from `batches_by_name` in-place (FIFO: earliest expiration first)
     and return the per-batch debits actually applied. Caller owns the dict and is responsible
     for the initial sort and final flattening.
+
+    What does as well (food_key.does_as_well) is taken when the food itself runs
+    out, and before it when it is open and the food is not. Never when it is past
+    its date on `day`, and only what nobody asks for by name: this recipe, or the
+    grams of each food in `spoken_for` (planned_food.asked_by_name).
 
     Batches dated before `skip_dated_before` are never touched: the meal was
     generated without them (planned_food.stock_for_generation), so the user is
     still to check them in the Fridge. They stay in the dict, so the flattened
     write keeps them."""
     allocations: list[ConsumedBatch] = []
+    day = day or skip_dated_before
+    named = defaultdict(float, spoken_for or {})
     for ing in ingredients:
-        batches = batches_by_name.get(food_key(ing.name), [])
-        if not batches:
-            continue
+        named[food_key(ing.name)] += ing.quantity_grams
+    for ing in ingredients:
+        key = food_key(ing.name)
+        named[key] -= ing.quantity_grams
+        batches = [
+            (key, batch) for batch in batches_by_name.get(key, []) if not _past(batch, skip_dated_before)
+        ] + [
+            (other, batch) for other in does_as_well(key)
+            for batch in batches_by_name.get(other, []) if not _past(batch, day)
+        ]
+        spare = {
+            other: sum(batch.quantity_grams for k, batch in batches if k == other) - named[other]
+            for other in does_as_well(key)
+        }
         remaining = ing.quantity_grams
-        for batch in batches:
-            if remaining <= 0:
-                break
-            if batch.quantity_grams <= 0:
+        for k, batch in sorted(batches, key=lambda b: (_past(b[1], day), b[1].opened_on is None)):
+            deducted = min(remaining, batch.quantity_grams, spare.get(k, remaining))
+            if deducted <= 0:
                 continue
-            if (
-                skip_dated_before is not None
-                and batch.expiration_date is not None
-                and batch.expiration_date < skip_dated_before
-            ):
-                continue
-            deducted = min(remaining, batch.quantity_grams)
+            if k in spare:
+                spare[k] -= deducted
             batch.quantity_grams = batch.quantity_grams - deducted
             remaining -= deducted
-            allocations.append(ConsumedBatch(
-                name=batch.name,
-                quantity_grams=deducted,
-                expiration_date=batch.expiration_date,
-                need_to_use=batch.need_to_use,
-                date_kind=batch.date_kind,
-                unit=batch.unit,
-                piece_grams=batch.piece_grams,
-            ))
+            allocations.append(taken_from(batch, deducted))
     return allocations
 
 
@@ -617,9 +642,10 @@ def group_and_sort_fridge(
 ) -> dict[str, list[StockItemDTO]]:
     """Group fridge items by food_key, as the shopping list counts them: food it
     leaves off a recipe's "rajče" because there are "rajčata" is the food that
-    recipe then takes. Sort each group earliest-expiration first
-    (None last), smaller qty first for the same date; food dated before
-    ``past_last`` after all the rest. Returns mutable copies safe to deduct."""
+    recipe then takes. Sort each group open packs first (nobody opens a second
+    one beside them), then earliest-expiration first (None last), smaller qty
+    first for the same date; food dated before ``past_last`` after all the rest.
+    Returns mutable copies safe to deduct."""
     by_name: dict[str, list[StockItemDTO]] = {}
     for item in items:
         # copy so callers can mutate quantity_grams without touching source DTOs
@@ -627,6 +653,7 @@ def group_and_sort_fridge(
     for batches in by_name.values():
         batches.sort(key=lambda x: (
             past_last is not None and x.expiration_date is not None and x.expiration_date < past_last,
+            x.opened_on is None,
             x.expiration_date is None,
             x.expiration_date or date.max,
             x.quantity_grams,

@@ -1,7 +1,8 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27, slice 1 (saved people and their screen) built 2026-12-28 and locked, and slice 2:
-the age rules, who eats, and since 2026-12-29 the picker in the forms. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27. Slices 1 to 3 are built: saved people and their screen, the age rules and who
+eats, and with the texts of 2026-12-30 the consent that lets `PEOPLE_ENABLED` take effect. Left are slices 4
+(traces) and 5 (the child's share). The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -64,7 +65,8 @@ which was fine while only the owner of a profile could write it. Here two parent
 profile of their own still has one. SET NULL would turn the row into a one-off entry, which a repeat copies
 for ever. A number that points at nobody says what happened: this was about a person who has been deleted.
 It also cannot fail a paid generation when the person is deleted while it runs. Every ticked person gets a
-row, also an empty one, so the plan knows who it is for.
+row, also an empty one, so the plan knows who it is for. A baby that counts although nobody chose it ("Age"
+below) has its number there with a minus.
 
 Deleting a person says: "Plans you already have keep what they were made with."
 
@@ -170,8 +172,16 @@ so already.
 
 - **Must not contain** is every allergy today, and stays the default.
 - **Traces too** is a tick beside it. The app cannot see traces or how a product was made, so it promises nothing:
-  the shopping list and the recipe get one line, "Somebody here must avoid even traces of peanuts. Check the label
-  of everything packaged." It goes to `planhealth` with the rest, because the list is built from the plans.
+  the shopping list and the recipe get one line, "Even traces must be avoided: Peanuts. Check the label of everything
+  packaged." It never says whose allergy it is.
+  - One tick for all of a person's allergies. It is stored as the list `traces` (some of `allergens`) in
+    `dietaryprofile`, `persondiet` and `planhealth`, so with several people eating the line names only what somebody
+    ticked. It is not part of what the model is asked, and no check reads it.
+  - The line is worked out on every read (`health_consent.traces_to_avoid`): what the plan was made with, and what is
+    saved about its people by now. Unticked later, a plan made with it keeps saying so. A plan that lost its health data
+    says what is saved in the household.
+  - Not there: the cookbook (a recipe there is for nobody in particular), cooking mode, and the text that Copy and Share
+    send, because that leaves the household.
 - **Weaker (owner).** There is no "mild allergy" that lets some of it through: how the next reaction goes is not
   ours to guess. What does depend on the amount is an intolerance. Lactose is a diet for anybody and has nothing
   to do with saved people, so it is a row of its own in the ROADMAP.
@@ -187,11 +197,19 @@ so already.
   baby food." That is not an untick of yours, so it ends by itself on the first birthday.
 - An old client that sends no people gets the allergies of everybody saved, and the age rules of everybody from one
   year up. With a person nobody filled in, it gets a refusal that names them; a baby nobody filled in stops nothing,
-  because it was never chosen.
+  because it was never chosen. The allergies of a baby nobody chose count too, also those saved after the plan was made, but
+  the plan does not become baby food. An empty list of people means "only me", with what I have saved.
 - The server takes the age from the month of birth, whatever the request says. Under six months nobody can be ticked.
 - **A plan made earlier.** Whatever the model writes for it later (a regenerated meal, "something is missing") adds
   what its people have saved now to what the plan was made with, and keeps the stricter of the two ages. A repeat replaces the rows of members and saved
-  people by today's, keeps real one-off entries, and checks the copied meals against the ages too.
+  people by today's, keeps real one-off entries, and checks the copied meals against the ages too. A plan that was not
+  made for a baby is never copied for one: a check of single foods cannot tell that a dish is baby food. For the same
+  reason a baby gets no dish from the cookbook that was not written for one.
+- **Who was at the table is never forgotten.** When a member leaves or deletes the account, an entry of theirs that
+  only says a child was eating goes to another member, so the plan still knows of the child's age. An entry with a diet
+  or an allergy is deleted, and the plan then says its details are gone.
+- **What could not be looked at is said.** Somebody whose diet is unknown, or whose consent has lapsed, stops a later
+  meal of the plan, and an edited meal comes back marked as not fully checked.
 - **The cookbook.** A saved recipe shows the warning that an edited meal shows, against everybody saved in the
   household (a baby's age aside), because nobody is ticked there.
 - **How many.** The number of people follows the ticks: a baby 0, a child under seven half a portion, everybody else
@@ -245,7 +263,7 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 3. **The texts and the switch.** The consent label with its new version, the privacy policy. This is the last change
    before the switch, because on that day everybody with diets is asked again. `PEOPLE_ENABLED` has no effect until the
    texts are there, the same lock households had (`HOUSEHOLD_CONSENT_VERSION`).
-4. **Traces.**
+4. **Traces.** Built 2026-12-29.
 5. **One dish with the child's share.** After the trial above.
 
 **Turned on (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live

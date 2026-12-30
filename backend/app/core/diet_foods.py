@@ -98,7 +98,8 @@ _PLANT_MEAT: Final = re.compile(
     re.IGNORECASE,
 )
 # "Ham (contains soya)", "chicken with tofu": what comes after these is no word for what the food is.
-_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|with|in|on|and|or|nebo|contains|obsahuje)\s+", re.IGNORECASE)
+_AND_THEN: Final = re.compile(r"\s*[(,]|\s+(?:s|se|so|v|ve|na|with|in|on|and|or|nebo|contains|obsahuje)\s+"
+                              r"|\s+(?:plněn\w*|filled with|stuffed with)\s+", re.IGNORECASE)
 #: "Lamb and mint sausages": one thing, said after what it is made of.
 _ONE_SAUSAGE: Final = re.compile(r"^(\w+) and \w+ (?=(?:sausages?|burgers?|meatballs|salami)$)", re.IGNORECASE)
 #: "Klobása (halal)", "šunka (krůtí)": the kind, said after the name.
@@ -142,17 +143,27 @@ _NOT_FOR_INFANTS: Final = re.compile(
 _SWEETENED: Final = re.compile(
     r"\b(?:med(?:u|em|ov\w*)?|cukr\w*|sladidl\w*|čokolád\w*|sirup\w*|džem\w*|marmelád\w*|sušenk\w*)\b", re.IGNORECASE,
 )
+#: Foods whose English name says less: "sausages" for "párky", "cheese" for "hermelín".
+_ONLY_CZECH_SAYS_IT: Final = (
+    r"párk\w*|párek|párečk\w*|špekáč\w*|v[uú]řt\w*|buřt\w*|debrecín\w*|utopen(?:ec|c\w*)|kabanos\w*|"
+    r"hermelín\w*|niv[auy]|cambozol\w*|plísňov\w*|s (?:\w+ ){0,3}plísn\w*|nepasterizovan\w*|"
+    r"tatarák\w*(?! z (?:červen\w* )?(?:řep|avokád|rajč|mrkv|cuket|hub|žampi)\w*)|tatarsk\w* biftek\w*"
+)
+_NOT_UNDER_FIVE_IN_CZECH: Final = re.compile(rf"\b(?:{_ONLY_CZECH_SAYS_IT})\b", re.IGNORECASE)
 _NOT_UNDER_FIVE: Final = re.compile(
-    r"\b(?:párk\w*|párek|ořech\w*|orech\w*|oříš\w*|mandl\w*|kešu|arašíd\w*|pistáci\w*|pekan\w*|"
-    r"popcorn\w*|pukanc\w*|bonb[oó]n\w*|lízát\w*|žvýkač\w*|marshmallow\w*|"
-    r"hermelín\w*|niv[auy]|plísňov\w*|nepasterizovan\w*|rýžov\w* (?:mlék|mliek|nápoj)\w*|tatarák\w*|tatarsk\w* biftek\w*)\b",
+    rf"\b(?:{_ONLY_CZECH_SAYS_IT}|ořech\w*|orech\w*|oříš\w*|mandl\w*|kešu|arašíd\w*|pistáci\w*|pekan\w*|"
+    r"popcorn\w*|pukanc\w*|bonb[oó]n\w*|lízát\w*|žvýkač\w*|marshmallow\w*|rýžov\w* (?:mlék|mliek|nápoj)\w*)\b",
     re.IGNORECASE,
 )
 _MERCURY_FISH: Final = re.compile(r"\b(?:žralo[kč]\w*|mečoun\w*|marlín\w*)\b", re.IGNORECASE)
+_WITH_PIECES: Final = re.compile(r"\b(?:křup|kousk|nahrub|hrub)\w*\b", re.IGNORECASE)
 #: Smooth or ground, nuts are wanted from six months on (prompts/_children.jinja).
 _FOR_INFANTS: Final = re.compile(
-    r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech)\w* (?:másl|masl|olej|mlék|mliek|nápoj)\w*|kokosov\w* ořech\w*|(?:(?:na|u|po)?mlet|drcen)\w* (?:\w+ )?(?:mandl|ořech|orech|arašíd|kešu)\w*|mandlov\w* mouk\w*|"
-    r"cukrov\w* (?:kukuř|hráš|melou)\w*|muškátov\w* oříš\w*|bez (?:(?:přidan\w*|soli|cukru|a) )*(?:soli|cukru))\b",
+    r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech|pistáci)\w* (?:másl|masl|past|krém|olej|mlék|mliek|nápoj|smetan)\w*|"
+    r"(?:másl|past)\w* z (?:arašíd|mandl|kešu|ořech|pistáci)\w*|kokosov\w* (?:ořech|oříš)\w*|"
+    r"(?:(?:na|u|po)?mlet|drcen)\w* (?:\w+ )?(?:mandl|ořech|orech|arašíd|kešu)\w*|mandl\w* (?:na|u|po)?mlet\w*|mandlov\w* mou[kč]\w*|"
+    r"cukrov\w* (?:kukuř|hráš|melou)\w*|(?:kukuř|hráš)\w* cukrov\w*|muškátov\w* (?:ořech|oříš)\w*|"
+    r"bez (?:(?:přidan\w*|soli|cukr\w*|a) )*(?:soli|cukr\w*))\b",
     re.IGNORECASE,
 )
 
@@ -184,9 +195,17 @@ def with_diet_allergens(allergens: Iterable[Allergen], diets: Iterable[DietType]
     return sorted({*allergens, *allergens_of(_AS_AN_ALLERGY & set(diets))})
 
 
+def only_czech_says_it(name: str) -> bool:
+    """Whether a Czech name says a food that is not for a child under five and whose
+    English name may not say so. For the screen of a finished recipe, which reads
+    the English one (services/infant_screen.py)."""
+    return _NOT_UNDER_FIVE_IN_CZECH.search(" ".join(name.split())) is not None
+
+
 def is_not_for_the_age(name: str, youngest: AgeBand | None) -> bool:
-    """Whether a Czech name says a food the youngest at the table must not get. The
-    screen of a finished recipe reads English only (services/infant_screen.py)."""
+    """Whether a Czech name says a food the youngest at the table must not get: for a
+    word somebody typed or has in the fridge, where there may be no English one. A
+    finished recipe has both, and there this would refuse ground almonds."""
     if youngest is None:
         return False
     name = " ".join(name.split())
@@ -194,7 +213,8 @@ def is_not_for_the_age(name: str, youngest: AgeBand | None) -> bool:
         return True
     if youngest == AgeBand.SCHOOL:
         return False
-    name = _FOR_INFANTS.sub(" ", name)
+    if not _WITH_PIECES.search(name):
+        name = _FOR_INFANTS.sub(" ", name)
     return bool(_NOT_UNDER_FIVE.search(name) or (youngest == AgeBand.BABY and _NOT_FOR_INFANTS.search(name)))
 
 

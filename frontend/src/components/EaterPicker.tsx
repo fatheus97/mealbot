@@ -1,27 +1,13 @@
 import { useAuth } from "../contexts/AuthContext";
-import { isAllergen, isDiet } from "../constants/dietary";
-import { isBaby, isSmallChild, isTooYoung, type Eater, type EaterChoice } from "../hooks/useEaterChoice";
+import { isBaby, isSmallChild, isTooYoung, savedAbout, type Eater, type EaterChoice } from "../hooks/useEaterChoice";
 import { FEEDBACK_PRIVATE } from "../feedback/context";
-import { useI18n, type I18n } from "../i18n";
+import { useI18n } from "../i18n";
+import { formatDate } from "../i18n/localeFormat";
 import { openSettings } from "../navigation/view";
-import type { DietaryProfile } from "../types";
+import { daySomebodyIs } from "../utils/personAge";
 import { InfoHint } from "./InfoHint";
 import newForm from "./NewForm.module.css";
 import styles from "./EaterPicker.module.css";
-
-/** What the people given must avoid, as the app names it, each thing once. */
-function savedAbout(eaters: Eater[], t: I18n["t"]) {
-  const union = (field: (p: DietaryProfile) => string[]) => [
-    ...new Set(eaters.flatMap((e) => (e.profile ? field(e.profile) : []))),
-  ];
-  const diets = union((p) => p.diet_types).filter(isDiet);
-  return {
-    babyFood: diets.includes("baby_food"),
-    diets: diets.map((d) => t(`diet.${d}` as const)),
-    allergens: union((p) => p.allergens).filter(isAllergen).map((a) => t(`allergen.${a}` as const)),
-    avoid: union((p) => p.avoid_ingredients),
-  };
-}
 
 /**
  * Who a plan or a Cook Now recipe is cooked for: the household's members and the
@@ -49,7 +35,7 @@ export function EaterPicker({
    *  copy is checked against the union rather than cooked from it. */
   purpose?: "cook" | "repeat";
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { all, toggle } = choice;
   if (all.length === 0) return null;
 
@@ -57,13 +43,15 @@ export function EaterPicker({
   // Someone always stays ticked: "cooking for nobody" is never what an
   // unticking click meant, and it would be checked against nobody's allergies.
   const lastOne = ticked.length === 1 ? ticked[0].key : null;
-  const { diets, allergens, avoid, babyFood } = savedAbout(ticked, t);
+  const { diets, allergens, avoid, traces, babyFood } = savedAbout(ticked, t);
   const stopped = ticked.filter((e) => e.stops !== null);
   const nothing = diets.length === 0 && allergens.length === 0 && avoid.length === 0;
   const baby = babyFood || ticked.some(isBaby);
 
   const noteAbout = (e: Eater): string | null => {
-    if (isTooYoung(e)) return t("eaters.tooYoung", { name: e.name });
+    if (isTooYoung(e) && e.born !== null) {
+      return t("eaters.tooYoung", { name: e.name, date: formatDate(daySomebodyIs(6, e.born).toISOString(), locale) });
+    }
     if (!e.ticked) return isBaby(e) ? t(purpose === "repeat" ? "eaters.babyRepeat" : "eaters.baby", { name: e.name }) : null;
     if (e.stops === "unknown") return t("eaters.unknown", { name: e.name });
     if (e.stops === "yours") return e.isYou ? t("eaters.needsYourConsent") : t("eaters.needsYourConsentFor", { name: e.name });
@@ -104,6 +92,11 @@ export function EaterPicker({
             <p className={styles.line}>{t(purpose === "repeat" ? "eaters.summaryTitleRepeat" : "eaters.summaryTitle")}</p>
             {diets.length > 0 && <p className={styles.line}>{t("eaters.summaryDiets", { list: diets.join(", ") })}</p>}
             {allergens.length > 0 && <p className={styles.line}>{t("eaters.summaryAllergies", { list: allergens.join(", ") })}</p>}
+            {traces.length > 0 && (
+              <p className={styles.line}>
+                {t("eaters.summaryTraces", { list: traces.map((a) => t(`allergen.${a}` as const)).join(", ") })}
+              </p>
+            )}
             {avoid.length > 0 && <p className={styles.line}>{t("eaters.summaryAvoid", { list: avoid.join(", ") })}</p>}
           </>
         )}

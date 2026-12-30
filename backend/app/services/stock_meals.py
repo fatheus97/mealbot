@@ -22,7 +22,14 @@ from typing import Final
 from app.core.ages import AgeBand
 from app.core.food_key import food_key
 from app.core.nutrition_reference import Alias, Food, nutrition_reference
-from app.models.plan_models import MealPlanRequest, StockItemDTO
+from app.models.plan_models import (
+    MAX_TRIED,
+    IngredientAmount,
+    MealPlanRequest,
+    PlannedMeal,
+    StockItemDTO,
+    TriedDish,
+)
 from app.services.nutrition import item_key
 
 #: One helping is this much energy, about half of a modest lunch, but never more
@@ -31,6 +38,7 @@ _HELPING_KCAL: Final = 250
 _MOST_GRAMS: Final = 250
 #: A food the table does not know.
 _UNKNOWN_GRAMS: Final = 150
+_UNKNOWN_PROTEIN: Final = 10
 _HELPINGS_PER_MEAL: Final = 2
 #: What the figures cannot tell from food: sauces, drinks, what goes in by the
 #: spoon, and fats under names the table lacks.
@@ -47,6 +55,11 @@ _BESIDE_IT: Final = re.compile(r"\s+(?:se?|so|v[eo]?|na|z|with|in|on)\s.*", re.I
 #: Milk and what stands in for it: porridge needs a certain amount, but there is
 #: no meal of it.
 _MILK: Final = re.compile(r"\b(?:ml[eéi]{1,2}k|milk|nápoj|drink)", re.IGNORECASE)
+#: Goes into dishes of every kind, and no dish is built on it: broth, and the
+#: cheese grated over the plate, which has more protein than the bacon under it.
+_FOR_TASTE: Final = re.compile(
+    r"\b(?:v[ýy]var\w*|buj[oó]n\w*|broth|stock|parm\w*|grana?|pecorino|italsk\w+ typ\w*|italian-style)\b", re.IGNORECASE,
+)
 #: Nobody plans more than a week of eight meals a day.
 _MOST_MEALS: Final = 56
 #: A food with less energy than this in 100 g is a vegetable or a fruit, and a
@@ -113,6 +126,36 @@ def is_starch(name: str, language: str | None) -> bool:
         and (food.sugars or 0) * 4 < _STARCH_SUGARS * food.kcal
         and food.protein * 4 < _STARCH_PROTEIN * food.kcal
     )
+
+
+def makes_a_main(name: str, language: str | None) -> bool:
+    """Whether a lunch or a dinner can be built on the food: no side, vegetable,
+    milk, broth or seasoning."""
+    return helping_grams(name, language) is not None and not (
+        is_starch(name, language) or is_vegetable(name, language) or is_milk(name) or _FOR_TASTE.search(name)
+    )
+
+
+def turned_down(meal: PlannedMeal, language: str | None) -> list[TriedDish]:
+    """``tried`` of the meal that takes the place of this one. What a dish is
+    built on is the food that brings the most protein: the eggs of a pan of
+    vegetables. That of its side counts half, so it is the ham of a pasta with
+    ham, and the pasta where there is nothing but tomatoes with it."""
+    foods = sorted(
+        (i for i in meal.ingredients if not i.is_spice and helping_grams(i.name, language) is not None),
+        key=lambda i: -i.quantity_grams,
+    )
+
+    def protein(food: IngredientAmount) -> float:
+        if is_milk(food.name) or _FOR_TASTE.search(food.name):
+            return 0.0
+        hit = _in_the_table(food.name, language)
+        side = 0.5 if is_starch(food.name, language) else 1
+        return food.quantity_grams * (hit[1].protein if hit else _UNKNOWN_PROTEIN) * side
+
+    main = max(foods, key=protein, default=None)
+    names = [i.name for i in ([main] if main else []) + [i for i in foods if i is not main]]
+    return [*meal.tried, TriedDish(name=meal.name[:200], foods=names[:4])][-MAX_TRIED:]
 
 
 def _in_the_table(name: str, language: str | None) -> tuple[Alias, Food] | None:

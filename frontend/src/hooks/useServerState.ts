@@ -1,5 +1,4 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import type { MealType } from "../constants/mealTypes";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
@@ -206,13 +205,23 @@ export function useRevokeHouseholdInvite() {
   });
 }
 
+/** After what somebody must avoid has changed: the cookbook, the plans and the
+ *  shopping list warn about it. */
+function readWarningsAgain(queryClient: QueryClient) {
+  for (const queryKey of [['cookbook'], ['mealEntries'], ['openPlan']]) void queryClient.invalidateQueries({ queryKey });
+  void refreshShopping(queryClient);
+}
+
 /** Any write about the people without an account: the list comes again whatever
  *  the answer, since a refusal mostly means somebody else changed it. */
 export function usePeopleWrite() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (send: () => Promise<unknown>) => send(),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['household'] }),
+    onSettled: () => {
+      readWarningsAgain(queryClient);
+      return queryClient.invalidateQueries({ queryKey: ['household'] });
+    },
   });
 }
 
@@ -234,11 +243,9 @@ export function useSaveDietaryProfile() {
       saveDietaryProfile(body, copy),
     onSuccess: (saved) => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, saved);
-      // The household carries every member's profile (EaterPicker's summary),
-      // and the cookbook and the plans warn about their allergies.
+      // The household carries every member's profile (EaterPicker's summary).
       void queryClient.invalidateQueries({ queryKey: ['household'] });
-      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
-      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      readWarningsAgain(queryClient);
     },
   });
 }
@@ -250,8 +257,7 @@ export function useDeleteDietaryProfile() {
     onSuccess: () => {
       queryClient.setQueriesData({ queryKey: ['dietaryProfile'] }, null);
       void queryClient.invalidateQueries({ queryKey: ['household'] });
-      void queryClient.invalidateQueries({ queryKey: ['cookbook'] });
-      void queryClient.invalidateQueries({ queryKey: ['mealEntries'] });
+      readWarningsAgain(queryClient);
     },
   });
 }
@@ -350,7 +356,7 @@ export function useUpdateUserProfile() {
     // Settings saves on every switch: one PATCH at a time, in the order they
     // were made, so two quick taps on one switch cannot land the wrong way round.
     scope: { id: 'userProfile' },
-    mutationFn: (data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "waste_tracking_enabled" | "onboarding_completed" | "default_day_layout" | "tastes">>) =>
+    mutationFn: (data: Partial<Pick<UserProfile, "country" | "language" | "measurement_system" | "variability" | "include_spices" | "track_snacks" | "show_pieces" | "show_nutrition" | "need_to_use_enabled" | "waste_tracking_enabled" | "onboarding_completed" | "default_day_layout" | "tastes" | "questions_seen">>) =>
       updateUserProfile(data),
     // Settled, not success: Settings puts a failed change back to what the
     // server holds, and a request that failed on the way back may have landed.
@@ -381,9 +387,16 @@ export function useRecordWaste() {
   });
 }
 
+/** A refused request may name somebody a partner has added or deleted since. */
+function readHouseholdAgain(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ['household'] });
+}
+
 export function useGenerateRecipe() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: SingleRecipeRequest) => generateRecipe(payload),
+    onError: () => readHouseholdAgain(queryClient),
   });
 }
 
@@ -597,7 +610,7 @@ export function useRepeatPlan() {
       who?: Pick<MealPlanRequest, "eaters" | "people">;
       // What the planner's form says now: for someone alone the server checks
       // the copied meals against whatever of it the plan was not made for.
-      now?: Pick<MealPlanRequest, "diet_types" | "allergens">;
+      now?: Pick<MealPlanRequest, "diet_types" | "allergens" | "traces">;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/repeat`, {
         method: "POST",
@@ -615,6 +628,7 @@ export function useRepeatPlan() {
       if (!res.ok) throw new Error(`Repeat failed: ${res.status}`);
       return res.json();
     },
+    onError: () => readHouseholdAgain(queryClient),
     onSuccess: () => {
       // The copy is a new draft, which both lists show.
       queryClient.invalidateQueries({ queryKey: ['planList'] });
@@ -647,7 +661,12 @@ export function useMealEntries(planId: number | null, live = true) {
 // today. The day is part of the key, so a new day reads a new list.
 export const sharedShoppingKey = ['sharedShopping'] as const;
 const sharedShoppingDayKey = (today: string) => [...sharedShoppingKey, today];
-export interface SharedShopping { items: IngredientAmount[]; ticked: string[] }
+export interface SharedShopping {
+  items: IngredientAmount[];
+  ticked: string[];
+  /** The allergens somebody the list is for must avoid even in traces (TracesNote). */
+  traces?: string[];
+}
 /** A tick save's answer: the list, and the lines that save itself ticked or
  *  unticked (a line a partner had ticked meanwhile is not among them). */
 export interface SharedTickResult extends SharedShopping { changed: string[] }
@@ -672,8 +691,11 @@ function readShoppingAgain(queryClient: QueryClient) {
  *  phone is out of date with it, so a new one is read even when none is on
  *  screen: on a phone it has a tab of its own, and the next look at it can be in
  *  a shop without a signal. */
-function refreshShopping(queryClient: QueryClient) {
+export function refreshShopping(queryClient: QueryClient) {
   dropKeptList();
+  // A read that left before the change: nobody watches it, so the one below
+  // would wait for its answer and keep that.
+  void queryClient.cancelQueries({ queryKey: sharedShoppingKey });
   const read = readShoppingAgain(queryClient);
   // The same changes make a past meal cooked, or its plan finished or gone.
   void queryClient.invalidateQueries({ queryKey: ['pastMeals'] });
@@ -851,7 +873,7 @@ export function useTickSharedShopping(today: string) {
     // overwrite the later ticks still on their way.
     onSettled: (saved, _err, lines) => {
       // Before they leave the kept ticks: the page can be closed right after.
-      if (saved) keepList({ items: saved.items, ticked: saved.ticked });
+      if (saved) keepList({ items: saved.items, ticked: saved.ticked, traces: saved.traces });
       keepTicksOnTheWay(queryClient, lines);
       if (queryClient.isMutating({ mutationKey: sharedShoppingKey }) === 1) void readShoppingAgain(queryClient);
     },
@@ -987,12 +1009,14 @@ function takeNewPlaces(queryClient: QueryClient, planId: number, plan: MealPlanR
 export function useAddMeal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, day, mealType, contentVersion }: {
-      planId: number; day: number; mealType: MealType; contentVersion: string;
+    mutationFn: async ({ planId, day, mealType, contentVersion, insteadOf }: {
+      planId: number; day: number; mealType: string; contentVersion: string;
+      /** The meal of the day (0-based) whose place the new one takes. */
+      insteadOf?: number;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/days/${day}/meals`, {
         method: "POST",
-        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion }),
+        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf }),
       });
       if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.failed")));
       return res.json();
@@ -1390,6 +1414,7 @@ export function useGeneratePlan() {
       }
       return res.json();
     },
+    onError: () => readHouseholdAgain(queryClient),
     onSuccess: () => {
       // A new draft, and the sweep of your previous drafts that generation
       // does server-side (clear_unconfirmed_plans): both lists show drafts.

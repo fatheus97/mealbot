@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from sqlmodel import col
 
-from app.core.ages import SMALL_CHILD, UNDER_THREE
+from app.core.ages import SMALL_CHILD, UNDER_THREE, AgeBand
 from app.core.diet_foods import allergens_of, is_off_the_diet
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
@@ -34,6 +34,7 @@ from app.services.allergen_screen import (
 from app.services.health_consent import merged_request_json, plan_health_rows
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.kitchen import HouseholdId
+from app.services.tastes import is_cuisine
 from app.services.week_outline import may_be_eaten
 
 logger = logging.getLogger(__name__)
@@ -72,15 +73,6 @@ _CZECH: Final = re.compile("[ěščřžůťďň]", re.IGNORECASE)
 #: other two are one allergen each, which the recipe itself is screened for.
 _SETTLED: Final = frozenset({DietType.BALANCED, DietType.GLUTEN_FREE, DietType.DAIRY_FREE})
 
-#: A wish for a cuisine shapes several dishes of the week, not each of them
-#: (week_outline.jinja, rule 4), so a favourite can stand beside those. Any other
-#: wish ("light", "bez masa") may be about every meal.
-_CUISINE: Final = re.compile(
-    r"(?:(?:[čc]esk|slovensk|italsk|asijsk|indick|mexick|st[řr]edomo[řr]sk|[řr]eck|francouzsk|[šs]pan[ěe]lsk|thajsk|"
-    r"japonsk|[čc][íi]nsk|korejsk|vietnamsk|tureck|americk)\w{1,2}|czech|slovak|italian|asian|indian|mexican|"
-    r"mediterranean|greek|french|spanish|thai|japanese|chinese|korean|vietnamese|turkish|american)"
-    r"(?: (?:kuchyn\w*|j[íi]dl\w*|klasik\w*|cuisine|food|dishes|classics))?",
-)
 
 
 class Favourite(NamedTuple):
@@ -108,8 +100,9 @@ def _wishes(req: MealPlanRequest | None) -> set[tuple[str, str]]:
         # Little salt, nothing hot, no ham: asked of the model, read by no check.
         *((("child", "under five"),) if req.youngest in SMALL_CHILD else ()),
         *((("child", "under three"),) if req.youngest in UNDER_THREE else ()),
+        *((("child", "baby"),) if req.youngest == AgeBand.BABY else ()),
         *(("avoid", food) for food in map(_plain, req.avoid_ingredients)),
-        *(("wish", wish) for wish in map(_plain, req.taste_preferences) if not _CUISINE.fullmatch(wish)),
+        *(("wish", wish) for wish in map(_plain, req.taste_preferences) if not is_cuisine(wish)),
         # The only allergen that no check of a recipe finds (allergen_screen).
         *(("allergen", allergen.value) for allergen in req.allergens if allergen == Allergen.SULPHITES),
     }
@@ -236,6 +229,7 @@ def place_favourites(
         cell = random.choice(fits)
         dish = meal.model_copy(deep=True, update={
             "meal_type": free[cell], "from_cookbook": True, "from_home": False, "home_asked": False,
+            "added": False, "tried": [],
             "generated_by": None,  # no model wrote it for this plan
             "meal_type_label": meal.meal_type_label if meal.meal_type == free[cell] else "",
         })

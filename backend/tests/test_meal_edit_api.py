@@ -23,6 +23,7 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
+from app.services.fridge_dates import FridgeDates
 
 
 def _fake_day() -> SingleDayResponse:
@@ -353,10 +354,14 @@ class TestAnEditAndTheFridge:
 
     @pytest.fixture(autouse=True)
     def _day(self) -> Iterator[None]:
-        with patch(
-            "app.services.plan_service.generate_single_day",
-            new_callable=AsyncMock,
-            return_value=_fake_day(),  # chicken breast 300 g, rice 200 g
+        with (
+            patch(
+                "app.services.plan_service.generate_single_day",
+                new_callable=AsyncMock,
+                return_value=_fake_day(),  # chicken breast 300 g, rice 200 g
+            ),
+            # The date an open pack of chicken gets is test_opened_packs.py's.
+            patch.object(FridgeDates, "_meat_opened", return_value=None),
         ):
             yield
 
@@ -468,7 +473,8 @@ class TestAnEditAndTheFridge:
         meal = (await client.get(f"/api/plan/{plan_id}")).json()["days"][0]["meals"][0]
         assert [i["name"] for i in meal["ingredients"]] == [nfc]
         await self._cook(client, plan_id)
-        assert await self._fridge(client) == {(nfc, None): 500}
+        # The pack is open now, so it keeps the 5 days of an open one.
+        assert await self._fridge(client) == {(nfc, (TODAY + timedelta(days=5)).isoformat()): 500}
 
     @pytest.mark.parametrize("edited", [100, 450])
     async def test_uncooking_an_edited_meal_puts_back_what_its_cook_used(

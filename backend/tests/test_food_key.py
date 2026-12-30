@@ -6,13 +6,16 @@ nuisance; one line for two foods buys the wrong thing.
 """
 import itertools
 from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.core.food_key import food_key, is_water
+from app.core.dietary import Allergen
+from app.core.food_key import _ALSO, _ANY_OF, does_as_well, food_key, is_water, own_key
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import Alias, load_reference
 from app.models.plan_models import IngredientAmount, PlannedMeal, SingleDayResponse, StockItemDTO
+from app.services.allergen_screen import edit_warnings
 from app.services.fridge_service import (
     allocate_fifo,
     group_and_sort_fridge,
@@ -20,6 +23,7 @@ from app.services.fridge_service import (
 )
 from app.utils import compute_shopping_list_from_plan, subtract_used_from_fridge
 
+TODAY = datetime.now(UTC).date()
 STAPLES = frozenset({
     "sůl", "černý pepř", "řepkový olej", "olivový olej", "mletá sladká paprika", "kmín", "cukr", "ocet",
 })
@@ -54,7 +58,7 @@ PLANS = [
 ]
 # The line each of those plans merges, and nothing else.
 MERGED: list[list[set[str]]] = [
-    [{"rajčata", "rajče"}, {"žampiony", "čerstvé žampiony"}, {"majeránka", "sušená majoránka"}],
+    [{"rajčata", "rajče"}, {"žampiony", "čerstvé žampiony"}, {"majeránka", "sušená majoránka"}, {"sýr lučina", "žervé"}],
     [{"med", "včelí med"}, {"skořice", "mletá skořice"}, {"polenta", "kukuřičná polenta"}],
     [{"cizrna v konzervě", "cizrna v plechovce"}, {"gouda sýr", "sýr gouda"}, {"skořice", "mletá skořice"},
      {"petrželová nať", "čerstvá petržel"}, {"vývar zeleninový", "zeleninový vývar"},
@@ -122,8 +126,21 @@ class TestOneFood:
         ("parmazán", "strouhaný parmazán", "parmigiano reggiano"),
         ("kečup", "jemný kečup", "ketchup"),
         ("lilek", "baklažán"),
-        ("pór", "pórek"),
+        ("pór", "pórek", "pórku", "leek", "leeks"),
         ("mrkev", "karotka", "baby karotka"),
+        ("spaghetti", "dried spaghetti"),
+        ("penne", "suché penne", "dry penne"),
+        ("mleté vepřové a hovězí maso", "mleté maso (směs hovězího a vepřového)", "mletá směs", "směs mletého masa",
+         "mleté maso mix", "míchané mleté maso", "mletá směs hovězího a vepřového masa"),
+        ("ground pork and beef", "minced beef and pork", "minced meat (beef and pork mix)", "mixed ground meat"),
+        ("mleté hovězí maso", "mletého hovězího masa"),
+        # Rows of data/names/shelf.csv.
+        ("hořčice", "plnotučná hořčice"),
+        ("rajčata v konzervě", "drcená rajčata", "loupaná rajčata", "krájená rajčata ve vlastní šťávě",
+         "canned tomatoes", "tinned plum tomatoes"),
+        ("šunka", "dušená šunka", "vepřová šunka", "cooked ham"),
+        ("sušená šunka", "prosciutto", "jamón serrano"),
+        ("čerstvý sýr", "sýr lučina", "žervé", "philadelphia"),
     ])
     def test_spellings_share_a_key(self, names: tuple[str, ...]) -> None:
         assert len({food_key(n) for n in names}) == 1, {n: food_key(n) for n in names}
@@ -132,13 +149,12 @@ class TestOneFood:
         ("hladká mouka", "polohrubá mouka", "hrubá mouka", "mouka", "rýžová mouka", "celozrnná mouka"),
         ("celer", "řapíkatý celer"),
         ("bulvový celer", "řapíkatý celer"),
-        ("hořčice", "plnotučná hořčice", "dijonská hořčice"),
+        ("hořčice", "dijonská hořčice", "hrubozrnná hořčice"),
         ("cibule", "červená cibule", "jarní cibulka"),
         ("houby", "sušené houby", "čerstvé houby"),
         ("smetana ke šlehání", "zakysaná smetana", "smetana", "smetana na vaření"),
         ("mléko", "kokosové mléko", "plnotučné mléko", "mandlové mléko"),
-        ("rajčata", "drcená rajčata", "drcená rajčata v konzervě", "cherry rajčata", "sušená rajčata",
-         "loupaná rajčata", "krájená rajčata"),
+        ("rajčata", "drcená rajčata v konzervě", "cherry rajčata", "sušená rajčata", "rajčatový protlak"),
         ("tomatoes", "chopped tomatoes", "canned tomatoes", "sun-dried tomatoes", "tomato paste"),
         ("cizrna", "cizrna v konzervě"),
         ("zázvor", "mletý zázvor"),
@@ -152,6 +168,11 @@ class TestOneFood:
         ("kmín", "římský kmín"),
         ("těstoviny", "čerstvé těstoviny", "bezlepkové těstoviny"),
         ("pasta", "fresh pasta", "paste"),
+        ("spaghetti", "fresh spaghetti"),
+        ("špagety", "čerstvé špagety"),
+        ("fettuccine", "fresh fettuccine"),
+        ("pláty na lasagne", "čerstvé pláty na lasagne"),
+        ("pork", "leek"),  # "pórek" without its ending
         ("celery", "celer"),
         ("noodles", "wheat noodles"),
         ("sladká paprika", "mletá sladká paprika"),
@@ -163,26 +184,29 @@ class TestOneFood:
         ("kořen", "koření"),
         ("eidam", "strouhaný eidam", "uzený eidam"),
         ("bread", "sliced bread"),
-        ("šunka", "dušená šunka", "vepřová šunka", "sušená šunka", "prosciutto", "jamón serrano"),
+        ("šunka", "sušená šunka", "krůtí šunka"),
         ("chléb", "toustový chléb", "celozrnný toustový chléb", "kváskový chléb", "pita chléb"),
         ("losos", "uzený losos"),
         ("jogurt", "řecký jogurt"),
         ("tvaroh", "tučný tvaroh", "měkký tvaroh", "tvaroh na strouhání"),
         ("cukr", "třtinový cukr", "moučkový cukr"),
         ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
+        ("mleté maso", "mleté hovězí maso", "mleté vepřové maso", "mletá směs", "mleté kuřecí maso"),
+        ("směs koření", "mleté maso", "koření na mleté maso"),
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
             assert food_key(a) != food_key(b), (a, b)
 
     def test_merged_names_are_one_food_of_the_table(self) -> None:
-        """Over every name the table holds, Czech and English. Four groups
+        """Over every name the nutrition table holds, Czech and English, before
+        the table of food names joins more (test_shelf_names.py). Four groups
         cross two of its foods: a raw beef roast and cooked roast beef, the
         same words; tinned diced tomatoes, filed under two; and "paprika", one
         string for the Czech vegetable and the English spice."""
         groups: dict[str, list[Alias]] = defaultdict(list)
         for alias in load_reference().aliases.values():
-            groups[food_key(alias.key)].append(alias)
+            groups[own_key(alias.key)].append(alias)
         crossing = [sorted({a.key for a in group}) for group in groups.values() if len({a.food for a in group}) > 1]
         assert sorted(crossing) == [
             ["beef roast", "roast beef"],
@@ -255,3 +279,110 @@ class TestFridge:
             [StockItemDTO(name="rajče", quantity_grams=100)], [StockItemDTO(name="rajčata", quantity_grams=100)]
         )
         assert [r.name for r in rows] == ["rajče", "rajčata"]
+
+
+def _stock(**grams: float) -> list[StockItemDTO]:
+    return [StockItemDTO(name=name.replace("_", " "), quantity_grams=g) for name, g in grams.items()]
+
+
+class TestWhatDoesAsWell:
+    @pytest.mark.parametrize(("asked", "at_home"), [
+        ("tvrdý sýr", "parmazán"), ("polotvrdý sýr", "eidam"), ("polotvrdý sýr", "gouda"),
+        ("strouhaný sýr", "eidam"), ("strouhaný sýr", "parmazán"), ("strouhaný eidam", "eidam"),
+        ("loupaná rajčata v plechovce", "krájená rajčata v konzervě"), ("drcená rajčata", "konzervovaná rajčata"),
+        ("canned diced tomatoes", "tinned whole tomatoes"), ("dušená šunka", "šunka"), ("šunka", "šunka od kosti"),
+        ("olivy", "černé olivy"), ("olivy", "zelené olivy bez pecky"), ("těstoviny", "penne"), ("penne", "těstoviny penne"),
+        ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("gran moravia", "parmazán"), ("strouhaný čedar", "čedar"),
+        ("rajčata v konzervě", "krájená rajčata ve vlastní šťávě"), ("sýr", "gouda"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
+        ("mleté maso", "mleté vepřové a hovězí maso"), ("mleté maso", "mleté hovězí maso"), ("minced meat", "ground beef"),
+    ])
+    def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
+        fridge = [StockItemDTO(name=at_home, quantity_grams=200)]
+        assert _list([_meal((asked, 150))], fridge) == {}
+        assert [(b.name, b.quantity_grams) for b in allocate_fifo(
+            group_and_sort_fridge(fridge), [IngredientAmount(name=asked, quantity_grams=150)]
+        )] == [(at_home, 150)]
+        assert [(i.name, i.quantity_grams) for i in subtract_used_from_fridge(fridge, [_meal((asked, 150))])] == [(at_home, 50)]
+
+    @pytest.mark.parametrize(("asked", "at_home"), [
+        ("tvrdý sýr", "eidam"), ("tvrdý sýr", "gouda"), ("polotvrdý sýr", "parmazán"),
+        ("eidam", "polotvrdý sýr"), ("eidam", "gouda"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
+        ("rajčata", "rajčata v konzervě"), ("rajčata v konzervě", "rajčata"), ("krájená rajčata", "rajčata"),
+        ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
+        ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("parmazán", "ementál"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
+        ("smetana", "zakysaná smetana"),
+        ("mleté hovězí maso", "mleté vepřové a hovězí maso"), ("mleté hovězí maso", "mleté maso"), ("mleté maso", "mleté kuřecí maso"),
+    ])
+    def test_what_does_not(self, asked: str, at_home: str) -> None:
+        assert _list([_meal((asked, 150))], [StockItemDTO(name=at_home, quantity_grams=200)]) == {asked: 150}
+
+    def test_an_open_pack_goes_first_then_the_food_itself(self) -> None:
+        def took(asked: str, *fridge: StockItemDTO) -> list[tuple[str, float]]:
+            by_name = group_and_sort_fridge(list(fridge), past_last=TODAY)
+            taken = allocate_fifo(by_name, [IngredientAmount(name=asked, quantity_grams=150)], day=TODAY)
+            return [(b.name, b.quantity_grams) for b in taken]
+
+        def row(name: str, grams: float, days: int = 30, opened: date | None = None) -> StockItemDTO:
+            return StockItemDTO(
+                name=name, quantity_grams=grams, expiration_date=TODAY + timedelta(days=days), opened_on=opened
+            )
+
+        assert took("olivy", row("olivy", 200, 5), row("černé olivy", 100, opened=TODAY)) == [("černé olivy", 100), ("olivy", 50)]
+        assert took("polotvrdý sýr", row("eidam", 200, 5), row("gouda", 200, opened=TODAY)) == [("gouda", 150)]
+        # Good Parmesan before the hard cheese past its date, which goes last.
+        assert took("tvrdý sýr", row("tvrdý sýr", 200, -9), row("parmazán", 100)) == [("parmazán", 100), ("tvrdý sýr", 50)]
+        # Nobody counts on another food past its date.
+        assert took("polotvrdý sýr", row("eidam", 200, -9)) == []
+        # Edam is what a pizza gets grated, whichever goes off first.
+        assert took("strouhaný sýr", row("parmazán", 200, 5), row("eidam", 200)) == [("eidam", 150)]
+
+    def test_what_another_recipe_asks_for_by_name_stays(self) -> None:
+        fridge = [StockItemDTO(name="parmazán", quantity_grams=120)]
+        asked = [IngredientAmount(name="tvrdý sýr", quantity_grams=100)]
+        parmesan = food_key("parmazán")
+        for spoken_for, taken in ((0.0, 100), (50.0, 70), (100.0, 20), (500.0, 0)):
+            used = allocate_fifo(group_and_sort_fridge(fridge), asked, spoken_for={parmesan: spoken_for})
+            assert sum(b.quantity_grams for b in used) == pytest.approx(taken)
+        # This recipe too, whichever line comes first.
+        used = allocate_fifo(
+            group_and_sort_fridge(fridge), [*asked, IngredientAmount(name="strouhaný parmazán", quantity_grams=100)]
+        )
+        assert [b.quantity_grams for b in used] == pytest.approx([20, 100])
+        # But not twice: what this recipe took by name is no longer spoken for.
+        used = allocate_fifo(
+            group_and_sort_fridge([StockItemDTO(name="parmazán", quantity_grams=200)]),
+            [IngredientAmount(name="parmazán", quantity_grams=100), *asked],
+        )
+        assert [b.quantity_grams for b in used] == pytest.approx([100, 100])
+        # Over all its rows together.
+        two = [StockItemDTO(name="parmazán", quantity_grams=60), StockItemDTO(name="parmazán", quantity_grams=60)]
+        used = allocate_fifo(group_and_sort_fridge(two), asked, spoken_for={parmesan: 50.0})
+        assert sum(b.quantity_grams for b in used) == pytest.approx(70)
+
+    def test_the_food_itself_goes_first_and_the_rest_fills_up(self) -> None:
+        fridge = _stock(gouda=200, polotvrdý_sýr=50, eidam=60)
+        taken = allocate_fifo(group_and_sort_fridge(fridge), [IngredientAmount(name="polotvrdý sýr", quantity_grams=150)])
+        assert [(b.name, b.quantity_grams) for b in taken] == [("polotvrdý sýr", 50), ("eidam", 60), ("gouda", 40)]
+
+    def test_only_what_no_recipe_asks_for_by_name_stands_in(self) -> None:
+        meals = [_meal(("polotvrdý sýr", 100)), _meal(("eidam", 150))]
+        assert _list(meals, _stock(eidam=200)) == {"polotvrdý sýr": 50}
+        assert _list(meals, _stock(eidam=100)) == {"polotvrdý sýr": 100, "eidam": 50}
+        # Nor is more of it taken than the recipe needs.
+        left = subtract_used_from_fridge(_stock(eidam=100, gouda=100), meals[:1] + [_meal(("polotvrdý sýr", 50))])
+        assert sum(i.quantity_grams for i in left) == 50
+        # One spare piece is not counted for two foods.
+        assert _list([_meal(("polotvrdý sýr", 100), ("strouhaný eidam", 100))], _stock(eidam=150)) == {"strouhaný eidam": 50}
+
+    def test_it_never_brings_an_allergen_the_recipe_did_not_have(self) -> None:
+        pairs = [(a, b) for asked, others in (*((g, g) for g in _ANY_OF), *_ALSO) for a in asked for b in others]
+        assert len(pairs) > 300
+        # As a typed name is read: in Czech and in English.
+        read = {name: {w.allergen for w in edit_warnings(_meal((name, 100)), list(Allergen))} for pair in pairs for name in pair}
+        assert [(a, b) for a, b in pairs if not read[b] <= read[a]] == []
+        assert read["eidam"] == {Allergen.MILK}
+
+    def test_the_table_is_of_different_foods(self) -> None:
+        assert food_key("eidam") in does_as_well(food_key("polotvrdý sýr"))
+        assert food_key("eidam") not in does_as_well(food_key("eidam"))
+        assert does_as_well(food_key("mléko")) == ()

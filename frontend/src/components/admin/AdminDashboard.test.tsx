@@ -23,6 +23,7 @@ vi.mock("../../api", () => ({
   fetchAdminRevenue: vi.fn(),
   fetchAdminFunnel: vi.fn(),
   fetchAdminAds: vi.fn(),
+  fetchAdminAiCost: vi.fn(),
   fetchAdminSteps: vi.fn(),
 }));
 
@@ -112,6 +113,7 @@ beforeEach(() => {
   vi.mocked(api.fetchAdminRevenue).mockResolvedValue(REVENUE);
   vi.mocked(api.fetchAdminFunnel).mockResolvedValue(FUNNEL);
   vi.mocked(api.fetchAdminAds).mockResolvedValue({ window_days: 60, ads: [] });
+  vi.mocked(api.fetchAdminAiCost).mockResolvedValue({ rows: [] });
   vi.mocked(api.fetchAdminSteps).mockResolvedValue({ days: 30, rows: [] });
 });
 

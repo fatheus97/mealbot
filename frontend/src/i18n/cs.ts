@@ -170,6 +170,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Vaše jídelníčky, recepty, kuchařka, lednice, zásoby spíže a předvolby se smažou.",
   "auth.deleteAccount.pointHousehold":
     "Vaše předvolby se smažou. Vaše domácnost si ponechá potvrzené jídelníčky, recepty, kuchařku, lednici a zásoby spíže. Vaše nepotvrzené návrhy se smažou. Plány vytvořené s vašimi dietami nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o dietách a alergiích.",
+  "auth.deleteAccount.pointPeople":
+    "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Jejich jména a\u00a0věk ve vaší domácnosti zůstanou.",
   "auth.deleteAccount.pointCovering":
     "Ostatní v domácnosti používají Mealbot díky vašemu přístupu a s vaším účtem o něj přijdou.",
   "auth.deleteAccount.pointSubscription":
@@ -199,10 +201,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Souhlas se zpracováním údajů o stravě (HealthConsentCheckbox) ────────
   "healthConsent.label":
-    "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny, kterým se chci vyhnout), používal ke generování a kontrole jídelníčků a receptů pro mě a pro domácnost, kterou sdílím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je ostatním členům této domácnosti. Tyto údaje mohou vypovídat o mém zdraví nebo náboženském vyznání. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
+    "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny k vynechání), používal ke generování a kontrole jídelníčků a receptů pro mě a pro lidi, pro které vařím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je členům mé domácnosti. Tyto údaje mohou vypovídat o zdraví nebo náboženském vyznání, mém i těchto lidí. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
   "healthConsent.privacyLink": "Zásadách ochrany osobních údajů",
   "healthConsent.note":
-    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení.",
+    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení. Lidi, u kterých jste nějaké omezení uložili, do nich ale nezařadíte.",
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
@@ -214,13 +216,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
-    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte, věkovou skupinu nejmladšího dítěte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
   "aiAsk.sentScan": "účtenky, fotky a\u00a0zkopírovaný text, které skenujete",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
-    "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
+    "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme jen se samostatným souhlasem: vaším, nebo toho člena domácnosti, který je uložil.",
   "aiAsk.healthWhen": "Požádáme vás o\u00a0něj, až něco z\u00a0toho poprvé zadáte.",
   "aiAsk.more": "Více v\u00a0{privacy}.",
   "aiAsk.more.privacyLink": "Zásadách ochrany osobních údajů",
@@ -301,6 +303,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "settings.section.feedback": "Zpětná vazba",
   "settings.section.language": "Jazyk aplikace",
   "settings.section.pantry": "Spíž",
+  "settings.section.nutrition": "Výživové hodnoty",
+  "settings.summary.on": "{name}: zapnuto",
+  "settings.summary.off": "{name}: vypnuto",
+  "settings.summary.onScreen": "Na obrazovce",
   "settings.preferencesText": "Podle nich Mealbot vytváří jídla a ukazuje lednici a nákup.",
   "settings.summary.pantry_one": "{count} položka, nikdy na nákupním seznamu",
   "settings.summary.pantry_few": "{count} položky, nikdy na nákupním seznamu",
@@ -373,7 +379,6 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "staples.loadFailed": "Zásoby spíže se nepodařilo načíst: {message}",
   "prefs.groupRecipes": "Recepty",
   "prefs.groupFridge": "Lednice a nákup",
-  "prefs.groupPlan": "Jídelníček",
   "eaters.title": "Kdo bude jíst",
   "eaters.titleRepeat": "Pro koho zopakovat jídelníček",
   "eaters.hintLabel": "Jak se vaří pro víc lidí",
@@ -386,13 +391,14 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "eaters.summaryTitleRepeat": "Jejich uložené diety a alergie, pro které se kopie vytvoří:",
   "eaters.summaryDiets": "Diety: {list}",
   "eaters.summaryAllergies": "Alergie: {list}",
+  "eaters.summaryTraces": "I stopy: {list}",
   "eaters.summaryAvoid": "Vynechat: {list}",
   "eaters.summaryNone": "Zaškrtnutí lidé nemají uložené žádné diety ani alergie.",
   "eaters.babyFood": "Dětská strava platí pro každé jídlo a pro všechny, kdo jedí, ne jen pro jednoho člověka.",
   "eaters.smallChild": "Jídlo se kontroluje i podle toho, co nemá dostat dítě do pěti let, třeba celé ořechy.",
   "eaters.baby": "{name}: když zaškrtnete miminko, uvaří se všechno jako dětská strava, pro všechny.",
   "eaters.babyRepeat": "{name}: když zaškrtnete miminko, půjde zkopírovat jen jídelníček s dětskou stravou.",
-  "eaters.tooYoung": "{name}: pro dítě mladší než půl roku jídla neplánujeme.",
+  "eaters.tooYoung": "{name}: od {date} půjde zaškrtnout, pro dítě mladší než půl roku jídla neplánujeme.",
   "eaters.unknown":
     "{name}: zatím nikdo nevyplnil, čemu se vyhnout. Doplňte to v Nastavení v části Domácnost, nebo zrušte zaškrtnutí.",
   "eaters.needsYourConsentFor":
@@ -427,9 +433,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
   "household.joinInvited":
-    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
+    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
   "household.joinCode": "Pozvánka",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
@@ -460,6 +466,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileLoadFailed": "Uložené diety a alergie se nepodařilo načíst.",
 
   // Lidé bez účtu (docs/who-we-cook-for.md)
+  "notChecked.yours": "Diety a\u00a0alergie, které jste uložili, teď nepoužíváme, protože se změnil text souhlasu.",
+  "notChecked.confirm": "Potvrdit znovu",
+  "notChecked.others": "Čemu se mají vyhnout tito lidé, nevíme, nebo to teď nemůžeme použít: {list}.",
+  "notChecked.settings": "Zobrazit v\u00a0Nastavení",
+  "household.memberNeedsConsent":
+    "Uložené diety a\u00a0alergie tohoto člena se nepoužívají, dokud nepotvrdí souhlas ve svém Nastavení v\u00a0části Údaje o\u00a0dietách a\u00a0alergiích.",
   "people.title": "Pro koho vaříte",
   "people.hintLabel": "Kdo sem patří",
   "people.hint":
@@ -476,7 +488,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.years_few": "{count}\u00a0roky",
   "people.years_many": "{count}\u00a0roku",
   "people.years_other": "{count}\u00a0let",
-  "people.nothing": "Smí jíst všechno.",
+  "people.nothing": "Bez diet a\u00a0alergií.",
+  "people.gone": "Tuto osobu mezitím odebral někdo jiný.",
   "people.unknown": "Doplňte, co nesmí jíst.",
   "people.hidden":
     "Co nesmí jíst, vyplnil jiný člen domácnosti. Uvidíte to, až znovu potvrdí svůj souhlas.",
@@ -498,35 +511,43 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.month": "Měsíc narození",
   "people.year": "Rok narození",
   "people.mustAvoid": "Co nesmí jíst",
-  "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že smí jíst všechno.",
-  "people.vouchChild": "Jsem rodič nebo opatrovník dítěte, nebo s uložením souhlasil jeho rodič.",
+  "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že žádnou dietu ani alergii nemá.",
+  "people.vouchChild": "Jsem rodič nebo zákonný zástupce dítěte, nebo s uložením souhlasil jeho rodič.",
   "people.vouchAdult": "Tato osoba ví, že to o ní ukládám, a souhlasí s tím.",
   "people.save": "Uložit",
   "people.along": "Kdo jde s vámi?",
   "people.alongNote":
-    "Co jste o nich vyplnili vy, odejde s vámi, i když tu zůstanou. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
+    "Co jste o nich vyplnili vy, odejde s těmi, které berete s sebou, a u ostatních se smaže. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
   "phoneHealth.apple.title": "Aplikace Zdraví",
   "phoneHealth.google.title": "Health Connect",
-  "phoneHealth.summary": "Přidávají se tam uvařená jídla",
+  "phoneHealth.alone": "Každý přepínač funguje sám za sebe.",
+  "phoneHealth.apple.switch": "Přidávat uvařená jídla do aplikace Zdraví",
+  "phoneHealth.google.switch": "Přidávat uvařená jídla do Health Connect",
+  "phoneHealth.off":
+    "Nic nového se nepřidává. Jídla přidaná dřív tam zůstanou, dokud u\u00a0nich označení Uvařeno nezrušíte.",
   "phoneHealth.apple.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do aplikace Zdraví od Applu: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném iPhonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0aplikace Zdraví nic nečte.",
   "phoneHealth.google.text":
     "Když označíte jídlo jako uvařené, Mealbot přidá jednu jeho porci do Health Connect: energii, bílkoviny, tuky a\u00a0sacharidy. Když označení na stejném telefonu zrušíte, záznam zmizí. Jídla s\u00a0neúplnými údaji se nepřidávají. Mealbot z\u00a0Health Connect nic nečte.",
   "phoneHealth.apple.change":
-    "Poprvé se vás iPhone zeptá. Později to změníte v\u00a0aplikaci Zdraví: klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
+    "Poprvé se vás iPhone zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
   "phoneHealth.google.change":
-    "Poprvé se vás telefon zeptá. Později to změníte tak, že v\u00a0nastavení telefonu vyhledáte Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+    "Poprvé se vás telefon zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, vyhledejte v\u00a0nastavení telefonu Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
   "phoneHealth.apple.added":
-    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "phoneHealth.google.added":
-    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Víc najdete v\u00a0Nastavení.",
+    "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "settings.healthConsent.givenOn":
-    "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.given":
-    "Souhlasili jste se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Souhlasili jste se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.none":
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
+  "settings.healthConsent.changed":
+    "Text souhlasu se od té doby změnil. Dokud ho nepotvrdíte znovu, uložené diety a\u00a0alergie nepoužíváme.",
   "settings.healthConsent.withdraw": "Odvolat souhlas",
+  "settings.healthConsent.confirmPeople":
+    "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Dokud to někdo nevyplní znovu, nepůjde pro ně vařit.",
   "settings.healthConsent.confirm":
     "Odvoláním souhlasu se smažou vaše uložené typy stravy, alergie a suroviny, kterým se chcete vyhnout. Jídelníčky, které s nimi počítaly, přijdou o všechny údaje o stravě a alergiích, i o ty od ostatních. Jídla v nich zůstanou, ale už je nepůjde kontrolovat na alergie, přegenerovat ani zopakovat. Chcete souhlas odvolat?",
   "settings.healthConsent.confirmButton": "Odvolat",
@@ -544,6 +565,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Za každé přijaté hlášení chyby nebo návrh funkce získáte slevu 1 €, nejvýš 3 € měsíčně. Objeví se jako kredit „Feedback reward“ na příští faktuře, takže ho můžete dostat, jen když máte vy nebo někdo z vaší domácnosti měsíční tarif (předplatné nebo zkušební dobu). Roční tarify už jsou zlevněné.",
 
   // ─── První spuštění: Welcome (board P-Welcome) ────────────────────────────
+  "tastes.newTitle": "Vaše chutě",
+  "tastes.close": "Zavřít",
+  "tastes.newLead": "Tohle jsme se vás při registraci ještě neptali. Odpovídat nemusíte a\u00a0kdykoli to změníte v\u00a0Předvolbách.",
   "tastes.step": "Vaše chutě, {n} ze {total}",
   "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas uvaří a\u00a0přidá jídla v\u00a0podobném duchu.",
   "tastes.breakfasts.title": "Co rádi snídáte?",
@@ -555,9 +579,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.dinners.title": "Co rádi večeříte?",
   "tastes.dinners.examples":
     "pizza, zapékané brambory, omeleta, polévka, kari, tortilla, burger, salát, zapékané těstoviny, pečená zelenina",
-  "tastes.likes.title": "Jaké jídlo máte rádi?",
+  "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
-    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
   "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
@@ -595,7 +619,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "prefs.cuisineStyle": "Styl kuchyně",
   "prefs.traditional": "Tradiční",
   "prefs.experimental": "Experimentální",
-  "prefs.traditionalHint": "Klasická jídla typická pro vaši zemi",
+  "prefs.traditionalHint": "Osvědčená jídla vaší země a\u00a0kuchyní, které máte rádi",
   "prefs.experimentalHint": "Nápadité kombinace, fusion kuchyně a nové techniky",
 
   "prefs.units": "Jednotky v postupu",
@@ -687,6 +711,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Recepty kontrolujeme proti vámi zvoleným alergenům a jejich běžným derivátům — je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
   "diet.sectionDiets": "Diety (lze kombinovat)",
   "diet.sectionAllergies": "Alergeny, kterým se vyhnout",
+  "diet.traces": "Vyhnout se i stopám",
+  "diet.tracesNote":
+    "Stopy alergenů Mealbot nevidí. Když tohle zapnete, recept i nákupní seznam vám připomenou, abyste u všeho baleného zkontrolovali etiketu.",
+  "diet.tracesToo": "i stopy",
+  "diet.tracesLine": "Vyhněte se i stopám: {list}. U všeho baleného zkontrolujte etiketu.",
   "diet.sulphiteHintLabel": "O kontrole siřičitanů",
   "diet.sulphiteHintText":
     "Se siřičitany zacházíme jinak. Umělé inteligenci říkáme, aby se jim vyhnula, ale na rozdíl od ostatních 13 alergenů neprobíhá žádná následná automatická kontrola. Jestli se siřičitany musí uvádět, závisí na tom, kolik jich zůstane v hotovém výrobku, což z receptu spočítat nelze. Etikety na víně, octu a sušeném ovoci si zkontrolujte sami.",
@@ -939,11 +968,15 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "move.empty": "V jídelníčku pak bude chybět {meal} ({day}). Jídlo doplníte tlačítkem „{button}“.",
   "addMeal.open": "Přidat jídlo",
   "addMeal.title": "Přidat jídlo do jídelníčku?",
-  "addMeal.message": "Mealbot na {day} vymyslí jedno jídlo, pro stejné lidi a se stejnými přáními jako zbytek jídelníčku. Co nemáte doma, přibude do nákupu.",
+  "addMeal.message": "Mealbot na {day} vymyslí jedno jídlo, pro stejné lidi a se stejnými přáními jako zbytek jídelníčku. Co nemáte doma, přibude do nákupu. Když se vám nebude líbit, zkusíte jiné.",
   "addMeal.confirm": "Vytvořit jídlo",
   "addMeal.making": "Vymýšlím jídlo…",
   "addMeal.failed": "Jídlo se nepodařilo přidat. Zkontrolujte připojení a zkuste to znovu.",
   "addMeal.done": "Jídlo je v jídelníčku.",
+  "addMeal.another": "Zkusit jiné",
+  "addMeal.anotherTitle": "Zkusit jiné jídlo?",
+  "addMeal.anotherMessage": "Místo „{name}“ Mealbot vymyslí něco jiného, než co tu zatím navrhl. Nákup se podle toho upraví.",
+  "addMeal.anotherDone": "Místo toho máte v\u00a0jídelníčku: {name}",
   "move.longer": "Jídelníček se prodlouží a {day} bude poslední.",
   "move.taken": "Na {day} už máte jiný jídelníček. V\u00a0kalendáři uvidíte oba.",
   "move.expired": "Datum už prošlo: {foods}. Než začnete vařit, zkontrolujte to, nebo kupte nové.",
@@ -1026,6 +1059,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "storage.kindHintLabel": "O tomto datu",
   "storage.kindHintTable":
     "Odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina v lednici obvykle vydrží. Datum na obalu má vždy přednost.",
+  "storage.kindHintOpened":
+    "Balení je otevřené. Datum je odhad podle americké tabulky USDA FoodKeeper: spodní hranice doby, po kterou tato potravina v lednici obvykle vydrží, a pokud to tabulka uvádí, tak po otevření. Pokyny na obalu mají vždy přednost.",
   "storage.kindHintAi": "Datum odhadla AI, z obalu se nečte. Datum na obalu má vždy přednost.",
   "storage.keepsDays_one": "V lednici obvykle vydrží {count} den, podle USDA FoodKeeper (USA).",
   "storage.keepsDays_few": "V lednici obvykle vydrží {count} dny, podle USDA FoodKeeper (USA).",
@@ -1255,6 +1290,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.sortQty": "Množství",
   "fridge.sortExpires": "Datum",
   "fridge.useSoon": "spotřebovat brzy",
+  "fridge.opened": "otevřené",
   "fridge.addToPlan": "Přidat {name} mezi suroviny ke spotřebování",
   "fridge.addToCook": "Přidat {name} mezi suroviny, které použít",
   "fridge.expires": "do {date}",
@@ -1369,6 +1405,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.dateKindUseBy": "Ano, Spotřebujte do",
   "fridgeItem.dateKindBestBefore": "Ano, Minimální trvanlivost do",
   "fridgeItem.typePackDate": "Zadejte datum vytištěné na obalu.",
+  "fridgeItem.opened": "Otevřené balení",
+  "fridgeItem.openedNote": "Když víme, jak dlouho potravina po otevření vydrží, zkrátíme jí datum. Z více balení se otevře jedno.",
+  "fridgeItem.closedNote": "Datum zůstane, jak je. Opravte ho podle obalu.",
   "fridgeItem.needToUse": "Spotřebovat brzy",
   "fridgeItem.needToUseNote": "Nové jídlo ji předvyplní mezi suroviny k použití.",
   "fridgeItem.save": "Uložit",
@@ -1407,7 +1446,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.selectFile": "Vyberte obrázek účtenky nebo PDF",
   "receipt.fromClipboard": "Ze schránky",
   "receipt.clipboardReading": "Čtu schránku…",
-  "receipt.clipboardEmpty": "Ve schránce není obrázek ani text. Nejdřív zkopírujte snímek obrazovky nebo text objednávky.",
+  "receipt.clipboardEmpty": "Ve schránce není obrázek ani text. Nejdřív zkopírujte snímek obrazovky nebo text objednávky. PDF na počítači vložte klávesami Ctrl+V, jinak ho vyberte jako soubor.",
   "receipt.clipboardFailed": "Schránku se nepodařilo přečíst. Povolte vložení, nebo vyberte soubor.",
   "receipt.openingCamera": "Otevírám fotoaparát…",
   "receipt.cameraPreview": "Náhled fotoaparátu",
@@ -1417,7 +1456,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.reviewIntro": "Než položky přidáte do lednice, zkontrolujte je.",
   "receipt.expiresHintLabel": "O datu",
   "receipt.expiresHint":
-    "Data jsou odhad, nečtou se z obalu. Když Mealbot přiřadí potravinu k americké tabulce USDA FoodKeeper a ta uvádí dobu v lednici ve dnech nebo týdnech, datum vychází ze spodní hranice této doby. U ostatních potravin, nebo když AI usoudí, že balení vydrží mnohem déle (třeba mražené), datum odhadne AI. Obojí se počítá od data na účtence, nebo od dneška. Otevřené balení datum nedostane a označí se jako „spotřebovat brzy“. Pokud je na obalu jiné datum, opravte ho.",
+    "Data jsou odhad, nečtou se z obalu. Když Mealbot přiřadí potravinu k americké tabulce USDA FoodKeeper a ta uvádí dobu v lednici ve dnech nebo týdnech, datum vychází ze spodní hranice této doby. U ostatních potravin, nebo když AI usoudí, že balení vydrží mnohem déle (třeba mražené), datum odhadne AI. Obojí se počítá od data na účtence, nebo od dneška. Otevřené balení se označí jako „spotřebovat brzy“ a datum dostane, jen když tabulka uvádí dobu po otevření. Pokud je na obalu jiné datum, opravte ho.",
   "receipt.noItems": "Na účtence nebyly nalezeny žádné potraviny.",
   "receipt.qty": "Množství",
   "receipt.expires": "Datum",
@@ -1453,6 +1492,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.takePhoto": "Vyfotit",
   "receipt.heading": "Naskenovat do lednice",
   "receipt.openedAsk": "Otevřené balení ({amount}). Kolik zbývá?",
+  "receipt.nameNew": "„{name}“ zatím neznáme. Je to správný název?",
+  "receipt.nameChanged": "Přečetli jsme „{read}“ a říkáme tomu „{name}“. Je to správně?",
+  "receipt.nameYes": "Ano",
+  "receipt.nameNo": "Ne",
+  "receipt.nameThanks": "Děkujeme.",
+  "receipt.nameThanksNo": "Děkujeme. Správný název můžete napsat přímo do řádku.",
   "receipt.leftAlmostEmpty": "skoro nic",
   "receipt.itemLeft": "Položka {n}: zbývá {amount}",
   "receipt.rowNeedsQty": "Řádek {n} ({name}) potřebuje množství větší než 0.",
@@ -1461,7 +1506,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.sourceReceipt": "Účtenku",
   "receipt.sourceFoodPhoto": "Fotku jídla",
   "receipt.foodPhotoHintLabel": "O fotkách jídla",
-  "receipt.foodPhotoHint": "Vyfoťte přímo jídlo: polici, tašku s nákupem nebo jedno balení. Množství jsou odhady, proto je zkontrolujte. U otevřeného balení se zeptáme, kolik zbývá. Datum nedostane a označí se jako „spotřebovat brzy“.",
+  "receipt.foodPhotoHint": "Vyfoťte přímo jídlo: polici, tašku s nákupem nebo jedno balení. Množství jsou odhady, proto je zkontrolujte. U otevřeného balení se zeptáme, kolik zbývá, a označíme ho jako „spotřebovat brzy“.",
   "receipt.selectFoodPhoto": "Vyberte fotku jídla",
   "receipt.scanningFoodPhoto": "Prohlížím fotku... Může to pár sekund trvat.",
   "receipt.noItemsFoodPhoto": "Na fotce nebylo nalezeno žádné jídlo.",
@@ -1694,7 +1739,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   // ─── Planner: an edit the allergen check could not run on ─────────────────
   "planner.editUncheckedHeadline": "Tato úprava nebyla zkontrolována na alergie.",
   "planner.editUncheckedBody":
-    "Typy stravy a alergie, pro které jídelníček vznikl, byly odstraněny, takže úpravu nebylo s čím porovnat. Změnu jsme uložili.",
+    "Někdo, pro koho jídelníček je, má diety nebo alergie, které teď nemůžeme použít, nebo byly smazány. Úpravu jsme možná neporovnali se vším, čemu se má vyhnout. Změnu jsme uložili.",
+  "planner.editUncheckedAlso":
+    "U\u00a0někoho jsme ji možná nezkontrolovali celou: některé diety nebo alergie teď nemůžeme použít, nebo byly smazány.",
 
   // ─── The crash screen (ErrorBoundary) ─────────────────────────────────────
   "crash.title": "Něco se pokazilo",

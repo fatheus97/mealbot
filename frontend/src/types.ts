@@ -46,6 +46,8 @@ export interface MealPlanRequest {
   // are optional at the type level (backend defaults them to []).
   diet_types?: DietType[];
   allergens?: Allergen[];
+  // Those of them of which even traces must be avoided (dietBody).
+  traces?: Allergen[];
   diet_type?: DietType | null;
   meals_per_day: number;
   people_count: number;
@@ -104,6 +106,8 @@ export interface PlannedMeal {
   home_asked?: boolean;
   // Taken from the household's cookbook as it is; an edit makes it theirs again.
   from_cookbook?: boolean;
+  // Added to the running plan on its own: another one can be tried in its place.
+  added?: boolean;
 }
 
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).
@@ -228,6 +232,9 @@ export interface MealPlanResponse {
   entry_ids?: (number | null)[][] | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
+  // The allergens somebody it is for must avoid even in traces, as saved now
+  // (TracesNote).
+  traces?: string[];
   // Fridge rows left out of THIS generation because their date had passed.
   // Only a generate or regenerate response carries it; reads say 0.
   past_dated_left_out?: number;
@@ -456,6 +463,7 @@ export interface SingleRecipeRequest {
   meal_type: MealType;
   diet_types?: DietType[];
   allergens?: Allergen[];
+  traces?: Allergen[];
   diet_type?: DietType | null;
   people_count: number;
   taste_preferences: string[];
@@ -531,6 +539,12 @@ export interface StockItem {
   // without them keeps the stored unit. piece_grams is set only for "ks".
   unit?: FridgeUnit;
   piece_grams?: number | null;
+  // The day the pack was opened, null for a closed one: set by a cook that
+  // took part of it, or by a food photo. A PUT without it keeps the stored day.
+  opened_on?: string | null;
+  // Grams of one pack, when a scan counted them. A PUT without it keeps the
+  // stored size.
+  pack_grams?: number | null;
   // How much of the row the confirmed plans' meals still to cook will use
   // (GET /fridge and every answer with the fridge). Read only: the server
   // works it out on each read and ignores it in a PUT.
@@ -567,6 +581,8 @@ export interface ScannedItem extends StockItem {
 export interface ScannedItemsResponse {
   items: ScannedItem[];
   generation_id: number | null;
+  // At most one row to ask about: `read` is what the scan read there.
+  question?: { index: number; read: string } | null;
 }
 
 // Server-side response of POST /api/auth/login. Same shape as
@@ -838,6 +854,8 @@ export interface UserProfile extends BillingProfile {
   default_day_layout: MealType[] | null;
   /** null = never said. Optional: an older payload has none. */
   tastes?: Tastes | null;
+  /** Which version of the first-run questions they have had (utils/tastes.ts). */
+  questions_seen?: number;
   /** The plan of the subscription on record (server: UserRead.subscription_plan),
    *  null without one. Optional: an older payload names no plan. */
   subscription_plan?: BillingPlan | null;
@@ -1009,6 +1027,34 @@ export interface AdMoneyRow {
 export interface AdMoneyResponse {
   window_days: number;
   ads: AdMoneyRow[];
+}
+
+// GET /admin/food-names (backend FoodNameRow): a food name waiting for a decision.
+export interface FoodNameRow {
+  lang: "cs" | "en";
+  name: string;
+  shelf: string;
+  seen: number;
+  good: number;
+  bad: number;
+}
+
+export interface FoodNamesResponse {
+  rows: FoodNameRow[];
+  total: number;
+}
+
+// GET /admin/stats/ai-cost (backend AiCostRow): a month at one AI provider, in crowns.
+export interface AiCostRow {
+  month: string; // its first day, YYYY-MM-DD
+  provider: string;
+  app_czk: number;
+  billed_czk: number | null;
+  billed_on: string | null;
+}
+
+export interface AiCostResponse {
+  rows: AiCostRow[];
 }
 
 // GET /admin/stats/steps (backend PageStepRow): anonymous daily totals.
@@ -1379,6 +1425,8 @@ export interface DietaryProfile {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+  /** Those of the allergens of which even traces must be avoided. */
+  traces?: string[];
   updated_at: string | null;
 }
 
@@ -1386,6 +1434,7 @@ export interface DietaryProfileBody {
   diet_types: string[];
   allergens: string[];
   avoid_ingredients: string[];
+  traces: string[];
 }
 
 /** What moving a meal to the next day of its kind would do (GET .../later). Days are 1-based. */

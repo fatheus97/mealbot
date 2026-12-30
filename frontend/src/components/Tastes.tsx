@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useUpdateUserProfile } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
 import { openSettings } from "../navigation/view";
-import type { Tastes } from "../types";
-import { MAX_TASTES, NO_TASTES, TASTE_FIELDS, addTastes, type TasteField } from "../utils/tastes";
+import type { Tastes, UserProfile } from "../types";
+import { MAX_TASTES, NO_TASTES, QUESTIONS_VERSION, addTastes, questionsFor, type TasteField } from "../utils/tastes";
 import { Chip } from "./DietarySelector";
 import newForm from "./NewForm.module.css";
 import ui from "../theme/ui.module.css";
@@ -79,29 +79,50 @@ export function TastePicker({
 }
 
 /**
- * First run, before Welcome's three ways in: four short questions about what
- * the person likes to eat (owner's request, 28 Dec 2026). None has to be
+ * Four short questions about what the person likes to eat, or those of them
+ * they have not had yet (owner's requests, 28 and 29 Dec 2026): on the first
+ * run before Welcome's three ways in, and in NewQuestions. None has to be
  * answered. Saved once, at the end or when the rest is skipped.
  */
-export function TasteQuestions({ onDone }: { onDone: () => void }) {
+export function TasteQuestions({
+  profile,
+  late,
+  onDone,
+}: {
+  profile: Pick<UserProfile, "questions_seen" | "tastes">;
+  /** In a dialog, to somebody who signed up before there were any: says why
+   *  now, and has a cross. `skip` is for the dialog's own ways out. */
+  late?: { skip: RefObject<HTMLButtonElement | null> };
+  onDone: () => void;
+}) {
   const { t } = useI18n();
   const save = useUpdateUserProfile();
-  const [tastes, setTastes] = useState<Tastes>(NO_TASTES);
+  // As they were at the start: the profile read again must not change them
+  // under the hands.
+  const [fields] = useState(() => questionsFor(profile));
+  const [tastes, setTastes] = useState<Tastes>(profile.tastes ?? NO_TASTES);
   const [step, setStep] = useState(0);
   const title = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
+  const inDialog = late !== undefined;
   // The next question replaces this one: a screen reader starts at its title.
   useEffect(() => {
     if (moved.current) title.current?.focus();
+    // A dialog takes the focus at once. Nobody pressed a key for it, so no ring
+    // around a title (browsers that do not know the option draw one).
+    else if (inDialog) title.current?.focus({ focusVisible: false } as FocusOptions);
     moved.current = true;
-  }, [step]);
+  }, [step, inDialog]);
 
-  const field = TASTE_FIELDS[step];
-  const last = step === TASTE_FIELDS.length - 1;
+  const field = fields[step];
+  const last = step === fields.length - 1;
 
   const finish = (answers: Tastes) => {
-    if (TASTE_FIELDS.every((f) => answers[f].length === 0)) return onDone();
-    save.mutate({ tastes: answers }, { onSuccess: onDone });
+    const seen = { questions_seen: QUESTIONS_VERSION };
+    if (fields.some((f) => answers[f].length > 0)) return save.mutate({ tastes: answers, ...seen }, { onSuccess: onDone });
+    // Nothing to lose: a failed save only means they are asked once more.
+    save.mutate(seen);
+    onDone();
   };
   const next = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -116,10 +137,26 @@ export function TasteQuestions({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={next} className={styles.questions}>
       <div>
-        <p className={ui.eyebrow}>{t("tastes.step", { n: String(step + 1), total: String(TASTE_FIELDS.length) })}</p>
+        <div className={styles.top}>
+          {fields.length > 1 && (
+            <p className={ui.eyebrow}>{t("tastes.step", { n: String(step + 1), total: String(fields.length) })}</p>
+          )}
+          {late && (
+            <button
+              type="button"
+              className={styles.close}
+              aria-label={t("tastes.close")}
+              onClick={() => finish(tastes)}
+              disabled={save.isPending}
+            >
+              ×
+            </button>
+          )}
+        </div>
         <h2 ref={title} tabIndex={-1} className={styles.title}>
           {t(`tastes.${field}.title`)}
         </h2>
+        {late && step === 0 && <p className={newForm.note}>{t("tastes.newLead")}</p>}
         <p className={newForm.note}>{t(field === "likes" ? "tastes.dietsElsewhere" : "tastes.lead")}</p>
       </div>
       <TastePicker
@@ -143,7 +180,13 @@ export function TasteQuestions({ onDone }: { onDone: () => void }) {
             {t("tastes.back")}
           </button>
         )}
-        <button type="button" className={newForm.link} onClick={() => finish(tastes)} disabled={save.isPending}>
+        <button
+          ref={late?.skip}
+          type="button"
+          className={newForm.link}
+          onClick={() => finish(tastes)}
+          disabled={save.isPending}
+        >
           {t("tastes.skip")}
         </button>
       </div>

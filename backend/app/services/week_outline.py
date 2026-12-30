@@ -35,6 +35,7 @@ from app.core.diet_foods import (
 )
 from app.core.dietary import Allergen
 from app.core.dietary_reference import resolve_dietary_context
+from app.core.food_words import said_at, words_of
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
@@ -62,6 +63,7 @@ from app.services.stock_meals import (
     not_enough_for,
     portion_grams,
 )
+from app.services.tastes import deal_cuisines, is_cuisine
 
 logger = logging.getLogger(__name__)
 
@@ -124,11 +126,6 @@ def _key(name: str) -> str:
     return " ".join(name.split()).casefold()
 
 
-def _words(text: str) -> list[str]:
-    """Without commas and brackets: "rýže (bílá)" names "bílá"."""
-    return re.findall(r"\w+", text.casefold())
-
-
 def _clean_title(title: str) -> str:
     """One line without the prompt fence's brackets: the title is model output
     written from user text, and it goes into the day's prompt. Now and then the
@@ -179,9 +176,9 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
     """Whether the household's diet, allergies and foods to avoid leave a food of
     the fridge to be cooked. By its name alone; what that does not say, the screens
     of the finished recipe find."""
-    said = set(_words(food))
+    said = set(words_of(food))
     if any(
-        (_is_in(avoided, food) or (words := set(_words(avoided))) and words <= said)
+        (_is_in(avoided, food) or (words := set(words_of(avoided))) and words <= said)
         # Who avoids milk keeps coconut milk for it.
         and not (_is_dairy(avoided) and not _is_dairy(food))
         for avoided in req.avoid_ingredients
@@ -253,7 +250,7 @@ def _stems(text: str) -> list[str]:
     ("tresky") still meets another form of it ("treska"). Shorter words ("sýr")
     are not matched: for those the model's own "uses" and each day's avoid rule
     have to do."""
-    return [word[:4] for word in _words(text) if len(word) >= 4]
+    return [word[:4] for word in words_of(text) if len(word) >= 4]
 
 
 def _is_in(food: str, text: str) -> bool:
@@ -262,75 +259,14 @@ def _is_in(food: str, text: str) -> bool:
     return bool(wanted := _stems(food)) and all(stem in said for stem in wanted)
 
 
-def _head(food: str) -> str:
-    """The word of a food's name that a dish title says: "fazole" of "bílé fazole
-    v nálevu", "beans" of "canned white beans", "mleté" of "mleté maso", since
-    half of the dishes are "meat". Empty where that word alone means another
-    food: the paste of "tomato paste", the milk of "coconut milk"."""
-    said = _words(re.split(r" ve? |[(,]", food)[0])
-    words = [w for w in said if w[-1] not in "ýáéí"]
-    if not words or words[-1] in _MEAT:
-        return said[0] if len(said) > 1 else ""
-    return "" if len(said) > 1 and words[-1] in _ANOTHER_FOOD_ALONE else words[-1]
-
-
-_MEAT: Final = ("maso", "mäso", "meat")
-_ANOTHER_FOOD_ALONE: Final = frozenset({
-    "paste", "sauce", "milk", "oil", "cream", "butter", "juice", "pasta", "omáčka", "mléko", "olej", "máslo", "smetana",
-    "protlak", "šťáva", "mouka", "flour",
-})
-
-
-#: "chléb", "chlebem"; "hrách", "hrachová".
-_SHORT: Final = str.maketrans("éá", "ea")
-#: Words a dish says a food with that do not start alike: "omeleta z vajec",
-#: "špagety" from "těstoviny", "kuřecí řízek" from "kuřecí prsa".
-_ONE_FOOD: Final = (
-    ("vejc", "vajec", "vajíč", "vaječ"),
-    ("těstovin", "špaget", "penne", "makar", "fusill", "farfall", "tagliatell"),
-    *((animal,) for animal in (
-        "kuř", "krůt", "hověz", "vepř", "telec", "jehněč", "kach", "chicken", "beef", "pork", "turkey", "lamb",
-    )),
-)
-
-
-def _said_at(food: str, title: str, *, listed: bool = False) -> int | None:
-    """Which word of ``title`` says ``food``, in any form ("rýže", "s rýží",
-    "mrkev", "mrkví"), or None. A wrong match costs little: it only says which
-    fridge food a dish gets. ``listed``: the outline says that the dish is made
-    of it, so another word for it will do too ("omeleta" for "vejce")."""
-    # Without its ending, and also without the "e" that the other forms drop.
-    stem = re.sub(r"(?<=\w{3})(?:[aeiouyáéíóúůýě]|e?s)$", "", _head(food)).translate(_SHORT)
-    if len(stem) < 3:
-        return None
-    stems: tuple[str, ...] = (stem, re.sub(r"(?<=\w{2})e([kvcn])$", r"\1", stem))
-    others: tuple[str, ...] = ()
-    if listed:
-        itself = _words(re.split(r" ve? |[(,]", food)[0])
-        others = tuple(form for forms in _ONE_FOOD if any(word.startswith(forms) for word in itself) for form in forms)
-        # "párky", "párek".
-        stems = (*stems, re.sub(r"(?<=[^\Waeiouyáíóúůý])([kcn])$", r"e\1", stem))
-    # "mletým masem", not "mletou paprikou".
-    meat = any(word in _MEAT for word in _words(food))
-    said = _words(title)
-    for at, word in enumerate(said):
-        if others and word.startswith(others):
-            return at
-        if word.translate(_SHORT).startswith(stems) and len(word) - len(stem) <= 4 and (
-            not meat or "".join(said[at + 1:at + 2]).startswith(("mas", "mäs", "meat"))
-        ):
-            return at
-    return None
-
-
 def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
     """Whether one of ``meals`` has the wanted ``food`` in its name or its
     ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "sýr"),
     are looked for as they are."""
-    words = set(_words(food))
+    words = set(words_of(food))
     for meal in meals:
         for text in (meal.name, *(f"{i.name} {i.name_en or ''}" for i in meal.ingredients)):
-            if _is_in(food, text) or words <= set(_words(text)):
+            if _is_in(food, text) or words <= set(words_of(text)):
                 return True
     return False
 
@@ -380,7 +316,7 @@ def settle_outline(
         listed = set(map(_key, meal.uses))
         uses[slot] = {
             food for food in foods
-            if food in listed or _is_in(food, title) or (food not in wanted and _said_at(food, title) is not None)
+            if food in listed or _is_in(food, title) or (food not in wanted and said_at(food, title) is not None)
         }
 
     # Out of the week until a slot needs them. One built on a wanted food after
@@ -516,7 +452,7 @@ def deal_home(
             # What the title names has to be there. Oil and spices always are, and
             # a vegetable or milk can be left out, unless the dish is made of it.
             said = sorted(
-                (at, food) for food in uses if helping_grams(food, language) and (at := _said_at(food, title, listed=True)) is not None
+                (at, food) for food in uses if helping_grams(food, language) and (at := said_at(food, title, listed=True)) is not None
             )
             needed = {
                 food for n, (_, food) in enumerate(said) if n == 0 or not (is_vegetable(food, language) or is_milk(food))
@@ -556,10 +492,10 @@ def deal_home(
             for food in rows if not is_milk(food)
         )
         most = min(_CHOICE, max(2, int(portions / ahead_of)))
-        # The ones with a date first, then the ones offered least.
+        # The urgent and the open ones first, then the ones offered least.
         parts = {}
         for food in sorted(rows, key=lambda food: (
-            not any(r.need_to_use for r in rows[food]), times[food], _last_day(rows[food][0], len(week)),
+            not any(r.need_to_use or r.opened_on for r in rows[food]), times[food], _last_day(rows[food][0], len(week)),
         )):
             has = sum(row.quantity_grams for row in rows[food])
             full = eaters * portion_grams(food, language)
@@ -606,8 +542,8 @@ def day_share(
     """The request and the planned dishes for one day's call.
 
     Only this day's wanted foods are asked for, and a fridge food marked urgent
-    is not urgent yet while its day is still ahead, or the first day would cook
-    it all. None instead of the dishes when the day got no title at all: its
+    or open is neither yet while its day is still ahead, or the first day would
+    cook it all. None instead of the dishes when the day got no title at all: its
     call then works as without an outline, with this day's share of the foods."""
     given = week[day]
     ahead = {food for later in week[day + 1:] for food in later.foods} - given.foods
@@ -615,7 +551,7 @@ def day_share(
         req.model_copy(update={
             "ingredients_to_use": [f for f in req.ingredients_to_use if _key(f) in given.foods],
             "stock_items": [
-                s.model_copy(update={"need_to_use": False}) if _key(s.name) in ahead else s
+                s.model_copy(update={"need_to_use": False, "opened_on": None}) if _key(s.name) in ahead else s
                 for s in req.stock_items
             ],
         }),
@@ -640,7 +576,7 @@ def split_fridge(
     after its date. The days ``supplied`` have their food already and get none
     that another day can take."""
     parts: list[list[StockItemDTO]] = [[] for _ in week]
-    for item in sorted(stock, key=lambda s: _last_day(s, len(week))):
+    for item in sorted(stock, key=lambda s: min(_last_day(s, len(week)), len(week))):
         in_time = range(max(1, min(_last_day(item, len(week)), len(week))))
         good = [d for d in in_time if d not in supplied] or in_time
         takers = [d for d in good if _key(item.name) in week[d].foods]
@@ -707,10 +643,14 @@ def render_outline_prompt(
     req: MealPlanRequest, slots: Sequence[Slot], stock: Sequence[StockItemDTO], days: int,
     spares: Sequence[Slot] = (), from_home: bool = False, bought: Collection[Slot] = (),
 ) -> str:
+    # What is at home decides about a dish made only of that.
+    cuisines = {} if from_home else deal_cuisines(req, [s.number for s in slots if s.meal_type in MAIN_MEALS])
     return _prompts_env.get_template("week_outline.jinja").render(
         **req.model_dump(),
         youngest=req.youngest,
         tastes=req.tastes,
+        cuisines=cuisines,
+        likes=[like for like in req.tastes.likes if not (cuisines and is_cuisine(like))] if req.tastes else [],
         days=days,
         slots=slots,
         spares=spares,
@@ -720,7 +660,7 @@ def render_outline_prompt(
             (s, _last_day(s, days),
              main_dishes(s.name, s.quantity_grams, req.people_count, req.language) if from_home or bought else None)
             for s in stock
-        ), key=lambda row: row[1]),
+        ), key=lambda row: min(row[1], days)),
         dietary_context_lines=resolve_dietary_context(req.diet_types, req.allergens).prompt_lines(),
     )
 

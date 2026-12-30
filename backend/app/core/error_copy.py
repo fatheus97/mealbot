@@ -130,6 +130,7 @@ ErrorKey = Literal[
     "plan_repeat_unscreened_for_eaters",
     "plan_repeat_unsafe_for_you",  # $meal
     "plan_repeat_unscreened_for_you",
+    "plan_repeat_not_for_a_baby",
     "plan_generation_failed",
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
@@ -147,6 +148,7 @@ ErrorKey = Literal[
     "plan_leftovers_no_ingredients",
     "plan_meal_cannot_move",
     "plan_day_full",
+    "plan_meal_stays",
     "finish_fridge_changed",
     "finish_keep_best_before_only",
     # ── Recipes (app/api/recipe.py) ────────────────────────────────────────
@@ -305,7 +307,7 @@ _EN: Final[dict[str, str]] = {
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
         "consent: tick the box above the Generate button, or give it in Settings "
-        "under Health data. Or remove them and continue without them."
+        "under Diet and allergy data. Or remove them and continue without them."
     ),
     "health_consent_version_stale": (
         "The consent text changed while this page was open. Please reload the "
@@ -400,6 +402,9 @@ _EN: Final[dict[str, str]] = {
         '"$meal" may not fit the allergies or diets you have added since this '
         "plan was made, so the plan can't be repeated. Create a new plan instead."
     ),
+    "plan_repeat_not_for_a_baby": (
+        "Only a plan of baby food can be copied for a baby. Create a new plan instead, or untick the baby."
+    ),
     "plan_repeat_unscreened_for_you": (
         "You have added sulphites to your allergies since this plan was made. "
         "Mealbot can't check recipes for them, so the plan can't be repeated. "
@@ -434,6 +439,7 @@ _EN: Final[dict[str, str]] = {
         "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
     ),
     "plan_day_full": "This day has as many meals as a day can hold.",
+    "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or has leftovers in the plan.",
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
@@ -681,8 +687,8 @@ _CS: Final[dict[str, str]] = {
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "
         "chcete vyhnout, udělte nejdříve souhlas: zaškrtněte políčko nad "
-        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Zdravotní "
-        "údaje. Případně je odeberte a pokračujte bez nich."
+        "tlačítkem pro generování, nebo ho udělte v Nastavení v části Údaje o dietách "
+        "a alergiích. Případně je odeberte a pokračujte bez nich."
     ),
     "health_consent_version_stale": (
         "Text souhlasu se mezitím změnil. Obnovte prosím stránku a přečtěte si "
@@ -783,6 +789,9 @@ _CS: Final[dict[str, str]] = {
         "přidali až po vytvoření jídelníčku, proto tento jídelníček nelze "
         "zopakovat. Vytvořte místo toho nový."
     ),
+    "plan_repeat_not_for_a_baby": (
+        "Pro miminko jde zkopírovat jen jídelníček s dětskou stravou. Vytvořte prosím nový, nebo miminko odškrtněte."
+    ),
     "plan_repeat_unscreened_for_you": (
         "Až po vytvoření tohoto jídelníčku jste k alergiím přidali siřičitany. "
         "Na ty Mealbot recepty zkontrolovat neumí, proto jídelníček nelze "
@@ -825,6 +834,7 @@ _CS: Final[dict[str, str]] = {
         "nebo by byl jídelníček moc dlouhý."
     ),
     "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
+    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo se v jídelníčku počítá s jeho zbytky.",
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."

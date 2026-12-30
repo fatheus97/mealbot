@@ -22,8 +22,12 @@ import styles from "./TermsUpdateBanner.module.css";
  *
  * The neutral banner skin on a block of text: token colours, so it follows
  * light and dark.
+ *
+ * `open` says whether this screen shows the whole text. On a phone it is most
+ * of the page, so every screen but Today starts with the headline alone, one
+ * tap from the rest. The headline itself never goes away before "I agree".
  */
-export function TermsUpdateBanner() {
+export function TermsUpdateBanner({ open }: { open: boolean }) {
   const { userId, termsUpdate, acceptTerms } = useAuth();
   const { t, locale } = useI18n();
   const titleId = useId();
@@ -45,43 +49,46 @@ export function TermsUpdateBanner() {
 
   return (
     <section aria-labelledby={titleId} className={`${styles.banner} ${ui.bannerPlain}`}>
-      <strong id={titleId} className={styles.title}>
-        {t("termsUpdate.title")}
-      </strong>
-      {summary && <p className={styles.para}>{summary}</p>}
-      <p className={styles.para}>
-        <Trans
-          k="termsUpdate.readFull"
-          nodes={{
-            privacy: (
-              <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" className={styles.link}>
-                {t("termsUpdate.readFull.privacy")}
-              </a>
-            ),
-            terms: (
-              <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" className={styles.link}>
-                {t("termsUpdate.readFull.terms")}
-              </a>
-            ),
-          }}
-        />
-      </p>
-      <p className={styles.para}>
-        {t("termsUpdate.continuing")} {t("termsUpdate.disagree")}
-      </p>
-      <button
-        type="button"
-        onClick={() => void agree(termsUpdate.version)}
-        disabled={state === "saving"}
-        className={ui.primary}
-      >
-        {state === "saving" ? t("termsUpdate.saving") : t("termsUpdate.agree")}
-      </button>
-      {(state === "failed" || state === "stale") && (
-        <span role="alert" className={styles.error}>
-          {state === "stale" ? t("termsUpdate.stale") : t("termsUpdate.failed")}
-        </span>
-      )}
+      {/* The key: each screen starts its own way, whatever was folded on the last. */}
+      <details key={String(open)} open={open}>
+        <summary id={titleId} className={styles.title}>
+          {t("termsUpdate.title")}
+        </summary>
+        {summary && <p className={styles.para}>{summary}</p>}
+        <p className={styles.para}>
+          <Trans
+            k="termsUpdate.readFull"
+            nodes={{
+              privacy: (
+                <a href={legalHref(locale, "privacy")} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                  {t("termsUpdate.readFull.privacy")}
+                </a>
+              ),
+              terms: (
+                <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer" className={styles.link}>
+                  {t("termsUpdate.readFull.terms")}
+                </a>
+              ),
+            }}
+          />
+        </p>
+        <p className={styles.para}>
+          {t("termsUpdate.continuing")} {t("termsUpdate.disagree")}
+        </p>
+        <button
+          type="button"
+          onClick={() => void agree(termsUpdate.version)}
+          disabled={state === "saving"}
+          className={ui.primary}
+        >
+          {state === "saving" ? t("termsUpdate.saving") : t("termsUpdate.agree")}
+        </button>
+        {(state === "failed" || state === "stale") && (
+          <span role="alert" className={styles.error}>
+            {state === "stale" ? t("termsUpdate.stale") : t("termsUpdate.failed")}
+          </span>
+        )}
+      </details>
     </section>
   );
 }

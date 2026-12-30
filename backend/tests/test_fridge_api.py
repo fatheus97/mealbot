@@ -11,7 +11,6 @@ from app.models.plan_models import IngredientAmount, StockItemDTO
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     allocate_fifo,
-    flatten_fridge_batches,
     group_and_sort_fridge,
 )
 
@@ -467,8 +466,7 @@ class TestMergeWithExpiration:
 
 
 class TestFIFOSubtraction:
-    """What a cook leaves in the fridge: group_and_sort_fridge, allocate_fifo,
-    flatten_fridge_batches."""
+    """What a cook leaves in the fridge: group_and_sort_fridge, allocate_fifo."""
 
     @pytest.mark.parametrize(
         ("stock", "need", "left"),
@@ -491,8 +489,8 @@ class TestFIFOSubtraction:
         allocate_fifo(by_name, [IngredientAmount(name="milk", quantity_grams=need)])
         assert sorted(
             (i.quantity_grams, i.expiration_date.day)
-            for i in flatten_fridge_batches(by_name)
-            if i.expiration_date is not None
+            for i in by_name[food_key("milk")]
+            if i.quantity_grams > 0 and i.expiration_date is not None
         ) == sorted(left)
 
     def test_food_past_its_date_goes_last_when_asked(self) -> None:

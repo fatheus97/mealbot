@@ -12,6 +12,7 @@ import { useI18n, useMealTypeLabel } from "../i18n";
 import type { LeftoverStorage, MealEntrySummary, MealNutrition, PlannedMeal, SourceAttribution } from "../types";
 import { LEFTOVER_KEEP_KEY } from "../utils/leftovers";
 import { formatDuration } from "../utils/duration";
+import { TracesNote } from "./TracesNote";
 import ui from "../theme/ui.module.css";
 import styles from "./MealCard.module.css";
 
@@ -57,6 +58,8 @@ interface MealCardProps {
   // The figures are being fetched: hold the chip's place so the header row
   // does not grow when they arrive.
   nutritionPending?: boolean;
+  // The plan's traces (TracesNote).
+  traces?: string[];
 
   // Deliberately two flags, not one: the Cook/Cooked toggle disables while
   // EITHER direction is in flight, but cook-mode's "Mark as cooked" button
@@ -79,6 +82,8 @@ interface MealCardProps {
   onMissing?: () => void;
   /** Opens "Not cooking today" for this meal. */
   onMove?: () => void;
+  /** Opens "Try another one" for a meal added to the plan. */
+  onAnother?: () => void;
   /** The meal is planned for today. */
   isToday?: boolean;
   onStartCooking: () => void;
@@ -103,6 +108,7 @@ export function MealCard({
   nutrition = null,
   nutritionSource = null,
   nutritionPending = false,
+  traces,
   cookTogglePending,
   cookPending,
   favoritePending,
@@ -117,6 +123,7 @@ export function MealCard({
   onSave,
   onMissing,
   onMove,
+  onAnother,
   isToday = false,
   onStartCooking,
   onStopCooking,
@@ -268,11 +275,15 @@ export function MealCard({
               <section>
                 <h4 className={styles.sectionLabel}>{t("editor.ingredients")}</h4>
                 <IngredientsList ingredients={meal.ingredients ?? []} />
+                <TracesNote traces={traces} className={styles.notice} />
                 {/* When it does not go to plan. Where the ingredients are
                     checked before cooking. Cooked, they keep their place, so
                     Cooked stays under the finger. */}
                 {showCookToggle && (
                   <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
+                    {onAnother && (
+                      <button type="button" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
+                    )}
                     {onMissing && meal.ingredients.length > 0 && (
                       <button type="button" onClick={onMissing} className={ui.secondary}>
                         {t("missing.button")}

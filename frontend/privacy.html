@@ -138,7 +138,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Privacy Policy</h1>
-      <p class="muted">Last updated: <time datetime="2026-12-29">29 December 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2026-12-30">30 December 2026</time></p>
 
       <p>
         This describes what Mealbot actually does with your data, written from the code, not
@@ -184,11 +184,23 @@
       <p>
         Your cooking preferences (country, language, units, whether to include spices), your
         fridge contents and pantry staples, your meal plans and recipes, when you marked a
-        meal as cooked, and what you ticked on the shopping list. If you turn it on in Settings,
-        also what became of food in your fridge: eaten, thrown out, or still fine past its date. Free-text fields you fill in (taste preferences, ingredients to avoid,
+        meal as cooked and how much of it was left, and what you ticked on the shopping list. If you turn it on in Settings,
+        also what became of food in your fridge: eaten, thrown out, or still fine past its date. If you
+        save the people you cook for, also their names and a child's month and year of birth (see "People
+        you cook for" below). Free-text fields you fill in (taste preferences, ingredients to avoid,
         notes) are stored as you wrote them. Please put health details only in the diet,
         allergy and ingredients-to-avoid fields, which your consent covers (see below), not in
         taste preferences, notes or fridge items.
+      </p>
+      <p>
+        When you scan a receipt, food or copied text, we add the names of foods that our own list of
+        food names does not know to that list, and count how often each was scanned. After a scan we
+        may ask you whether one name is right, and we count the answers. We go through the list and
+        decide what a scan calls each food from then on, for all users. With a name we keep its
+        language, these counts, the month it was last scanned and what we decided, but not your
+        account or household. A name stays in the list after your account is deleted. While you have
+        an account, the names from your scans are also in the copy of what the AI returned (see
+        "Technical" below).
       </p>
 
       <h3>Dietary restrictions and allergies</h3>
@@ -206,11 +218,37 @@
         what we stored with your saved plans, while the meals already generated stay as they are.
       </p>
       <p>
-        If you plan food for other people, such as your household or a child, only enter their
-        diets and allergies if they agree, or if you are their parent or guardian. We store them
-        as part of your plans, without names. They can exercise their rights through you, or by
-        emailing us. Someone who shares your household with an account of their own saves their
+        Someone who shares your household with an account of their own saves their
         diets and allergies under their own consent (see "Sharing a household").
+      </p>
+
+      <h3>People you cook for</h3>
+      <p>
+        You can save the people you cook for who have no account, such as your children or a guest:
+        a name (a nickname is enough), for a child the month and year of birth, and their diets,
+        allergies and ingredients to avoid. We use the month of birth to leave out food that is not
+        suitable for a child of that age and to work out how much to cook. Google and OpenAI get the
+        age group of the youngest child who eats and, in one list, what everybody who eats has to
+        avoid. They never get the names or the month of birth.
+      </p>
+      <p>
+        Only save what somebody has to avoid if they agree, or if you are their parent or guardian or
+        have a parent's agreement. Mealbot asks you to confirm this each time you save it, and keeps
+        who confirmed it and when. We keep and use those details under your consent described above:
+        if you withdraw it, the details you saved are deleted, and Mealbot asks for them again
+        before the person can eat from a new plan. The name and the month of birth stay until you
+        delete the person.
+      </p>
+      <p>
+        Tell them, or the child's parent, what you save, and that Google and OpenAI get what they
+        have to avoid and the age group of the youngest child. They can take their agreement back in
+        the same way: they tell you, and you delete what you saved. Plans already made with it keep it
+        until you delete them too.
+      </p>
+      <p>
+        You can also add diets and allergies to a single plan without saving anybody. We store those
+        as part of the plan, without a name, and the same rule applies to them. The people you enter
+        can use their rights through you, or by emailing us.
       </p>
 
       <h3>Payment</h3>
@@ -328,7 +366,8 @@
       <p>
         We also keep a copy of what was sent to the AI and what it returned, plus any edits you
         make to its output, so we can tell where the AI gets things wrong. This copy leaves out
-        your diets, allergies and ingredients to avoid: we remove them before saving it. There is
+        diets, allergies and ingredients to avoid, yours and other people's: we remove them before
+        saving it. When a child eats too, the age group of the youngest stays in it. There is
         no switch for it in the app, but you can object to it (see below).
       </p>
       <p>
@@ -353,13 +392,15 @@
           sometimes to <strong>OpenAI's API</strong>. That request includes your
           <strong>declared allergens, your diet types</strong> (including
           halal, kosher, diabetic, low-FODMAP and baby-food), your free-text
-          ingredients-to-avoid, your taste preferences, your household size, your fridge
+          ingredients-to-avoid, your taste preferences, how many people eat, your fridge
           contents and the names of the dishes in your recent plans, so that the new plan
           offers others. It also includes your country, language and units, the length and
           layout of the plan, what you asked to use up, and the dishes already in the plan
           when you change only a part of it. When you tell us that something in a recipe is
           missing, we send that recipe, what is missing and your pantry staples as well, so that
-          you hear what to use instead.
+          you hear what to use instead. When other people eat with you, the request holds what all of
+          you have to avoid in one list, without saying who it is about, and the age group of the
+          youngest child.
         </p>
         <p>
           <strong>We do not send your email address, your name, or any account identifier with it.</strong>
@@ -413,7 +454,7 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Your meal-plan request, including dietary restrictions, fridge contents, photos of receipts and food, the text of PDF receipts, text you scan from the clipboard, and feedback text. No identity, except what a receipt or that text shows.</td>
+              <td>Your meal-plan request, including the dietary restrictions of everybody who eats, the age group of the youngest child, fridge contents, photos of receipts and food, the text of PDF receipts, text you scan from the clipboard, and feedback text. No identity, except what a receipt or that text shows.</td>
               <td>Generating plans and recipes, and matching ingredients to our nutrition table</td>
             </tr>
             <tr>
@@ -515,7 +556,8 @@
         <strong>Joining.</strong> When you join a household, your plans that were never confirmed
         are deleted, and your other plans and recipes, your cookbook, fridge and pantry staples
         become part of its shared kitchen: every member can see and change them, and they stay with
-        the household if you leave. Your saved diets and allergies and your preferences stay yours.
+        the household if you leave. The people you cook for come with you: every member sees them and
+        can change them too. Your saved diets and allergies and your preferences stay yours.
       </p>
       <p>
         <strong>Your diets and allergies.</strong> With the consent described above, the diets,
@@ -527,24 +569,32 @@
         that plan alone, and warns them when it finds one. Without your current consent, the other
         members see only that you have saved some, not what they are, and they are not used for new
         plans. If you withdraw your consent, your diets and allergies saved in Settings are deleted,
-        and every shared plan made with your diets and allergies loses all of its diet and allergy
+        with those you saved for the people you cook for, and every shared plan made with any of them loses all of its diet and allergy
         details, the other members' included, while its meals stay.
+      </p>
+      <p>
+        <strong>The people you cook for.</strong> Every member sees the people saved in the household,
+        with their names and ages, and can change or delete them. What a person has to avoid is shown
+        to the others and used for new plans only while the member who saved it last has a current consent.
       </p>
       <p>
         <strong>Leaving.</strong> When you leave, you move to a household of your own and take your
         saved diets and allergies and your preferences with you. The shared kitchen stays with the
         others. The diets and allergies you saved in Settings are removed from the plans you shared,
         which keep working for the others; a plan where you added diets or allergies for that plan
-        alone loses all of its diet and allergy details, and says so. That includes plans you brought
+        alone, or that was made with what you saved for somebody you cook for, loses all of its diet and allergy details, and says so. That includes plans you brought
         along when you joined. Your plans that were never confirmed are deleted, and so are the
-        invites you sent. If we deactivate your account, we move you out of the household the same
-        way.
+        invites you sent. You choose which of the people you cook for come with you. Their names and
+        ages stay in the household you leave too. What you saved about what they have to avoid goes
+        with those you take along and is deleted for the others. If we deactivate your account, we move you out of the household the
+        same way, together with everybody you saved something about.
       </p>
       <p>
         <strong>Deleting your account</strong> while you share a household deletes your account,
         your preferences and your plans that were never confirmed. The shared kitchen stays with the
-        other members, and the plans made with your diets or allergies keep their meals but lose all
-        of their diet and allergy details, the other members' included.
+        other members, and the plans made with your diets or allergies, or with those you saved for the people you cook for, keep their meals but lose all
+        of their diet and allergy details, the other members' included. The people you cook for stay
+        with the household, without the diets and allergies you saved for them.
       </p>
 
       <h2>Why we are allowed to use your data</h2>
@@ -564,6 +614,14 @@
             <tr>
               <td>Using your diets, allergies and ingredients to avoid, including sending them to Google and OpenAI, and showing them to the members of your household</td>
               <td>Your explicit consent (Art. 9(2)(a) and Art. 6(1)(a)), which you can withdraw in Settings at any time</td>
+            </tr>
+            <tr>
+              <td>Using the diets, allergies and ingredients to avoid of the people you cook for in the same way</td>
+              <td>Explicit consent (Art. 9(2)(a) and Art. 6(1)(a)): the one you give for a child as a parent or guardian, or the one the person or the child's parent gave you, which you confirm to us</td>
+            </tr>
+            <tr>
+              <td>Keeping the names of the people you cook for and the month and year a child was born, showing them to your household's members, and using the age for plans and portions, which includes sending the age group of the youngest child to Google and OpenAI</td>
+              <td>Your and our legitimate interest in plans that suit everybody who eats (Art. 6(1)(f))</td>
             </tr>
             <tr>
               <td>Sharing your household's fridge, pantry staples, plans and cookbook with its members, and showing them each other's email addresses and whose subscription covers them</td>
@@ -597,6 +655,10 @@
             <tr>
               <td>The campaign tags and referring website stored with a sign-up or an access request</td>
               <td>Our legitimate interest in knowing which of our campaigns and ads bring people to Mealbot (Art. 6(1)(f))</td>
+            </tr>
+            <tr>
+              <td>Adding the names of scanned foods to our list of food names, and counting the answers about them</td>
+              <td>Our and our users' legitimate interest in scans that name food right (Art. 6(1)(f))</td>
             </tr>
             <tr>
               <td>The copy of AI requests and your edits to their output</td>
@@ -683,6 +745,8 @@
             <tr><td>Campaign tags and the referring website</td><td>Kept with the account or the access request, and deleted with it; the daily totals, which hold nothing about you, have no fixed end date</td></tr>
             <tr><td>Access requests from the landing page</td><td>Deleted 30 days after we deal with them (send an invite or decline); one still waiting stays until we do</td></tr>
             <tr><td>Ingredient names matched to our nutrition table</td><td>No fixed end date; they do not say whose plan they came from</td></tr>
+            <tr><td>Names of scanned foods in our list of food names</td><td>No fixed end date once we decided what to call the food. The others are deleted about a year after the last scan. The list does not say who scanned them</td></tr>
+            <tr><td>The people you cook for</td><td>Until a member of the household deletes them, or the last account in it is deleted. What they have to avoid is also deleted when the member who saved it withdraws the consent, leaves the household without them or deletes their account; plans made with it then lose all their diet and allergy details, also when the person goes with the member who leaves. If somebody only changes or deletes the person, a plan already made keeps what it was made with, and a copy of it can too. The age group of the youngest child always stays with the plan</td></tr>
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
@@ -742,8 +806,9 @@
           </li>
           <li>
             <strong>In a shared household, the export says which parts are shared.</strong> It
-            contains the household's plans, fridge, staples and cookbook, and only your own diets
-            and allergies. It leaves out the other members' diets and allergies and what they asked
+            contains the household's plans, fridge, staples and cookbook, the names and birth months of
+            the people you cook for, and of diets and allergies only your own and those you saved for
+            these people. It leaves out the other members' diets and allergies and what they asked
             for when making plans; of their unconfirmed plans it includes only those carrying your
             diets and allergies, with just the dates, the size and your own diets and allergies: the
             rest is theirs to export. After you leave a household, ask us if you want what you typed
@@ -762,7 +827,8 @@
             record of your payments in the iPhone app are kept because tax law requires it, with
             your account no longer attached but with your customer number at Stripe, or your
             subscription number and random identifier at Apple; the card fingerprint stays until its
-            five years are over; your customer record at Stripe and any bug report already filed
+            five years are over; the names of foods from your scans stay in our list of food names,
+            without your account; your customer record at Stripe and any bug report already filed
             with our issue tracker are not removed automatically; and you will remain in database
             backups for up to 14 days. Any action
             we have taken on your account, such as deleting it on your behalf, stays in our
@@ -801,8 +867,11 @@
 
       <h2>Children</h2>
       <p>
-        Mealbot is not intended for anyone under 18. The baby-food option is for adults
-        planning food for an infant; we do not knowingly collect data from children.
+        Mealbot is not intended for anyone under 18, and we do not knowingly collect data from
+        children. What we hold about children comes from the adults who cook for them: the name or
+        nickname, the month and year of birth and what the child has to avoid. A parent or guardian
+        can have it corrected or deleted at any time, in the app or by emailing us. See "People you
+        cook for".
       </p>
 
       <h2>Changes</h2>

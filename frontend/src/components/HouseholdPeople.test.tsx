@@ -79,12 +79,12 @@ describe("HouseholdPeople", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("turned off again, still shows who is saved and lets you remove them, no more", async () => {
+  it("turned off again, still lets you change and remove who is saved, and adds nobody", async () => {
     signIn({ peopleEnabled: false });
     const remove = vi.spyOn(api, "deletePerson").mockResolvedValue(undefined);
     renderWithProviders(<HouseholdPeople household={household([person()])} />);
     const user = userEvent.setup();
-    expect(screen.queryByRole("button", { name: "Edit Ella" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit Ella" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Add somebody" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Remove Ella" }));
     expect(remove).not.toHaveBeenCalled();
@@ -98,15 +98,18 @@ describe("HouseholdPeople", () => {
         household={household([
           person(),
           person({ id: 2, name: "Max", diet: null }),
+          person({ id: 5, name: "Ben", diet: { ...EGGS, traces: ["eggs"] } }),
           person({ id: 3, name: "Grandma", diet: { ...EGGS, diet_types: [], allergens: [], avoid_ingredients: [] } }),
           person({ id: 4, name: "Eva", diet: null, diet_hidden: true }),
         ])}
       />,
     );
-    const [ella, max, grandma, eva] = screen.getAllByRole("listitem");
+    const [ella, max, ben, grandma, eva] = screen.getAllByRole("listitem");
     expect(ella).toHaveTextContent(/Vegetarian.*Eggs.*okra/);
+    expect(ella).not.toHaveTextContent("traces");
+    expect(ben).toHaveTextContent("Allergies: Eggs, traces too");
     expect(max).toHaveTextContent("Fill in what they must avoid.");
-    expect(grandma).toHaveTextContent("Nothing to avoid.");
+    expect(grandma).toHaveTextContent("No diets or allergies.");
     expect(eva).toHaveTextContent("Another member filled in");
     expect(within(max).queryByRole("button", { name: /Delete it/ })).not.toBeInTheDocument();
     expect(within(eva).getByRole("button", { name: /Delete it/ })).toBeInTheDocument();
@@ -156,6 +159,7 @@ describe("HouseholdPeople", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(add).not.toHaveBeenCalled(); // "nothing to avoid" is an answer too, and needs your word
     await user.click(screen.getByRole("button", { name: "Eggs" }));
+    await user.click(screen.getByRole("checkbox", { name: "Avoid traces too" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(add).not.toHaveBeenCalled(); // not vouched for yet
     await user.click(screen.getByRole("checkbox", { name: /parent or guardian/ }));
@@ -164,7 +168,7 @@ describe("HouseholdPeople", () => {
     expect(add.mock.calls[0][0]).toEqual({ name: "Ella", born: `${new Date().getFullYear() - 1}-05-01` });
     expect(diet.mock.calls[0].slice(0, 2)).toEqual([
       7,
-      { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], vouched: true, updated_at: null },
+      { diet_types: [], allergens: ["eggs"], avoid_ingredients: [], traces: ["eggs"], vouched: true, updated_at: null },
     ]);
     expect(await screen.findByRole("button", { name: "Add somebody" })).toBeInTheDocument();
   });
@@ -216,6 +220,100 @@ describe("HouseholdPeople", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(diet).toHaveBeenCalled());
     expect(diet.mock.calls[0][1]).toMatchObject({ allergens: ["eggs", "fish"], updated_at: EGGS.updated_at });
+  });
+
+  it("keeps a food still being typed", async () => {
+    vi.spyOn(api, "savePersonDiet").mockResolvedValue(person());
+    renderWithProviders(<HouseholdPeople household={household([person()])} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit Ella" }));
+    await user.click(screen.getByRole("checkbox", { name: /agreed/ }));
+    await user.type(screen.getByLabelText("Ingredients to avoid"), "kiwi");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.savePersonDiet).toHaveBeenCalled());
+    expect(vi.mocked(api.savePersonDiet).mock.calls[0][1].avoid_ingredients).toEqual(["okra", "kiwi"]);
+  });
+
+  /** The card in Settings, with what the server says changing behind it. */
+  async function openCard(before: HouseholdPerson) {
+    const fetched = vi.spyOn(api, "fetchHousehold").mockResolvedValue(household([before]));
+    vi.spyOn(api, "fetchDietaryProfile").mockResolvedValue(null);
+    const { queryClient } = renderWithProviders(<HouseholdSettings />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Edit Ella" }));
+    const partnerSaves = async (...now: HouseholdPerson[]) => {
+      fetched.mockResolvedValue(household(now));
+      await act(() => queryClient.invalidateQueries({ queryKey: ["household"] }));
+    };
+    const card = () => within(screen.getByRole("form", { name: "Edit Ella" }));
+    return { user, fetched, partnerSaves, card, queryClient };
+  }
+
+  it("does not put back a month of birth a partner has corrected", async () => {
+    const change = vi.spyOn(api, "changePerson").mockResolvedValue(person());
+    const diet = vi.spyOn(api, "savePersonDiet").mockResolvedValue(person());
+    const { user, partnerSaves, card } = await openCard(person({ born: "2023-05-01" }));
+    await partnerSaves(person({ born: "2026-05-01" }));
+    await user.click(card().getByRole("button", { name: "Fish" }));
+    await user.click(card().getByRole("checkbox", { name: /parent or guardian/ }));
+    await user.click(card().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(diet).toHaveBeenCalled());
+    expect(change).not.toHaveBeenCalled();
+
+    await user.click(await screen.findByRole("button", { name: "Edit Ella" }));
+    await partnerSaves(person({ born: "2025-05-01" }));
+    await user.type(card().getByLabelText("Name"), " B");
+    await user.click(card().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(change).toHaveBeenCalled());
+    expect(change.mock.calls[0][1]).toEqual({ name: "Ella B", born: "2025-05-01" });
+  });
+
+  it("refused because a partner saved meanwhile, shows theirs and saves the next time", async () => {
+    const diet = vi.spyOn(api, "savePersonDiet").mockRejectedValueOnce(new Error("Look at it first.")).mockResolvedValue(person());
+    const { user, fetched, card } = await openCard(person());
+    await user.click(card().getByRole("button", { name: "Fish" }));
+    await user.click(card().getByRole("checkbox", { name: /agreed/ }));
+    const theirs = { ...EGGS, allergens: ["peanuts"], updated_at: "2026-12-28T11:00:00Z" };
+    fetched.mockResolvedValue(household([person({ diet: theirs })]));
+    await user.click(card().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(card().getByRole("button", { name: "Peanuts" })).toHaveAttribute("aria-pressed", "true"));
+    expect(card().getByRole("button", { name: "Fish" })).toHaveAttribute("aria-pressed", "false");
+    expect(card().getByRole("alert")).toHaveTextContent("Look at it first.");
+    // Your word was for what you had filled in, not for theirs.
+    expect(card().getByRole("checkbox", { name: /agreed/ })).not.toBeChecked();
+    await user.click(card().getByRole("checkbox", { name: /agreed/ }));
+    await user.click(card().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(diet).toHaveBeenCalledTimes(2));
+    expect(diet.mock.calls.map((c) => c[1].updated_at)).toEqual([EGGS.updated_at, theirs.updated_at]);
+  });
+
+  it("says that the person whose card is open was removed", async () => {
+    const { partnerSaves } = await openCard(person());
+    await partnerSaves(person({ id: 2, name: "Max" }));
+    await waitFor(() => expect(screen.queryByRole("form", { name: "Edit Ella" })).not.toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent("Somebody else has removed this person meanwhile.");
+    expect(screen.getByRole("button", { name: "Add somebody" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit Max" })).toBeEnabled();
+  });
+
+  it("a change reads the cookbook and the plans again, which warn about them", async () => {
+    vi.spyOn(api, "changePerson").mockResolvedValue(person());
+    const { user, card, queryClient } = await openCard(person());
+    const again = vi.spyOn(queryClient, "invalidateQueries");
+    await user.type(card().getByLabelText("Name"), " B");
+    await user.click(card().getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(again.mock.calls.map(([f]) => f?.queryKey?.[0])).toEqual(expect.arrayContaining(["cookbook", "mealEntries", "openPlan", "sharedShopping", "household"])));
+  });
+
+  it("asks for your consent also when you only vouch for an allergy again", async () => {
+    signIn({ healthConsent: false, grantHealthConsent: vi.fn() });
+    renderWithProviders(<HouseholdPeople household={household([person()])} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Edit Ella" }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    await user.click(screen.getByRole("checkbox", { name: /agreed/ }));
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /I consent/i })).toBeInTheDocument();
   });
 
   it("an allergy waits for your consent", async () => {
