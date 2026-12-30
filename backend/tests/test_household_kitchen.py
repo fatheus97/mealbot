@@ -103,6 +103,7 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
         # Not cooked, so nothing was taken for it.
         consumed_snapshot_json="[]",
         is_favorite=True,
+        rest_portions=1,
     )
     session.add_all([
         entry,
@@ -133,6 +134,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/uncook"): None,
     ("GET", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): None,
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): {"content_version": "x"},
+    ("PUT", "/api/plan/rests/{meal_entry_id}"): {"portions": 0},
     ("PATCH", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}"): {
         "name": "x", "ingredients": [], "steps": []
     },
@@ -150,6 +152,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
 # Lists that must never show another household's rows.
 _LISTS = (
     "/api/plan",
+    "/api/plan/rests",
     "/api/meals",
     "/api/cookbook",
     "/api/cookbook/count",

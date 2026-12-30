@@ -20,6 +20,7 @@ import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreference
 import ui from '../theme/ui.module.css';
 import floating from './FloatingAlert.module.css';
 
+vi.mock('./Rests', () => ({ RestButton: ({ mealEntryId }: { mealEntryId: number }) => <button>{`Left of ${mealEntryId}`}</button> }));
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   generateRecipe: vi.fn(),
@@ -992,7 +993,7 @@ describe('the Cook now result', () => {
     const line = await within(article).findByText('✓ Cooked');
     expect(line).toHaveClass(card.state);
     expect(line).toHaveFocus();
-    expect(article.lastElementChild).toBe(line);
+    expect(line.nextElementSibling).toBe(within(article).getByRole('button', { name: 'Left of 42' }));
     expect(within(article).queryByRole('button', { name: 'Start cooking' })).toBeNull();
     expect(within(article).queryByRole('button', { name: 'Edit' })).toBeNull();
   });

@@ -13,6 +13,7 @@ import { MealCard } from "./MealCard";
 import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
 import { MoveMeal } from "./MoveMeal";
+import { RestButton } from "./Rests";
 import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
@@ -810,6 +811,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         uncookFailed={failed(uncookMutation)}
         onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
+        // Not of leftovers: warmed up once, they are not kept again.
+        rest={entry?.cooked_at && !meal.leftover_of ? <RestButton mealEntryId={entry.id} dayOver={isDayOver(currentPlan?.start_date, idx, today)} /> : null}
         onStartEdit={() => {
           // The last edit's refusal is not about this one.
           if (updateMealMutation.isError) updateMealMutation.reset();
@@ -1205,8 +1208,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           mealEntryId={moving.entryId}
           name={moving.name}
           onClose={() => setMoving(null)}
-          onMoved={(day) => {
-            setPlanChange(t("move.done", { name: moving.name, day }));
+          onMoved={(day, restsSaved) => {
+            setPlanChange(t(restsSaved ? "move.done" : "move.doneNotRests", { name: moving.name, day }));
             flushSync(() => {
               setMoving(null);
               if (currentView() === "recipe") navigate("today", { replace: true });

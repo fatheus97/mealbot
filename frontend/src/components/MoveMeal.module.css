@@ -28,6 +28,12 @@
   display: block;
 }
 
+.rests {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .warning {
   padding: 10px 12px;
   border: 1px solid var(--line);

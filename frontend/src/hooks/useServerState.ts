@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -699,6 +699,7 @@ export function refreshShopping(queryClient: QueryClient) {
   const read = readShoppingAgain(queryClient);
   // The same changes make a past meal cooked, or its plan finished or gone.
   void queryClient.invalidateQueries({ queryKey: ['pastMeals'] });
+  void queryClient.invalidateQueries({ queryKey: ['rests'] });
   // The same request as the one above when a list is on screen.
   void queryClient.prefetchQuery({ ...sharedShoppingQuery(queryClient, todayISO()), staleTime: 0 });
   return read;
@@ -1081,6 +1082,36 @@ export function usePastMeals(userId: number | null, today: string) {
     },
     enabled: userId !== null,
     ...SHARED,
+  });
+}
+
+/** What is left at home of the meals cooked. */
+export function useRests(userId: number | null) {
+  return useQuery({
+    queryKey: ['rests', userId],
+    queryFn: async (): Promise<Rest[]> => {
+      const res = await authFetch('/plan/rests');
+      if (!res.ok) throw new Error(`Rests fetch failed: ${res.status}`);
+      return res.json();
+    },
+    enabled: userId !== null,
+    ...SHARED,
+  });
+}
+
+export function useSetRest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ mealEntryId, ...body }: {
+      mealEntryId: number; portions: number; frozen?: boolean; cooked_today?: boolean;
+    }): Promise<Rest[]> => {
+      const res = await authFetch(`/plan/rests/${mealEntryId}`, { method: "PUT", body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("rests.failed")));
+      return res.json();
+    },
+    onSuccess: (rests) => queryClient.setQueriesData<Rest[]>({ queryKey: ['rests'] }, rests),
+    // Settled, not success: only a read shows whether it landed when the answer was lost.
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['rests'] }),
   });
 }
 

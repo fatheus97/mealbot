@@ -78,6 +78,8 @@ from app.models.plan_models import (
     PlanScheduleResponse,
     PlanScheduleUpdate,
     RegeneratePlanRequest,
+    Rest,
+    SetRestRequest,
     ShoppingListItem,
     SingleDayResponse,
     StockItemDTO,
@@ -173,6 +175,7 @@ from app.services.planned_food import (
     stock_for_generation,
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
+from app.services.rests import eat_by, rests_of
 from app.services.shopping import draft_shopping_list, hand_ticks_over
 from app.services.stock_meals import helping_grams, turned_down
 from app.services.telemetry import (
@@ -366,6 +369,16 @@ async def past_meals(
     """The meals of the last two weeks nobody marked as cooked, for the fridge
     to ask about: it still lists their food (planned_food.past_uncooked)."""
     return await _past_meals(session, Kitchen.of(current_user))
+
+
+# GET /api/plan/rests: before GET /{plan_id} as well
+@router.get("/rests", response_model=list[Rest])
+async def rests(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[Rest]:
+    """What is left at home of the meals cooked."""
+    return await rests_of(session, Kitchen.of(current_user).household_id)
 
 
 # GET /api/plan/calendar — scheduled plans overlapping a date window.
@@ -1917,6 +1930,7 @@ async def uncook_meal(
     # silently reset the other. The user un-favorites explicitly via the star.
     if entry.cooked_at is not None:
         entry.cooked_at = None
+        entry.rest_portions = entry.rest_until = None
         if plan.kind == "planned":
             await put_food_back(session, kitchen.household_id, entry)
         session.add(entry)
@@ -1924,6 +1938,49 @@ async def uncook_meal(
         await session.refresh(entry)
 
     return MealEntrySummary.from_entry(entry)
+
+
+# PUT /api/plan/rests/{meal_entry_id}
+@router.put("/rests/{meal_entry_id}", response_model=list[Rest])
+@limiter.limit("30/minute", key_func=user_id_key_func)
+async def set_rest(
+    request: Request,
+    meal_entry_id: int,
+    body: SetRestRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[Rest]:
+    """Say how much of a cooked meal is left, now or in the freezer. Answers with
+    everything left at home. A finished plan too: its last dinner has a rest."""
+    # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
+    kitchen = Kitchen.of(current_user)
+    await lock_kitchen(session, kitchen)
+    entry = await session.get(MealEntry, meal_entry_id)
+    if entry is None or entry.household_id != kitchen.household_id:
+        raise LocalizedHTTPException(404, "plan_meal_not_found")
+    if body.portions == 0:
+        entry.rest_portions = entry.rest_until = None
+    elif entry.cooked_at is None:
+        raise LocalizedHTTPException(409, "plan_rest_not_cooked")
+    elif entry.leftover_of_day_index is not None:
+        raise LocalizedHTTPException(409, "plan_rest_reheated")
+    else:
+        today = users_today(user_date_var.get())
+        thawed = entry.rest_portions is not None and entry.rest_until is None
+        if body.frozen:
+            if entry.rest_until is not None and entry.rest_until < today:
+                raise LocalizedHTTPException(409, "plan_rest_too_late")
+            entry.rest_until = None
+        elif thawed:
+            entry.rest_until = today + timedelta(days=1)
+        elif entry.rest_portions is None or body.cooked_today:
+            # Once only: another count is no fresher food.
+            plan = await load_plan(session, kitchen, entry.meal_plan_id)
+            entry.rest_until = eat_by(entry, plan, today, cooked_today=body.cooked_today)
+        entry.rest_portions = body.portions
+    session.add(entry)
+    await session.commit()
+    return await rests_of(session, kitchen.household_id)
 
 
 async def _edit_unchecked(

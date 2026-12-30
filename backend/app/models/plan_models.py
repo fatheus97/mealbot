@@ -1840,6 +1840,13 @@ class KeepTimeResponse(BaseModel):
     tin: Tin | None = None
 
 
+class NameQuestion(BaseModel):
+    """Is ``items[index]`` named right? ``read`` is what the scan read; it became
+    the item's name, or is still it when we do not know the food yet."""
+    index: int
+    read: str
+
+
 class ScannedItemsResponse(BaseModel):
     """Result of POST /api/fridge/scan — the parsed receipt items plus the id of
     the persisted receipt_scan generation.
@@ -1850,6 +1857,14 @@ class ScannedItemsResponse(BaseModel):
     """
     items: list[ScannedItemDTO]
     generation_id: int | None = None
+    # At most one name of the scan to ask the person about, None mostly.
+    question: NameQuestion | None = None
+
+
+class NameAnswer(BaseModel):
+    """POST /api/fridge/name-answer: the answer to a NameQuestion."""
+    name: str = Field(..., min_length=1, max_length=100)
+    good: bool
 
 
 class SingleRecipeRequest(WhoEats):
@@ -2120,6 +2135,25 @@ class MealEntrySummary(BaseModel):
             cooked_at=entry.cooked_at,
             is_favorite=entry.is_favorite,
         )
+
+
+class Rest(BaseModel):
+    """Portions left of a cooked meal. ``until``: the last day to eat them, None
+    in the freezer."""
+
+    meal_entry_id: int
+    name: str
+    portions: int
+    until: date | None
+
+
+class SetRestRequest(BaseModel):
+    """How much of a cooked meal is left. 0: eaten or thrown away."""
+
+    portions: int = Field(..., ge=0, le=20)
+    frozen: bool = False
+    #: The plan had it on an earlier day, but it was cooked only today.
+    cooked_today: bool = False
 
 
 class PlanMealEntry(MealEntrySummary):

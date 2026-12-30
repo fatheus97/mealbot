@@ -7,9 +7,10 @@ A scan reads names as a shop prints them. A recipe asks for food the way a perso
 ## How a name is found
 
 1. The model reads the name from the receipt or the photo, in the language of the app, with an English one beside it.
-2. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`food_key`).
-3. A name the table does not have stays as the model gave it.
-4. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
+2. What the owner decided in the admin goes first (`learnedname`, below).
+3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`own_key`).
+4. A name the table does not have stays as the model gave it.
+5. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
 
 Names a person types are never changed. They are only read by the table, in two places:
 
@@ -39,9 +40,18 @@ A row `x,x` says that somebody looked at the name and it is right as it is.
 
 "Paprika" is the one name the matching does not take from here: in Czech it is a vegetable, in English a spice.
 
-The first 6,083 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 wrong or doubtful, and those are corrected. No person has read the list.
+The first 6,083 rows were written in four parts by Claude from general knowledge, without a shop's catalogue, and two readers who had not written them went through every rename. They found 78 of 3,359 renames wrong or doubtful; 3,296 are left after their corrections and the checks above. No person has read the list.
+
+## Names the table does not know
+
+`app/services/food_names.py`, table `learnedname`: the name of a food, its language, how often scans read it and in which month last, how many people said the name is right or wrong, and the owner's decision. No account or household stands with it, and nothing says which names were scanned together: no number that counts up, no day, and the queue sorts equal ones by name. A name nobody decided, or that is no food, goes about a year after the last scan (every night, `scripts/food_lookup.py`).
+
+- **At a scan** every name that neither the table nor the owner knows is kept or counted. The person sees it as the model gave it.
+- **One question.** At most one row of a scan asks whether its name is right: a name we do not know, the most seen first, else one the table changed. After one answer nobody is asked about that name again. The answer is counted and changes nothing by itself. The server takes answers only for names it could have asked about, so nobody can fill the list with words. Anybody with an account can still answer about any name the table changes, more than once, so the counts are a hint and no proof.
+- **The queue** is the admin tab "Food names": names people called wrong first, then the most seen. The owner writes what the fridge should call the food, keeps it as it is, or says it is no food. That works from the next scan on, in every kitchen and in any spelling of the name, and goes before the table. A name that would hide an allergen of the old one is refused.
+
+Names that prove right can move into `shelf.csv`, where the tests read them. That file is public, so somebody reads each one first: a scan can take any text for a name. Only the owner sees the names; nothing here says how many households a name came from, so a Claude session does not read the rows.
 
 ## Not built yet
 
 - The scan does not return the words printed on the receipt, only the name the model made of them. With both, the table could answer before the model generalises.
-- A name the table does not know should be kept with the model's answer, marked as not verified, and go to a queue in the admin. A person who scans gets at most one question per scan, and one answer alone changes nothing for anybody else. This needs a sentence on the privacy page first.
