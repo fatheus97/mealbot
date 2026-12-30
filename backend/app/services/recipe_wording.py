@@ -26,12 +26,21 @@ Tins. "Přidejte 200 g bílých fazolí v nálevu" leaves open whether the liqui
 in too (the owner, cooking, 2026-12-29). The weight is what is left without it, so
 a recipe that never says to drain them gets the sentence where they are first
 used, and "v nálevu" goes from the steps.
+
+Beans and chickpeas with no word of how they come. A recipe that says just "black beans" means a tin, unless it
+soaks them: 15 of 58 recorded recipes with beans or chickpeas (2026-12-30), all of
+them warming 240 g or so for minutes. Bought dry they would stay hard, and beans
+that are not soaked and boiled hard make people ill: five hours in water at least,
+fresh water, ten minutes at a hard boil; tins need nothing (Health Canada, "Lectins in
+Dry Legumes"; the same soaking for chickpeas from the German BfR, read 2026-12-30). So
+the name says it is a tin, and dry ones from home get the step that was missing.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Final
 
+from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
@@ -217,6 +226,47 @@ def _drain_tins(meal: PlannedMeal, tins: tuple[tuple[re.Pattern[str], str], ...]
         uses = [i for i, step in enumerate(meal.steps) if food.search(step)]
         if uses and any(food.search(name) for name in drained) and not any(_DRAINED.search(meal.steps[i]) for i in uses):
             meal.steps[uses[0]] = f"{sentence} {meal.steps[uses[0]]}"
+
+
+#: Lentils and split peas are cooked from dry, without soaking.
+_SOAKED: Final = re.compile(r"fazole|cizrna|beans?|chickpeas?|garbanzos?")
+_SAID_DRY: Final = re.compile(r"\b(?:suš|such|dried\b|dry\b)")
+SOAKS: Final = re.compile(r"\b(?:na)?(?:moč|máč)|\bpřes noc\b|\bsoak|\bovernight\b", re.I)
+_CZECH_NAME: Final = re.compile(r"fazole|cizrna")
+
+
+def needs_soaking(name: str) -> bool:
+    return bool(_SOAKED.search(name.lower())) and bool(dried_pulses([name]))
+
+
+def say_how_pulses_come(meals: Iterable[PlannedMeal], *, home: Collection[str], tins: bool = True) -> None:
+    """Call beans and chickpeas a tin where the recipe uses them as one, in place.
+
+    ``home``: names in the fridge. What is there keeps its name, and when it is dry
+    and the steps never soak it, they do now. ``tins``: False for a baby, who gets
+    none (salt)."""
+    at_home = {name.strip().casefold() for name in home}
+    for meal in meals:
+        if SOAKS.search(" ".join(meal.steps)):
+            continue
+        dry: list[str] = []
+        for ing in meal.ingredients:
+            if not needs_soaking(ing.name):
+                continue
+            czech = bool(_CZECH_NAME.search(ing.name.lower()))
+            if ing.name.strip().casefold() in at_home or not tins or _SAID_DRY.search(ing.name.lower()):
+                dry.append(
+                    f"Den předem namočte do studené vody: {ing.name}. Pak vodu slijte, zalijte čistou "
+                    "a vařte doměkka, prvních 10 minut prudce." if czech else
+                    f"The day before, soak in cold water: {ing.name}. Then drain, cover with fresh water "
+                    "and boil until soft, the first 10 minutes hard."
+                )
+                continue
+            if ing.name_en and needs_soaking(ing.name_en):
+                ing.name_en = f"canned {ing.name_en}"[:100]
+            tinned = "Canned " if ing.name[:1].isupper() else "canned "
+            ing.name = (f"{ing.name} v konzervě" if czech else tinned + ing.name[:1].lower() + ing.name[1:])[:100]
+        meal.steps = dry + meal.steps
 
 
 def _czech(step: str) -> str:

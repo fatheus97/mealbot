@@ -7,6 +7,7 @@ from app.core.pulses import dried_pulses
 from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMeal, StockItemDTO
 from app.services.meal_planner import _prompts_env
 from app.services.missing_ingredient import render_prompt
+from app.services.recipe_wording import say_how_pulses_come
 from app.services.week_outline import render_outline_prompt
 
 
@@ -59,3 +60,47 @@ def test_every_prompt_with_the_fridge_says_so() -> None:
         assert line in text, prompt
     for prompt, text in _prompts("hrášek").items():
         assert "DRIED in the fridge" not in text, prompt
+
+
+def _recipe(name: str, *steps: str, name_en: str | None = None) -> PlannedMeal:
+    return PlannedMeal(name="Test", meal_type=MealType.LUNCH, steps=list(steps),
+                       ingredients=[IngredientAmount(name=name, name_en=name_en, quantity_grams=240)])
+
+
+@pytest.mark.parametrize(("name", "name_en", "said", "said_en"), [
+    ("cizrna", "chickpeas", "cizrna v konzervě", "canned chickpeas"),
+    ("bílé fazole", "celery", "bílé fazole v konzervě", "celery"),
+    ("black beans", None, "canned black beans", None),
+    ("Cannellini beans", None, "Canned cannellini beans", None),
+    # Cooked from dry, or no question at all.
+    ("červená čočka", "red lentils", "červená čočka", "red lentils"),
+    ("split peas", None, "split peas", None),
+    ("cizrna v konzervě", "canned chickpeas", "cizrna v konzervě", "canned chickpeas"),
+    ("green beans", None, "green beans", None),
+    ("baked beans", None, "baked beans", None),
+])
+def test_a_recipe_that_never_soaks_means_a_tin(name: str, name_en: str | None, said: str, said_en: str | None) -> None:
+    meal = _recipe(name, "Warm for 10 minutes.", name_en=name_en)
+    say_how_pulses_come([meal], home=[])
+    assert (meal.ingredients[0].name, meal.ingredients[0].name_en) == (said, said_en)
+    assert meal.steps == ["Warm for 10 minutes."]
+
+
+@pytest.mark.parametrize("step", ["Soak the chickpeas overnight.", "Cizrnu namočte přes noc.", "Den předem dejte máčet."])
+def test_a_recipe_that_soaks_stays_as_it_is(step: str) -> None:
+    meal = _recipe("cizrna", step)
+    say_how_pulses_come([meal], home=[])
+    assert (meal.ingredients[0].name, meal.steps) == ("cizrna", [step])
+
+
+@pytest.mark.parametrize(("name", "home", "tins", "first"), [
+    ("cizrna", ["Cizrna"], True, "Den předem namočte do studené vody: cizrna."),
+    ("cizrna", [], False, "Den předem namočte do studené vody: cizrna."),  # a baby gets no tin
+    ("dried black beans", [], True, "The day before, soak in cold water: dried black beans."),
+])
+def test_dry_ones_are_soaked_first(name: str, home: list[str], tins: bool, first: str) -> None:
+    meal = _recipe(name, "Boil for 15 minutes.")
+    say_how_pulses_come([meal], home=home, tins=tins)
+    assert meal.ingredients[0].name == name
+    assert meal.steps[0].startswith(first)
+    assert meal.steps[1:] == ["Boil for 15 minutes."]

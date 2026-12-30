@@ -914,6 +914,7 @@ class TestProductTerms:
             ("ice cream cones", Allergen.CEREALS_WITH_GLUTEN),
             ("amaretti", Allergen.EGGS),
             ("spiced fish fillet", Allergen.FISH),
+            ("fish seasoning with anchovy", Allergen.FISH),
         ],
     )
     def test_is_flagged_as_an_ingredient(self, name: str, allergen: Allergen) -> None:

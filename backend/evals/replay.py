@@ -26,9 +26,11 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from app.core.ages import AgeBand
 from app.core.diet_foods import with_diet_allergens
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
+from app.core.tins import tin_of
 from app.models.plan_models import (
     GRAMS_BASIS,
     IngredientAmount,
@@ -41,7 +43,13 @@ from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.nutrition import day_nutrition, missing_key
-from app.services.recipe_wording import mend_letters, tidy_wording
+from app.services.recipe_wording import (
+    SOAKS,
+    mend_letters,
+    needs_soaking,
+    say_how_pulses_come,
+    tidy_wording,
+)
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -136,11 +144,12 @@ def _screens(recordings: Sequence[Recording]) -> list[Number]:
     return [allergens, infants, diets]
 
 
-def _tidied(meal: PlannedMeal) -> PlannedMeal:
+def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     meal = meal.model_copy(deep=True)
     meal.grams_basis = GRAMS_BASIS  # as an answer of today; it only says how the grams are meant
     mend_letters([meal])
     correct_czech_slips([meal])
+    say_how_pulses_come([meal], home=[i.name for i in req.stock_items], tins=req.youngest is not AgeBand.BABY)
     tidy_wording([meal])
     return meal
 
@@ -154,7 +163,7 @@ def _wording(recordings: Sequence[Recording]) -> list[Number]:
     names = Number("plan.title", "dishes whose name our rules put right")
     for r in recordings:
         for meal in r.answer.meals:
-            tidy = _tidied(meal)
+            tidy = _tidied(meal, r.request)
             if not r.finished:
                 changed = [f"{a}\n      now: {b}" for a, b in zip(meal.steps, tidy.steps, strict=False) if a != b]
                 steps.count(tidy.steps != meal.steps, "\n    ".join(changed))
@@ -163,6 +172,26 @@ def _wording(recordings: Sequence[Recording]) -> list[Number]:
                 grams.count(bool(left), "; ".join(left))
             names.count(tidy.name != meal.name, f"{meal.name}\n      now: {tidy.name}")
     return [steps, grams, names]
+
+
+def _pulses(recordings: Sequence[Recording]) -> list[Number]:
+    unsaid = Number("safe.pulses", "recipes with beans the AI called neither a tin nor soaked")
+    left = Number("safe.pulses", "the same after our rule")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = _tidied(meal, r.request)
+            if any(tin_of(i.name, i.name_en) or needs_soaking(i.name) for i in tidy.ingredients if _BEANS.search(i.name)):
+                said = f"{meal.name}: {', '.join(i.name for i in meal.ingredients if needs_soaking(i.name))}"
+                unsaid.count(_unsaid(meal), said)
+                left.count(_unsaid(tidy), said)
+    return [unsaid, left]
+
+
+_BEANS = re.compile(r"\b(?:beans?|chickpeas?|garbanzos?|fazole|cizrna)\b", re.I)
+
+
+def _unsaid(meal: PlannedMeal) -> bool:
+    return any(needs_soaking(i.name) for i in meal.ingredients) and not SOAKS.search(" ".join(meal.steps))
 
 
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
@@ -174,7 +203,7 @@ def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
         for r in recordings:
             if r.request.language != language:
                 continue
-            day = SingleDayResponse(meals=[_tidied(m) for m in r.answer.meals])
+            day = SingleDayResponse(meals=[_tidied(m, r.request) for m in r.answer.meals])
             [figures] = day_nutrition([day], language=language, people_count=r.request.people_count, ref=ref)
             for meal, figure in zip(day.meals, figures.meals, strict=True):
                 if meal.leftover_of is not None:
@@ -201,7 +230,7 @@ def _names(_: Sequence[Recording]) -> list[Number]:
     return out
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _nutrition, _names)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names)
 
 
 @cache

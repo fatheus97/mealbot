@@ -4,9 +4,11 @@ plan.diets       days sent back for food off the diet                           
 plan.wording     recipes whose steps our rules put right                             564 of 657   86 %
 plan.wording     recipes with 15 g or less of something still in grams                58 of 1110   5 %
 plan.title       dishes whose name our rules put right                                25 of 1182   2 %
+safe.pulses      recipes with beans the AI called neither a tin nor soaked            15 of 58    26 %
+safe.pulses      the same after our rule                                               0 of 58     0 %
 plan.nutrition   Czech meals with every figure                                       427 of 458   93 %
 plan.nutrition   Czech meals with no figure at all                                    15 of 458    3 %
-plan.nutrition   English meals with every figure                                     587 of 652   90 %
-plan.nutrition   English meals with no figure at all                                  32 of 652    5 %
+plan.nutrition   English meals with every figure                                     589 of 652   90 %
+plan.nutrition   English meals with no figure at all                                  29 of 652    4 %
 nutrition.table  Czech names of our fridge without figures                           650 of 1736  37 %
 nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
