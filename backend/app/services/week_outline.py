@@ -173,11 +173,16 @@ def _is_dairy(food: str) -> bool:
     return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
 
 
+def _singular(text: str) -> set[str]:
+    """Its words without an English plural: short ones ("egg", "eggs") have no stem to compare."""
+    return {word.removesuffix("s") for word in words_of(text)}
+
+
 def is_avoided(food: str, req: MealPlanRequest) -> bool:
     """Whether ``food`` names one of the foods to avoid."""
-    said = set(words_of(food))
+    said = _singular(food)
     return any(
-        (_is_in(avoided, food) or (words := set(words_of(avoided))) and words <= said)
+        (_is_in(avoided, food) or (words := _singular(avoided)) and words <= said)
         # Who avoids milk keeps coconut milk for it.
         and not (_is_dairy(avoided) and not _is_dairy(food))
         for avoided in req.avoid_ingredients
@@ -191,8 +196,10 @@ _NONE_OF_IT: Final = re.compile(r"\bbez \w+|\b\w+[- ]free\b|\bno \w+|\bolive oil
 def _says(word: str, avoided: str) -> bool:
     """One word in another form, but not the adjective made of it ("cukr", "cukrový")
     nor a longer word that starts alike ("mandle", "mandarinka")."""
+    if word.removesuffix("s") == avoided.removesuffix("s"):  # egg, eggs
+        return True
     if len(avoided) < 4:
-        return word == avoided
+        return False
     same = len(commonprefix([word, avoided]))
     return same >= max(4, len(avoided) - 1) and len(word) - same <= 2
 

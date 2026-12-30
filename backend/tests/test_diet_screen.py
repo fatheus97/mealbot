@@ -144,6 +144,7 @@ async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[
 @pytest.mark.parametrize(("avoids", "food", "held"), [
     ("šunka", "dušená šunka", True), ("houby", "sušené houby", True), ("mushrooms", "button mushroom", True), ("cibule", "jarní cibulka", True),
     ("bílé fazole", "fazole bílé v nálevu", True), ("sýr", "tavený sýr", True), ("olivy", "černé olivy", True), ("smetana", "smetana bez laktózy", True),
+    ("egg", "fried eggs", True), ("eggs", "egg", True), ("nuts", "mixed nut butter", True), ("ham", "smoked ham", True), ("ham", "hamburger bun", False),
     # Another food whose name starts the same or says it has none.
     ("olivy", "olivový olej", False), ("olives", "olive oil", False), ("peppers", "black pepper", False), ("laktóza", "mléko bez laktózy", False),
     ("lactose", "lactose-free milk", False), ("cukr", "džem bez cukru", False), ("cukr", "cukrový hrášek", False), ("mandle", "mandarinka", False),
