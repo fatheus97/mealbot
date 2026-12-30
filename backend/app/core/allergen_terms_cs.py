@@ -89,6 +89,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"palacin", r"testovin", r"nudl(?!ic)", r"nudlic\w* do pol", r"spaget",
         r"makaron", r"kolink", r"vreten", r"vrtul", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
+        r"raviol", r"tortel(?:l?in|l?on)",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
         # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance. A Slovak
@@ -110,7 +111,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
-        r"smakoun", r"laskonk",
+        r"smakoun", r"laskonk", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
     Allergen.FISH: (

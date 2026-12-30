@@ -23,7 +23,7 @@ from app.core.dietary import Allergen, DietType
 # only until the name says what it is made of (a mushroom burger, a salmon steak).
 _PIG: Final = (
     r"vepř\w*|bravč\w*|pork\w*|bůč\w*|bôč\w*|špek\w*|o?škvar\w*|lard|lardons?|gammon|guanciale|n?duja|"
-    r"prosciut\w*|pancett\w*|pršut\w*|jitrnic\w*|jaternic\w*|jel[ií]t\w*|krvavni\w*|tlačen\w*|brawn|black pudding|coppa|"
+    r"prosciut\w*|pancett\w*|pršut\w*|jitrnic\w*|jaternic\w*|jel[ií]t\w*|krvavni\w*|tlačen\w*|brawn|(?:black|white) pudding|coppa|"
     r"šunkov\w* (?:rohlík|bulk|housk|šátečk|táč)\w*|sausage rolls?|kie[lł]bas\w*|vysočin\w*|poličan\w*|jam[oó]n|head cheese|krkovi\w*|prejt|sulc|huspenin\w*|kan(?:čí|ec|ce)|divočák\w*|"
     r"(?:wild )?boar|lardo|capicola|soppressata|andouille|crackling|carnitas|prase\w*|praseč\w*|selátk\w*|selečí|"
     r"diviač\w*|diviak\w*|"
