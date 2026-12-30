@@ -40,6 +40,7 @@ import re
 from collections.abc import Collection, Iterable
 from typing import Final
 
+from app.core.food_words import said_at
 from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
@@ -239,6 +240,15 @@ def needs_soaking(name: str) -> bool:
     return bool(_SOAKED.search(name.lower())) and bool(dried_pulses([name]))
 
 
+def is_soaked(name: str, meal: PlannedMeal) -> bool:
+    """Whether a step soaks ``name``: not one that soaks the rice, or leaves the chicken overnight."""
+    others = [ing.name for ing in meal.ingredients if ing.name != name]
+    return any(
+        SOAKS.search(step) and (said_at(name, step) is not None or not any(said_at(o, step) is not None for o in others))
+        for step in meal.steps
+    )
+
+
 def say_how_pulses_come(meals: Iterable[PlannedMeal], *, home: Collection[str], tins: bool = True) -> None:
     """Call beans and chickpeas a tin where the recipe uses them as one, in place.
 
@@ -247,11 +257,9 @@ def say_how_pulses_come(meals: Iterable[PlannedMeal], *, home: Collection[str], 
     none (salt)."""
     at_home = {name.strip().casefold() for name in home}
     for meal in meals:
-        if SOAKS.search(" ".join(meal.steps)):
-            continue
         dry: list[str] = []
         for ing in meal.ingredients:
-            if not needs_soaking(ing.name):
+            if not needs_soaking(ing.name) or is_soaked(ing.name, meal):
                 continue
             czech = bool(_CZECH_NAME.search(ing.name.lower()))
             if ing.name.strip().casefold() in at_home or not tins or _SAID_DRY.search(ing.name.lower()):
