@@ -15,6 +15,7 @@ from app.services.recipe_wording import tidy_wording
     # "s" and "se" go by the word that follows.
     ("Vývar s nudlemi a zeleninou", "kuřecí prsa, mrkev", "Vývar se zeleninou"),
     ("Polévka se zázvorem, kmínem a rajčaty", "červená čočka, rajčata, kmín", "Polévka s kmínem a rajčaty"),
+    ("Kuře s rýží i párky", "kuřecí prsa, rýže", "Kuře s rýží"),
     ("Chléb s vejcem, šunkou, rajčaty a okurkou", "chléb, vejce, rajče, okurka", "Chléb s vejcem, rajčaty a okurkou"),
 ])
 def test_a_food_the_dish_lacks_leaves_the_title(title: str, foods: str, honest: str) -> None:
@@ -27,7 +28,8 @@ def test_a_food_the_dish_lacks_leaves_the_title(title: str, foods: str, honest: 
     ("Polévka s pórkem", "brambory, pórek"), ("Salát s cuketou", "kuskus, cuketa"),
     ("Nudle s krevetami", "rýžové nudle, mražené krevety"), ("Vejce s chlebem", "vejce, celozrnný rohlík"),
     ("Omeleta s vajíčkem", "vejce"), ("Těstoviny se sýrem", "špagety, eidam 30 %"), ("Salát s pečivem", "rajčata, chléb"),
-    ("Kaše s kakaem", "ovesné vločky, kakao"), ("Losos s citronem", "losos, limetka"),
+    ("Kaše s kakaem", "ovesné vločky, kakao"), ("Salát s těstovinami", "rigatoni, rajčata"),
+    ("Špagety s parmazánem", "špagety, parmigiano reggiano"), ("Krém s vejcem", "mléko, žloutky"), ("Losos s citronem", "losos, limetka"),
     # A step says where it comes from.
     ("Vývar s domácími nudlemi", "hovězí kosti, mouka, vejce. Těsto nakrájejte na nudle."),
     # What people make at home, and what the table does not know.

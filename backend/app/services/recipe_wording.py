@@ -256,7 +256,8 @@ def _tidy_steps(meal: PlannedMeal) -> None:
     text = " ".join(meal.steps)
     if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
-        meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), [*(ing.name for ing in meal.ingredients), *meal.steps])
+        said = [*(ing.name for ing in meal.ingredients), *meal.steps]
+        meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), said)
         _drain_tins(meal, _CZECH_TINS)
     elif re.search(r"\b(?:the|until|with)\b", text):
         meal.steps = [_english(step) for step in meal.steps]
