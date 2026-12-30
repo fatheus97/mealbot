@@ -250,7 +250,7 @@ this text there: whoever changes it here has to paste it there again.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
-> 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
+> 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written. Settings, Nutrition, "Add meals cooked before" writes the earlier ones, each on its own day.
 > 3. Timers: open a meal, tap Start cooking, type minutes, tap Set timer and allow alarms. Lock the phone. It rings when the time is up, and "Open" on the alarm opens the app. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan into fridge. Photograph a receipt or some food and check the list before it is saved. This needs the subscription too.
 > 5. Account deletion: Settings, Your data, Delete my account. To try it, please make an account of your own ("Create account" on the first screen). It can be deleted right away, without confirming its e-mail address, and the test account keeps working.
