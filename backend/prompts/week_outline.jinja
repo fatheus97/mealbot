@@ -32,7 +32,7 @@ Household:
 
 Slots to fill, one dish each:
 {% for slot in slots %}
-{{ slot.number }}. day {{ slot.day + 1 }}, {{ slot.meal_type or "meal " ~ (slot.index + 1) }}{% if cuisines[slot.number] %}, <user_content type="cuisine">{{ cuisines[slot.number] }}</user_content>{% endif %}{% if slot in bought %}, its main food is bought{% endif %}{% if slot.again and youngest != "6_11_months" %}, cooked for two meals
+{{ slot.number }}. day {{ slot.day + 1 }}, {{ slot.meal_type or "meal " ~ (slot.index + 1) }}{% if cuisines[slot.number] %}, <user_content type="cuisine">{{ cuisines[slot.number] }}</user_content>{% endif %}{% if minutes[slot.number] %}, ready in {{ minutes[slot.number] }} minutes{% elif minutes[slot.number] == 0 %}, with time to cook{% endif %}{% if slot in bought %}, its main food is bought{% endif %}{% if slot.again and youngest != "6_11_months" %}, cooked for two meals
 ({{ slot.again }}: the second half of dish {{ slot.number }}, warmed up. Nothing to plan there.){% endif %}
 
 {% endfor %}
@@ -40,9 +40,10 @@ Slots to fill, one dish each:
 {% if spares %}
 Spare dishes, for the case that a dish above falls out, numbered on from the slots:
 {% for slot in spares %}
-{{ slot.number }}. spare, {{ "breakfast" if "breakfast" in slot.meal_type else "lunch or dinner" }}
+{{ slot.number }}. spare, {{ "lunch or dinner" if slot.meal_type == "main_course" else slot.meal_type }}
 {% endfor %}
-A spare dish is built on NO food from FOODS TO USE, is another dish than all those above, and keeps every rule below.
+A spare dish is built on NO food from FOODS TO USE, is another dish than all those above, and keeps every rule below.{% if minutes.values() | select | list %} It is a quick one: a breakfast ready in 15 minutes, a lunch or dinner in 30.{% endif %}
+
 
 {% endif %}
 Rules, in this order:
@@ -56,7 +57,7 @@ Rules, in this order:
 5) Fridge food with days next to it is cooked on exactly those days, in a meal it belongs to. Food already open comes next: each goes into a dish of the first days that it belongs to, before another food is bought for it. Other fridge food is used where it fits, {% if bought %}in no more dishes than the list says; one without a number only goes with a dish that has its main food from somewhere else{% else %}more than once if the amount is large{% endif %}. Fridge food that suits none of the meals is left out of the menu{% if youngest != "6_11_months" %}, and so is fruit on a day without a breakfast, a snack or a dessert{% endif %}. Everything else is bought.
 {% endif %}
 6) The main foods change from day to day: dinners differ from each other, lunches differ from each other, and breakfasts use a different base each morning.
-7) {% if variability == "experimental" %}Inventive dishes a home cook can manage{% else %}Dishes people{% if country %} in {{ country }}{% endif %} really cook at home{% endif %}, made of foods that belong together.{% if cuisines %} A slot with a cuisine next to it gets a well-known everyday dish of that cuisine, one a home cook makes from what an ordinary shop sells, and each time another one. Its title is the name of the dish and does not name the cuisine.{% endif %}
+7) {% if restaurant %}Breakfasts people really eat at home. Every lunch and every dinner is a dish a good restaurant would have on its menu and a home cook can manage: the main food, a sauce, a purée or a relish that belongs to it, and something fresh or crisp next to them, all named in the title as on a menu{% elif variability == "experimental" %}Inventive dishes a home cook can manage{% else %}Dishes people{% if country %} in {{ country }}{% endif %} really cook at home{% endif %}, made of foods that belong together.{% if cuisines %} A slot with a cuisine next to it gets a {% if restaurant %}dish a good restaurant of that cuisine serves{% else %}well-known everyday dish of that cuisine{% endif %}, one a home cook makes from what an ordinary shop sells, and each time another one. Its title is the name of the dish and does not name the cuisine.{% endif %}{% if minutes.values() | select | list %} A slot that says "ready in" gets a dish that is on the table in that many minutes, counted from an empty worktop and with its side, a restaurant dish too: few foods, few steps, nothing that simmers, bakes or rests longer.{% if taste_preferences %} Only a dish that the wishes for the week name may take longer.{% endif %} The title says nothing about the time.{% endif %}{% if 0 in minutes.values() %} A breakfast "with time to cook" is one people make when they are not in a hurry: something from the pan or the oven that takes more work than on the other days.{% endif %}
 
 {% if youngest != "6_11_months" %}
 8) Every lunch, main course and dinner is a whole meal for an adult: a food with protein (meat, fish, eggs, cheese or legumes, whichever the rules above allow) and a filling side with it. A soup or a salad at such a meal has that food in it, and the title names it.{% if from_home %} It comes as close to that as the fridge allows.{% endif %}

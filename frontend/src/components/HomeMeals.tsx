@@ -26,7 +26,7 @@ export function HomeMeals({ choice, startDate }: { choice: ReturnType<typeof use
                 <span className={newForm.dayMeta}>{date}</span>
                 <div className={newForm.homeChips}>
                   {day.map((type, i) => {
-                    const meal = type ? t(`mealType.${type}` as const) : t("draft.mealN", { n: i + 1 });
+                    const meal = t(`mealType.${type}` as const);
                     const cell = `${d}:${i}`;
                     return (
                       <Chip key={cell} label={meal} about={date} selected={picked.has(cell)} onClick={() => toggle(cell)} />

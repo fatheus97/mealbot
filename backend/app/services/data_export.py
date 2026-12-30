@@ -291,6 +291,8 @@ async def build_export(session: AsyncSession, user: User, profile: UserRead) -> 
                 created_at=m.created_at,
                 cooked_at=m.cooked_at,
                 is_favorite=m.is_favorite,
+                rest_portions=m.rest_portions,
+                rest_until=m.rest_until,
                 detail=_loads(m.meal_json),
             )
             for m in meals

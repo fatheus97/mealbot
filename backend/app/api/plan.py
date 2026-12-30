@@ -42,6 +42,7 @@ from app.llm.experiment import pick_arm
 from app.llm.usage import LlmCallUsage
 from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
+    MAX_TURNED_DOWN,
     AddMealRequest,
     AllergenWarning,
     CalendarDay,
@@ -49,6 +50,7 @@ from app.models.plan_models import (
     CalendarPlanEntry,
     CalendarResponse,
     ConfirmPlanRequest,
+    CookedFigures,
     CookPastMealsRequest,
     CookTemperatureLine,
     CookTemperatures,
@@ -65,6 +67,7 @@ from app.models.plan_models import (
     MealPlanRequest,
     MealPlanResponse,
     MealPlanSummary,
+    MealProposal,
     MissingIngredientRequest,
     MissingIngredientResponse,
     MovedMeal,
@@ -77,14 +80,19 @@ from app.models.plan_models import (
     PlanRepeatRequest,
     PlanScheduleResponse,
     PlanScheduleUpdate,
+    ProposeMealRequest,
     RegeneratePlanRequest,
+    Rest,
+    SetRestRequest,
     ShoppingListItem,
     SingleDayResponse,
     StockItemDTO,
+    TurnedDown,
     validate_plan_start_date,
 )
 from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
+from app.services.cooked_figures import cooked_figures
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     get_fridge_items,
@@ -117,11 +125,14 @@ from app.services.learned_foods import learned_table
 from app.services.leftovers import (
     expand_leftover_groups,
     leftover_dependents,
+    leftover_display_name,
     leftover_source_names,
+    leftover_steps,
     refresh_leftover_text,
     validate_leftover_graph,
 )
 from app.services.meal_planner import generate_partial_day, settle_from_home, takes_more
+from app.services.meal_proposals import SignedProposal, read_proposal, sign_proposal
 from app.services.missing_ingredient import (
     SURFACE as MISSING_SURFACE,
 )
@@ -173,6 +184,7 @@ from app.services.planned_food import (
     stock_for_generation,
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
+from app.services.rests import eat_by, rests_of
 from app.services.shopping import draft_shopping_list, hand_ticks_over
 from app.services.stock_meals import helping_grams, turned_down
 from app.services.telemetry import (
@@ -366,6 +378,30 @@ async def past_meals(
     """The meals of the last two weeks nobody marked as cooked, for the fridge
     to ask about: it still lists their food (planned_food.past_uncooked)."""
     return await _past_meals(session, Kitchen.of(current_user))
+
+
+# GET /api/plan/rests: before GET /{plan_id} as well
+@router.get("/rests", response_model=list[Rest])
+async def rests(
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[Rest]:
+    """What is left at home of the meals cooked."""
+    return await rests_of(session, Kitchen.of(current_user).household_id)
+
+
+# GET /api/plan/cooked-figures: before GET /{plan_id} as well
+@router.get("/cooked-figures", response_model=CookedFigures)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def get_cooked_figures(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+    ref: NutritionReference = Depends(nutrition_reference),
+) -> CookedFigures:
+    """Every meal the household marked as cooked, with one serving's figures: the
+    phone app writes them to Apple Health or Health Connect when asked in Settings."""
+    return await cooked_figures(session, Kitchen.of(current_user).household_id, ref)
 
 
 # GET /api/plan/calendar — scheduled plans overlapping a date window.
@@ -997,6 +1033,7 @@ async def _asked_for(session: AsyncSession, current_user: User, plan: MealPlan) 
     await require_contributor_consent(session, current_user, health_rows, original_req)
     original_req = await with_saved_now(session, current_user, health_rows, original_req)
     original_req.tastes = saved_tastes(current_user)  # whoever asks now: nobody's are stored
+    original_req.first_day = plan.start_date
 
     # Plans stored before the whitelists landed can carry arbitrary strings.
     # Normalize before templating into the system prompt, same as
@@ -1035,6 +1072,7 @@ async def regenerate_plan(
 
     # 2) What the plan was made for, and its meals
     original_req, original_resp = await _asked_for(session, current_user, plan)
+    original_req.first_day = body.start_date or original_req.first_day
 
     # 3) Build frozen set for fast lookup
     frozen_set: set[tuple[int, int]] = {
@@ -1156,6 +1194,7 @@ async def regenerate_plan(
 
         # Build request for partial generation
         day_req = original_req.model_copy()
+        day_req.first_day = original_req.first_day and original_req.first_day + timedelta(days=day_index)
         day_req.past_meals = [*past_meals]
         # Dealt out over the days still to be written, the rest waits for them.
         wanted_today = still_wanted[:math.ceil(len(still_wanted) / days_to_write)]
@@ -1189,7 +1228,7 @@ async def regenerate_plan(
                 # New meals fill their slots, frozen ones stay where they are.
                 for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
                     new_meal.home_asked = day.meals[idx].home_asked
-                    new_meal.day_slot, new_meal.added = day.meals[idx].day_slot, day.meals[idx].added
+                    new_meal.day_slot = day.meals[idx].day_slot
                     new_meal.tried = turned_down(day.meals[idx], original_req.language)
                     merged_meals[idx] = new_meal
                 new_only = [merged_meals[i] for i in indices]
@@ -1358,84 +1397,167 @@ async def regenerate_plan(
 
 
 # POST /api/plan/{plan_id}/days/{day_index}/meals
-@router.post("/{plan_id}/days/{day_index}/meals", response_model=MealPlanResponse)
-@limiter.limit("6/minute", key_func=user_id_key_func)
-async def add_meal(
+def _runs(plan: MealPlan) -> None:
+    if plan.confirmed_at is None or plan.kind != "planned":
+        raise LocalizedHTTPException(409, "plan_not_confirmed")
+    if plan.finished_at is not None:
+        raise LocalizedHTTPException(409, "plan_finished")
+
+
+@router.post("/{plan_id}/days/{day_index}/meals/proposal", response_model=MealProposal)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def propose_meal(
     request: Request,
     plan_id: int,
     day_index: int,
-    body: AddMealRequest,
+    body: ProposeMealRequest,
     current_user: User = Depends(require_generation_budget),
     session: AsyncSession = Depends(get_session),
     usages: list[LlmCallUsage] = Depends(usage_capture("add_meal")),
-) -> MealPlanResponse:
-    """One more meal for a day (0-based) of a running plan, for the same people
-    and wishes. Its food joins the shopping list, which is worked out from the
-    entries, and the plan's other meals keep theirs.
+) -> MealProposal:
+    """A dish for one more meal of a day (0-based) of a running plan, for the same
+    people and wishes. The plan has it once somebody says yes (``add_meal``).
 
-    With ``instead_of`` it takes the place of that meal, and the model is told
-    every dish that stood there before. Not of one that is cooked, in the
-    cookbook (its entry is the only copy) or has leftovers planned."""
+    With ``instead_of`` it is to take the place of that meal, and the model is told
+    every dish that stood there before, or only what they said they feel like
+    instead (``wish``). It is cooked for as many meals as the old one had leftovers
+    for. ``rejected`` is the proposal they said no to: the next one is none of those
+    so far, and what they said to each of them counts."""
     kitchen = Kitchen.of(current_user)
-
-    async def running() -> MealPlan:
-        plan = await load_plan(session, kitchen, plan_id)
-        await session.refresh(plan)
-        if plan.confirmed_at is None or plan.kind != "planned":
-            raise LocalizedHTTPException(409, "plan_not_confirmed")
-        if plan.finished_at is not None:
-            raise LocalizedHTTPException(409, "plan_finished")
-        if content_version(plan.response_json) != body.content_version:
-            raise LocalizedHTTPException(409, "plan_changed_meanwhile")
-        return plan
-
-    asked, plan_obj = await _asked_for(session, current_user, await running())
+    plan = await load_plan(session, kitchen, plan_id)
+    _runs(plan)
+    if content_version(plan.response_json) != body.content_version:
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+    asked, plan_obj = await _asked_for(session, current_user, plan)
     if not 0 <= day_index < len(plan_obj.days):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
+    screened_for = _screened_for(asked)
     there = plan_obj.days[day_index].meals
-    old = None if body.instead_of is None else await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
-    if old is None and len(there) >= MAX_MEALS_A_DAY:
+    rows = [row.id or 0 for row in (
+        await _rows_of_day(session, plan_id, day_index) if body.instead_of is None
+        else await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
+    )]
+    replaces = body.instead_of is not None
+    if not replaces and len(there) >= MAX_MEALS_A_DAY:
         raise LocalizedHTTPException(409, "plan_day_full")
 
     # Without what the meals ahead will use, those of this plan included.
     stock, _left_out = await stock_for_generation(
-        session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=old.id if old else None
+        session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=rows[0] if replaces else None
     )
-    tried = turned_down(there[body.instead_of], asked.language) if body.instead_of is not None else []
+    before = there[body.instead_of] if body.instead_of is not None else None
+    no = None if body.rejected is None else read_proposal(body.rejected, plan_id)
+    if no is not None and (no.replaces != replaces or (no.rows[0] != rows[0] if replaces else no.day != day_index)):
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+    refused = no.meal if no else before
+    tried = turned_down(refused, asked.language) if refused else []
+    said = [*(no.turned_down if no else []), *([TurnedDown(dish=refused.name[:200], said=body.wish)] if refused else [])]
+    if len(said) > MAX_TURNED_DOWN:
+        said = [said[0], *said[1 - MAX_TURNED_DOWN:]]
+    wish = any(turn.said for turn in said)
+    leftovers = leftover_dependents(plan_obj, day_index, body.instead_of) if body.instead_of is not None else []
     staples = await load_staple_keys(session, kitchen.household_id)
+    asked.first_day = asked.first_day and asked.first_day + timedelta(days=day_index)
     asked.stock_items = eatable(stock, asked)
     asked.past_meals = [
         *asked.past_meals, *await recent_dishes(session, kitchen.household_id),
-        *(meal.name for day in plan_obj.days for meal in day.meals),
+        *(meal.name for day in plan_obj.days for meal in day.meals if meal.leftover_of is None),
     ]
-    # Both were about the plan as a whole.
-    asked.ingredients_to_use, asked.stock_only = [], False
+    if wish:
+        # They may want the same food another way. As typed, and as cleaned by recent_dishes.
+        names = [dish.name[:50] for dish in tried]
+        names += MealPlanRequest(past_meals=names).past_meals
+        asked.past_meals = [name for name in asked.past_meals if name[:50] not in names]
+    # Both were about the plan as a whole. A meal made of what is at home stays one,
+    # unless they say what they want.
+    asked.ingredients_to_use = []
+    asked.stock_only = before is not None and not wish and (before.from_home or before.home_asked)
     try:
         with first_choice(pick_arm()):
             answer = await generate_partial_day(
                 asked, [m for i, m in enumerate(there) if i != body.instead_of], [body.meal_type.value],
-                replaced_meals=tried,
+                replaced_meals=tried, turned_down=said, slot_portions=[1 + len(leftovers)],
                 staples=[name for name in staples if may_be_eaten(name, asked)],
             )
         meal = answer.meals[0]
-        meal.added, meal.tried = True, tried
+        meal.tried = tried
+        if wish and asked.taste_preferences:
+            meal.as_generated = False  # their words went before those
+        meal.home_asked = asked.stock_only
     except HTTPException:
         raise
     except ScreenError as exc:
         raise HTTPException(422, exc.user_detail(resolve_locale(request))) from exc
     except Exception as exc:
-        logger.exception("Adding a meal to plan %d failed", plan_id)
+        logger.exception("A meal for plan %d could not be written", plan_id)
         raise LocalizedHTTPException(502, "plan_regeneration_failed") from exc
+    # Deleted while the model wrote: a 404, and usage_capture writes the usage down.
+    await load_plan(session, kitchen, plan_id)
+    if current_user.id is not None:
+        record_llm_usage(session, user_id=current_user.id, surface="add_meal", usages=usages, meal_plan_id=plan_id)
+        await session.commit()
+    return MealProposal(meal=meal, proposal=sign_proposal(SignedProposal(
+        plan_id=plan_id, day=day_index, meal_type=body.meal_type, replaces=replaces, rows=rows,
+        dish=_as_written(before), language=asked.language or "English", screened_for=screened_for,
+        meal=meal, turned_down=said,
+    )))
 
-    # Never held across the model; what changed meanwhile shows in the version.
+
+@router.post("/{plan_id}/days/{day_index}/meals", response_model=MealPlanResponse)
+@limiter.limit("30/minute", key_func=user_id_key_func)
+async def add_meal(
+    request: Request,
+    plan_id: int,
+    day_index: int,
+    body: AddMealRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> MealPlanResponse:
+    """The proposed dish into the plan. Its food joins the shopping list, which is
+    worked out from the entries, and the plan's other meals keep theirs.
+
+    In the place of another meal, the leftovers planned of the old dish are of the
+    new one. Not of one that is cooked or eaten in part, in the cookbook (its entry
+    is the only copy) or a leftover itself."""
+    kitchen = Kitchen.of(current_user)
     await lock_kitchen(session, kitchen)
-    plan = await running()
-    if body.instead_of is not None:
-        # A star or a cook since then does not change the version.
-        old = await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
-        before = there[body.instead_of]
-        meal.day_slot, meal.added = before.day_slot, before.added
-        there[body.instead_of] = meal
+    plan = await load_plan(session, kitchen, plan_id)
+    _runs(plan)
+    offer = read_proposal(body.proposal, plan_id)
+    meal = offer.meal
+    try:
+        plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
+    except ValidationError as exc:
+        logger.exception("Failed to parse stored data for plan %d", plan_id)
+        raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
+    rows = await _rows_of_day(session, plan_id, day_index)
+    # Where the old dish stands now. On another day than they see it on is a 409 too:
+    # the screen reads the plan again, and their next yes finds it.
+    at = next((row.meal_index - 1 for row in rows if offer.replaces and row.id == offer.rows[0]), None)
+    if at is not None:
+        rows = await _to_replace(session, plan_id, plan_obj, day_index, at)
+        same = {row.id for row in rows} == {*offer.rows} and _as_written(plan_obj.days[day_index].meals[at]) == offer.dish
+    else:
+        # A meal more in that day may be the one that was missing, or this one, said yes to twice.
+        same = not offer.replaces and offer.day == day_index and len(rows) <= len(offer.rows)
+    if not same:
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+    asked, _ = await _asked_for(session, current_user, plan)
+    if _screened_for(asked) != offer.screened_for:
+        raise LocalizedHTTPException(409, "proposal_not_screened")
+    if at is not None:
+        old = rows[0]
+        there = plan_obj.days[day_index].meals
+        leftovers = leftover_dependents(plan_obj, day_index, at)
+        meal.day_slot = there[at].day_slot
+        there[at] = meal
+        for d, m in leftovers:
+            rest = plan_obj.days[d].meals[m]
+            rest.name, rest.steps = leftover_display_name(meal.name, offer.language), leftover_steps(meal.name, offer.language)
+            row = await _entry_at(session, plan_id, d, m)
+            if row is not None:
+                row.name, row.leftover_source_name, row.meal_json = rest.name, meal.name, rest.model_dump_json()
+                session.add(row)
         plan.response_json = plan_obj.model_dump_json()
         # A row of its own: whoever cooks or stars the old dish on another phone
         # has its id, and must not get this one.
@@ -1449,11 +1571,11 @@ async def add_meal(
         await session.flush()
         if gone is not None and new.id is not None:
             await hand_ticks_over(session, kitchen.household_id, gone, new.id)
-        return await _meal_added(session, current_user, plan, plan_obj, body, usages)
+        return await _meal_added(session, current_user, plan, plan_obj, offer)
     entries = list((
         await session.execute(select(MealEntry).where(col(MealEntry.meal_plan_id) == plan_id))
     ).scalars())
-    index, meal.day_slot = place_for(plan_obj, day_index, body.meal_type)
+    index, meal.day_slot = place_for(plan_obj, day_index, offer.meal_type)
     store_new_places(
         plan, plan_obj, entries,
         {
@@ -1466,39 +1588,63 @@ async def add_meal(
         household_id=kitchen.household_id, meal_plan_id=plan_id, day_index=day_index + 1, meal_index=index + 1,
         name=meal.name, meal_type=meal.meal_type, meal_json=meal.model_dump_json(), consumed_snapshot_json="[]",
     )])
-    return await _meal_added(session, current_user, plan, plan_obj, body, usages)
+    return await _meal_added(session, current_user, plan, plan_obj, offer)
 
 
-async def _to_replace(
-    session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
-) -> MealEntry:
-    """The row of a meal another one may take the place of. Refuses only where
-    something would be lost; which meals show the button is the screen's choice."""
-    entry = (await session.execute(select(MealEntry).where(
+async def _entry_at(session: AsyncSession, plan_id: int, day: int, index: int) -> MealEntry | None:
+    """The row of a meal as it is now, by its place in the plan (0-based)."""
+    return (await session.execute(select(MealEntry).where(
         col(MealEntry.meal_plan_id) == plan_id,
         col(MealEntry.day_index) == day + 1,
         col(MealEntry.meal_index) == index + 1,
     ).execution_options(populate_existing=True))).scalar_one_or_none()
+
+
+def _screened_for(asked: MealPlanRequest) -> str:
+    """Changes with what a dish is screened for."""
+    about = asked.model_dump(mode="json", include={
+        "allergens", "traces", "diet_type", "diet_types", "avoid_ingredients", "child_age",
+    })
+    return content_version(json.dumps({k: sorted(v) if isinstance(v, list) else v for k, v in about.items()}, sort_keys=True))
+
+
+def _as_written(meal: PlannedMeal | None) -> str:
+    """Changes with what a person can write into a meal, not with where it stands."""
+    return content_version(meal.model_dump_json(include={"name", "ingredients", "steps"})) if meal else ""
+
+
+async def _rows_of_day(session: AsyncSession, plan_id: int, day: int) -> list[MealEntry]:
+    return list((await session.execute(select(MealEntry).where(
+        col(MealEntry.meal_plan_id) == plan_id, col(MealEntry.day_index) == day + 1,
+    ).order_by(col(MealEntry.meal_index)).execution_options(populate_existing=True))).scalars())
+
+
+async def _to_replace(
+    session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
+) -> list[MealEntry]:
+    """The row of a meal another one may take the place of, then those of the leftovers
+    planned of it. Refuses only where something would be lost; which meals show the
+    button is the screen's choice."""
+    entry = await _entry_at(session, plan_id, day, index)
     if entry is None or index >= len(plan_obj.days[day].meals):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
-    if (
-        entry.cooked_at is not None or entry.is_favorite
-        or plan_obj.days[day].meals[index].leftover_of is not None or leftover_dependents(plan_obj, day, index)
-    ):
+    if entry.cooked_at is not None or entry.is_favorite or plan_obj.days[day].meals[index].leftover_of is not None:
         raise LocalizedHTTPException(409, "plan_meal_stays")
-    return entry
+    found = [await _entry_at(session, plan_id, d, m) for d, m in leftover_dependents(plan_obj, day, index)]
+    rests = [rest for rest in found if rest is not None]
+    if any(rest.cooked_at is not None for rest in rests):
+        raise LocalizedHTTPException(409, "plan_meal_stays")  # eaten, so it was cooked
+    return [entry, *rests]
 
 
 async def _meal_added(
-    session: AsyncSession, user: User, plan: MealPlan, plan_obj: MealPlanResponse, body: AddMealRequest,
-    usages: list[LlmCallUsage],
+    session: AsyncSession, user: User, plan: MealPlan, plan_obj: MealPlanResponse, offer: SignedProposal,
 ) -> MealPlanResponse:
     if user.id is not None:
         record_generation(
             session, user_id=user.id, surface="add_meal", output_json=plan.response_json,
-            request_json=body.model_dump_json(), meal_plan_id=plan.id,
+            request_json=offer.model_dump_json(include={"meal_type", "replaces"}), meal_plan_id=plan.id,
         )
-        record_llm_usage(session, user_id=user.id, surface="add_meal", usages=usages, meal_plan_id=plan.id)
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)
@@ -1917,6 +2063,7 @@ async def uncook_meal(
     # silently reset the other. The user un-favorites explicitly via the star.
     if entry.cooked_at is not None:
         entry.cooked_at = None
+        entry.rest_portions = entry.rest_until = None
         if plan.kind == "planned":
             await put_food_back(session, kitchen.household_id, entry)
         session.add(entry)
@@ -1924,6 +2071,49 @@ async def uncook_meal(
         await session.refresh(entry)
 
     return MealEntrySummary.from_entry(entry)
+
+
+# PUT /api/plan/rests/{meal_entry_id}
+@router.put("/rests/{meal_entry_id}", response_model=list[Rest])
+@limiter.limit("30/minute", key_func=user_id_key_func)
+async def set_rest(
+    request: Request,
+    meal_entry_id: int,
+    body: SetRestRequest,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> list[Rest]:
+    """Say how much of a cooked meal is left, now or in the freezer. Answers with
+    everything left at home. A finished plan too: its last dinner has a rest."""
+    # Before any read: concurrent writers for this household serialize here (see lock_kitchen).
+    kitchen = Kitchen.of(current_user)
+    await lock_kitchen(session, kitchen)
+    entry = await session.get(MealEntry, meal_entry_id)
+    if entry is None or entry.household_id != kitchen.household_id:
+        raise LocalizedHTTPException(404, "plan_meal_not_found")
+    if body.portions == 0:
+        entry.rest_portions = entry.rest_until = None
+    elif entry.cooked_at is None:
+        raise LocalizedHTTPException(409, "plan_rest_not_cooked")
+    elif entry.leftover_of_day_index is not None:
+        raise LocalizedHTTPException(409, "plan_rest_reheated")
+    else:
+        today = users_today(user_date_var.get())
+        thawed = entry.rest_portions is not None and entry.rest_until is None
+        if body.frozen:
+            if entry.rest_until is not None and entry.rest_until < today:
+                raise LocalizedHTTPException(409, "plan_rest_too_late")
+            entry.rest_until = None
+        elif thawed:
+            entry.rest_until = today + timedelta(days=1)
+        elif entry.rest_portions is None or body.cooked_today:
+            # Once only: another count is no fresher food.
+            plan = await load_plan(session, kitchen, entry.meal_plan_id)
+            entry.rest_until = eat_by(entry, plan, today, cooked_today=body.cooked_today)
+        entry.rest_portions = body.portions
+    session.add(entry)
+    await session.commit()
+    return await rests_of(session, kitchen.household_id)
 
 
 async def _edit_unchecked(
@@ -2211,7 +2401,6 @@ async def edit_meal(
         grams_basis=existing.grams_basis,
         home_asked=existing.home_asked,
         day_slot=existing.day_slot,
-        added=existing.added,
         tried=existing.tried,
         wording=existing.wording,
         # Food added by hand, or more of it, may have to be bought.

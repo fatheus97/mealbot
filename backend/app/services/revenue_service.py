@@ -261,7 +261,7 @@ def refund_counts() -> ColumnElement[bool]:
     )
 
 
-def _ledger() -> Subquery:
+def sales_ledger() -> Subquery:
     """Every sale (+amount, one sale) and every counting refund of a recorded
     sale (-amount, no sale), each at its OWN time, categorised by the sale.
 
@@ -320,7 +320,7 @@ async def compute_revenue_stats(
     * EU OSS €10k → the **current calendar year** of cross-border B2C sales.
     * CZ domestic 2M CZK → the **trailing 12 months** of total turnover.
 
-    Every sum is NET of refunds (see ``_ledger``): a refund subtracts in its
+    Every sum is NET of refunds (see ``sales_ledger``): a refund subtracts in its
     sale's buckets, and in the threshold windows by the date it was made.
     ``sales_count`` still counts paid invoices, refunded or not.
 
@@ -334,7 +334,7 @@ async def compute_revenue_stats(
     ref = (now or datetime.now(UTC)).astimezone(UTC)
     year_start = datetime(ref.year, 1, 1, tzinfo=UTC)
     rolling_start = ref - timedelta(days=365)
-    ledger = _ledger()
+    ledger = sales_ledger()
     grouped = (
         await session.execute(
             select(

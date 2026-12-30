@@ -450,6 +450,19 @@ class TestPlan:
         # No meal from home takes more than there is, so only the others are bought.
         assert [item["name"] for item in resp.json()["shopping_list"]] == ["kuřecí prsa"]
 
+    async def test_a_slow_dish_of_food_at_home_stays_on_a_quick_day(
+        self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Dropped, its food would go to nobody and another dish would have to be bought."""
+        model = FakeModel().install(monkeypatch)
+        monkeypatch.setitem(globals(), "HOME", [HOME[0], ("Bramborový guláš", HOME[1][1]), HOME[2]])
+        every_day = [1, 2, 3, 4, 5, 6, 7]
+        await client.patch("/api/users", json={"tastes": {"quick": {"lunches": every_day, "dinners": every_day}}})
+        resp = await client.post(f"/api/plan?days=1&start_date={date.today()}", json=BODY | {"day_layouts": [LAYOUT]})
+        assert resp.status_code == 200, resp.text
+        assert "Bramborový guláš" in model.days[0]
+        assert "ready in 30 minutes" in model.outlines[0]
+
     async def test_food_that_is_not_there_is_asked_about_once(
         self, client: AsyncClient, monkeypatch: pytest.MonkeyPatch,
     ) -> None:

@@ -10,7 +10,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
-import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
+import { dayTitleLabel, todayISO, toISODate, addDaysISO } from '../utils/planDates';
 import { setMobileViewport } from '../test/media';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { readFileSync } from 'node:fs';
@@ -30,6 +30,7 @@ function moduleRule(selector: string): string {
   return start < 0 ? '' : css.slice(start, css.indexOf('}', start));
 }
 
+vi.mock('./Rests', () => ({ RestButton: ({ mealEntryId }: { mealEntryId: number }) => <span>{`Left of ${mealEntryId}`}</span> }));
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   fetchUserProfile: vi.fn(),
@@ -42,7 +43,8 @@ vi.mock('../api', () => ({
 }));
 
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
-vi.mock('../health/appleHealth', () => ({
+vi.mock('../health/appleHealth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../health/appleHealth')>()),
   canSaveMeals: vi.fn().mockReturnValue(false),
   firstMealSaved: vi.fn().mockReturnValue(true),
   saveCookedMeal: vi.fn().mockResolvedValue(false),
@@ -652,6 +654,17 @@ describe('MealPlanner', () => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/42/regenerate', {
         method: 'POST',
         body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }] }),
+      });
+    });
+
+    // Another start picked for the draft: the new meals are for those days.
+    await waitFor(() => expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeEnabled());
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2027-03-06' } });
+    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    await waitFor(() => {
+      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/42/regenerate', {
+        method: 'POST',
+        body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }], start_date: '2027-03-06' }),
       });
     });
   });
@@ -3673,14 +3686,18 @@ describe('MealPlanner nutrition (opt-in)', () => {
       return Promise.resolve(okEmpty());
     });
     const user = userEvent.setup();
-    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
+    // Marked only the day after: it goes to its own day.
+    const eaten = new Date();
+    eaten.setDate(eaten.getDate() - 1);
+    eaten.setHours(12, 0, 0, 0);
+    render(<MealPlanner show="plan" initialPlan={{ ...plan, start_date: toISODate(eaten) }} />, { wrapper: createWrapper() });
 
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalled());
     if (shown) await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0], eaten);
     expect(screen.queryAllByRole('button', { name: /kcal/ }).length > 0).toBe(shown);
     vi.mocked(canSaveMeals).mockReturnValue(false);
   });
@@ -3719,14 +3736,22 @@ describe('MealPlanner nutrition (opt-in)', () => {
           entry.cooked_at = new Date().toISOString();
           return json(entry);
         }
+        if (url === '/plan/99/meals/5/uncook') {
+          entry.cooked_at = null;
+          return json(entry);
+        }
         if (url.includes('/meals')) return json([{ ...entry }]);
         return Promise.resolve(okEmpty());
       });
       const user = userEvent.setup();
       render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
       await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
-      await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
+      const uncooked = await screen.findByRole('button', { name: 'Cooked', pressed: false });
+      expect(screen.queryByText(/^Left of/)).not.toBeInTheDocument();
+      await user.click(uncooked);
       await screen.findByRole('button', { name: 'Cooked', pressed: true });
+      // Only then can some of it be left.
+      expect(screen.getByText(/^Left of \d+$/)).toBeInTheDocument();
       return user;
     };
     afterEach(() => {
@@ -3740,6 +3765,14 @@ describe('MealPlanner nutrition (opt-in)', () => {
       const user = await cookOne();
       expect(await screen.findByRole('status', { name: '' })).toHaveTextContent('now in Apple Health');
       await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+      expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
+    });
+
+    it('takes the notice back with the meal', async () => {
+      mockedSaveCookedMeal.mockResolvedValue(true);
+      const user = await cookOne();
+      expect(await screen.findByText(/now in Apple Health/)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Cooked', pressed: true }));
       expect(screen.queryByText(/now in Apple Health/)).not.toBeInTheDocument();
     });
 
@@ -3861,7 +3894,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     // One step, so cook mode opens on its last step, where it finishes.
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0], expect.any(Date));
   });
 
   // Day totals (design decision 10): one serving of each meal, added up.

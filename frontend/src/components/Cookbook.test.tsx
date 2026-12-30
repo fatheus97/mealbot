@@ -20,6 +20,7 @@ vi.mock("../contexts/AuthContext", async (original) => ({
   ...(await original<typeof import("../contexts/AuthContext")>()),
   useAuth: () => signedIn,
 }));
+vi.mock("./Rests", () => ({ RestButton: ({ mealEntryId }: { mealEntryId: number }) => <span>{`Left of ${mealEntryId}`}</span> }));
 vi.mock("../api", () => ({
   authFetch: vi.fn(),
   cookRecipe: vi.fn(),
@@ -772,6 +773,7 @@ describe("Cookbook", () => {
       });
       await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
       expect(screen.getByText("✓ Cooked")).toHaveFocus();
+      expect(screen.getByText(`Left of ${COOKED.id}`)).toBeInTheDocument(); // the meal just cooked, not the recipe
       expect(localStorage.getItem(SOUP_KEY)).toBeNull();
       // Still in the cookbook, to cook again.
       expect(screen.getByRole("button", { name: "Start cooking" })).toBeInTheDocument();

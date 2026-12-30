@@ -103,6 +103,7 @@ async def _seed_kitchen(session: AsyncSession, owner: User) -> tuple[int, int]:
         # Not cooked, so nothing was taken for it.
         consumed_snapshot_json="[]",
         is_favorite=True,
+        rest_portions=1,
     )
     session.add_all([
         entry,
@@ -125,7 +126,8 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("PATCH", "/api/plan/{plan_id}"): {"start_date": None},
     ("POST", "/api/plan/{plan_id}/repeat"): {"start_date": None},
     ("POST", "/api/plan/{plan_id}/regenerate"): {"frozen_meals": []},
-    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals"): {"meal_type": "lunch", "content_version": "x"},
+    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals"): {"proposal": "x"},
+    ("POST", "/api/plan/{plan_id}/days/{day_index}/meals/proposal"): {"meal_type": "lunch", "content_version": "x"},
     ("POST", "/api/plan/{plan_id}/confirm"): None,
     ("POST", "/api/plan/{plan_id}/unconfirm"): None,
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/cook"): None,
@@ -133,6 +135,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/uncook"): None,
     ("GET", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): None,
     ("POST", "/api/plan/{plan_id}/meals/{meal_entry_id}/later"): {"content_version": "x"},
+    ("PUT", "/api/plan/rests/{meal_entry_id}"): {"portions": 0},
     ("PATCH", "/api/plan/{plan_id}/days/{day_index}/meals/{meal_index}"): {
         "name": "x", "ingredients": [], "steps": []
     },
@@ -150,6 +153,8 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
 # Lists that must never show another household's rows.
 _LISTS = (
     "/api/plan",
+    "/api/plan/rests",
+    "/api/plan/cooked-figures",
     "/api/meals",
     "/api/cookbook",
     "/api/cookbook/count",
@@ -508,12 +513,12 @@ class TestWhoHoldsADraft:
                     assert (plan.confirmed_at, plan.start_date) == (None, date.today())
             return got
 
-        # What a draft's holder gets: these five are about a confirmed plan.
+        # What a draft's holder gets: these six are about a confirmed plan.
         held = dict.fromkeys(routes, 200) | {("DELETE", "/api/plan/{plan_id}"): 204} | {
             (method, f"/api/plan/{{plan_id}}/{what}"): 409
             for method, what in (
                 ("POST", "unconfirm"), ("POST", "finish"), ("POST", "reopen"), ("GET", "finish/preview"),
-                ("POST", "days/{day_index}/meals"),
+                ("POST", "days/{day_index}/meals"), ("POST", "days/{day_index}/meals/proposal"),
             )
         } | {
             # "x" is no food of the soup, so no model is asked here either.

@@ -362,11 +362,10 @@ class TestPlanDayLayouts:
             assert call.kwargs["slot_layout"] == ["savory_breakfast", "light_lunch"]
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
-    async def test_no_layout_anywhere_sends_none(
+    async def test_no_layout_anywhere_is_the_usual_day(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str],
     ) -> None:
-        """Neither request day_layouts nor user default → slot_layout=None,
-        legacy meals_per_day-only path takes over."""
+        """Neither request day_layouts nor user default: the kinds of a day of so many meals."""
         mock_gen.return_value = _fake_day()
 
         resp = await client.post(
@@ -376,7 +375,7 @@ class TestPlanDayLayouts:
         )
         assert resp.status_code == 200
         assert mock_gen.await_args is not None
-        assert mock_gen.await_args.kwargs["slot_layout"] is None
+        assert mock_gen.await_args.kwargs["slot_layout"] == ["lunch", "dinner"]
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_day_layouts_override_user_default(
@@ -1129,8 +1128,7 @@ class TestLeftoverPolicyEndToEnd:
     async def test_auto_policy_without_a_layout_creates_no_links(
         self, mock_gen: AsyncMock, client: AsyncClient, auth_headers: dict[str, str], leftovers_on: None,
     ) -> None:
-        """The legacy meals_per_day path has no resolved layout, so we can't
-        know which slot to scale — no links, rather than a wrong one."""
+        """Whoever chose no kinds of meals gets every dish fresh."""
         mock_gen.side_effect = lambda *a, **kw: _fake_two_slot_day()
 
         resp = await client.post(
@@ -1142,7 +1140,7 @@ class TestLeftoverPolicyEndToEnd:
             for m in day["meals"]:
                 assert m["leftover_of"] is None
         for call in mock_gen.await_args_list:
-            assert call.kwargs["slot_portions"] is None
+            assert call.kwargs["slot_portions"] == [1, 1]
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
     async def test_generated_plan_satisfies_the_graph_invariants(

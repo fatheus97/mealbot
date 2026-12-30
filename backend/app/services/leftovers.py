@@ -176,8 +176,9 @@ def plan_leftover_links(
 
     A day whose layout is None is skipped entirely. Without a resolved layout we
     don't know what slot N will be until after generation, so we couldn't tell
-    the model to scale the right dish — and scaling is the whole mechanism. The
-    legacy meals_per_day path therefore never gets leftovers, by construction.
+    the model to scale the right dish — and scaling is the whole mechanism.
+    Whether somebody who chose no kinds of meals gets leftovers is the caller's
+    to say (generate_plan_days: no).
 
     Rules, chosen so the result is predictable rather than clever. All three
     numbers come from ``policy`` — see LeftoverPolicy for why they vary by DIET

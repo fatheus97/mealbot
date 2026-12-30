@@ -237,14 +237,20 @@ On Android the same file does it another way:
 - Exact alarms are off after an install (Android 14 and later). Without them the phone may ring up to
   an hour late, so the timer says that and has a button to Android's setting. The app never opens
   that setting by itself, which the plugin would do.
+- An exact alarm is not exact on every phone. On a realme (Android 14, realme UI 5) with exact alarms
+  allowed, a timer of 2 minutes rang 84 seconds late: `dumpsys alarm` showed our alarm with a window of
+  three quarters of its length. So `TimerAlarm.java` turns the plugin's alarm into an alarm clock
+  (`setAlarmClock`), with the same PendingIntent, so the plugin still shows and cancels it.
 - A phone that lies still falls into deep sleep (Doze), and holds back every alarm, exact ones too,
-  that does not have `allowWhileIdle`. Even with it an app may ring only once in about nine minutes
-  there, so the second of two timers that end together can be late.
+  that does not have `allowWhileIdle`, and even those once in about nine minutes. With an alarm clock
+  ahead it does not fall asleep so deep (the emulator refuses it when told to), so the timer rings on time.
   https://developer.android.com/training/monitoring-device-state/doze-standby
+- Once the phone has rung, the page does not start again when the app is opened: it only shows that the
+  time is up. It asks the phone which timers it has rung for (`rung` in `timerNotifications.ts`).
 - The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
   made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
-- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without, and in deep
-  sleep. How long a phone really puts off an inexact alarm, only a real one can tell.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without, and
+  when deep sleep is asked for. How long a phone really puts off an inexact alarm, only a real one can tell.
 
 ## Already clear: the shell keeps loading the live site
 

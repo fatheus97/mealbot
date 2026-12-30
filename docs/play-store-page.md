@@ -166,16 +166,18 @@ https://support.google.com/googleplay/android-developer/answer/10787469
 | Google's type | what it is in Mealbot | required | purpose |
 |---|---|---|---|
 | Email address | the account | yes | App functionality, Account management, Developer communications |
+| Name | first names or nicknames of the people somebody cooks for. The user's own name is never asked for | no | App functionality, Personalization |
+| Other info | the month and year of birth of a child somebody cooks for. Google counts a date of birth here | no | App functionality, Personalization |
 | User IDs | the number of the account | yes | App functionality, Account management |
 | Political or religious beliefs | halal and kosher can show a religion | no | App functionality, Personalization |
-| Health info | diets and allergies a person enters | no | App functionality, Personalization |
+| Health info | diets and allergies a person enters, their own and those of the people they cook for | no | App functionality, Personalization |
 | Photos | receipts and food for the scan, a picture added to feedback | no | App functionality |
 | Purchase history | the state of the subscription and the record of payments | no | App functionality, Fraud prevention, security, and compliance |
 | Other user-generated content | fridge, plans, recipes, shopping list, tastes, notes, feedback. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | yes | App functionality, Personalization, Analytics |
 | App interactions | cooked meals, what people change in what the AI wrote, and how much AI a household used | yes | App functionality, Analytics |
 | Diagnostics | the last errors of the page, sent only with feedback, and the server's access log with the IP address, which is always kept. Google wants an IP address declared by what it is used for, and ours keeps the service running and safe | yes | App functionality, Fraud prevention, security, and compliance |
 
-Not collected: name, address, phone, payment data (Google takes the payment), location, contacts,
+Not collected: address, phone, payment data (Google takes the payment), location, contacts,
 files, calendar, installed apps, device id. What the app writes to Health Connect stays on the phone.
 No type is "processed ephemerally": the AI companies keep requests for a while.
 

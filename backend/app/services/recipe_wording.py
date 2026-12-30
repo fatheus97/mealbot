@@ -20,6 +20,8 @@ Broken letters. The model now and then gets the first of a letter's two bytes
 wrong and writes "asijsk©" for "asijské": 7 of 418 single recipes, 2026-12-28,
 in their names and ingredients alone.
 
+A food in a Czech title that the dish does not have (dish_title.py).
+
 Tins. "Přidejte 200 g bílých fazolí v nálevu" leaves open whether the liquid goes
 in too (the owner, cooking, 2026-12-29). The weight is what is left without it, so
 a recipe that never says to drain them gets the sentence where they are first
@@ -33,6 +35,7 @@ from typing import Final
 from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
+from app.services.dish_title import honest_title
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
 # One medium egg without its shell. The model takes 50 g and 60 g for an egg about
@@ -253,7 +256,8 @@ def _tidy_steps(meal: PlannedMeal) -> None:
     text = " ".join(meal.steps)
     if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
-        meal.name = _MISSPELT.sub(_spelt, meal.name)
+        said = [*(ing.name for ing in meal.ingredients), *meal.steps]
+        meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), said)
         _drain_tins(meal, _CZECH_TINS)
     elif re.search(r"\b(?:the|until|with)\b", text):
         meal.steps = [_english(step) for step in meal.steps]

@@ -688,6 +688,30 @@ def screen_meals_for_allergens(
     return violations
 
 
+def promised_by_name(meal: PlannedMeal, allergens: Sequence[Allergen], *, language: str | None) -> list[str]:
+    """The words of a dish's name that say a declared allergen while no ingredient
+    stands in for it: "Volská oka" of sausages and asparagus. A "Chléb se šunkou" of
+    gluten-free bread is fine."""
+    name = meal.name[:100]
+    alone = meal.model_copy(update={
+        "steps": [], "ingredients": [IngredientAmount(name=name, name_en=name, quantity_grams=1)],
+    })
+    terms = resolve_dietary_context([], [*allergens]).allergen_terms(products=True)
+
+    def stands_in(allergen: Allergen) -> bool:
+        czech = _CZECH_RULES.get(allergen)
+        return any(
+            (czech and czech[0].search(" ".join(unicodedata.normalize("NFC", ing.name).lower().split())))
+            or _find_violation_term(ing.name_en or ing.name, terms.get(allergen, ()), frozenset())
+            for ing in meal.ingredients
+        )
+
+    return [
+        hit.matched_term for hit in screen_meals_for_allergens([alone], allergens, language=language)
+        if not stands_in(hit.allergen)
+    ]
+
+
 _FREE_FROM_LABELS: dict[Locale, dict[Allergen, str]] = {
     "en": {
         Allergen.CELERY: "celery-free", Allergen.MUSTARD: "mustard-free",

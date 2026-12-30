@@ -1,20 +1,23 @@
 """Tests for the admin stats API (Phase 3): the require_admin gate, SQL
 aggregation correctness, and range/granularity validation."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
-from app.models.db_models import LlmUsage, MachineGeneration, User
+from app.models.db_models import LlmUsage, MachineGeneration, ProviderBill, User
+from app.services.llm_cost import cost_of
 
 _ENDPOINTS = [
     "/api/admin/stats/overview",
     "/api/admin/stats/usage",
-    "/api/admin/stats/usage/by-user",
+    "/api/admin/stats/costs",
     "/api/admin/stats/activity",
 ]
 
@@ -103,81 +106,92 @@ class TestOverview:
 
 
 class TestUsageStats:
-    async def test_series_and_breakdowns(
-        self,
-        client: AsyncClient,
-        auth_headers: dict[str, str],
-        db_session: AsyncSession,
-        test_user: User,
+    async def test_every_cut_adds_up_to_the_total(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
     ) -> None:
         uid = await _make_admin(db_session, test_user)
+        trial = User(
+            email="other@example.com", normalized_email=normalize_email("other@example.com"),
+            hashed_password=get_password_hash("OtherPass123"), subscription_status="trialing",
+        )
+        db_session.add(trial)
+        await db_session.flush()
+        assert trial.id is not None
         now = datetime.now(UTC)
-        db_session.add_all(
-            [
-                _usage(uid, "meal_plan", "gemini", total=100, created_at=now),
-                _usage(uid, "receipt_scan", "gemini", total=50, created_at=now),
-                _usage(
-                    uid,
-                    "meal_plan",
-                    "openai",
-                    total=30,
-                    created_at=now - timedelta(days=2),
-                ),
-            ]
-        )
+        job = _usage(uid, "food_lookup", total=20, created_at=now)
+        gone = _usage(uid, "meal_plan", total=40, created_at=now)
+        job.user_id = gone.user_id = None  # the nightly job, and somebody who deleted the account
+        db_session.add_all([
+            _usage(uid, "meal_plan", total=1_000_000, prompt=400_000, created_at=now),
+            _usage(trial.id, "receipt_scan", total=50, created_at=now - timedelta(days=2)),
+            _usage(uid, "meal_plan", "openai", total=30, created_at=now - timedelta(days=30)),
+            job, gone,
+            _usage(uid, "meal_plan", total=7, created_at=now - timedelta(days=31)),  # the window before
+            _usage(uid, "meal_plan", total=9, created_at=now - timedelta(days=62)),  # before both
+        ])
         await db_session.flush()
 
-        resp = await client.get(
-            "/api/admin/stats/usage?granularity=day", headers=auth_headers
-        )
-        assert resp.status_code == 200
+        resp = await client.get("/api/admin/stats/usage?granularity=day", headers=auth_headers)
+        assert resp.status_code == 200, resp.text
         body = resp.json()
-        assert len(body["series"]) == 2  # two distinct days
-        assert sum(b["total_tokens"] for b in body["series"]) == 180
-        by_surface = {s["surface"]: s["total_tokens"] for s in body["by_surface"]}
-        assert by_surface == {"meal_plan": 130, "receipt_scan": 50}
-        by_provider = {p["provider"]: p["total_tokens"] for p in body["by_provider"]}
-        assert by_provider == {"gemini": 150, "openai": 30}
+        assert len(body["series"]) == 31  # the quiet days are there too
+        assert [b["period"] for b in body["series"]] == sorted(b["period"] for b in body["series"])
+        assert (body["totals"]["calls"], body["totals"]["total_tokens"]) == (5, 1_000_140)
+        assert (body["previous"]["calls"], body["previous"]["total_tokens"]) == (1, 7)
+        for cut in ("series", "by_surface", "by_model", "by_payer"):
+            for field in ("calls", "prompt_tokens", "total_tokens", "czk"):
+                assert sum(r[field] for r in body[cut]) == pytest.approx(body["totals"][field]), (cut, field)
+        assert body["totals"]["czk"] == pytest.approx(
+            sum(
+                cost_of(prompt, total, provider, "gemini-2.5-flash") * settings.eur_czk_rate
+                for prompt, total, provider in [
+                    (400_000, 1_000_000, "gemini"), (10, 50, "gemini"), (10, 30, "openai"), (10, 20, "gemini"),
+                    (10, 40, "gemini"),
+                ]
+            )
+        )
+        assert body["by_surface"][0]["key"] == "meal_plan"
+        assert {r["key"]: r["total_tokens"] for r in body["by_payer"]} == {"ours": 1_000_030, "trial": 50, "job": 20, "gone": 40}
+        assert [(p["email"], p["payer"], p["calls"]) for p in body["top_people"]] == [
+            (test_user.email, "ours", 2), ("other@example.com", "trial", 1),
+        ]
+        assert body["people"] == 2
 
-
-class TestUsageByUser:
-    async def test_top_users_and_averages(
-        self,
-        client: AsyncClient,
-        auth_headers: dict[str, str],
-        db_session: AsyncSession,
-        test_user: User,
+    async def test_our_own_tests_are_the_rest_of_the_bills_of_the_months_it_touches(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
     ) -> None:
         uid = await _make_admin(db_session, test_user)
-        other = User(
-            email="other@example.com",
-            normalized_email=normalize_email("other@example.com"),
-            hashed_password=get_password_hash("OtherPass123"),
-        )
-        db_session.add(other)
+        db_session.add(_usage(uid, "meal_plan", total=1_000_000, prompt=1_000_000, created_at=datetime(2026, 7, 5, tzinfo=UTC)))
+        db_session.add_all([
+            ProviderBill(month=date(2026, m, 1), provider=provider, czk=Decimal(czk), read_on=date(2026, m, 28))
+            for m, provider, czk in ((5, "gemini", 9), (6, "gemini", 40), (7, "gemini", 90), (7, "openai", 0), (8, "gemini", 9))
+        ])
         await db_session.flush()
-        assert other.id is not None
-        db_session.add_all(
-            [
-                _usage(uid, total=100),
-                _usage(uid, total=100),
-                _usage(other.id, total=50),
-            ]
-        )
-        await db_session.flush()
+        body = (await client.get("/api/admin/stats/usage?from=2026-06-30&to=2026-07-31", headers=auth_headers)).json()
+        by_app = body["totals"]["czk"]
+        assert 0 < by_app < 90
+        assert [(t["month"], t["provider"], t["read_on"]) for t in body["tests"]] == [
+            ("2026-07-01", "gemini", "2026-07-28"), ("2026-07-01", "openai", "2026-07-28"), ("2026-06-01", "gemini", "2026-06-28"),
+        ]
+        assert [t["czk"] for t in body["tests"]] == pytest.approx([90 - by_app, 0, 40])
 
+    @pytest.mark.parametrize(("granularity", "first", "count"), [
+        ("week", "2026-06-29", 5), ("month", "2026-07-01", 1),
+    ])
+    async def test_a_week_starts_on_monday_and_no_period_is_missing(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+        granularity: str, first: str, count: int,
+    ) -> None:
+        uid = await _make_admin(db_session, test_user)
+        db_session.add(_usage(uid, total=5, created_at=datetime(2026, 7, 31, 23, 59, tzinfo=UTC)))
+        db_session.add(_usage(uid, total=5, created_at=datetime(2026, 7, 1, tzinfo=UTC)))
+        await db_session.flush()
         resp = await client.get(
-            "/api/admin/stats/usage/by-user", headers=auth_headers
+            f"/api/admin/stats/usage?from=2026-07-01&to=2026-07-31&granularity={granularity}", headers=auth_headers,
         )
-        assert resp.status_code == 200
-        body = resp.json()
-        assert body["users_with_usage"] == 2
-        assert body["avg_tokens_per_user"] == 125.0  # 250 / 2
-        top = body["top_users"]
-        assert top[0]["user_id"] == uid
-        assert top[0]["total_tokens"] == 200
-        assert top[0]["calls"] == 2
-        assert top[0]["avg_tokens_per_call"] == 100.0
+        series = resp.json()["series"]
+        assert (series[0]["period"], len(series)) == (first, count)
+        assert sum(b["calls"] for b in series) == 2
 
 
 class TestActivity:

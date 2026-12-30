@@ -1,0 +1,64 @@
+/* What is left of cooked meals, on Today and in the fridge. Colours only through tokens. */
+
+.rests {
+  margin: 0 0 16px;
+  padding: 12px 14px 4px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+}
+
+.rests ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rests li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.rests li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* The name keeps a readable width; the buttons go under it together when it
+   cannot, at the right edge, where the menu has room to open. */
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.what {
+  flex: 1 1 150px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name,
+.when,
+.urgent {
+  display: block;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.when,
+.urgent {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
+.urgent {
+  color: var(--accent-text);
+  font-weight: 600;
+}

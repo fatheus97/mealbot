@@ -9,6 +9,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { NotChecked } from "./NotChecked";
 import { InfoHint } from "./InfoHint";
 import { Stepper } from "./NewFormParts";
+import { RestButton } from "./Rests";
 import { HEART_PATH } from "./FavoriteHeart";
 import { mealTypeLabel, toMealType } from "../constants/mealTypes";
 import { useReopenTarget } from "../contexts/CookTimerContext";
@@ -141,6 +142,8 @@ export function Cookbook() {
   // The recipe open in cook mode, and the one last marked cooked here.
   const [cooking, setCooking] = useState<CookbookItem | null>(null);
   const [cookedId, setCookedId] = useState<number | null>(null);
+  // The meal that cooking made: what is left is said of it, not of the recipe.
+  const [cookedEntry, setCookedEntry] = useState<number | null>(null);
   const startRef = useRef<HTMLButtonElement>(null);
   const cookedRef = useRef<HTMLParagraphElement>(null);
   // The rows on screen when "Show more" was pressed, until that load ends.
@@ -224,7 +227,7 @@ export function Cookbook() {
     const item = cooking;
     if (!item) return;
     cookMutation.mutate(cookRequest(item, peopleCount), {
-      onSuccess: () => {
+      onSuccess: (entry) => {
         try {
           localStorage.removeItem(cookKey(item));
         } catch {
@@ -233,6 +236,7 @@ export function Cookbook() {
         flushSync(() => {
           setCooking(null);
           setCookedId(item.meal_entry_id);
+          setCookedEntry(entry.id);
         });
         if (document.activeElement === document.body) cookedRef.current?.focus({ preventScroll: true });
       },
@@ -437,6 +441,7 @@ export function Cookbook() {
             ✓ {t("meal.cooked")}
           </p>
         )}
+        {cookedId === shown.meal_entry_id && cookedEntry !== null && <RestButton mealEntryId={cookedEntry} />}
       </div>
     </article>
   );

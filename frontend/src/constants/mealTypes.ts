@@ -21,6 +21,17 @@ export const MEAL_TYPES = [
 
 export type MealType = (typeof MEAL_TYPES)[number];
 
+/** What so many meals a day are for somebody who chose no kinds (backend DAY_OF;
+ *  the CI job "locale parity" compares them). */
+export const DAY_OF: MealType[][] = [
+  ["dinner"],
+  ["lunch", "dinner"],
+  ["breakfast", "lunch", "dinner"],
+  ["breakfast", "lunch", "snack", "dinner"],
+  ["breakfast", "snack", "lunch", "snack", "dinner"],
+  ["breakfast", "snack", "lunch", "snack", "dinner", "dessert"],
+];
+
 /** Which meal of the day a type is: the ones that stand for each other. */
 export function mealOfDay(type: string): string {
   if (type.includes("breakfast") || type === "brunch") return "breakfast";

@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authFetch } from "../api";
 import { useLocaleStore } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
-import type { MealPlanResponse, MoveMealPreview } from "../types";
+import { addDaysISO, todayISO } from "../utils/planDates";
+import type { MealPlanResponse, MoveMealPreview, Rest } from "../types";
 import { MoveMeal } from "./MoveMeal";
 
 vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), authFetch: vi.fn() }));
@@ -33,10 +34,61 @@ function show(plan = PLAN) {
   return { onMoved, onClose };
 }
 
+// What is left at home, asked for by the same dialog.
+let rests: Rest[] = [];
+vi.mock("../hooks/useServerState", async (original) => ({
+  ...(await original<typeof import("../hooks/useServerState")>()), useRests: () => ({ data: rests }),
+}));
+vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ userId: 1 }) }));
+
 describe("MoveMeal", () => {
   beforeEach(() => {
     fetched.mockReset();
+    rests = [];
     useLocaleStore.setState({ locale: "en", explicit: true });
+  });
+
+  describe("something else is left", () => {
+    // The plan's second day is today: the meal on it is the one to eat instead of.
+    const DUE = { ...PLAN, start_date: addDaysISO(todayISO(), -1) } as MealPlanResponse;
+    const serve = (eaten: Response | null = null) => fetched.mockImplementation(async (_path, init) =>
+      init?.method === "PUT" ? eaten ?? answer([]) : answer(init?.method === "POST" ? PLAN : PREVIEW));
+    const told = () => fetched.mock.calls.filter(([, i]) => i?.method === "PUT")
+      .map(([path, i]) => [path, JSON.parse(String(i!.body))]);
+    beforeEach(() => {
+      rests = [
+        { meal_entry_id: 1, name: "Goulash", portions: 1, until: todayISO() },
+        { meal_entry_id: 2, name: "Risotto", portions: 4, until: null },
+        { meal_entry_id: 3, name: "Old Stew", portions: 1, until: addDaysISO(todayISO(), -1) },
+      ];
+    });
+
+    it("takes off the list only the portions they eat, and leaves the rest where it is", async () => {
+      serve();
+      const { onMoved } = show(DUE);
+      await userEvent.click(await screen.findByRole("button", { name: "Risotto: One portion more" }));
+      await userEvent.click(screen.getByRole("button", { name: "Risotto: One portion more" }));
+      expect(screen.getByRole("spinbutton", { name: "Goulash · 1 portion" })).toHaveValue(0);
+      expect(screen.queryByText(/Old Stew/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Move" }));
+      await waitFor(() => expect(onMoved).toHaveBeenCalledWith(expect.any(String), true));
+      expect(told()).toEqual([["/plan/rests/2", { portions: 2, frozen: true }]]);
+    });
+
+    it("says it when the meal moved but the portions were not saved", async () => {
+      serve(answer({}, 500));
+      const { onMoved } = show(DUE);
+      await userEvent.click(await screen.findByRole("button", { name: "Goulash: One portion more" }));
+      await userEvent.click(screen.getByRole("button", { name: "Move" }));
+      await waitFor(() => expect(onMoved).toHaveBeenCalledWith(expect.any(String), false));
+    });
+
+    it("does not ask about a later day's meal", async () => {
+      serve();
+      show({ ...PLAN, start_date: todayISO() } as MealPlanResponse);
+      expect(await screen.findByText(/^Chicken moves to/)).toBeInTheDocument();
+      expect(screen.queryByText(/Goulash/)).not.toBeInTheDocument();
+    });
   });
 
   it("says what moves where, then moves what it showed", async () => {
@@ -55,7 +107,7 @@ describe("MoveMeal", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Move" }));
-    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29"));
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29", true));
     const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(path).toBe("/plan/7/meals/5/later");
     expect(JSON.parse(String(init?.body))).toEqual({ content_version: "v1" });

@@ -25,6 +25,7 @@ const moduleRule = (selector: string) => {
   return at < 0 ? '' : sheet.slice(at, sheet.indexOf('}', at));
 };
 
+vi.mock('./Rests', () => ({ Rests: ({ kept }: { kept: string }) => <p>{`RESTS ${kept}`}</p> }));
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
   fetchUserProfile: vi.fn(),
@@ -2470,6 +2471,12 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
   }
 
   const ADD_APPLE = 'Add Apple to the ingredients to use up';
+
+  // Beside the panel Today lists what is in the fridge; anywhere else only this screen does.
+  it.each([[true, 'freezer'], [false, 'both']])('lists what is left of cooked meals (panel: %s)', async (panelled, kept) => {
+    await show(panelled);
+    expect(screen.getByText(`RESTS ${kept}`)).toBeInTheDocument();
+  });
 
   it('adds a use-soon row to the plan form on screen, shows it added, and takes it out again', async () => {
     useUseUpStore.getState().claim('plan_ahead');

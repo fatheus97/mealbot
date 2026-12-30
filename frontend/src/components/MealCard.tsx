@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { InfoHint } from "./InfoHint";
@@ -75,6 +75,8 @@ interface MealCardProps {
 
   onToggleFreeze: () => void;
   onCookToggle: () => void;
+  /** Of a cooked meal: "Something's left". */
+  rest?: ReactNode;
   onStartEdit: () => void;
   onCancelEdit: () => void;
   onSave: (updated: PlannedMeal) => void;
@@ -82,7 +84,7 @@ interface MealCardProps {
   onMissing?: () => void;
   /** Opens "Not cooking today" for this meal. */
   onMove?: () => void;
-  /** Opens "Try another one" for a meal added to the plan. */
+  /** Opens "Not in the mood for this": another dish in its place. */
   onAnother?: () => void;
   /** The meal is planned for today. */
   isToday?: boolean;
@@ -118,6 +120,7 @@ export function MealCard({
   uncookFailed,
   onToggleFreeze,
   onCookToggle,
+  rest,
   onStartEdit,
   onCancelEdit,
   onSave,
@@ -309,7 +312,7 @@ export function MealCard({
         </>
       )}
 
-      {(showStart || showCookToggle || showLock || showEdit) && (
+      {(showStart || showCookToggle || showLock || showEdit || rest) && (
         <div className={wide ? styles.actions : `${styles.actions} ${styles.footer}`}>
           {/* Gated on isLeftover EXPLICITLY (inside canStartCooking), not on
               steps.length: a leftover has a reheat step, and cook mode would
@@ -343,6 +346,7 @@ export function MealCard({
               {t(done)}
             </button>
           )}
+          {!isCooking && rest}
           {/* No Lock on a leftover: the server freezes a link group atomically
               (source and its leftovers), so a per-meal toggle would imply
               control the user does not have. Lock the source instead. */}

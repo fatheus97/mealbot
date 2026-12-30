@@ -21,10 +21,12 @@ import newForm from "./NewForm.module.css";
  *  by one and stop at the bounds. aria-disabled, not disabled: reaching a
  *  bound must not disable the button under the keyboard focus, which would
  *  drop focus to <body> (as in PlanDay). */
-export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, moreLabel }: {
+export function Stepper({ label, hint, note, value, min, max, onChange, fewerLabel, moreLabel }: {
   label: string;
   /** An InfoHint, outside the label so the label names only the field. */
   hint?: ReactNode;
+  /** A muted line under the label. */
+  note?: string;
   value: number;
   min: number;
   max: number;
@@ -33,11 +35,15 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
   moreLabel: string;
 }) {
   const id = useId();
+  const noteId = useId();
   return (
     <div className={newForm.row}>
-      <span className={newForm.rowLabel}>
-        <label htmlFor={id}>{label}</label>
-        {hint}
+      <span className={newForm.summary}>
+        <span className={newForm.label}>
+          <label htmlFor={id}>{label}</label>
+          {hint}
+        </span>
+        {note && <span id={noteId} className={newForm.note}>{note}</span>}
       </span>
       <button
         type="button"
@@ -52,6 +58,7 @@ export function Stepper({ label, hint, value, min, max, onChange, fewerLabel, mo
         id={id}
         type="number"
         className={newForm.count}
+        aria-describedby={note ? noteId : undefined}
         value={value}
         min={min}
         max={max}

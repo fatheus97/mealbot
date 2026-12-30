@@ -22,8 +22,9 @@ The rules that decide what counts, per ingredient:
   hladká", "hořčice (plnotučná)").
 * frozen: a line that says "frozen" or "mražené" and has no row of its own
   takes the raw food's row ("frozen raspberries").
-* a 1 g ``is_spice`` placeholder stands for "to taste": covered at 0 when its
-  row is flagged as a seasoning, "amount not given" otherwise.
+* a 1 g ``is_spice`` placeholder stands for "to taste": covered at 0 when that
+  hides a few kcal at most (a row flagged as a seasoning, a food as light as
+  lemon juice or garlic, a dried herb), "amount not given" otherwise (oil, honey).
 * a fat of 80 g or more per 100 g used at over 50 g per serving is frying fat,
   most of which stays in the pan: "not counted" rather than a wild overcount.
 * water is left out of both sides of the coverage ratio.
@@ -76,6 +77,28 @@ COVERAGE_FLOOR: Final = 0.8
 FRYING_FAT_PER_100G: Final = 80.0
 FRYING_FAT_GRAMS_PER_SERVING: Final = 50.0
 PLACEHOLDER_GRAMS: Final = 1.0
+# A tablespoon of it, 15 g, is under 17 kcal in the whole dish: garlic, lemon juice, soy sauce, fresh herbs.
+LIGHT_KCAL_PER_100G: Final = 110.0
+# Richer, but used by the pinch, the leaf or a few drops, so 2 g is at most 10 kcal and 5 g of
+# vanilla extract 12. Here and not flagged in aliases.csv, where the flag also stops the
+# plural from being found ("bay leaves").
+BY_THE_PINCH: Final = frozenset({
+    11019,  # white pepper
+    11026,  # coriander seed
+    11029,  # dried mint
+    11036,  # dried rosemary
+    11039,  # saffron
+    11042,  # cumin
+    11048,  # nutmeg
+    11050,  # dried tarragon
+    11053,  # bay leaves
+    11060,  # herbes de Provence, Italian herbs
+    11062,  # dried savory
+    11063,  # dried dill
+    11065,  # vanilla extract
+    11068,  # fresh rosemary
+    11075,  # cardamom
+})
 
 # "frozen", and the Czech "mražený" or "zmražený" in any ending.
 _FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
@@ -195,7 +218,7 @@ def _ingredient(
         "per_100g": _per_100g(food),
     })
     if is_placeholder(ing):
-        if seasoning:
+        if seasoning or food.kcal <= LIGHT_KCAL_PER_100G or food.alim_code in BY_THE_PINCH:
             return found.model_copy(update={"status": "seasoning", "contribution": _ZERO})
         return found.model_copy(update={"reason": "amount_not_given"})
     if food.fat >= FRYING_FAT_PER_100G and ing.quantity_grams / servings > FRYING_FAT_GRAMS_PER_SERVING:

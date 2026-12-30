@@ -90,6 +90,7 @@ ErrorKey = Literal[
     "screen_infant_unchecked",
     "screen_child_found",  # $rules
     "screen_child_unchecked",
+    "screen_wish_refused",
     # ── Health-data consent (app/services/health_consent.py) ───────────────
     "health_consent_required",
     "health_consent_version_stale",
@@ -135,6 +136,7 @@ ErrorKey = Literal[
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
     "plan_changed_meanwhile",
+    "proposal_not_screened",
     "plan_meal_changed_meanwhile",
     "plan_not_confirmed",
     "plan_not_finished",
@@ -147,6 +149,9 @@ ErrorKey = Literal[
     "plan_leftovers_not_cookbookable",
     "plan_leftovers_no_ingredients",
     "plan_meal_cannot_move",
+    "plan_rest_not_cooked",
+    "plan_rest_reheated",
+    "plan_rest_too_late",
     "plan_day_full",
     "plan_meal_stays",
     "finish_fridge_changed",
@@ -304,6 +309,10 @@ _EN: Final[dict[str, str]] = {
         "We couldn't check this meal against our rules for children, so we "
         "didn't show it. Please try generating again."
     ),
+    "screen_wish_refused": (
+        "We couldn't make what you asked for without food this plan leaves out, "
+        "because of a diet or the foods to avoid. Try asking for something else."
+    ),
     "health_consent_required": (
         "To use your diets, allergies or ingredients to avoid, first give your "
         "consent: tick the box above the Generate button, or give it in Settings "
@@ -417,6 +426,10 @@ _EN: Final[dict[str, str]] = {
         "This plan changed in the meantime, so nothing was saved. "
         "Look over the current version before you go on."
     ),
+    "proposal_not_screened": (
+        "The allergies, diets, foods to avoid or ages this plan is made for have changed "
+        "since we suggested this dish. Ask for another one."
+    ),
     "plan_meal_changed_meanwhile": (
         "This meal changed in the meantime, so your edit was not saved. Your "
         "text is still here. Save it again and it replaces the newer version. "
@@ -438,8 +451,11 @@ _EN: Final[dict[str, str]] = {
     "plan_meal_cannot_move": (
         "This meal can't be moved. It is cooked, or eaten in part as leftovers, or the plan would get too long."
     ),
+    "plan_rest_not_cooked": "Mark the meal as cooked first.",
+    "plan_rest_reheated": "Food that was reheated once should be eaten or thrown away, not kept again.",
+    "plan_rest_too_late": "It was in the fridge too long to freeze it now.",
     "plan_day_full": "This day has as many meals as a day can hold.",
-    "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or has leftovers in the plan.",
+    "plan_meal_stays": "This meal can't be swapped: it is cooked or partly eaten, in your cookbook, or made of leftovers.",
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
@@ -684,6 +700,10 @@ _CS: Final[dict[str, str]] = {
         "Tohle jídlo se nám nepodařilo ověřit podle pravidel pro děti, proto ho "
         "neukazujeme. Zkuste ho prosím vytvořit znovu."
     ),
+    "screen_wish_refused": (
+        "Nepodařilo se nám to vytvořit bez surovin, které tento jídelníček vynechává "
+        "kvůli dietě nebo seznamu, čemu se vyhnout. Zkuste si říct o něco jiného."
+    ),
     "health_consent_required": (
         "Abychom mohli použít vaše typy stravy, alergie nebo suroviny, kterým se "
         "chcete vyhnout, udělte nejdříve souhlas: zaškrtněte políčko nad "
@@ -808,6 +828,10 @@ _CS: Final[dict[str, str]] = {
         "Jídelníček se mezitím změnil, takže se nic neuložilo. "
         "Než budete pokračovat, projděte si aktuální verzi."
     ),
+    "proposal_not_screened": (
+        "Od chvíle, kdy jsme tohle jídlo navrhli, se změnily alergie, diety, vynechané "
+        "potraviny nebo věk lidí, pro které je jídelníček. Nechte si navrhnout jiné."
+    ),
     "plan_meal_changed_meanwhile": (
         "Jídlo se mezitím změnilo, takže se vaše úprava neuložila. Váš text tu "
         "zůstal. Když ho uložíte znovu, nahradí novější verzi. Když úpravu "
@@ -833,8 +857,11 @@ _CS: Final[dict[str, str]] = {
         "Tohle jídlo nejde posunout. Buď už je uvařené, nebo jste z něj už snědli zbytky, "
         "nebo by byl jídelníček moc dlouhý."
     ),
+    "plan_rest_not_cooked": "Nejdřív jídlo označte jako uvařené.",
+    "plan_rest_reheated": "Jednou ohřáté jídlo snězte nebo vyhoďte, znovu ho neschovávejte.",
+    "plan_rest_too_late": "V lednici už to bylo moc dlouho, do mrazáku to nedávejte.",
     "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
-    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo se v jídelníčku počítá s jeho zbytky.",
+    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené nebo z něj už někdo jedl, je v kuchařce, nebo jsou to zbytky.",
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."
