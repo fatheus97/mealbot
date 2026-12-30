@@ -20,6 +20,16 @@ const PLAN = {
   plan_id: 7, start_date: null, content_version: "v1", shopping_list: [], entry_ids: [[1, 2], [3]],
   days: [{ meals: [meal("Curry", "light_lunch"), meal("Soup", "hot_dinner")] }, { meals: [meal("Pasta", "hot_dinner")] }],
 } as unknown as MealPlanResponse;
+const offered = (name: string, meal_type = "hot_dinner") => ({
+  meal: { ...meal(name, meal_type), total_time_minutes: 25, ingredients: [{ name: "rice", quantity_grams: 200, is_spice: false }], steps: ["Boil it"] },
+  proposal: `signed ${name}`,
+});
+/** Offers the dishes one after another, and answers the yes with `plan`. */
+const serve = (dishes: string[], plan: unknown, meal_type?: string) => {
+  const left = [...dishes];
+  fetched.mockImplementation(async (path) => answer(String(path).endsWith("/proposal") ? offered(left.shift()!, meal_type) : plan));
+};
+const sent = () => fetched.mock.calls.filter(([, i]) => i?.method === "POST").map(([path, i]) => [path, JSON.parse(String(i?.body))]);
 const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 function show(plan = PLAN, props: Partial<Parameters<typeof PlanDay>[0]> = {}) {
@@ -37,7 +47,7 @@ describe("a meal added to a day", () => {
   });
 
   it("asks for the meal the day misses and says it is there", async () => {
-    fetched.mockImplementation(async () => answer({ ...PLAN, content_version: "v2", entry_ids: [[1, 2], [9, 3]] }));
+    serve(["Risotto"], { ...PLAN, content_version: "v2", entry_ids: [[1, 2], [9, 3]] }, "soup");
     const onAdded = vi.fn();
     show(PLAN, { onAdded });
     await userEvent.click(screen.getByRole("button", { name: "Next day" }));
@@ -46,24 +56,30 @@ describe("a meal added to a day", () => {
     // The first day has a light lunch, this one has none.
     expect(screen.getByRole("combobox", { name: "Meal type" })).toHaveValue("light_lunch");
     await userEvent.selectOptions(screen.getByRole("combobox"), "soup");
-    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
 
+    expect(await screen.findByRole("heading", { name: "Risotto" })).toHaveFocus();
+    expect(screen.getByText("25 min")).toBeInTheDocument();
+    expect(screen.getByText("rice")).toBeInTheDocument();
+    expect(onAdded).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Yes, put it in the plan" }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledOnce());
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
-    expect(path).toBe("/plan/7/days/1/meals");
-    expect(JSON.parse(String(init?.body))).toEqual({ meal_type: "soup", content_version: "v1" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(sent()).toEqual([
+      ["/plan/7/days/1/meals/proposal", { meal_type: "soup", content_version: "v1" }],
+      ["/plan/7/days/1/meals", { proposal: "signed Risotto" }],
+    ]);
   });
 
   it("tries another one in the place of a meal and says which", async () => {
     const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[1, 9], [3]] };
-    fetched.mockImplementation(async () => answer(now));
-    const onAdded = vi.fn();
+    serve(["Pizza", "Omelette with ham", "Omelette"], now);
+    const onAdded = vi.fn(), onClose = vi.fn();
     const leftovers = { ...meal("Leftovers: Soup", "lunch"), leftover_of: { day_index: 0, meal_index: 1, storage: "fridge" } };
     const plan = { ...PLAN, days: [PLAN.days[0], { meals: [leftovers] }, { meals: [leftovers] }] } as MealPlanResponse;
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <AddMeal plan={plan} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
+        <AddMeal plan={plan} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={onClose} />
       </QueryClientProvider>,
     );
     expect(screen.getByText(/in place of "Soup"/)).toBeInTheDocument();
@@ -71,20 +87,65 @@ describe("a meal added to a day", () => {
     expect(screen.getByRole("textbox", { name: /What do you feel like/ })).toHaveAccessibleDescription(/To leave some for Day 2 and Day 3/);
     // It keeps its kind.
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now, false));
-    const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
-    expect(path).toBe("/plan/7/days/0/meals");
-    expect(JSON.parse(String(init?.body))).toEqual({ meal_type: "hot_dinner", content_version: "v1", instead_of: 1 });
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+
+    // No, and nothing to say about it.
+    await screen.findByRole("heading", { name: "Pizza" });
+    await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
+    const wrong = () => screen.getByRole("textbox", { name: /What's wrong with it/ });
+    expect(wrong()).toHaveFocus();
+    expect(wrong()).toHaveAccessibleDescription(/^You can dictate it too/);
+    // They may have a second thought.
+    await userEvent.click(screen.getByRole("button", { name: "Back to the suggestion" }));
+    expect(screen.getByRole("heading", { name: "Pizza" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    // No, and why. What they wrote is gone from the field and still counts.
+    await screen.findByRole("heading", { name: "Omelette with ham" });
+    await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
+    await userEvent.type(wrong(), " no ham ");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Omelette" });
+    await userEvent.keyboard("{Escape}"); // the same as No: it does not throw the dish away
+    expect(wrong()).toHaveValue("");
+    expect(wrong()).toHaveAccessibleDescription(/^What you wrote before still counts/);
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the suggestion" }));
+
+    await userEvent.click(screen.getByRole("button", { name: "Yes, put it in the plan" }));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now, true));
+    const ask = { meal_type: "hot_dinner", content_version: "v1", instead_of: 1 };
+    expect(sent()).toEqual([
+      ["/plan/7/days/0/meals/proposal", ask],
+      ["/plan/7/days/0/meals/proposal", { ...ask, rejected: "signed Pizza" }],
+      ["/plan/7/days/0/meals/proposal", { ...ask, rejected: "signed Omelette with ham", wish: "no ham" }],
+      ["/plan/7/days/0/meals", { proposal: "signed Omelette" }],
+    ]);
+  });
+
+  it("keeps the dish when putting it in did not work", async () => {
+    fetched.mockImplementation(async (path) => (
+      String(path).endsWith("/proposal") ? answer(offered("Pizza")) : answer({ detail: "This plan changed in the meantime." }, 409)
+    ));
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, put it in the plan" }));
+    expect(await screen.findByText("This plan changed in the meantime.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pizza" })).toBeInTheDocument();
+    // The reason goes with the dish it was about.
+    await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
+    expect(screen.queryByText("This plan changed in the meantime.")).not.toBeInTheDocument();
   });
 
   it("stays open with the reason when it did not work", async () => {
     fetched.mockImplementation(async () => answer({ detail: "This day has as many meals as a day can hold." }, 409));
     show();
     await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
-    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
     expect(await screen.findByText("This day has as many meals as a day can hold.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Create the meal" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Suggest a meal" })).toBeEnabled());
   });
 
   it("is not offered in a finished plan, while a meal is edited or cooked, or for a day that is over", () => {
@@ -106,10 +167,17 @@ describe("a meal added to a day", () => {
 
   it("is all Czech", async () => {
     useLocaleStore.setState({ locale: "cs", explicit: true });
+    serve(["Rizoto"], PLAN);
     show();
     await userEvent.click(screen.getByRole("button", { name: "Přidat jídlo" }));
-    expect(untranslatedEnglishIn(document.body).filter((s) => !/Curry|Soup/.test(s))).toEqual([]);
-    expect(screen.getByRole("button", { name: "Vytvořit jídlo" })).toBeInTheDocument();
+    const english = () => untranslatedEnglishIn(document.body).filter((s) => !/Curry|Soup|rice|Boil it/.test(s));
+    expect(english()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Navrhnout jídlo" }));
+    await screen.findByRole("heading", { name: "Rizoto" });
+    expect(english()).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Ne, chci něco jiného" }));
+    expect(english()).toEqual([]);
+    expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument();
   });
 
   it.each([

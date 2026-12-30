@@ -23,6 +23,7 @@ from app.models.plan_models import (
     StockItemDTO,
     Tastes,
     TriedDish,
+    TurnedDown,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.meal_planner import generate_partial_day, render_day_prompt
@@ -266,7 +267,7 @@ async def test_what_they_feel_like_goes_before_every_taste(drawn: bool) -> None:
     for wish in ("volská oka", None):
         with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
             ask.return_value = SingleDayResponse(meals=[meal])
-            await generate_partial_day(_req(stock_items=[eggs]), [], ["dinner"], replaced_meals=tried, wish=wish)
+            await generate_partial_day(_req(stock_items=[eggs]), [], ["dinner"], replaced_meals=tried, turned_down=[TurnedDown(dish="Omeleta", said=wish)])
         assert ask.await_args is not None
         prompts.append(ask.await_args.kwargs["user_prompt"])
     asked, other = prompts
@@ -282,9 +283,40 @@ async def test_the_rules_for_a_child_go_before_what_they_feel_like(who: dict[str
     meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
     with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
         ask.return_value = SingleDayResponse(meals=[meal])
-        await generate_partial_day(_req(**who), [], ["dinner"], wish="volská oka")
+        await generate_partial_day(_req(**who), [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="volská oka")])
     assert ask.await_args is not None
     assert ("every rule about the child above" in ask.await_args.kwargs["user_prompt"]) is told
+
+
+async def test_everything_they_said_to_the_dishes_before_counts() -> None:
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    said = [("Omeleta", None), ("Lívance", "nechci sladké"), ("Toasty", None), ("Smaženice", "bez hub")]
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(_req(), [], ["dinner"], turned_down=[TurnedDown(dish=dish, said=words) for dish, words in said])
+    assert ask.await_args is not None
+    prompt = ask.await_args.kwargs["user_prompt"]
+    turns = [
+        'was going to be <user_content type="turned_down">Omeleta</user_content>. They did not feel like it.\n',
+        'offered <user_content type="turned_down">Lívance</user_content> and turned it down too. They said: <user_content type="wish">nechci sladké</user_content>.\n',
+        'offered <user_content type="turned_down">Toasty</user_content> and turned it down too.\n',
+        'offered <user_content type="turned_down">Smaženice</user_content> and turned it down too. They said: <user_content type="wish">bez hub</user_content>.\n',
+    ]
+    at = [prompt.index(turn) for turn in turns]
+    assert at == sorted(at) and "Do not offer any of these dishes again as it was" in prompt
+
+
+@pytest.mark.parametrize(("said", "diet"), [
+    (["bez masa", "něco lehčího"], "vegetarian"), (["něco se slaninou", "vlastně bez masa"], "vegetarian"),
+    (["bez masa", "tak radši se slaninou"], None), (["něco lehčího", "méně brambor"], None),
+])
+async def test_a_diet_they_named_holds_until_they_say_otherwise(said: list[str], diet: str | None) -> None:
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+        ask.return_value = SingleDayResponse(meals=[meal])
+        await generate_partial_day(_req(), [], ["dinner"], turned_down=[TurnedDown(dish="Guláš", said=words) for words in said])
+    assert ask.await_args is not None
+    assert ask.await_args.kwargs["diet_types"] == ([diet] if diet else [])
 
 
 async def test_tastes_nobody_can_read_do_not_lock_the_account(

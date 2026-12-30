@@ -16,6 +16,6 @@ export const FIELD_LIMITS = {
   ingredientsToUse: 20,
   /** Characters, not entries: PersonBody.name in people_schemas.py. */
   personName: 30,
-  /** Characters: AddMealRequest.wish. */
+  /** Characters: ProposeMealRequest.wish. */
   mealWish: 300,
 } as const;

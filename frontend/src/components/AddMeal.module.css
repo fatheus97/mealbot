@@ -1,0 +1,26 @@
+/* The dish offered in the dialog (AddMeal). Colours only through the brand tokens. */
+
+.offer {
+  margin-top: 16px;
+}
+
+.name {
+  margin: 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.steps summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back {
+  margin-top: 12px;
+}

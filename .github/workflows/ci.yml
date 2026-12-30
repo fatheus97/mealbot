@@ -659,7 +659,7 @@ jobs:
           wish = re.search(r"^\s*wish\s*:.*max_length=(\d+)", models, re.MULTILINE)
           shown = re.search(r"\bmealWish\s*:\s*(\d+)", limits)
           if wish is None or shown is None or wish[1] != shown[1]:
-              print("::error::AddMealRequest.wish and FIELD_LIMITS.mealWish differ, or one is gone")
+              print("::error::ProposeMealRequest.wish and FIELD_LIMITS.mealWish differ, or one is gone")
               failed = True
           shown = re.search(r"\bpersonName\s*:\s*(\d+)", limits)
           if not person or not shown or person.group(1) != shown.group(1):
