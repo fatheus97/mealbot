@@ -136,6 +136,7 @@ ErrorKey = Literal[
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
     "plan_changed_meanwhile",
+    "proposal_not_screened",
     "plan_meal_changed_meanwhile",
     "plan_not_confirmed",
     "plan_not_finished",
@@ -424,6 +425,10 @@ _EN: Final[dict[str, str]] = {
     "plan_changed_meanwhile": (
         "This plan changed in the meantime, so nothing was saved. "
         "Look over the current version before you go on."
+    ),
+    "proposal_not_screened": (
+        "The allergies, diets, foods to avoid or ages this plan is made for have changed "
+        "since we suggested this dish. Ask for another one."
     ),
     "plan_meal_changed_meanwhile": (
         "This meal changed in the meantime, so your edit was not saved. Your "
@@ -822,6 +827,10 @@ _CS: Final[dict[str, str]] = {
     "plan_changed_meanwhile": (
         "Jídelníček se mezitím změnil, takže se nic neuložilo. "
         "Než budete pokračovat, projděte si aktuální verzi."
+    ),
+    "proposal_not_screened": (
+        "Od chvíle, kdy jsme tohle jídlo navrhli, se změnily alergie, diety, vynechané "
+        "potraviny nebo věk lidí, pro které je jídelníček. Nechte si navrhnout jiné."
     ),
     "plan_meal_changed_meanwhile": (
         "Jídlo se mezitím změnilo, takže se vaše úprava neuložila. Váš text tu "

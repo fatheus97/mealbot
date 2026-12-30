@@ -31,6 +31,9 @@ class SignedProposal(BaseModel):
     #: What the replaced meal said: not to lose what somebody wrote into it meanwhile.
     dish: str
     language: str
+    #: The allergies, diets and ages the dish was screened for, as a digest. Somebody at
+    #: home can add an allergy while it waits for a yes, and then it does not go in.
+    screened_for: str
     meal: PlannedMeal
     #: What was turned down on the way to it, with the words said to each.
     turned_down: list[TurnedDown]
