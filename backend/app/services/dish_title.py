@@ -19,8 +19,8 @@ from typing import Final
 #: here: the ingredients say what it is made of.
 _FOODS: Final = tuple(tuple(line.split()) for line in """
 cibule cibulka šalotka pórek
-chléb chleba toast toust rohlík houska bageta bulka veka žemle ciabatta bagel pečivo tortilla pita naan placka focaccia knäckebrot
-těstoviny nudle nudličky špagety penne makarony kolínka flíčky fusilli farfalle tagliatelle linguine fettuccine lasagne orzo vřetena
+chléb chleba toast toust topinka rohlík houska bageta bulka veka žemle ciabatta bagel pečivo tortilla pita naan placka focaccia knäckebrot kaiserka dalamánek vánočka loupák croissant brioška lavaš
+těstoviny nudle nudličky špagety penne makarony kolínka flíčky fusilli farfalle tagliatelle linguine fettuccine lasagne orzo vřetena rigatoni gnocchi ravioli tortellini cannelloni pappardelle bucatini tarhoňa ramen udon soba
 rýže
 brambory brambor hranolky
 batáty
@@ -56,7 +56,7 @@ kukuřice
 avokádo
 olivy
 kapary
-žampiony houby hřiby hlíva shiitake lišky
+žampiony houby hřiby hříbky hlíva shiitake šitake lišky portobello bedla
 česnek
 zázvor
 křen
@@ -85,8 +85,8 @@ fíky
 rozinky
 brusinky
 rybíz
-ořechy oříšky mandle kešu pistácie arašídy pekany
-vejce vajíčka vajec
+ořechy oříšky mandle kešu pistácie arašídy pekany makadamie kaštany piniové
+vejce vajíčka vajec žloutky bílky
 šunka slanina pancetta prosciutto bůček špek
 párky párek klobása klobásky buřty
 salám
@@ -98,7 +98,7 @@ sardinky
 krevety
 tofu
 tempeh
-sýr eidam gouda guda čedar cheddar mozzarella parmazán parmezán feta balkán niva hermelín cottage ricotta emental halloumi gruyère gorgonzola pecorino padano lučina žervé tvarůžky brynza camembert brie mascarpone tvaroh
+sýr eidam gouda guda čedar cheddar mozzarella parmazán parmezán feta balkán balkánský niva hermelín cottage ricotta emental halloumi gruyère gorgonzola pecorino padano parmigiano reggiano lučina žervé gervais eidamský roquefort provolone burrata ementál akawi oštiepok korbáčiky tvarůžky brynza camembert brie mascarpone tvaroh
 jogurt skyr
 smetana
 máslo
