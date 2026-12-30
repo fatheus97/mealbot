@@ -44,16 +44,18 @@ if (api >= 34) {
 }
 await run("exact");
 // A phone that lies still on the counter falls into deep sleep (Doze) after a while, and Android
-// then holds back every alarm that was not set for it, exact ones too.
+// then holds back every alarm, exact ones too. Not with an alarm clock ahead: it does not fall
+// asleep so deep before one, even when told to.
+const endsAt = await inPage("endsAt");
 shell("dumpsys battery unplug; dumpsys deviceidle enable all");
-shell("dumpsys deviceidle force-idle");
+shell("dumpsys deviceidle force-idle || true");
 got = shell("dumpsys deviceidle get deep");
-check("the phone is in deep sleep", got === "IDLE", got);
+check("no deep sleep with an alarm clock ahead", got !== "IDLE", got);
 for (let i = 0; i < 60 && !shown(); i++) await sleep(1000);
 got = shown();
-check("the sleeping phone shows the timer", got.includes("channel=timers"), got);
-got = shell("dumpsys deviceidle get deep");
-check("it was asleep all the time", got === "IDLE", got);
+const late = Math.round((Date.now() - endsAt) / 1000);
+check("the locked phone shows the timer", got.includes("channel=timers"), got);
+check("on time", late >= -1 && late <= 4, `${late} seconds late`);
 shell("dumpsys deviceidle unforce; dumpsys battery reset");
 got = shell("dumpsys notification --noredact | grep -m1 \"mId='timers'\" || true");
 check("with our sound", got.includes(`android.resource://${APP}/raw/timer`), got);

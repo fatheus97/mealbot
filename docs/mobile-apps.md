@@ -242,15 +242,15 @@ On Android the same file does it another way:
   three quarters of its length. So `TimerAlarm.java` turns the plugin's alarm into an alarm clock
   (`setAlarmClock`), with the same PendingIntent, so the plugin still shows and cancels it.
 - A phone that lies still falls into deep sleep (Doze), and holds back every alarm, exact ones too,
-  that does not have `allowWhileIdle`, and even those once in about nine minutes. An alarm clock rings
-  there on time.
+  that does not have `allowWhileIdle`, and even those once in about nine minutes. With an alarm clock
+  ahead it does not fall asleep so deep (the emulator refuses it when told to), so the timer rings on time.
   https://developer.android.com/training/monitoring-device-state/doze-standby
 - Once the phone has rung, the page does not start again when the app is opened: it only shows that the
   time is up. It asks the phone which timers it has rung for (`rung` in `timerNotifications.ts`).
 - The sound belongs to a notification channel, "timers". Android keeps a channel as it was first
   made: another sound needs another channel id. Gradle copies `www/timer.wav` to `res/raw`.
-- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without, and in deep
-  sleep. How long a phone really puts off an inexact alarm, only a real one can tell.
+- `mobile/emulator/timer.mjs` tries it on a locked phone, with exact alarms and without, and
+  when deep sleep is asked for. How long a phone really puts off an inexact alarm, only a real one can tell.
 
 ## Already clear: the shell keeps loading the live site
 
