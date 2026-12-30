@@ -10,9 +10,9 @@ import logging
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
-from typing import Final
+from typing import Final, NamedTuple
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import SQLModel, col
@@ -135,14 +135,89 @@ async def _plans(session: AsyncSession, since: datetime, out: Numbers) -> None:
     out["plan.favourites"].append(Live(
         label="Dishes in all cookbooks", value=await _count(session, MealEntry, col(MealEntry.is_favorite).is_(True)), ever=True,
     ))
-    changed = dict((await session.execute(
-        select(col(MachineCorrection.surface), func.count(func.distinct(col(MachineCorrection.generation_id))))
-        .where(col(MachineCorrection.created_at) >= since).group_by(col(MachineCorrection.surface))
-    )).tuples().all())
     edits = await _count(session, MachineCorrection, col(MachineCorrection.surface) == "meal_edit", col(MachineCorrection.created_at) >= since)
     out["plan.review"].append(Live(label="Recipes changed by hand", value=edits))
-    scans = await _count(session, MachineGeneration, col(MachineGeneration.surface) == "receipt_scan", col(MachineGeneration.created_at) >= since)
-    out["scan.check"].append(Live(label="Scans somebody corrected", value=min(scans, changed.get("receipt_merge", 0)), of=scans))
+
+
+class _Food(BaseModel):
+    name: str
+    quantity_grams: float
+    expiration_date: date | None = None
+
+
+_FOODS: Final = TypeAdapter(list[_Food])
+
+
+def _foods(stored: str | None) -> list[_Food]:
+    try:
+        return _FOODS.validate_json(stored or "[]")
+    except ValidationError:
+        logger.warning("workflow_numbers: the foods of a scan cannot be read")
+        return []
+
+
+class _Saved(NamedTuple):
+    """A scan as it was put into the fridge with changes. Scans put there together share
+    ``after``, the whole list that was saved."""
+
+    user: int
+    scan: int | None
+    before: str | None
+    after: str
+
+
+def _scan_changes(read: Sequence[str], saved: Sequence[_Saved]) -> list[Live]:
+    """What people changed on a scan before saving it, of all foods read. A scan put in
+    without a change leaves no trace, and neither does one never put in."""
+    together: defaultdict[tuple[int, str], dict[int | None, str | None]] = defaultdict(dict)
+    last: dict[int | None, tuple[int, str]] = {}
+    for row in saved:
+        key = (row.user, row.after)
+        together[key][row.scan] = row.before
+        last[row.scan] = key
+    n: Counter[str] = Counter()
+    for key, scans in together.items():
+        # Saved once more later, alone or with others: only the last time counts, and what is
+        # left of the first would show that scan's foods as new names.
+        if any(last[scan] != key for scan in scans):
+            continue
+        old, new = [food for before in scans.values() for food in _foods(before)], _foods(key[1])
+        was, now = (Counter(food.name.strip().lower() for food in side) for side in (old, new))
+        gone, more = (was - now).total(), (now - was).total()
+        # A name that went and one that came are the same food under a better name.
+        n["renamed"] += min(gone, more)
+        n["left out"] += max(gone - more, 0)
+        kept = {food.name.strip().lower(): food for food in new}
+        both = [(food, kept[name]) for food in old if (name := food.name.strip().lower()) in kept]
+        n["given another amount"] += sum(a.quantity_grams != b.quantity_grams for a, b in both)
+        n["given another date"] += sum(a.expiration_date != b.expiration_date for a, b in both)
+    foods = sum(len(_foods(scan)) for scan in read)
+    return [
+        Live(label=f"Foods {what}, of all read", value=n[what], of=foods)
+        for what in ("renamed", "left out", "given another amount", "given another date")
+    ]
+
+
+async def _scans(session: AsyncSession, since: datetime, out: Numbers) -> None:
+    # ponytail: every scan of the period is read, a few kB each. A limit like _PLANS once there are thousands.
+    read = (await session.execute(
+        select(col(MachineGeneration.output_json))
+        .where(col(MachineGeneration.surface) == "receipt_scan", col(MachineGeneration.created_at) >= since)
+    )).scalars().all()
+    # Only what was added to the fridge: a whole fridge saved with a scan in it would look full of new names.
+    saved = (await session.execute(
+        select(
+            col(MachineCorrection.user_id), col(MachineCorrection.generation_id),
+            col(MachineCorrection.before_json), col(MachineCorrection.after_json),
+        )
+        .join(MachineGeneration, col(MachineGeneration.id) == col(MachineCorrection.generation_id))
+        .where(
+            col(MachineCorrection.surface) == "receipt_merge", col(MachineGeneration.created_at) >= since,
+            col(MachineCorrection.context_json)["via"].astext == "merge",
+        )
+        .order_by(col(MachineCorrection.id))
+    )).tuples().all()
+    out["scan.check"] += _scan_changes(read, [_Saved(*row) for row in saved])
 
 
 def _figures(rows: Sequence[tuple[int | None, str, str, int]], learned: Learned) -> list[Live]:
@@ -280,6 +355,7 @@ async def workflow_numbers(session: AsyncSession, since: date) -> Numbers:
     out: defaultdict[str, list[Live]] = defaultdict(list)
     await _ai(session, at, out)
     await _plans(session, at, out)
+    await _scans(session, at, out)
     await _nutrition(session, at, out)
     await _knowledge(session, out)
     await _customers(session, at, out)
