@@ -64,7 +64,13 @@ from app.services.stock_meals import (
     not_enough_for,
     portion_grams,
 )
-from app.services.tastes import deal_cuisines, eats_as_in_a_restaurant, is_cuisine, minutes_for
+from app.services.tastes import (
+    deal_cuisines,
+    eats_as_in_a_restaurant,
+    is_cuisine,
+    minutes_for,
+    takes_longer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -371,6 +377,14 @@ def settle_outline(
         logger.warning("Week outline: %d usable titles for %d slots, not used", len(titles), len(slots))
         return None
 
+    # Of a goulash it was given, the day's call makes an hour's goulash, though it
+    # knows the minutes too. A spare dish comes instead.
+    slow = [s for s, title in titles.items() if takes_longer(title, minutes_for(req, s.meal_type, s.day))]
+    for slot in slow:
+        del titles[slot]
+    if slow:
+        logger.info("Week outline: %d dishes take longer than their day allows, dropped", len(slow))
+
     # Too many days on one wanted food: keep some, spread over the week, and
     # drop the other titles, since each was built on it.
     for food in wanted:
@@ -407,7 +421,10 @@ def settle_outline(
         # slots have no types, every meal after the first counts as a main one.
         if slot in titles or not (morning or slot.meal_type in (None, MealType.COLD_DINNER, *MAIN_MEALS)):
             continue
-        if fits := next((e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning), None):
+        limit = minutes_for(req, slot.meal_type, slot.day)
+        if fits := next((
+            e for e in extra if (e[0].meal_type in _BREAKFASTS) is morning and not takes_longer(e[1], limit)
+        ), None):
             extra.remove(fits)
             titles[slot], uses[slot] = fits[1], fits[2]
 
@@ -746,12 +763,13 @@ async def draft_week(
         )
         for n, (d, i) in enumerate(cells, start=1)
     ]
-    # Titles are dropped for wanted foods only, and "only from the fridge" leaves
-    # nothing to make other dishes of.
+    # Titles are dropped for wanted foods and quick days, and "only from the fridge"
+    # leaves nothing to make other dishes of.
+    may_drop = req.ingredients_to_use or any(minutes_for(req, s.meal_type, s.day) for s in slots)
     spares = [
         Slot(number=len(slots) + n, day=-1, index=n, meal_type=kind)
         for n, kind in enumerate(_SPARES, start=1)
-    ] if req.ingredients_to_use and not from_home else []
+    ] if may_drop and not from_home else []
     mains = _main_cells(layouts, sizes)
     bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
     if len(layouts) == 1 and only is None and not bought:

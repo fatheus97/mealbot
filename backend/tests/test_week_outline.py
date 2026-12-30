@@ -8,7 +8,7 @@ because of it. How good the outlines are is measured on the real API (the PR).
 import asyncio
 import re
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -33,7 +33,9 @@ from app.models.plan_models import (
     LlmWeekOutline,
     MealPlanRequest,
     OutlineMeal,
+    QuickMeals,
     StockItemDTO,
+    Tastes,
 )
 from app.services import week_outline
 from app.services.allergen_screen import AllergenScreenError
@@ -145,6 +147,25 @@ def _meal(
     slot: int, dish: str, main_en: str = "something", uses: list[str] | None = None, protein_en: str = "",
 ) -> OutlineMeal:
     return OutlineMeal(slot=slot, taste="savory", main_en=main_en, protein_en=protein_en, dish=dish, uses=uses or [])
+
+
+def test_a_goulash_is_not_for_a_quick_day() -> None:
+    """The model puts one there although it knows the time. The day's call then
+    chooses a dish itself; on a day with time to cook the goulash stays."""
+    friday = date(2027, 1, 8)
+    layout = ["breakfast", "dinner"]
+    req = MealPlanRequest(language="Czech", tastes=Tastes(quick=QuickMeals(breakfasts=[5], dinners=[5])))
+    req.first_day = friday
+    meals = [_meal(1, "palačinky"), _meal(2, "hovězí guláš"), _meal(3, "palačinky s ovocem"), _meal(4, "vepřový guláš")]
+    week = _settle(meals, req, days=2, layout=layout)
+    assert week is not None
+    assert [day.dishes for day in week] == [[None, None], ["palačinky s ovocem", "vepřový guláš"]]
+    # The spare dish has to be a quick one too.
+    spares = [Slot(5, -1, 1, MealType.SWEET_BREAKFAST), *(Slot(n, -1, n, MealType.MAIN_COURSE) for n in (6, 7))]
+    more = [_meal(5, "müsli s jogurtem"), _meal(6, "pečené kuře s rýží"), _meal(7, "losos s kuskusem")]
+    week = settle_outline(LlmWeekOutline(meals=meals + more), _slots(2, layout), [2, 2], req, [], spares)
+    assert week is not None
+    assert [day.dishes for day in week] == [["müsli s jogurtem", "losos s kuskusem"], ["palačinky s ovocem", "vepřový guláš"]]
 
 
 def _settle(
@@ -493,24 +514,28 @@ async def test_the_meals_per_day_path_gets_its_dishes_in_order(
     assert re.findall(r'"planned_dish">(.*?)<', model.day_prompts[1]) == ["Dish 4", "Dish 5", "Dish 6"]
 
 
-@pytest.mark.parametrize(("body", "spares"), [
-    ({"ingredients_to_use": ["cod"]}, 6),
-    ({"ingredients_to_use": []}, 0),
-    ({"ingredients_to_use": ["cod"], "stock_only": True}, 0),
+@pytest.mark.parametrize(("body", "quick", "spares"), [
+    ({"ingredients_to_use": ["cod"]}, [], 6),
+    ({"ingredients_to_use": []}, [], 0),
+    ({"ingredients_to_use": []}, [1, 2, 3, 4, 5, 6, 7], 6),
+    ({"ingredients_to_use": ["cod"], "stock_only": True}, [], 0),
 ])
 async def test_spares_are_asked_for_where_titles_can_drop(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
-    body: dict[str, object], spares: int,
+    body: dict[str, object], quick: list[int], spares: int,
 ) -> None:
+    tastes = {"breakfasts": [], "lunches": [], "dinners": [], "likes": [], "quick": {"breakfasts": [], "lunches": [], "dinners": quick}}
+    assert (await client.patch("/api/users", headers=auth_headers, json={"tastes": tastes})).status_code == 200
     model = _install(monkeypatch, _varied)
     await client.put("/api/fridge", headers=auth_headers, json=[
         {"name": "cod", "quantity_grams": 900}, {"name": "rice", "quantity_grams": 900},
     ])
-    resp = await client.post("/api/plan?days=2", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
+    resp = await client.post(f"/api/plan?days=2&start_date={datetime.now(UTC).date()}", headers=auth_headers, json=BODY | {"day_layouts": [LAYOUT] * 2} | body)
     assert resp.status_code == 200, resp.text
     numbers = [int(n) for n in re.findall(r"^(\d+)\. spare, ", model.outline_prompts[0], re.MULTILINE)]
     asked = len(re.findall(r"^\d+\. day ", model.outline_prompts[0], re.MULTILINE))
     assert numbers == list(range(asked + 1, asked + 1 + spares))
+    assert ("It is a quick one" in model.outline_prompts[0]) is bool(quick)
 
 
 def _down(_prompt: str) -> dict[str, object]:

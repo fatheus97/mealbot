@@ -63,6 +63,32 @@ def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
 #: How long a quick meal takes at most, with its preparation (the owner's decision, Q120).
 _QUICK_MINUTES: Final = {"breakfasts": 15, "lunches": 30, "dinners": 30}
 
+#: Dishes that are not on the table in half an hour, by what their title says, in
+#: Czech, Slovak and English. The model puts one on about every eighth quick day
+#: although it was told the time (measured 2026-12-30: goulash, broth, shepherd's
+#: pie). A dish named here by mistake costs little, the day gets another one.
+_SLOW: Final = re.compile(
+    r"\b(?:gulá|perkelt|segedín|rag[uú]|ragout|svíčkov|sviečkov|vývar|pečeně|kachn|kačic|kačac|husa|husí|kolen[oa]\b"
+    r"|žebírk|žebra|rebr[áa]|nákyp|zapečen|zapékan|zapekan|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč"
+    r"|taj[ií]n|trhan\w+ mas|dušen\w+ hověz|sekan(?:á|ou)\b|plněn\w+ papri|plnen\w+ papri|holub[ck]|hrachov|kynut|kysnut"
+    r"|bramborov\w+ salát|zemiakov\w+ šalát"
+    r"|pečen\w+ (?:kuř|kur[ač]|krůt|vepř|bravč|hověz|hovädz|jehn|brambor|zemiak|zelenin)"
+    r"|goulash|stew|casserole|roast(?! beef)|pie\b|braised|slow-|broth|gratin|bake\b|(?:baked|jacket) potato|meatloaf|pulled |ribs\b)",
+    re.IGNORECASE,
+)
+#: And those that are more than a quarter of an hour in the morning.
+_SLOW_MORNING: Final = re.compile(
+    r"\b(?:rýžov\w+ kaš|ryžov\w+ kaš|rice pudding|lívan|lievan|palačin|palacin|vafl|bábov|bucht|koláč|bramborá|zemiakové plac|pečen|domácí chl"
+    r"|pancake|waffle|scone|hash brown|baked (?!beans)|full (?:\w+ )?breakfast)",
+    re.IGNORECASE,
+)
+
+
+def takes_longer(title: str, minutes: int | None) -> bool:
+    """Whether a dish of this name cannot be ready in ``minutes`` (``minutes_for``)."""
+    morning = minutes == _QUICK_MINUTES["breakfasts"]
+    return bool(minutes and (_SLOW.search(title) or (morning and _SLOW_MORNING.search(title))))
+
 
 def minutes_for(req: MealPlanRequest, slot: str | None, day: int = 0) -> int | None:
     """How many minutes the meal ``slot`` may take ``day`` days after ``req.first_day``.

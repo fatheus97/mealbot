@@ -29,7 +29,14 @@ from app.models.plan_models import (
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
 from app.services.diet_screen import takes_a_diet_back
 from app.services.meal_planner import generate_partial_day, render_day_prompt
-from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for, minutes_for
+from app.services.tastes import (
+    Favourite,
+    cuisines_of,
+    deal_cuisines,
+    favourites_for,
+    minutes_for,
+    takes_longer,
+)
 from app.services.week_outline import Slot, render_outline_prompt
 
 TASTES = {"breakfasts": ["míchaná vajíčka"], "lunches": [], "dinners": ["guláš", "pizza"], "likes": ["asijská kuchyně"], "quick": None}
@@ -108,11 +115,27 @@ async def test_one_meal_made_again_is_as_quick(drawn: bool, wish: str | None, da
     req.first_day = SATURDAY + timedelta(days=day)
     with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
         ask.return_value = SingleDayResponse(meals=[meal])
-        await generate_partial_day(req, [], ["dinner"], replaced_meals=[TriedDish(name="Polévka")] if wish else (), wish=wish)
+        await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Polévka", said=wish)] if wish else ())
     assert ask.await_args is not None
     prompt = ask.await_args.kwargs["user_prompt"]
     assert re.findall(r"READY IN (\d+) MINUTES", prompt) == limit
     assert ("WHAT THIS PERSON LIKES" in prompt) is (not limit and not wish)
+
+
+@pytest.mark.parametrize(("title", "minutes", "slow"), [
+    ("Hovězí guláš s houskovým knedlíkem", 30, True), ("hovězí vývar s nudlemi", 30, True),
+    ("rýžový nákyp s mlékem", 30, True), ("Vepřový řízek s bramborovým salátem", 30, True),
+    ("Losos s pečenými bramborami", 30, True), ("minced beef shepherd's pie with carrots", 30, True),
+    ("sausages with roasted potatoes", 30, True), ("Bravčový perkelt s haluškami", 30, True),
+    ("Pečený pstruh na másle s vařeným bramborem", 30, False), ("Těstoviny s kolínky a sýrem", 30, False),
+    ("Roast beef sandwich with mustard", 30, False), ("Jogurt se sekanými ořechy", 30, False),
+    ("Palačinky s tvarohem", 15, True), ("Palačinky s tvarohem", 30, False), ("pancakes with maple syrup", 15, True),
+    ("pasta bake with cheddar", 30, True), ("mléčná rýžová kaše s ovocem", 15, True), ("Baked beans on toast", 15, False), ("Čerstvé pečivo se šunkou", 15, False),
+    # There is time, or nobody said a word about it.
+    ("Hovězí guláš", 0, False), ("Hovězí guláš", None, False),
+])
+def test_what_takes_longer(title: str, minutes: int | None, slow: bool) -> None:
+    assert takes_longer(title, minutes) is slow
 
 
 async def test_the_questions_are_seen_once_and_never_unseen(client: AsyncClient) -> None:

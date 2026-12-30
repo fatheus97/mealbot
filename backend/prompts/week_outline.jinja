@@ -42,7 +42,8 @@ Spare dishes, for the case that a dish above falls out, numbered on from the slo
 {% for slot in spares %}
 {{ slot.number }}. spare, {{ "breakfast" if "breakfast" in slot.meal_type else "lunch or dinner" }}
 {% endfor %}
-A spare dish is built on NO food from FOODS TO USE, is another dish than all those above, and keeps every rule below.
+A spare dish is built on NO food from FOODS TO USE, is another dish than all those above, and keeps every rule below.{% if minutes.values() | select | list %} It is a quick one: a breakfast ready in 15 minutes, a lunch or dinner in 30.{% endif %}
+
 
 {% endif %}
 Rules, in this order:
