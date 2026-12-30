@@ -28,8 +28,8 @@ def test_a_food_the_dish_lacks_leaves_the_title(title: str, foods: str, honest: 
     ("Polévka s pórkem", "brambory, pórek"), ("Salát s cuketou", "kuskus, cuketa"),
     ("Nudle s krevetami", "rýžové nudle, mražené krevety"), ("Vejce s chlebem", "vejce, celozrnný rohlík"),
     ("Omeleta s vajíčkem", "vejce"), ("Těstoviny se sýrem", "špagety, eidam 30 %"), ("Salát s pečivem", "rajčata, chléb"),
-    # "Mušle" are mussels far more often than the pasta, and the recipe calls those "slávky".
-    ("Rizoto s mušlemi", "rýže, slávky"), ("Topinky s houbami", "chléb, hříbky"), ("Salát s ořechy", "makadamie"),
+    # "Mušle" are mussels more often than the pasta, and "pasta" is a spread.
+    ("Rizoto s mušlemi", "rýže, slávky"), ("Chléb s vaječnou pastou", "chléb, vejce, máslo"), ("Topinky s houbami", "chléb, hříbky"), ("Salát s ořechy", "makadamie"),
     ("Polévka s chlebem", "mrkev, dalamánek"),
     ("Kaše s kakaem", "ovesné vločky, kakao"), ("Salát s těstovinami", "rigatoni, rajčata"),
     ("Špagety s parmazánem", "špagety, parmigiano reggiano"), ("Krém s vejcem", "mléko, žloutky"), ("Losos s citronem", "losos, limetka"),
