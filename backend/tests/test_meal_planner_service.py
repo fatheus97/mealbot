@@ -29,6 +29,7 @@ from app.services.meal_planner import (
     generate_single_day_with_rag,
 )
 from app.services.recipe_retriever import MealHit
+from app.services.rule_counts import capture_rules
 
 # The RAG tests mock retrieval and the session, so an in-memory account is
 # enough; its household id differs from its user id, as in the test schema.
@@ -919,10 +920,11 @@ class TestAllergenScreenWiring:
         mock_llm.chat_json = AsyncMock(
             return_value=_llm_day_with_ingredient("cheddar cheese"),
         )
-        with pytest.raises(AllergenScreenError):
+        with capture_rules() as counts, pytest.raises(AllergenScreenError):
             await generate_single_day(_make_request(allergens=[Allergen.MILK]))
         # bounded: _MAX_ALLERGEN_SCREEN_RETRIES (2) + 1 = 3 attempts, then closed.
         assert mock_llm.chat_json.await_count == 3
+        assert counts == {"answers_read": 3, "answers_allergen": 3, "gave_up": 1}
 
     @pytest.mark.parametrize(("diet", "off", "fits", "labelled"), [
         ("gluten_free", "wheat pasta", "beef stock", "beef stock (gluten-free)"),

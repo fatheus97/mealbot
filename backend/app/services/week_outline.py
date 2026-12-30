@@ -53,6 +53,7 @@ from app.services import infant_screen
 from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
+from app.services.rule_counts import count_rule
 from app.services.stock_meals import (
     english_name,
     helping_grams,
@@ -343,6 +344,7 @@ def settle_outline(
     foods = wanted.keys() | {_key(s.name) for s in stock}
     titles: dict[Slot, str] = {}
     uses: dict[Slot, set[str]] = {}
+    excluded = 0
     for meal in raw.meals:
         slot = by_number.get(meal.slot)
         title = _clean_title(meal.dish)
@@ -350,6 +352,7 @@ def settle_outline(
             continue
         if _names_excluded_food(title, meal.main_en, meal.protein_en, req):
             logger.info("Week outline: dropped a title that names an excluded food (slot %d)", slot.number)
+            excluded += 1
             continue
         titles[slot] = title
         # The model now and then leaves a food out of "uses" that its title names,
@@ -361,6 +364,9 @@ def settle_outline(
             food for food in foods
             if food in listed or _is_in(food, title) or (food not in wanted and said_at(food, title) is not None)
         }
+
+    count_rule("titles_read", len(titles) + excluded)
+    count_rule("titles_excluded", excluded)
 
     # Out of the week until a slot needs them. One built on a wanted food after
     # all would bring back what the trim below takes out, and one that is in the
@@ -389,6 +395,7 @@ def settle_outline(
     for slot in slow:
         del titles[slot]
     if slow:
+        count_rule("titles_slow", len(slow))
         logger.info("Week outline: %d dishes take longer than their day allows, dropped", len(slow))
 
     # Too many days on one wanted food: keep some, spread over the week, and
@@ -789,6 +796,7 @@ async def draft_week(
     bought = [] if from_home else _bought(req, [s for s in slots if (s.day, s.index) in mains], stock)
     if len(layouts) == 1 and only is None and not bought:
         return None
+    count_rule("menus_asked")
     try:
         async with asyncio.timeout(_OUTLINE_SECONDS):
             raw = await llm_client.chat_json(
@@ -796,8 +804,11 @@ async def draft_week(
                 user_prompt=render_outline_prompt(req, slots, stock, len(layouts), spares, from_home, bought),
                 response_model=LlmWeekOutline,
             )
-        return settle_outline(raw, slots, sizes, req, stock, spares, from_home)
+        week = settle_outline(raw, slots, sizes, req, stock, spares, from_home)
+        count_rule("menus_failed", week is None)
+        return week
     except Exception:
+        count_rule("menus_failed")
         # Whatever it was (the chain gave up, the time ran out, an answer nobody
         # foresaw), the days can still be written as they were before.
         logger.warning("Week outline failed, planning day by day", exc_info=True)

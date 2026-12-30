@@ -1914,6 +1914,16 @@ class PageStepCount(SQLModel, table=True):
     count: int = Field(nullable=False)
 
 
+class RuleCount(SQLModel, table=True):
+    """How many times a day one of our rules caught something in an answer of the AI.
+    Totals only: no account, no food, no allergy. Written only by
+    services/rule_counts.py, whose docstring says why."""
+
+    day: date = Field(primary_key=True)  # UTC
+    rule: str = Field(primary_key=True, max_length=30)  # rule_counts.Rule
+    count: int = Field(nullable=False)
+
+
 class ProviderBill(SQLModel, table=True):
     """What an AI provider says a month cost so far, all keys of ours together
     (app.services.ai_costs). Typed in on the admin's Costs tab: Google has
