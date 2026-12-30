@@ -5,6 +5,16 @@
 - Don't test trivial code (plain models, third-party libs)
 - Run tests before committing: docker compose exec backend pytest
 
+## The map of workflows
+The admin's "How it works" tab shows the owner what is built, step by step, and what was
+measured about it. It is only as true as the two lists it draws, so in the same PR:
+
+- a step added, changed or removed goes into `backend/app/core/workflows.py` (CI only
+  notices a function or a file that is gone, not a sentence that became wrong);
+- a result measured on the real model, a before and after, goes into
+  `backend/app/core/workflow_evals.py`. "Before" is what was live, never a draft of
+  the same PR. No production numbers and no money there, the repo is public.
+
 ## A green run is only evidence if you know what it ran against
 Sessions run in parallel worktrees and a checkout can move under you (see
 `.claude/rules/git.md` → Worktrees), so "all passed" can describe the wrong tree.
