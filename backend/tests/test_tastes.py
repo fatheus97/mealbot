@@ -26,6 +26,7 @@ from app.models.plan_models import (
     TurnedDown,
 )
 from app.services.allergen_screen import AllergenScreenError, AllergenViolation
+from app.services.diet_screen import takes_a_diet_back
 from app.services.meal_planner import generate_partial_day, render_day_prompt
 from app.services.tastes import Favourite, cuisines_of, deal_cuisines, favourites_for
 from app.services.week_outline import Slot, render_outline_prompt
@@ -311,8 +312,8 @@ async def test_everything_they_said_to_the_dishes_before_counts() -> None:
     (["bez masa", "tak radši se slaninou"], None), (["něco lehčího", "méně brambor"], None),
     (["bez masa", "nemusí být bez masa"], None), (["vegansky", "něco teplého, nemusí to být veganské"], None),
     (["bez masa", "nechci bezmasé"], None), (["no meat", "actually with meat"], None), (["bez masa", "chci i nějaké maso"], None),
-    # This does not take it back, and a new one holds again.
-    (["no meat", "with mashed potatoes"], "vegetarian"),
+    (["bez masa", "radši s masem"], None), (["no meat", "it doesn't have to be meatless"], None),
+    (["vegan", "nechci veganské jídlo"], None),
     (["bez masa", "nemusí být bez masa", "radši vegansky"], "vegan"),
 ])
 async def test_a_diet_they_named_holds_until_they_say_otherwise(said: list[str], diet: str | None) -> None:
@@ -322,6 +323,15 @@ async def test_a_diet_they_named_holds_until_they_say_otherwise(said: list[str],
         await generate_partial_day(_req(), [], ["dinner"], turned_down=[TurnedDown(dish="Guláš", said=words) for words in said])
     assert ask.await_args is not None
     assert ask.await_args.kwargs["diet_types"] == ([diet] if diet else [])
+
+
+@pytest.mark.parametrize("words", [
+    "nic s masem", "to není bez masa", "tohle je zase s masem", "s náhražkou masa", "nechci veganský sýr", "nechci vegetariánský burger",
+    "I don't like vegan cheese", "with mashed potatoes", "nemám rád houby", "méně soli", "nechci maso", "bez hovězího masa",
+])
+def test_words_that_take_no_diet_back(words: str) -> None:
+    """A complaint, or about one food: the diet named before still holds."""
+    assert not takes_a_diet_back(words)
 
 
 async def test_tastes_nobody_can_read_do_not_lock_the_account(

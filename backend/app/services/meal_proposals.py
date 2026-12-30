@@ -28,6 +28,8 @@ class SignedProposal(BaseModel):
     #: rest of the plan may change: somebody at home edits Friday, or moves the meal.
     replaces: bool
     rows: list[int]
+    #: What the replaced meal said: not to lose what somebody wrote into it meanwhile.
+    dish: str
     language: str
     meal: PlannedMeal
     #: What was turned down on the way to it, with the words said to each.

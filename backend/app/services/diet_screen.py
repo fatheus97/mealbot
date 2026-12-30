@@ -119,21 +119,36 @@ _NO_MEAT: Final = re.compile(
 )
 _PLANTS: Final = re.compile(r"\b(?:vegetari|(veg[aá]n))\w*", re.IGNORECASE)
 #: "Nechci bezmasé", "nemusí být bez masa". Not "nejlépe", and "nechci žádné maso" is no meat.
-_NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|not|don'?t)\b", re.IGNORECASE)
+_NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|not|don'?t|doesn'?t|needn'?t)\b", re.IGNORECASE)
 
 
-#: "Tak radši s masem", "actually with meat". Not "s náhražkou masa".
+#: "Nemusí to být", "doesn't have to be", said before a diet.
+_NEED_NOT: Final = re.compile(
+    r"\bnemus\w+\b|\b(?:doesn'?t|don'?t|does not|do not) (?:have|need)\b|\bneedn'?t\b|\bnot necessarily\b", re.IGNORECASE,
+)
+#: After it only this: "nechci veganské jídlo" is about the dish, "nechci veganský sýr" about one food.
+_THE_DISH: Final = re.compile(
+    r"(?: (?:j[ií]dlo|jedlo|dnes\w*|už|v[ůô]bec|zase|pros[ií]m|dish|food|meal|today|again|please|at all))*\W*", re.IGNORECASE,
+)
+#: "Chci i nějaké maso", "tak radši s masem". Not "chci náhražku masa", nor a complaint ("je to zase s masem").
 _MEAT_AFTER_ALL: Final = re.compile(
-    r"\b(?:s|se|with|chci|chtěl\w*|want|víc|více|viac|more) (?:(?:i|klidně|nějak\w+|trochou|some) )*(?:m[aä]s(?:o|a|u|em|om)|meat)\b", re.IGNORECASE,
+    r"\b(?:chci|chtěl\w*|want|v[ií]ce?|viac|more|přidej|add|(?:klidně|rad[šs]i|raději|rad[šs]ej|actually|rather)(?: i)? (?:s|with)) "
+    r"(?:(?:i|nějak\w+|trochu|trochou|some) )*(?:m[aä]s(?:o|a|u|em|om)|meat)\b", re.IGNORECASE,
 )
 
 
 def takes_a_diet_back(words: str) -> bool:
     """Whether ``words``, said to a dish offered after "bez masa", lift it again:
-    "nemusí být bez masa", "nechci bezmasé"."""
+    "nemusí být bez masa", "nechci bezmasé". When in doubt it holds: a diet kept too
+    long costs another no, one dropped puts meat on the plate."""
     for part in re.split(r"[,.;:!?\n]", " ".join(words.split())):
-        named = _NO_MEAT.search(part) or _PLANTS.search(part)
-        if _NO_NO.search(part[:named.start()]) if named else _MEAT_AFTER_ALL.search(part) and not _NO_NO.search(part):
+        if found := _NO_MEAT.search(part) or _PLANTS.search(part):
+            before = part[:found.start()]
+            if _THE_DISH.fullmatch(part[found.end():]) and (
+                _NEED_NOT.search(before) or re.search(rf"\b{_NOT_WANTED}(?: \w+)?\W*$", before, re.IGNORECASE)
+            ):
+                return True
+        elif _MEAT_AFTER_ALL.search(part) and not _NO_NO.search(part):
             return True
     return False
 

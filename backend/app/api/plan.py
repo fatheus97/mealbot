@@ -1474,7 +1474,7 @@ async def propose_meal(
         await session.commit()
     return MealProposal(meal=meal, proposal=sign_proposal(SignedProposal(
         plan_id=plan_id, day=day_index, meal_type=body.meal_type, replaces=replaces, rows=rows,
-        language=asked.language or "English", meal=meal, turned_down=said,
+        dish=_as_written(before), language=asked.language or "English", meal=meal, turned_down=said,
     )))
 
 
@@ -1511,7 +1511,11 @@ async def add_meal(
     at = next((row.meal_index - 1 for row in rows if offer.replaces and row.id == offer.rows[0]), None)
     if at is not None:
         rows = await _to_replace(session, plan_id, plan_obj, day_index, at)
-    if {row.id for row in rows} != {*offer.rows} or (at is None and (offer.replaces or offer.day != day_index)):
+        same = {row.id for row in rows} == {*offer.rows} and _as_written(plan_obj.days[day_index].meals[at]) == offer.dish
+    else:
+        # A meal more in that day may be the one that was missing, or this one, said yes to twice.
+        same = not offer.replaces and offer.day == day_index and len(rows) <= len(offer.rows)
+    if not same:
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     if at is not None:
         old = rows[0]
@@ -1566,6 +1570,11 @@ async def _entry_at(session: AsyncSession, plan_id: int, day: int, index: int) -
         col(MealEntry.day_index) == day + 1,
         col(MealEntry.meal_index) == index + 1,
     ).execution_options(populate_existing=True))).scalar_one_or_none()
+
+
+def _as_written(meal: PlannedMeal | None) -> str:
+    """Changes with what a person can write into a meal, not with where it stands."""
+    return content_version(meal.model_dump_json(include={"name", "ingredients", "steps"})) if meal else ""
 
 
 async def _rows_of_day(session: AsyncSession, plan_id: int, day: int) -> list[MealEntry]:

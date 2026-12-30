@@ -74,7 +74,7 @@ describe("a meal added to a day", () => {
   });
 
   it("tries another one in the place of a meal and says which", async () => {
-    const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[1, 9], [3]] };
+    const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[8, 9], [3]] }; // the curry was swapped on another phone
     serve(["Pizza", "Omelette with ham", "Omelette"], now);
     const onAdded = vi.fn(), onClose = vi.fn();
     const leftovers = { ...meal("Leftovers: Soup", "lunch"), leftover_of: { day_index: 0, meal_index: 1, storage: "fridge" } };

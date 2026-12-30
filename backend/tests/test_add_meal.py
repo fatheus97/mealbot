@@ -202,6 +202,23 @@ async def test_the_rest_of_the_plan_may_change_while_they_decide(
     assert again.status_code == 200, again.text
     assert (await _yes(client, plan_id, 2, offer)).status_code == 200
     assert (await _days(client, plan_id))[1:] == [["Curry"], ["Risotto"], ["Zbytky: Risotto", "Soup"]]
+    # Another dinner than when they asked for a lunch is not in its way.
+    lunch, _ = await _offer(client, plan_id, 3)
+    assert (await _add(client, plan_id, 3, MealType.HOT_DINNER, instead_of=1))[0].status_code == 200
+    assert (await _yes(client, plan_id, 3, lunch)).status_code == 200
+
+
+async def test_what_somebody_wrote_into_the_old_meal_is_not_thrown_away(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    plan_id, ids = await _plan(db_session, test_user)
+    offer, _ = await _offer(client, plan_id, 1, instead_of=1)
+    plan = await db_session.get(MealPlan, plan_id)
+    assert plan is not None
+    plan.response_json = plan.response_json.replace('"name":"Chicken"', '"name":"Grandma\'s chicken"')
+    await db_session.commit()
+    assert (await _yes(client, plan_id, 1, offer)).status_code == 409
+    assert (await _days(client, plan_id))[1] == ["Curry", "Grandma's chicken"]
 
 
 async def test_what_an_offer_cost_is_written_down_also_when_nobody_took_it(
@@ -228,6 +245,7 @@ async def test_what_an_offer_cost_is_written_down_also_when_nobody_took_it(
     delete = True
     offer, _ = await _offer(client, plan_id, 0, model=AsyncMock(side_effect=writes))
     assert offer.status_code == 404, offer.text
+    assert await spent() == [("add_meal", 120), ("add_meal", 120)]
 
 
 async def test_a_refused_meal_is_named_and_a_failure_changes_nothing(

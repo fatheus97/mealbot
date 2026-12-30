@@ -74,8 +74,10 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
         // Not the callback of mutate(): the plan with the new meal arrives first,
         // and the dialog for the old one is gone before that would run.
         onConfirm={() => void add.mutateAsync({ planId, day, proposal: offer.proposal }).then((now) => {
+          // By its name too: somebody at home may have put another one into this day meanwhile.
           const had = new Set(plan.entry_ids?.[day]);
-          onAdded(Math.max(0, (now.entry_ids?.[day] ?? []).findIndex((id) => !had.has(id))), now, asked);
+          const index = (now.entry_ids?.[day] ?? []).findIndex((id, i) => !had.has(id) && now.days[day].meals[i].name === meal.name);
+          onAdded(Math.max(0, index), now, asked);
         }, () => undefined)}
       >
         <div className={styles.offer}>
