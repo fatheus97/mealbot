@@ -1,5 +1,5 @@
 import { BarChart, type Bar } from "./BarChart";
-import { chart, colors } from "./theme";
+import { colors } from "./theme";
 import type { FunnelStatsResponse } from "../../types";
 
 /** Short chart labels keyed by stage; the table below carries the full ones. */
@@ -36,7 +36,7 @@ export function FunnelPanel({ stats }: { stats: FunnelStatsResponse }) {
 
   return (
     <div>
-      <BarChart data={bars} color={chart.funnel} height={140} />
+      <BarChart data={bars} title="People" height={140} />
 
       {/* The two numbers acquisition actually turns on. Subscription is read
           off `subscribed`, not `paid`: paid invoices cannot exist for a
@@ -105,7 +105,7 @@ export function FunnelPanel({ stats }: { stats: FunnelStatsResponse }) {
                   <td style={cellStyle}>{row.generated}</td>
                   <td style={cellStyle}>{row.confirmed}</td>
                   <td style={cellStyle}>{row.cooked}</td>
-                  <td style={{ ...cellStyle, fontWeight: 600, color: chart.funnel }}>
+                  <td style={{ ...cellStyle, fontWeight: 600 }}>
                     {row.subscribed}
                   </td>
                   <td style={cellStyle}>{row.paid}</td>
@@ -133,7 +133,7 @@ function ConversionStat({ label, value, sub }: { label: string; value: string; s
       <div style={{ fontSize: 12, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>
         {label}
       </div>
-      <div style={{ fontSize: 24, fontWeight: 700, color: chart.funnel, marginTop: 2 }}>{value}</div>
+      <div style={{ fontSize: 24, fontWeight: 700, color: colors.text, marginTop: 2 }}>{value}</div>
       <div style={{ fontSize: 12, color: colors.textMuted }}>{sub}</div>
     </div>
   );

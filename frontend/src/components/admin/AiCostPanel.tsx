@@ -27,12 +27,12 @@ export function AiCostPanel({ rows }: { rows: AiCostRow[] }) {
               <td style={{ ...cell, ...left }}>{date(r.month, { year: "numeric" })}</td>
               <td style={{ ...cell, ...left }}>{r.provider}</td>
               <td style={cell}>{czk.format(r.app_czk)}</td>
-              <td style={cell}>{r.billed_czk === null ? "?" : czk.format(Math.max(0, r.billed_czk - r.app_czk))}</td>
+              <td style={cell}>{r.tests_czk === null ? "?" : czk.format(r.tests_czk)}</td>
               <td style={{ ...cell, fontWeight: 600 }}>
                 {r.billed_czk === null ? "?" : czk.format(r.billed_czk)}
                 {r.billed_on && (
                   <div style={{ color: colors.textMuted, fontSize: 12, fontWeight: 400 }}>
-                    read {date(r.billed_on, { day: "numeric" })}
+                    read {date(r.billed_on, { day: "numeric" })}{!r.final && ", not final"}
                   </div>
                 )}
               </td>

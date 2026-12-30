@@ -38,8 +38,6 @@ from app.models.admin_schemas import (
     AdminUserUpdate,
     AdMoneyResponse,
     AdMoneyRow,
-    AiCostResponse,
-    AiCostRow,
     FoodNameDecision,
     FoodNameRow,
     FoodNamesResponse,
@@ -55,15 +53,10 @@ from app.models.admin_schemas import (
     PolicyNoticePreview,
     PolicyNoticeSendRequest,
     PolicyNoticeSendResponse,
-    ProviderUsageAgg,
     RevenueStats,
     SurfaceCount,
-    SurfaceUsageAgg,
-    UsageBucket,
-    UsageByUserResponse,
-    UsageStatsResponse,
-    UserUsageAgg,
 )
+from app.models.cost_schemas import Granularity
 from app.models.db_models import (
     AccessRequest,
     AuthSession,
@@ -100,7 +93,6 @@ from app.services import (
 from app.services.access_request import count_pending, emails_with_accounts
 from app.services.ad_money import ad_money_report
 from app.services.admin_audit import record_admin_action
-from app.services.ai_costs import cost_by_month
 from app.services.food_names import decide, hidden_allergens, to_decide
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete
@@ -123,8 +115,6 @@ router = APIRouter(
     dependencies=[Depends(require_admin)],
 )
 
-Granularity = Literal["day", "week", "month"]
-
 # Bound the aggregation window so a single request can't scan an unbounded range.
 _MAX_RANGE_DAYS = 366
 _DEFAULT_RANGE_DAYS = 30
@@ -139,7 +129,7 @@ _ACTIVATION_SURFACES = ("meal_plan", "single_recipe", "regenerate")
 _MAX_FUNNEL_SOURCES = 20
 
 
-def _resolve_range(from_date: date | None, to_date: date | None) -> tuple[date, date]:
+def resolve_range(from_date: date | None, to_date: date | None) -> tuple[date, date]:
     """Resolve/validate the [from, to] window; default to the last 30 days.
 
     ``to`` is clamped to today: there is no data in the future, and it prevents a
@@ -466,159 +456,6 @@ async def stats_ads(
     )
 
 
-@router.get("/stats/ai-cost", response_model=AiCostResponse)
-async def stats_ai_cost(session: AsyncSession = Depends(get_session)) -> AiCostResponse:
-    """What AI cost in crowns, by month and provider: what the app used, and what
-    the provider billed. See app.services.ai_costs."""
-    rows = await cost_by_month(session, datetime.now(UTC).date())
-    return AiCostResponse(rows=[
-        AiCostRow(
-            month=r.month, provider=r.provider, app_czk=round(r.app_czk, 2),
-            billed_czk=None if r.billed_czk is None else float(r.billed_czk), billed_on=r.billed_on,
-        )
-        for r in rows
-    ])
-
-
-@router.get("/stats/usage", response_model=UsageStatsResponse)
-async def stats_usage(
-    from_date: date | None = Query(None, alias="from"),
-    to_date: date | None = Query(None, alias="to"),
-    granularity: Granularity = "day",
-    session: AsyncSession = Depends(get_session),
-) -> UsageStatsResponse:
-    """LLM token usage over time (bucketed by ``granularity``) plus per-surface
-    and per-provider breakdowns for the window."""
-    from_d, to_d = _resolve_range(from_date, to_date)
-    to_excl = to_d + timedelta(days=1)
-    period = func.date_trunc(granularity, col(LlmUsage.created_at))
-
-    in_range = [
-        col(LlmUsage.created_at) >= from_d,
-        col(LlmUsage.created_at) < to_excl,
-    ]
-
-    series_rows = (
-        await session.execute(
-            select(
-                period.label("period"),
-                func.count(),
-                func.coalesce(func.sum(col(LlmUsage.prompt_tokens)), 0),
-                func.coalesce(func.sum(col(LlmUsage.completion_tokens)), 0),
-                func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
-            .where(*in_range)
-            .group_by(period)
-            .order_by(period)
-        )
-    ).all()
-
-    surface_rows = (
-        await session.execute(
-            select(
-                col(LlmUsage.surface),
-                func.count(),
-                func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
-            .where(*in_range)
-            .group_by(col(LlmUsage.surface))
-            .order_by(func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0).desc())
-        )
-    ).all()
-
-    provider_rows = (
-        await session.execute(
-            select(
-                col(LlmUsage.provider),
-                func.count(),
-                func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
-            .where(*in_range)
-            .group_by(col(LlmUsage.provider))
-            .order_by(func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0).desc())
-        )
-    ).all()
-
-    return UsageStatsResponse(
-        from_date=from_d,
-        to_date=to_d,
-        granularity=granularity,
-        series=[
-            UsageBucket(
-                period=row[0].date(),
-                calls=int(row[1]),
-                prompt_tokens=int(row[2]),
-                completion_tokens=int(row[3]),
-                total_tokens=int(row[4]),
-            )
-            for row in series_rows
-        ],
-        by_surface=[
-            SurfaceUsageAgg(
-                surface=str(row[0]), calls=int(row[1]), total_tokens=int(row[2])
-            )
-            for row in surface_rows
-        ],
-        by_provider=[
-            ProviderUsageAgg(
-                provider=str(row[0]), calls=int(row[1]), total_tokens=int(row[2])
-            )
-            for row in provider_rows
-        ],
-    )
-
-
-@router.get("/stats/usage/by-user", response_model=UsageByUserResponse)
-async def stats_usage_by_user(
-    limit: int = Query(20, ge=1, le=100),
-    session: AsyncSession = Depends(get_session),
-) -> UsageByUserResponse:
-    """Top users by total tokens (with per-call average), plus the cohort's
-    distinct-user count and average tokens per user."""
-    top_rows = (
-        await session.execute(
-            select(
-                col(User.id),
-                col(User.email),
-                func.count(),
-                func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            )
-            .select_from(LlmUsage)
-            .join(User, col(User.id) == col(LlmUsage.user_id))
-            .group_by(col(User.id), col(User.email))
-            .order_by(func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0).desc())
-            .limit(limit)
-        )
-    ).all()
-
-    agg = (
-        await session.execute(
-            select(
-                func.count(func.distinct(col(LlmUsage.user_id))),
-                func.coalesce(func.sum(col(LlmUsage.total_tokens)), 0),
-            ).where(col(LlmUsage.user_id).is_not(None))  # not a deleted member's
-        )
-    ).one()
-    users_with_usage = int(agg[0])
-    total_tokens = int(agg[1])
-    avg_per_user = total_tokens / users_with_usage if users_with_usage else 0.0
-
-    return UsageByUserResponse(
-        users_with_usage=users_with_usage,
-        avg_tokens_per_user=avg_per_user,
-        top_users=[
-            UserUsageAgg(
-                user_id=int(row[0] or 0),
-                email=str(row[1]),
-                calls=int(row[2]),
-                total_tokens=int(row[3]),
-                avg_tokens_per_call=(int(row[3]) / int(row[2]) if row[2] else 0.0),
-            )
-            for row in top_rows
-        ],
-    )
-
-
 @router.get("/stats/activity", response_model=ActivityStatsResponse)
 async def stats_activity(
     from_date: date | None = Query(None, alias="from"),
@@ -628,7 +465,7 @@ async def stats_activity(
 ) -> ActivityStatsResponse:
     """Generation activity over time (from MachineGeneration telemetry, which
     predates LlmUsage) plus a per-surface breakdown for the window."""
-    from_d, to_d = _resolve_range(from_date, to_date)
+    from_d, to_d = resolve_range(from_date, to_date)
     to_excl = to_d + timedelta(days=1)
     period = func.date_trunc(granularity, col(MachineGeneration.created_at))
 
