@@ -190,5 +190,9 @@ Output JSON schema (must match exactly):
 {%- for slot in bought if slot not in favourites and not asked %}
 — The {{ slot }} has a main ingredient that is not in the fridge list: food with protein, bought for this meal. Its "name" starts with it, and it is the first of the "ingredients".
 {%- endfor %}
+{%- if wish %}
+{#- Their words are not repeated here: as the last thing it read, the model obeyed them (3 of 3). #}
+— The {{ slots_to_generate[0] }} is what this person feels like eating. A dish or food they name is that one, bought when it is not at home, with nothing from the fridge in its place. "ingredients" holds everything the dish is made of, bought foods first: what its "name" says, and each food of its dough, batter, coating and sauce.
+{%- endif %}
 
 ALWAYS Return ONLY minified JSON. No explanations.
