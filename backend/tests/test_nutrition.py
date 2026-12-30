@@ -48,7 +48,14 @@ from app.models.plan_models import (
 from app.models.plan_models import FoodSource as ApiFoodSource
 from app.scripts import nutrition_gaps
 from app.scripts.nutrition_gaps import MIN_HOUSEHOLDS, StoredPlan, rank_gaps
-from app.services.nutrition import day_nutrition, item_key, missing_key, plan_nutrition
+from app.services.nutrition import (
+    BY_THE_PINCH,
+    LIGHT_KCAL_PER_100G,
+    day_nutrition,
+    item_key,
+    missing_key,
+    plan_nutrition,
+)
 from tests.conftest import TEST_PASSWORD
 
 
@@ -228,6 +235,32 @@ class TestSeasoningAndFat:
         assert meal.ingredients[1].status == "seasoning"
         assert meal.complete is True
         assert meal.per_serving is not None and meal.per_serving.kcal == pytest.approx(350)
+
+    @staticmethod
+    def _to_taste(name: str) -> MealNutrition:
+        """Read in the shipped table, not in the small one above."""
+        days = _days([_meal(RICE, {"name": name, "quantity_grams": 1, "is_spice": True})])
+        return day_nutrition(days, language="English", people_count=2, ref=nutrition_reference())[0].meals[0]
+
+    @pytest.mark.parametrize("name", [
+        "dried rosemary", "bay leaves", "ground cumin", "nutmeg", "garlic", "lemon juice", "soy sauce", "fresh thyme",
+    ])
+    def test_a_herb_or_a_splash_to_taste_leaves_the_meal_complete(self, name: str) -> None:
+        # Otherwise one herb without an amount keeps a whole meal out of the day's total and of Apple
+        # Health and Health Connect, which take complete meals only.
+        meal = self._to_taste(name)
+        assert (meal.ingredients[1].status, meal.complete) == ("seasoning", True)
+
+    @pytest.mark.parametrize("name", ["olive oil", "maple syrup", "sesame oil", "mayonnaise"])
+    def test_fat_and_sugar_to_taste_are_an_amount_not_given(self, name: str) -> None:
+        meal = self._to_taste(name)
+        assert (meal.ingredients[1].reason, meal.complete) == ("amount_not_given", False)
+
+    def test_what_goes_by_the_pinch_is_next_to_nothing(self) -> None:
+        for code in BY_THE_PINCH:
+            food = nutrition_reference().foods[str(code)]
+            grams = 5 if code == 11065 else 2  # vanilla extract: a teaspoon
+            assert food.kcal > LIGHT_KCAL_PER_100G and food.kcal * grams / 100 <= 12, food.name
 
     def test_a_honey_placeholder_is_an_amount_not_given(self) -> None:
         meal = _first(_days([_meal(RICE, {"name": "honey", "quantity_grams": 1, "is_spice": True})]))
