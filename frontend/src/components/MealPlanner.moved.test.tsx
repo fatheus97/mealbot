@@ -286,7 +286,7 @@ describe("a meal that moves to another place in the plan", () => {
     vi.mocked(authFetch).mockImplementation(async (url, init) => {
       if (init?.method === "POST" && url.includes("/days/")) {
         put(url, JSON.parse(String(init.body)));
-        return answer(200, answered);
+        return answer(200, url.endsWith("/proposal") ? { meal: answered.days[1].meals[0], proposal: "signed" } : answered);
       }
       return usual(url, init);
     });
@@ -300,11 +300,13 @@ describe("a meal that moves to another place in the plan", () => {
     await userEvent.type(screen.getByRole("textbox", { name: /What do you feel like/ }), "fried eggs, sausages on the side");
     await partnerMovesStew();
     expect(screen.getByText(/in place of "Stew"/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Yes, put it in the plan" }));
     expect(await screen.findByText(/^In your plan now: Fried eggs, sausages on the side\./)).toBeInTheDocument();
-    expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, {
-      meal_type: "dinner", content_version: "v2", instead_of: 0, wish: "fried eggs, sausages on the side",
-    });
+    expect(put.mock.calls).toEqual([
+      [`/plan/${ID}/days/1/meals/proposal`, { meal_type: "dinner", content_version: "v2", instead_of: 0, wish: "fried eggs, sausages on the side" }],
+      [`/plan/${ID}/days/1/meals`, { proposal: "signed" }],
+    ]);
     expect(screen.queryByText(/in place of/)).not.toBeInTheDocument();
 
     // Into the list they see in Preferences, in words they can change, and only when they say so.

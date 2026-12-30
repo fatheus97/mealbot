@@ -130,8 +130,14 @@ Other rules:
 {% endif %}
 {% set asked = taste_preferences and not frozen_meals and not replaced_meals and not wish %}{# Cook Now #}
 {% if wish %}
-— COOK WHAT THIS PERSON FEELS LIKE. The {{ slots_to_generate[0] }} was going to be <user_content type="turned_down">{{ turned_down }}</user_content>. They did not feel like it and said: <user_content type="wish">{{ wish }}</user_content>.
-  These words decide the dish, before every taste, variety and fridge rule above. A dish or foods they name are the dish: all of those foods are in it, prepared and served the way they say, also when the dish that was planned is made of the same ones. When they only say what they did not like, cook a different dish without that. The fridge comes second: use from it what belongs in the dish and buy the rest. Before their words go only allergies, diets, foods to avoid{% if youngest %} and every rule about the child above: make their dish the way the child may eat it too, eggs and meat cooked through{% endif %}.
+— COOK WHAT THIS PERSON FEELS LIKE. The {{ slots_to_generate[0] }} was going to be <user_content type="turned_down">{{ turned_down[0].dish }}</user_content>. They did not feel like it{% if turned_down[0].said %} and said: <user_content type="wish">{{ turned_down[0].said }}</user_content>{% endif %}.
+{%- for turn in turned_down[1:] %}
+  Then they were offered <user_content type="turned_down">{{ turn.dish }}</user_content> and turned it down too{% if turn.said %}. They said: <user_content type="wish">{{ turn.said }}</user_content>{% endif %}.
+{%- endfor %}
+{%- if turned_down | length > 1 %}
+  Everything they said counts together: a food or dish they named at the start is still what they want, made another way, until they say otherwise. Where their words do not fit together, the latest count. Do not offer any of these dishes again as it was: where they said what to change, change that and keep the rest they asked for, and where they said nothing, cook another dish their words fit.
+{%- endif %}
+  These words decide the dish, before every taste, variety and fridge rule above. A dish or foods they name are the dish: all of those foods are in it, prepared and served the way they say, also when the dish that was planned is made of the same ones. When they only say what they did not like{% if turned_down | length > 1 %} and named no dish or food before{% endif %}, cook a different dish without that. The fridge comes second: use from it what belongs in the dish and buy the rest. Before their words go only allergies, diets, foods to avoid{% if youngest %} and every rule about the child above: make their dish the way the child may eat it too, eggs and meat cooked through{% endif %}.
 {% endif %}
 {% if favourites or asked %}
 — COOK {% if favourites %}WHAT THIS PERSON LIKES TO EAT.{% for kind, pick in favourites.items() %} The {{ kind }} is {% if not pick.is_dish %}a dish of this kind: {% endif %}<user_content type="favourite">{{ pick.name }}</user_content>.{% endfor %}{% else %}WHAT THEY ASKED FOR.{% for slot in slots_to_generate %} The {{ slot }} is <user_content type="taste_preferences">{{ taste_preferences | join(", ") }}</user_content>.{% endfor %}{% endif %}
@@ -192,7 +198,7 @@ Output JSON schema (must match exactly):
 {%- endfor %}
 {%- if wish %}
 {#- Their words are not repeated here: as the last thing it read, the model obeyed them (3 of 3). #}
-— The {{ slots_to_generate[0] }} is what this person feels like eating. A dish or food they name is that one, bought when it is not at home, with nothing from the fridge in its place. "ingredients" holds everything the dish is made of, bought foods first: what its "name" says, and each food of its dough, batter, coating and sauce.
+— The {{ slots_to_generate[0] }} is what this person feels like eating. A dish or food they name{% if turned_down | length > 1 %}, also in what they said first,{% endif %} is that one, bought when it is not at home, with nothing from the fridge in its place. "ingredients" holds everything the dish is made of, bought foods first: what its "name" says, and each food of its dough, batter, coating and sauce.
 {%- endif %}
 
 ALWAYS Return ONLY minified JSON. No explanations.

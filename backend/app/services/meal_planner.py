@@ -28,6 +28,7 @@ from app.models.plan_models import (
     SingleDayResponse,
     StockItemDTO,
     TriedDish,
+    TurnedDown,
 )
 from app.services.allergen_screen import (
     UNSCREENABLE_TERM,
@@ -46,6 +47,7 @@ from app.services.diet_screen import (
     diet_of_a_wish,
     foods_off_the_diet,
     read_by_name,
+    takes_a_diet_back,
 )
 from app.services.infant_screen import (
     InfantScreenError,
@@ -558,7 +560,7 @@ async def generate_partial_day(
     one_of_many: bool = False,
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
-    wish: str | None = None,
+    turned_down: Sequence[TurnedDown] = (),
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -576,8 +578,9 @@ async def generate_partial_day(
     again, or several are in here, the food to use up soon stays: the next one
     can still be another dish of it.
 
-    A ``wish`` is what they said they feel like instead of the last of those. It
-    decides the dish, so it may be made of the same food: fried eggs for an omelette.
+    ``turned_down`` is what they were offered for this one meal, with what they said
+    to it. Their words decide the dish, so it may be made of the same food: fried
+    eggs for an omelette.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
@@ -585,7 +588,12 @@ async def generate_partial_day(
     """
     from app.services.week_outline import eatable, holds_avoided  # which imports this module
 
-    if wish and (diet := diet_of_a_wish(wish, language=req.language)):
+    words = [turn.said for turn in turned_down if turn.said]
+    wish = bool(words)
+    # What was said before "nemusí to být bez masa" sets no diet any more.
+    words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
+    # The latest words on their own first: "vlastně bez masa" after "něco se slaninou".
+    if wish and (diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language)):
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
         req.stock_items = eatable(req.stock_items, req)
     owned = [item.name for item in req.stock_items]
@@ -595,7 +603,7 @@ async def generate_partial_day(
     } if one_of_many or len(slots_to_generate) > 1 else set()
     built_on = [] if req.stock_only or wish else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
-        if food_key(food) not in kept and not any(same_food(wish, food) for wish in asked)
+        if food_key(food) not in kept and not any(same_food(one, food) for one in asked)
     ]
     if built_on:
         keys = {food_key(food) for food in built_on}
@@ -627,7 +635,7 @@ async def generate_partial_day(
                 frozen_meals=[m.model_dump() for m in frozen_meals],
                 slots_to_generate=slots_to_generate,
                 replaced_meals=[] if wish else [dish.model_dump() for dish in replaced_meals],
-                turned_down=replaced_meals[-1].name if replaced_meals else None,
+                turned_down=[turn.model_dump() for turn in turned_down],
                 wish=wish,
                 built_on=built_on,
                 slot_portions=slot_portions,
@@ -641,7 +649,8 @@ async def generate_partial_day(
             language=req.language,
             owned=owned,
             mock_context={
-                "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
+                "slots": slots_to_generate, "language": req.language,
+                "past_meals": [*req.past_meals, *(turn.dish for turn in turned_down)],
             },
             max_retries=max_retries,
             avoided=(lambda food: holds_avoided(food, req)) if wish else None,

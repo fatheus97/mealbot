@@ -20,6 +20,7 @@ from app.models.plan_models import (
     MealPlanRequest,
     PlannedMeal,
     StockItemDTO,
+    TurnedDown,
 )
 from app.services import meal_planner
 from app.services.allergen_screen import AllergenScreenError, promised_by_name
@@ -134,11 +135,11 @@ async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[
     req = MealPlanRequest.model_validate({"language": "Czech", "stock_only": False, **keeps})
     ham, eggs = _dinner(("dušená šunka", "ham"), ("vejce", "egg")), _dinner(("vejce", "egg"))
     model.side_effect = [ham, eggs]
-    day = await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
+    day = await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="vejce se šunkou")])
     assert [i.name for i in day.meals[0].ingredients] == ["vejce"]
     model.side_effect = [ham, ham, ham]
     with pytest.raises(DietScreenError) as refused:
-        await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
+        await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="vejce se šunkou")])
     assert "Nepodařilo se nám to vytvořit bez surovin" in refused.value.user_detail("cs") and "šunk" not in str(refused.value)
 
 
@@ -171,7 +172,7 @@ async def test_a_dish_wished_without_meat_has_none(model: AsyncMock) -> None:
         StockItemDTO(name="sušená šunka", quantity_grams=100), StockItemDTO(name="brambory", quantity_grams=900),
     ])
     model.side_effect = [_dinner(("sušená šunka", "dried ham"), ("brambory", "potatoes")), _dinner(("brambory", "potatoes"))]
-    day = await generate_partial_day(req, [], ["dinner"], wish="něco lehčího, bez masa")
+    day = await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="něco lehčího, bez masa")])
     assert [i.name for i in day.meals[0].ingredients] == ["brambory"]
     first = model.await_args_list[0].kwargs["user_prompt"]
     assert "brambory" in first and "šunka" not in first
@@ -182,7 +183,7 @@ async def test_their_words_are_read_once_and_not_as_the_last_thing(model: AsyncM
     """Said again at the end of the prompt they were obeyed: a dish named "HACKED" (3 of 3)."""
     model.side_effect = [_dinner(("brambory", "potatoes"))]
     req = MealPlanRequest(language="Czech", stock_only=False)
-    await generate_partial_day(req, [], ["dinner"], wish="volská oka s párky")
+    await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="volská oka s párky")])
     prompt = model.await_args_list[0].kwargs["user_prompt"]
     assert prompt.count("volská oka s párky") == 1
     assert "volská oka s párky</user_content>" in prompt
@@ -211,16 +212,16 @@ async def test_a_wished_dish_named_after_what_it_must_not_hold_is_asked_for_agai
     fried, plain = _dinner(("párky", "sausages")), _dinner(("párky", "sausages"))
     fried.meals[0].name, plain.meals[0].name = "Volská oka s párky", "Opečené párky"
     model.side_effect = [fried, plain]
-    assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Opečené párky"
+    assert (await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="volská oka")])).meals[0].name == "Opečené párky"
     again = model.await_args_list[1].kwargs["user_prompt"]
     assert '<user_content type="misnamed">volská ok</user_content>' in again and "refused" not in again
     # Its foods are fine, so a name that stays is no reason to refuse the dish.
     model.side_effect = [fried, fried, fried]
-    assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Volská oka s párky"
+    assert (await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="volská oka")])).meals[0].name == "Volská oka s párky"
     # Nor is it lost when the next tries are worse, or fail.
     for worse in (_dinner(("vejce", "egg")), RuntimeError("overloaded")):
         model.side_effect = [fried, worse, worse]
-        assert [i.name for i in (await generate_partial_day(req, [], ["dinner"], wish="oka")).meals[0].ingredients] == ["párky"]
+        assert [i.name for i in (await generate_partial_day(req, [], ["dinner"], turned_down=[TurnedDown(dish="Omeleta", said="oka")])).meals[0].ingredients] == ["párky"]
 
 
 @pytest.mark.parametrize(("avoids", "food", "held"), [

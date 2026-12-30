@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealProposal, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -1022,20 +1022,37 @@ function takeNewPlaces(queryClient: QueryClient, planId: number, plan: MealPlanR
   queryClient.invalidateQueries({ queryKey: ['fridge'] });
 }
 
-export function useAddMeal() {
+/** A dish for one more meal of a day. Nothing of the plan changes before `useAddMeal`. */
+export function useProposeMeal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, day, mealType, contentVersion, insteadOf, wish }: {
+    mutationFn: async ({ planId, day, mealType, contentVersion, insteadOf, wish, rejected }: {
       planId: number; day: number; mealType: string; contentVersion: string;
       /** The meal of the day (0-based) whose place the new one takes. */
       insteadOf?: number;
-      /** What they feel like instead, in their own words. */
+      /** What they feel like instead, or what was wrong with `rejected`, in their own words. */
       wish?: string;
-    }): Promise<MealPlanResponse> => {
-      const res = await authFetch(`/plan/${planId}/days/${day}/meals`, {
+      /** The proposal they said no to. */
+      rejected?: string;
+    }): Promise<MealProposal> => {
+      await allowAi();
+      const res = await authFetch(`/plan/${planId}/days/${day}/meals/proposal`, {
         method: "POST",
-        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf, wish }),
+        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf, wish, rejected }),
       });
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.notWritten")));
+      return res.json();
+    },
+    onError: (_, { planId }) => readCookingAgain(queryClient, planId),
+  });
+}
+
+/** The yes to a proposed dish. */
+export function useAddMeal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ planId, day, proposal }: { planId: number; day: number; proposal: string }): Promise<MealPlanResponse> => {
+      const res = await authFetch(`/plan/${planId}/days/${day}/meals`, { method: "POST", body: JSON.stringify({ proposal }) });
       if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.failed")));
       return res.json();
     },
