@@ -1,8 +1,7 @@
 # Who we cook for: design
 
-Status: designed 2026-12-27. Slices 1 to 3 are built: saved people and their screen, the age rules and who
-eats, and with the texts of 2026-12-30 the consent that lets `PEOPLE_ENABLED` take effect. Left are slices 4
-(traces) and 5 (the child's share). The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
+Status: designed 2026-12-27. **Live since 2026-12-30**: saved people and their screen, the age rules, who eats
+and traces (slices 1 to 4). `PEOPLE_ENABLED` is on in production. Left is slice 5, the child's share. The owner's idea of 2026-12-26. It replaces decision 8 of [`household-design.md`](household-design.md) (a child is a one-off entry).
 On 2026-12-28 the owner decided what is marked **(owner)**, as it is written here. The rest is decided here and he
 can overrule it. An adversarial review against the code changed fifteen places before this version; the traps it
 found are written in below.
@@ -266,7 +265,7 @@ first. What it has to answer: does the small model fill `uses` and `cooks` truth
 4. **Traces.** Built 2026-12-29.
 5. **One dish with the child's share.** After the trial above.
 
-**Turned on (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live
+**Turned on 2026-12-30 (owner)** with slice 3, before Apple is asked for its review of the iPhone app. The app shows the live
 website, so from that request until the approval nothing bigger changes. Before the request, check the privacy answers in
 App Store Connect again (a child's nickname and month of birth are new).
 
