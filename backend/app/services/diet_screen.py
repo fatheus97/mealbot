@@ -101,31 +101,53 @@ def foods_off_the_diet(
     ))
 
 
-#: "Bez masa", "meatless". Not "bez mletého masa": that is one meat they do not want.
+#: Where a wish turns to something else. "Bez masa a slaniny" stays in one piece.
+_CLAUSE: Final = re.compile(
+    r"[,.;:!?\n]|\b(?=(?:se?|with|ale|but|rad[šs]i|raději|rad[šs]ej|spíše?|jen|jenom|třeba|maybe|rather|instead|just)\b)", re.IGNORECASE,
+)
+_MEAT = r"(?:m[aä]s[aou]|meat)\b"
+_NOT_WANTED = r"(?:nechc\w+|nejím\w*|nem[aá]m\w* (?:\w+ )?chu[tť]|nem[aá]m\w* rád\w*|(?:don'?t|do not) (?:want|eat|like|feel like)|not in the mood for)"
+_FILLER = r"(?:(?:na|žádn\w+|žiadn\w+|dnes\w*|teď|už|v[ůô]bec|jakéhokoli\w*|any) )*"
+#: "Bez masa", "nemám chuť na maso", "maso nechci", "bezmasé", "meatless". Not "bez mletého
+#: masa" nor "nechci maso z hrnce": that is one meat they do not want.
 _NO_MEAT: Final = re.compile(
-    r"\b(?:bez|žádn\w+|nechc\w+|nejím\w*|without|no)\s+(?:(?:žádn\w+|jakéhokoli\w*|any)\s+)?(?:m[aä]s[ao]|meat)\b|"
+    rf"\b(?:bez|without|žádn\w+|žiadn\w+|no) {_FILLER}{_MEAT}|"
+    rf"\b{_NOT_WANTED} {_FILLER}{_MEAT}(?= *$| (?:a|ani|i|nebo|or|nor|and|dnes\w*|teď|pros[ií]m|please|today|tonight)\b)|"
+    rf"^\W*(?:(?:a|hlavně|jinak) )?{_MEAT} {_FILLER}{_NOT_WANTED}|"
     r"\bbezm[aä]s\w+|\bmeat(?:less|[- ]free)\b",
     re.IGNORECASE,
 )
-_PLANTS: Final = re.compile(r"\b(?:vegetari|veg[aá]n)\w*", re.IGNORECASE)
-_NOT_PLANTS: Final = re.compile(r"\b(?:ne\w*|žádn\w+|not?|don'?t)\b[^,.;!?]{0,20}\b(?:vegetari|veg[aá]n)", re.IGNORECASE)
+_PLANTS: Final = re.compile(r"\b(?:vegetari|(veg[aá]n))\w*", re.IGNORECASE)
+#: "Nechci bezmasé", "nemusí být bez masa". Not "nejlépe", and "nechci žádné maso" is no meat.
+_NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|not|don'?t)\b", re.IGNORECASE)
 
 
 def diet_of_a_wish(wish: str, *, language: str | None) -> DietType | None:
     """The diet that one dish made from ``wish`` keeps to: told "bez masa", the model
     still put dried ham into it, twice of two (measured 2026-12-30). None where they
-    name a meat after all: "bez masa, jen trochu slaniny"."""
-    plants = None if _NOT_PLANTS.search(wish) else _PLANTS.search(wish)
-    if not plants and not _NO_MEAT.search(wish):
+    name such food after all ("bez masa, jen trochu slaniny"), or it is about one
+    ingredient ("hamburger s veganským sýrem"). What this misses, the model reads."""
+    diet, rest = None, []
+    for clause in _CLAUSE.split(" ".join(wish.split())):
+        said = _NO_MEAT.search(clause)
+        plants = _PLANTS.search(clause) if not re.match(r"(?:se?|with)\b", clause, re.IGNORECASE) else None
+        found = said or plants
+        if found is None:
+            rest.append(clause)
+        elif not _NO_NO.search(clause[:found.start()]):
+            # Whatever else is in this piece is not wanted either, or is made without meat.
+            diet = DietType.VEGAN if plants and plants.group(1) else diet or DietType.VEGETARIAN
+    if diet is None:
         return None
-    rest = _PLANTS.sub(" ", _NO_MEAT.sub(" ", wish)).strip() or "-"
-    said = PlannedMeal.model_construct(name="", meal_type=MealType.DINNER, steps=[], ingredients=[
-        IngredientAmount.model_construct(name=rest, name_en=rest, quantity_grams=1),
+    wanted = " ".join(" ".join(rest).split()) or "-"
+    alone = PlannedMeal.model_construct(name="", meal_type=MealType.DINNER, steps=[], ingredients=[
+        IngredientAmount.model_construct(name=wanted, name_en=wanted, quantity_grams=1),
     ])
-    if foods_off_the_diet([said], [DietType.PESCATARIAN], language=language):
-        return None
-    if plants and plants.group().lower().startswith(("vegan", "vegán")):
-        return DietType.VEGAN
+
+    def fits(one: DietType) -> bool:
+        return not foods_off_the_diet([alone], [one], language=language)
+
+    if fits(diet):
+        return diet
     # "Bez masa, radši losos".
-    fish = foods_off_the_diet([said], [DietType.VEGETARIAN], language=language)
-    return DietType.PESCATARIAN if fish else DietType.VEGETARIAN
+    return DietType.PESCATARIAN if diet == DietType.VEGETARIAN and fits(DietType.PESCATARIAN) else None

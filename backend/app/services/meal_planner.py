@@ -293,6 +293,15 @@ def _refused_note(refused: Sequence[str]) -> str:
     )
 
 
+def _misnamed_note(words: Sequence[str]) -> str:
+    """For a dish whose foods are fine and only its name says an allergen."""
+    said = ", ".join(dict.fromkeys(words)).replace("<", "").replace(">", "")
+    return (
+        '\n\n— An earlier answer had a dish named after <user_content type="misnamed">' + said + "</user_content>, "
+        'which must not be in it. The "name" says only what the dish is made of.'
+    )
+
+
 class _DayAnswer(Protocol):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse: ...
 
@@ -373,6 +382,7 @@ async def ask_and_screen[A: _DayAnswer](
     last_infant: list[InfantViolation] = []
     off_diet: list[str] = []
     spare: tuple[A, SingleDayResponse] | None = None
+    misnamed = ""
 
     def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
         correct_czech_slips(day.meals)
@@ -382,9 +392,10 @@ async def ask_and_screen[A: _DayAnswer](
 
     for attempt in range(max_retries + 1):
         try:
-            raw = await ask(_refused_note(refused))
+            raw = await ask(_refused_note(refused) + misnamed)
         except Exception:
-            # The model is down, or answered nothing usable: a dish that broke only the diet is at hand.
+            # The model is down, or answered nothing usable: a dish that broke only the diet, or
+            # has only the wrong name, is at hand.
             if spare is None:
                 raise
             logger.warning("Asking %s again failed", template_name, exc_info=True)
@@ -407,7 +418,7 @@ async def ask_and_screen[A: _DayAnswer](
             # Asked for fried eggs, it left the eggs out for an allergy and kept the name.
             promised = [word for meal in response.meals for word in promised_by_name(meal, allergens, language=language)]
             if promised and attempt < max_retries:
-                refused += promised
+                spare, misnamed = (raw, response), _misnamed_note(promised)
                 continue
         if not last and not last_infant:
             if not off_diet:
@@ -439,7 +450,7 @@ async def ask_and_screen[A: _DayAnswer](
 
     # Not after a single try: its caller asks again without the planned dish.
     if spare and max_retries:
-        logger.warning("Served %s with food off the diet", template_name)
+        logger.warning("Served %s as an earlier try had it: off the diet, or named after what it lacks", template_name)
         return finished(*spare)
 
     # Allergen first when both tripped: the user explicitly declared those, so

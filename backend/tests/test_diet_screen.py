@@ -147,6 +147,16 @@ async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[
     ("Bezmasé jídlo", VEGETARIAN), ("no meat please", VEGETARIAN), ("something meat-free", VEGETARIAN),
     ("bez masa, smažený sýr", VEGETARIAN), ("něco vegetariánského", VEGETARIAN), ("dnes vegansky", VEGAN), ("vegánske jedlo", VEGAN),
     ("bez masa, radši losos", DietType.PESCATARIAN), ("no meat, maybe salmon", DietType.PESCATARIAN),
+    ("nemám dnes chuť na maso", VEGETARIAN), ("maso nechci", VEGETARIAN), ("I don't want meat", VEGETARIAN),
+    ("řízek bez masa", VEGETARIAN), ("vegetariánský burger", VEGETARIAN), ("nejlépe vegetariánské", VEGETARIAN),
+    # What goes with it is not wanted either.
+    ("žádné maso ani ryby", VEGETARIAN), ("bez masa a ryb", VEGETARIAN), ("no meat or fish", VEGETARIAN),
+    ("bez masa a slaniny", VEGETARIAN), ("nechci maso ani uzeniny", VEGETARIAN), ("nechci žádné maso", VEGETARIAN),
+    ("bez masa radši losos", DietType.PESCATARIAN), ("něco bez masa s rybou", DietType.PESCATARIAN),
+    # Turned down, or about one ingredient.
+    ("nemám chuť na bezmasé", None), ("nechci bezmasé jídlo", None), ("not meatless again", None), ("nemusí to být bez masa", None),
+    ("hamburger s veganským sýrem", None), ("veganský sýr na toustu se šunkou", None), ("veganská omáčka s máslem", None),
+    ("nechci moc masa", None), ("mleté maso nechci", None), ("nechci maso z hrnce", None),
     # One meat they do not want, or one they do.
     ("bez mletého masa", None), ("bez masa, jen trochu slaniny", None), ("nechci maso z hrnce, radši párky", None),
     ("nechci nic vegetariánského", None), ("not vegetarian again", None), ("volská oka a párky", None), ("pizza", None),
@@ -173,7 +183,7 @@ async def test_their_words_are_read_once_and_not_as_the_last_thing(model: AsyncM
     model.side_effect = [_dinner(("brambory", "potatoes"))]
     req = MealPlanRequest(language="Czech", stock_only=False)
     await generate_partial_day(req, [], ["dinner"], wish="volská oka s párky")
-    prompt = model.await_args.kwargs["user_prompt"]
+    prompt = model.await_args_list[0].kwargs["user_prompt"]
     assert prompt.count("volská oka s párky") == 1
     assert "volská oka s párky</user_content>" in prompt
     assert prompt.index("is what this person feels like eating") > prompt.index("volská oka s párky") + 1000
@@ -202,10 +212,15 @@ async def test_a_wished_dish_named_after_what_it_must_not_hold_is_asked_for_agai
     fried.meals[0].name, plain.meals[0].name = "Volská oka s párky", "Opečené párky"
     model.side_effect = [fried, plain]
     assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Opečené párky"
-    assert '<user_content type="refused">volská ok</user_content>' in model.await_args_list[1].kwargs["user_prompt"]
+    again = model.await_args_list[1].kwargs["user_prompt"]
+    assert '<user_content type="misnamed">volská ok</user_content>' in again and "refused" not in again
     # Its foods are fine, so a name that stays is no reason to refuse the dish.
     model.side_effect = [fried, fried, fried]
     assert (await generate_partial_day(req, [], ["dinner"], wish="volská oka")).meals[0].name == "Volská oka s párky"
+    # Nor is it lost when the next tries are worse, or fail.
+    for worse in (_dinner(("vejce", "egg")), RuntimeError("overloaded")):
+        model.side_effect = [fried, worse, worse]
+        assert [i.name for i in (await generate_partial_day(req, [], ["dinner"], wish="oka")).meals[0].ingredients] == ["párky"]
 
 
 @pytest.mark.parametrize(("avoids", "food", "held"), [
