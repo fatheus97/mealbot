@@ -36,6 +36,7 @@ from app.models.db_models import (
     MealEntry,
     MealPlan,
     PageStepCount,
+    RuleCount,
     SaleRecord,
     User,
 )
@@ -112,7 +113,7 @@ async def _ai(session: AsyncSession, since: datetime, out: Numbers) -> None:
         # The nightly job asks two models on purpose. A model that left the chain
         # since: its calls count as answered by another.
         if surface != "food_lookup":
-            out[step].append(Live(label="Answered by the first model", value=by_first[surface], of=calls[surface]))
+            out[step].append(Live(label="Answered by today's first model", value=by_first[surface], of=calls[surface]))
         if made.get(surface):
             out[step].append(Live(label="AI for one, on average", value=czk[surface] / made[surface], unit="czk"))
 
@@ -183,7 +184,7 @@ async def _nutrition(session: AsyncSession, since: datetime, out: Numbers) -> No
     out["plan.nutrition"] += await asyncio.to_thread(_figures, rows, await learned_table(session))
 
 
-async def _knowledge(session: AsyncSession, since: date, out: Numbers) -> None:
+async def _knowledge(session: AsyncSession, out: Numbers) -> None:
     ref, storage, rows = nutrition_reference(), storage_reference(), shelf_rows()
     out["nutrition.table"] += [
         Live(label="Foods", value=len(ref.foods), ever=True), Live(label="Names for them", value=len(ref.aliases), ever=True),
@@ -207,7 +208,9 @@ async def _knowledge(session: AsyncSession, since: date, out: Numbers) -> None:
         label="English and Czech words", ever=True,
         value=sum(len(info.derivatives) for info in ALLERGEN_INFO.values()) + sum(map(len, CZECH_TERMS.values())),
     ))
-    out["safe.storage"].append(Live(label="Foods with a time", value=len(storage.foods), ever=True))
+    out["safe.storage"].append(Live(
+        label="Foods with a time in the fridge", ever=True, value=sum(row.unopened is not None for row in storage.foods.values()), of=len(storage.foods),
+    ))
     out["safe.opened"].append(Live(label="Foods that go off sooner once opened", value=len(storage.opened), ever=True))
 
 
@@ -235,6 +238,29 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
     out["customer.sale"].append(Live(label="Payments", value=await _count(session, SaleRecord, col(SaleRecord.occurred_at) >= since)))
 
 
+#: The first day anything in RuleCount is from.
+_RULES_FROM: Final = date(2026, 12, 30)
+
+
+async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
+    """What our rules caught. A single dish and Cook now go through the same ones."""
+    n = Counter(dict((await session.execute(
+        select(col(RuleCount.rule), func.sum(col(RuleCount.count))).where(col(RuleCount.day) >= since).group_by(col(RuleCount.rule))
+    )).tuples().all()))
+    begun = f", counted since {_RULES_FROM:%d %B %Y}" if since < _RULES_FROM else ""
+    for step, label, rule, of in (
+        ("plan.menu", "Not usable, or too late", "menus_failed", "menus_asked"),
+        ("plan.settle", "Dishes taken out for what somebody must not eat", "titles_excluded", "titles_read"),
+        ("plan.settle", "Dishes taken out as too slow for the day", "titles_slow", "titles_read"),
+        ("plan.allergens", "Answers sent back, single dishes too", "answers_allergen", "answers_read"),
+        ("plan.infants", "Answers sent back, single dishes too", "answers_child", "answers_read"),
+        ("plan.diets", "Answers sent back, for a food to avoid too", "answers_diet", "answers_read"),
+    ):
+        out[step].append(Live(label=label + begun, value=n[rule], of=n[of]))
+    out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
+    out["plan.diets"].append(Live(label="Dishes served although off the diet" + begun, value=n["served_off_diet"]))
+
+
 async def _running(session: AsyncSession, since: datetime, out: Numbers) -> None:
     recent = col(FeedbackReport.created_at) >= since
     reports = await _count(session, FeedbackReport, recent)
@@ -255,9 +281,10 @@ async def workflow_numbers(session: AsyncSession, since: date) -> Numbers:
     await _ai(session, at, out)
     await _plans(session, at, out)
     await _nutrition(session, at, out)
-    await _knowledge(session, since, out)
+    await _knowledge(session, out)
     await _customers(session, at, out)
     await _running(session, at, out)
+    await _rules(session, since, out)
     return dict(out)
 
 

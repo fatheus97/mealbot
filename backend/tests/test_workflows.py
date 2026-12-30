@@ -21,6 +21,7 @@ from app.models.db_models import (
     MachineGeneration,
     MealPlan,
     PageStepCount,
+    RuleCount,
     User,
 )
 from app.models.workflow_schemas import WorkflowsResponse
@@ -145,6 +146,9 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         PageStepCount(day=now.date(), step="register_open", locale="cs", utm_source="", utm_campaign="", utm_content="", count=2),
         FeedbackReport(user_id=user_id, kind="bug", message="A made-up report", status="accepted"),
         FeedbackReport(user_id=user_id, kind="bug", message="Another one"),
+        *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
+            (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
+        )),
     ])
     await db_session.flush()
     # Joined with an earlier scan's food, and then with another one's: still one scan.
@@ -162,9 +166,9 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
 
     week, year = await of(7), await of(365)
     assert week["plan.day", "Plans made"] == (2, None)
-    assert week["plan.day", "Answered by the first model"] == (2, 3)
+    assert week["plan.day", "Answered by today's first model"] == (2, 3)
     assert year["plan.day", "Plans made"] == (3, None)
-    assert year["plan.day", "Answered by the first model"] == (3, 4)
+    assert year["plan.day", "Answered by today's first model"] == (3, 4)
     # Three calls went into the two plans of the week, one into the older one.
     assert week["plan.day", "AI for one, on average"][0] > year["plan.day", "AI for one, on average"][0] > 0
     assert ("scan.receipt", "AI for one, on average") in week
@@ -172,12 +176,14 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["plan.review", "Times dishes were made again"] == (1, None)
     # The nightly job asks two models on purpose.
     assert week["nutrition.choose", "Calls to the AI"] == (1, None)
-    assert ("nutrition.choose", "Answered by the first model") not in week
+    assert ("nutrition.choose", "Answered by today's first model") not in week
     assert week["scan.check", "Scans somebody corrected"] == (1, 2)
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
     assert week["feedback.owner", "Taken"] == (1, 2)
+    caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
+    assert caught == {"plan.allergens": (2, 10), "plan.infants": (0, 10), "plan.diets": (0, 10)}
 
 
 @pytest.mark.usefixtures("busy_day")
