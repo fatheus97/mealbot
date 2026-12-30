@@ -135,3 +135,13 @@
   justify-self: start;
   align-self: flex-start;
 }
+
+/* Add meal and the primary Finish action, side by side (ticket #20 —
+   Finish used to be buried in the ⋯ menu). */
+.dayActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+}
