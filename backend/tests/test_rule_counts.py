@@ -1,7 +1,9 @@
 """How often our rules catch the AI: daily totals and nothing else."""
 
 from datetime import date
+from unittest.mock import AsyncMock
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
@@ -38,6 +40,13 @@ async def test_nothing_is_counted_outside_a_request_or_across_two(db_session: As
         pass
     count_rule("menus_asked")
     assert (dict(first), dict(second)) == ({"menus_asked": 1}, {})
+
+
+async def test_a_lost_connection_breaks_nothing(caplog: pytest.LogCaptureFixture) -> None:
+    gone = AsyncMock(spec=AsyncSession)
+    gone.rollback.side_effect = OSError("connection lost")
+    await save_rule_counts(gone, {"answers_read": 1})
+    assert "rule_counts_not_saved error=OSError" in caplog.text
 
 
 def test_a_row_says_nothing_about_a_person() -> None:
