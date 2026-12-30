@@ -526,6 +526,7 @@ async def generate_partial_day(
     one_of_many: bool = False,
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
+    wish: str | None = None,
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -543,6 +544,9 @@ async def generate_partial_day(
     again, or several are in here, the food to use up soon stays: the next one
     can still be another dish of it.
 
+    A ``wish`` is what they said they feel like instead of the last of those. It
+    decides the dish, so it may be made of the same food: fried eggs for an omelette.
+
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
@@ -552,7 +556,7 @@ async def generate_partial_day(
     kept = {
         food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
     } if one_of_many or len(slots_to_generate) > 1 else set()
-    built_on = [] if req.stock_only else [
+    built_on = [] if req.stock_only or wish else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
         if food_key(food) not in kept and not any(same_food(wish, food) for wish in asked)
     ]
@@ -567,7 +571,7 @@ async def generate_partial_day(
     if built_on and req.stock_items and req.youngest != AgeBand.BABY:
         # After a few tries what is left is carrots and rice, and it cooked just those.
         missing |= {*range(sum(makes_a_main(i.name, req.language) for i in req.stock_items), len(mains))}
-    bought = [slots_to_generate[mains[n]] for n in sorted(missing)]
+    bought = [] if wish else [slots_to_generate[mains[n]] for n in sorted(missing)]
 
     async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
@@ -585,7 +589,9 @@ async def generate_partial_day(
                 czech=locale_for_language(req.language) == "cs",
                 frozen_meals=[m.model_dump() for m in frozen_meals],
                 slots_to_generate=slots_to_generate,
-                replaced_meals=[dish.model_dump() for dish in replaced_meals],
+                replaced_meals=[] if wish else [dish.model_dump() for dish in replaced_meals],
+                turned_down=replaced_meals[-1].name if replaced_meals else None,
+                wish=wish,
                 built_on=built_on,
                 slot_portions=slot_portions,
                 bought=bought,
@@ -603,7 +609,7 @@ async def generate_partial_day(
             max_retries=max_retries,
         )
 
-    favourites = favourites_for(req, slots_to_generate, instead_of=replaced_meals)
+    favourites = {} if wish else favourites_for(req, slots_to_generate, instead_of=replaced_meals)
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.

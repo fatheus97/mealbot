@@ -20,6 +20,7 @@ from app.models.plan_models import (
     MealPlanRequest,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
     Tastes,
     TriedDish,
 )
@@ -227,6 +228,27 @@ async def test_a_dish_typed_in_cook_now_is_the_dish(kept: bool, replaced: list[s
     assert ("The dinner is <user_content type=\"taste_preferences\">pizza</user_content>." in prompt) is there
     # That rule kept the pizza out of a meal somebody asked a pizza for.
     assert ("these words do not go into meal names" in prompt) is not there
+
+
+@pytest.mark.parametrize("drawn", [0.0], indirect=True)
+async def test_what_they_feel_like_goes_before_every_taste(drawn: bool) -> None:
+    """Fried eggs instead of an omelette: neither its eggs nor the dish itself count against them."""
+    meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])
+    tried = [TriedDish(name="Polévka", foods=["mrkev"]), TriedDish(name="Omeleta", foods=["vejce"])]
+    eggs = StockItemDTO(name="vejce", quantity_grams=300)
+    prompts = []
+    for wish in ("volská oka", None):
+        with patch("app.services.meal_planner._generate_and_screen", new_callable=AsyncMock) as ask:
+            ask.return_value = SingleDayResponse(meals=[meal])
+            await generate_partial_day(_req(stock_items=[eggs]), [], ["dinner"], replaced_meals=tried, wish=wish)
+        assert ask.await_args is not None
+        prompts.append(ask.await_args.kwargs["user_prompt"])
+    asked, other = prompts
+    assert '<user_content type="turned_down">Omeleta</user_content>' in asked
+    assert '<user_content type="wish">volská oka</user_content>' in asked and "vejce" in asked
+    for gone in ("Polévka", "turned_down_foods", "WHAT THIS PERSON LIKES", "has a main ingredient that is not in the fridge"):
+        assert gone not in asked
+    assert "FEELS LIKE" not in other and "Polévka" in other and "turned_down_foods" in other
 
 
 async def test_tastes_nobody_can_read_do_not_lock_the_account(

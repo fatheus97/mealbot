@@ -445,7 +445,7 @@ _EN: Final[dict[str, str]] = {
     "plan_rest_reheated": "Food that was reheated once should be eaten or thrown away, not kept again.",
     "plan_rest_too_late": "It was in the fridge too long to freeze it now.",
     "plan_day_full": "This day has as many meals as a day can hold.",
-    "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or has leftovers in the plan.",
+    "plan_meal_stays": "This meal can't be swapped: it is cooked, in your cookbook, or made of leftovers.",
     "plan_leftovers_no_ingredients": (
         "This meal is leftovers from an earlier meal and carries no ingredients "
         "of its own. Edit the source meal instead."
@@ -843,7 +843,7 @@ _CS: Final[dict[str, str]] = {
     "plan_rest_reheated": "Jednou ohřáté jídlo snězte nebo vyhoďte, znovu ho neschovávejte.",
     "plan_rest_too_late": "V lednici už to bylo moc dlouho, do mrazáku to nedávejte.",
     "plan_day_full": "Do tohoto dne se už další jídlo nevejde.",
-    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo se v jídelníčku počítá s jeho zbytky.",
+    "plan_meal_stays": "Toto jídlo už vyměnit nejde: je uvařené, v kuchařce, nebo jsou to zbytky.",
     "plan_leftovers_no_ingredients": (
         "Toto jídlo jsou zbytky z dřívějšího jídla a nemá vlastní suroviny. "
         "Upravte původní jídlo."

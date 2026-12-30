@@ -7,6 +7,7 @@ import { lackingMeal } from "../constants/mealTypes";
 import { useLocaleStore } from "../store/useLocaleStore";
 import { untranslatedEnglishIn } from "../test/i18nAssertions";
 import type { MealPlanResponse } from "../types";
+import { asTaste, listFor } from "../utils/tastes";
 import { AddMeal } from "./AddMeal";
 import { PlanDay } from "./PlanDay";
 
@@ -58,16 +59,20 @@ describe("a meal added to a day", () => {
     const now = { ...PLAN, content_version: "v2", days: [{ meals: [meal("Curry", "light_lunch"), meal("Omelette", "hot_dinner")] }, PLAN.days[1]], entry_ids: [[1, 9], [3]] };
     fetched.mockImplementation(async () => answer(now));
     const onAdded = vi.fn();
+    const leftovers = { ...meal("Leftovers: Soup", "lunch"), leftover_of: { day_index: 0, meal_index: 1, storage: "fridge" } };
+    const plan = { ...PLAN, days: [PLAN.days[0], { meals: [leftovers] }] } as MealPlanResponse;
     render(
       <QueryClientProvider client={new QueryClient()}>
-        <AddMeal plan={PLAN} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
+        <AddMeal plan={plan} planId={7} day={0} insteadOf={1} onAdded={onAdded} onClose={vi.fn()} />
       </QueryClientProvider>,
     );
-    expect(screen.getByText(/in place of "Soup", different from what it has suggested here so far/)).toBeInTheDocument();
+    expect(screen.getByText(/in place of "Soup"/)).toBeInTheDocument();
+    // Somebody who doesn't want it tonight may forget that tomorrow counts on it.
+    expect(screen.getByText(/^It also covers a later day \(Day 2\)/)).toBeInTheDocument();
     // It keeps its kind.
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
-    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now));
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now, false));
     const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(path).toBe("/plan/7/days/0/meals");
     expect(JSON.parse(String(init?.body))).toEqual({ meal_type: "hot_dinner", content_version: "v1", instead_of: 1 });
@@ -105,6 +110,20 @@ describe("a meal added to a day", () => {
     await userEvent.click(screen.getByRole("button", { name: "Přidat jídlo" }));
     expect(untranslatedEnglishIn(document.body).filter((s) => !/Curry|Soup/.test(s))).toEqual([]);
     expect(screen.getByRole("button", { name: "Vytvořit jídlo" })).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ name: "Volská oka s chřestem", meal_type: "savory_breakfast" }, "breakfasts", "Volská oka s chřestem"],
+    [{ name: "Kuře s rýží, mrkví a hráškem", meal_type: "main_course" }, "lunches", "Kuře s rýží"],
+    [{ name: "Zapečené brambory s uzeným masem a kysaným zelím navrch", meal_type: "hot_dinner" }, "dinners", "Zapečené brambory s uzeným masem a kysaným zelím"],
+    // A snack has no list. On the list already, or no room.
+    [{ name: "Ovoce", meal_type: "snack" }, null, "Ovoce"],
+    [{ name: "Guláš, houskový knedlík", meal_type: "dinner" }, null, "Guláš"],
+    [{ name: "Omeleta", meal_type: "lunch" }, null, "Omeleta"],
+  ])("offers to remember %j in %s", (dish, field, entry) => {
+    const tastes = { breakfasts: [], lunches: Array.from({ length: field ? 9 : 10 }, (_, n) => `lunch ${n}`), dinners: ["guláš"], likes: [] };
+    expect(listFor(dish, tastes)).toBe(field);
+    expect(asTaste(dish.name)).toBe(entry);
   });
 
   it.each([

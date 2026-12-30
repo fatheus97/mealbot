@@ -1010,14 +1010,16 @@ function takeNewPlaces(queryClient: QueryClient, planId: number, plan: MealPlanR
 export function useAddMeal() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ planId, day, mealType, contentVersion, insteadOf }: {
+    mutationFn: async ({ planId, day, mealType, contentVersion, insteadOf, wish }: {
       planId: number; day: number; mealType: string; contentVersion: string;
       /** The meal of the day (0-based) whose place the new one takes. */
       insteadOf?: number;
+      /** What they feel like instead, in their own words. */
+      wish?: string;
     }): Promise<MealPlanResponse> => {
       const res = await authFetch(`/plan/${planId}/days/${day}/meals`, {
         method: "POST",
-        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf }),
+        body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf, wish }),
       });
       if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.failed")));
       return res.json();

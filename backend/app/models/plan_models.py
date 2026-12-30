@@ -1595,8 +1595,15 @@ class AddMealRequest(BaseModel):
     meal of that day (its position, 0-based)."""
     meal_type: MealType
     instead_of: int | None = Field(default=None, ge=0, le=100)
+    # What they feel like instead, in their own words. Never stored.
+    wish: str | None = Field(default=None, max_length=300)
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
+
+    @field_validator("wish", mode="before")
+    @classmethod
+    def _one_plain_line(cls, v: object) -> object:
+        return " ".join(str(_strip_prompt_fence_tags(v)).split()) or None if isinstance(v, str) else v
 
 
 class CalendarMeal(BaseModel):
