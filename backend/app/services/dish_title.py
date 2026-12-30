@@ -20,7 +20,7 @@ from typing import Final
 _FOODS: Final = tuple(tuple(line.split()) for line in """
 cibule cibulka šalotka pórek
 chléb chleba toast toust topinka rohlík houska bageta bulka veka žemle ciabatta bagel pečivo tortilla pita naan placka focaccia knäckebrot kaiserka dalamánek vánočka loupák croissant brioška lavaš
-těstoviny nudle nudličky špagety penne makarony kolínka flíčky fusilli farfalle tagliatelle linguine fettuccine lasagne orzo vřetena mušle rigatoni gnocchi noky ravioli tortellini cannelloni pappardelle bucatini tarhoňa ramen udon soba pasta
+těstoviny nudle nudličky špagety penne makarony kolínka flíčky fusilli farfalle tagliatelle linguine fettuccine lasagne orzo vřetena rigatoni gnocchi noky ravioli tortellini cannelloni pappardelle bucatini tarhoňa ramen udon soba pasta
 rýže
 brambory brambor hranolky
 batáty
