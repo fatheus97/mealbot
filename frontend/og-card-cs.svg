@@ -14,10 +14,10 @@
 
   <text x="96" y="296"
         font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
-        fill="#1C1B1B">Jídelníčky kontrolované</text>
+        fill="#1C1B1B">Jídelníček na týden</text>
   <text x="96" y="380"
         font-family="Archivo, Archivo SemiBold" font-size="68" font-weight="600" letter-spacing="-0.7"
-        fill="#1C1B1B">na alergeny, které zadáte</text>
+        fill="#1C1B1B">z toho, co máte doma</text>
 
   <rect x="96" y="452" width="120" height="8" rx="2" fill="#2F7D3B"/>
   <text x="96" y="540"
