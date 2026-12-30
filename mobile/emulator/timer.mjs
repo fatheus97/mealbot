@@ -6,6 +6,8 @@ import { APP, api, check, finish, inPage, shell, shot, start, stop, until } from
 const lock = () => shell("input keyevent KEYCODE_SLEEP");
 const unlock = () => shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard");
 const alarms = () => shell(`dumpsys alarm | grep -A3 'Alarm{.*${APP}' || true`);
+// The end of the timer that the phone holds as an alarm clock, which no phone moves.
+const clock = () => shell(`dumpsys alarm | grep -A14 'Alarm{.*${APP}' | grep triggerTime || true`);
 const shown = () => shell(`dumpsys notification --noredact | grep 'NotificationRecord(.*${APP}' || true`);
 const exact = "Capacitor.nativePromise('LocalNotifications', 'checkExactNotificationSetting', {}).then((r) => r.exact_alarm)";
 
@@ -24,6 +26,7 @@ async function run(kind) {
   got = alarms();
   // "window=0" is an alarm to the second.
   check(`${kind}: the phone has the alarm`, got.includes(APP) && got.includes("window=0") === (kind === "exact"), got);
+  check(`${kind}: as an alarm clock only when it may`, (clock() !== "") === (kind === "exact"), clock());
 }
 
 if (api >= 33) shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
