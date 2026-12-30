@@ -17,11 +17,13 @@
         await call("createChannel", {
           id: "timers", name: "Časovače při vaření", importance: 4, visibility: 1, sound: "timer.wav", vibration: true,
         });
+        const exact = (await call("checkExactNotificationSetting")).exact_alarm === "granted";
         await call("schedule", { notifications: [{
           id: 1, title: "Časovač na 10 min doběhl", body: "Rajská polévka", sound: "timer.wav", silent: true,
           channelId: "timers", schedule: { at: new Date(endsAt), allowWhileIdle: true },
-          isExactNotification: (await call("checkExactNotificationSetting")).exact_alarm === "granted",
+          isExactNotification: exact,
         }] });
+        if (exact) await Capacitor.nativePromise("TimerAlarm", "ringOnTime", { id: 1, at: endsAt });
         window.handedOver = true;
       } else {
         await call("removeAllDeliveredNotifications");

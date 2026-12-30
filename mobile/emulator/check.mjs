@@ -230,6 +230,12 @@ got = onScreen().match(/ text="[^"]+"/g)?.join();
 check("and the phone shows it", /600/.test(got), got);
 shot("health-meal");
 start();
+// The ones cooked before, from Settings: each at its own time, and the one that is there already only once.
+const [monday, tuesday] = [Date.now() - 9 * 86_400_000, Date.now() - 8 * 86_400_000];
+await health("saveMeals", { meals: [{ ...cooked(600), at: monday }, { ...cooked(320), id: "8", name: "Lívance", at: tuesday }] });
+got = `${await answer()} ${shell(`su 0 sh -c 'sqlite3 $(find /data -name healthconnect.db | head -1) "select meal_name, energy, end_time from nutrition_record_table order by end_time"'`)}`;
+check("past meals go there with their own times", got.replace(/\s+/g, " ") === `done Rajská polévka|600000.0|${monday} Lívance|320000.0|${tuesday}`, got);
+await health("removeMeal", { id: "8" });
 await health("removeMeal", { id: "7" });
 got = `${await answer()} ${stored()}`;
 check("no longer cooked, it is gone", got === "done ", got);

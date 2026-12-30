@@ -168,6 +168,31 @@ class TestSharedPlan:
             ["vegan", "vegetarian", "keto"], ["milk", "fish", "eggs"], ["peanuts", "okra", "kiwi"]
         )
 
+    async def test_a_dish_suggested_before_it_was_saved_does_not_go_in(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        """The screens have passed it for the people as they were."""
+        partner = await _member(db_session, test_user.household_id, "partner")
+        plan_id = await _confirmed(client, db_session)
+        path = f"/api/plan/{plan_id}/days/0/meals"
+
+        async def suggest(no: str | None = None) -> str:
+            version = (await client.get(f"/api/plan/{plan_id}")).json()["content_version"]
+            with patch("app.api.plan.generate_partial_day", new_callable=AsyncMock, return_value=_fake_day()):
+                offer = await client.post(f"{path}/proposal", json={"meal_type": "lunch", "content_version": version, "rejected": no})
+            assert offer.status_code == 200, offer.text
+            _forget(db_session)
+            return str(offer.json()["proposal"])
+
+        before = await suggest()
+        await _save(db_session, partner, CHANGED)
+        late = await client.post(path, json={"proposal": before})
+        assert late.status_code == 409 and "Ask for another one" in late.json()["detail"], late.text
+        _forget(db_session)
+        assert len(await _meals(client, db_session, plan_id)) == 1
+        taken = await client.post(path, json={"proposal": await suggest(no=before)})
+        assert taken.status_code == 200, taken.text
+
     async def test_someone_who_had_nothing_saved_counts_too(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
     ) -> None:

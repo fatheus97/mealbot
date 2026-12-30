@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Only for the simulator run (.github/workflows/ios.yml), which puts it in the app in place
      of the site: the site needs an account and a plan to start a timer. The calls are the ones
-     timerNotifications.ts makes. AlarmTests.swift presses the buttons. -->
+     timerNotifications.ts and appleHealth.ts make. AlarmTests.swift presses the buttons. -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <style>button { display: block; margin: 16px; font: 20px sans-serif; }</style>
@@ -10,6 +10,7 @@
 <button id="one">Start one</button>
 <button id="later">Start one for later</button>
 <button id="save">Save after 4 s</button>
+<button id="meals">Save two past meals</button>
 <p id="out" style="font: 20px sans-serif">The page is ready.</p>
 <script>
   const timer = (id, title, seconds) => ({ id, title, stop: "Zastavit", open: "Otevřít", at: Date.now() + seconds * 1000 });
@@ -37,6 +38,15 @@
     try { await navigator.share({ files: [new File(['{"a":"ř"}'], "mealbot-export.json", { type: "application/json" })] }); }
     catch (error) { answer = `${error.name} ${error.message}`; }
     document.getElementById("out").textContent = `Saved: ${answer}`;
+  });
+  // What health/appleHealth.ts does for meals cooked before.
+  press("meals", async () => {
+    const meal = (id, name, days) => ({ id, name, at: Date.now() - days * 86400000, kcal: 480.5, protein: 12, fat: 9, carbohydrate: 41 });
+    let answer;
+    document.getElementById("out").textContent = "Past meals?";
+    try { answer = JSON.stringify(await Capacitor.nativePromise("MealHealth", "saveMeals", { meals: [meal("7", "Rajská polévka", 9), meal("8", "Lívance", 8)] })); }
+    catch (error) { answer = `${error.code} ${error.message}`; }
+    document.getElementById("out").textContent = `Past meals: ${answer}`;
   });
   const one = (seconds) => () => set("One set", [timer(3, "1 h 30 min: Svíčková", seconds)]);
   press("one", one(15));

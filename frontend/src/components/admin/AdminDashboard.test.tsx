@@ -4,13 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/test-utils";
 import { AdminDashboard } from "./AdminDashboard";
 import * as api from "../../api";
+import { costStats, usageStats } from "../../test/adminMoney";
 import type {
   ActivityStatsResponse,
   FunnelStatsResponse,
   OverviewStats,
   RevenueStats,
-  UsageByUserResponse,
-  UsageStatsResponse,
 } from "../../types";
 
 vi.mock("../../api", () => ({
@@ -18,12 +17,11 @@ vi.mock("../../api", () => ({
   authFetch: vi.fn(() => Promise.resolve({ ok: false, json: () => Promise.resolve(null) })),
   fetchAdminOverview: vi.fn(),
   fetchAdminUsage: vi.fn(),
-  fetchAdminUsageByUser: vi.fn(),
+  fetchAdminCosts: vi.fn(),
   fetchAdminActivity: vi.fn(),
   fetchAdminRevenue: vi.fn(),
   fetchAdminFunnel: vi.fn(),
   fetchAdminAds: vi.fn(),
-  fetchAdminAiCost: vi.fn(),
   fetchAdminSteps: vi.fn(),
 }));
 
@@ -36,26 +34,6 @@ const OVERVIEW: OverviewStats = {
   completion_tokens: 50,
   total_tokens: 900,
   generations_by_surface: [{ surface: "meal_plan", count: 10 }],
-};
-
-const USAGE: UsageStatsResponse = {
-  from_date: "2026-06-12",
-  to_date: "2026-07-12",
-  granularity: "day",
-  series: [
-    { period: "2026-07-11", calls: 2, prompt_tokens: 10, completion_tokens: 5, total_tokens: 100 },
-    { period: "2026-07-12", calls: 3, prompt_tokens: 20, completion_tokens: 10, total_tokens: 200 },
-  ],
-  by_surface: [{ surface: "meal_plan", calls: 5, total_tokens: 300 }],
-  by_provider: [{ provider: "gemini", calls: 5, total_tokens: 300 }],
-};
-
-const BY_USER: UsageByUserResponse = {
-  users_with_usage: 2,
-  avg_tokens_per_user: 150,
-  top_users: [
-    { user_id: 1, email: "alice@example.com", calls: 3, total_tokens: 200, avg_tokens_per_call: 66.7 },
-  ],
 };
 
 const ACTIVITY: ActivityStatsResponse = {
@@ -107,13 +85,12 @@ beforeEach(() => {
   vi.clearAllMocks(); // reset call history between tests (keeps implementations)
   window.localStorage.clear();
   vi.mocked(api.fetchAdminOverview).mockResolvedValue(OVERVIEW);
-  vi.mocked(api.fetchAdminUsage).mockResolvedValue(USAGE);
-  vi.mocked(api.fetchAdminUsageByUser).mockResolvedValue(BY_USER);
+  vi.mocked(api.fetchAdminUsage).mockResolvedValue(usageStats());
+  vi.mocked(api.fetchAdminCosts).mockResolvedValue(costStats());
   vi.mocked(api.fetchAdminActivity).mockResolvedValue(ACTIVITY);
   vi.mocked(api.fetchAdminRevenue).mockResolvedValue(REVENUE);
   vi.mocked(api.fetchAdminFunnel).mockResolvedValue(FUNNEL);
   vi.mocked(api.fetchAdminAds).mockResolvedValue({ window_days: 60, ads: [] });
-  vi.mocked(api.fetchAdminAiCost).mockResolvedValue({ rows: [] });
   vi.mocked(api.fetchAdminSteps).mockResolvedValue({ days: 30, rows: [] });
 });
 
@@ -127,8 +104,8 @@ describe("AdminDashboard", () => {
     expect(await screen.findByText("900")).toBeInTheDocument();
     // The Overview tab is marked selected; the others are not.
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: "Generation" })).toHaveAttribute("aria-selected", "false");
-    // The top-users table lives on the Generation tab, so it isn't in the DOM yet.
+    expect(screen.getByRole("tab", { name: "Usage" })).toHaveAttribute("aria-selected", "false");
+    // The top-users table lives on the Usage tab, so it isn't in the DOM yet.
     expect(screen.queryByText("alice@example.com")).not.toBeInTheDocument();
   });
 
@@ -146,17 +123,25 @@ describe("AdminDashboard", () => {
     }
   });
 
-  it("switches to the Generation tab to reveal the top-user table", async () => {
+  it("switches to the Usage tab to reveal who used the most", async () => {
     window.localStorage.setItem("mealbot_is_admin", "true");
     const user = userEvent.setup();
     renderWithProviders(<AdminDashboard onExit={() => {}} />);
 
     // Wait for the default tab to settle, then switch.
     await screen.findByText("900");
-    await user.click(screen.getByRole("tab", { name: "Generation" }));
+    await user.click(screen.getByRole("tab", { name: "Usage" }));
 
-    expect(screen.getByRole("tab", { name: "Generation" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Usage" })).toHaveAttribute("aria-selected", "true");
     expect(await screen.findByText("alice@example.com")).toBeInTheDocument();
+  });
+
+  it("switches to the Costs tab", async () => {
+    window.localStorage.setItem("mealbot_is_admin", "true");
+    const user = userEvent.setup();
+    renderWithProviders(<AdminDashboard onExit={() => {}} />);
+    await user.click(screen.getByRole("tab", { name: "Costs" }));
+    expect(await screen.findByRole("heading", { name: "The way to profit" })).toBeInTheDocument();
   });
 
   it("switches to the Revenue tab", async () => {
@@ -208,7 +193,7 @@ describe("AdminDashboard", () => {
     await user.click(screen.getByRole("button", { name: "About the LLM call and token counts" }));
     expect(screen.getByRole("tooltip")).toHaveTextContent(/a lower bound on ai spend/i);
 
-    await user.click(screen.getByRole("tab", { name: "Generation" }));
+    await user.click(screen.getByRole("tab", { name: "Usage" }));
     expect(screen.queryByRole("button", { name: "About the LLM call and token counts" })).not.toBeInTheDocument();
   });
 

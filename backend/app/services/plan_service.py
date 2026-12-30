@@ -20,7 +20,7 @@ from itertools import takewhile
 from typing import Final, NamedTuple
 
 from fastapi import HTTPException
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -28,6 +28,7 @@ from sqlmodel import col, select
 from app.core.config import settings
 from app.core.errors import LocalizedHTTPException
 from app.core.food_key import food_key
+from app.core.meal_types import DAY_OF
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.llm.client import first_choice
@@ -47,6 +48,7 @@ from app.models.plan_models import (
     ShoppingListItem,
     SingleDayResponse,
     StockItemDTO,
+    TriedDish,
     WasteEntryDTO,
 )
 from app.services.allergen_screen import ScreenError
@@ -705,17 +707,36 @@ async def _write_at_once(
     return [written[day] for day in days]
 
 
+#: As many dishes as a request keeps, and how many of them may be turned down
+#: ones: twenty tries for one dinner would push out the whole week before.
+_PAST_MEALS: Final = 20
+_TURNED_DOWN: Final = 5
+
+
+class _Tried(BaseModel):
+    tried: list[TriedDish] = Field(default_factory=list)
+
+
+def _turned_down(meal_json: str) -> list[str]:
+    try:
+        return [dish.name for dish in _Tried.model_validate_json(meal_json).tried]
+    except ValidationError:
+        return []
+
+
 async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> list[str]:
     """What the household planned or cooked last, for ``past_meals``: a new week
     made without it repeated about four dishes in ten of the week before
     (measured 2026-12-22). A dish in the cookbook is left out, that one they want
-    again, and so is a leftover, which is not a dish of its own.
+    again, and so is a leftover, which is not a dish of its own. A few dishes
+    somebody turned down for another one count too: the next plan should not bring
+    those back.
 
     Names can be typed by users, so they go through the request's own cleaning,
     which also keeps the first twenty. Never store them with the new plan: they
     would outlive the plan they came from."""
-    names = await session.scalars(
-        select(MealEntry.name)
+    rows = await session.execute(
+        select(MealEntry.name, MealEntry.meal_json)
         .where(
             MealEntry.household_id == household_id,
             col(MealEntry.is_favorite).is_(False),
@@ -724,6 +745,17 @@ async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> lis
         .order_by(col(MealEntry.id).desc())
         .limit(40)
     )
+    names, tried = [], []
+    for name, meal in rows:
+        names.append(name)
+        tried += _turned_down(meal)
+    if tried:
+        liked = {*(await session.execute(select(MealEntry.name).where(
+            MealEntry.household_id == household_id, col(MealEntry.is_favorite).is_(True), col(MealEntry.name).in_(tried),
+        ))).scalars()}
+        tried = [name for name in tried if name not in liked][:_TURNED_DOWN]
+    at = _PAST_MEALS - len(tried)  # the last places of those that are kept
+    names[at:at] = tried
     return MealPlanRequest(past_meals=list(dict.fromkeys(name[:50] for name in names))).past_meals
 
 
@@ -767,6 +799,7 @@ async def generate_plan_days(
     payload = payload.model_copy(update={
         "past_meals": [*payload.past_meals, *await recent_dishes(session, kitchen.household_id)],
         "ingredients_to_use": wanted_foods(payload),
+        "first_day": start_date,
     })
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
@@ -775,7 +808,7 @@ async def generate_plan_days(
     # flow is rendered:
     #   1. payload.day_layouts[i]  (explicit per-day override from the form)
     #   2. user.default_day_layout (saved preference)
-    #   3. None                    (legacy meals_per_day path — LLM picks slots)
+    #   3. the usual meals of a day of ``meals_per_day`` (DAY_OF)
     #
     # Partial override (shorter day_layouts than days) is not a supported API
     # contract: POST /api/plan rejects any length mismatch with 422. So
@@ -783,10 +816,10 @@ async def generate_plan_days(
     request_layouts = payload.day_layouts or []
     user_default: list[str] | None = list(user.default_day_layout) if user.default_day_layout else None
 
-    def _resolve_layout(i: int) -> list[str] | None:
+    def _resolve_layout(i: int) -> list[str]:
         if request_layouts:
             return [slot.value for slot in request_layouts[i]]
-        return user_default
+        return user_default or [slot.value for slot in DAY_OF[payload.meals_per_day - 1]]
 
     # Leftover links are decided UP FRONT, from the layouts alone, before any
     # generation happens. That ordering is the whole design: each day is a
@@ -794,16 +827,14 @@ async def generate_plan_days(
     # never author a correct cross-day index — but knowing the links in advance
     # lets us tell day D's call to cook a bigger batch of exactly one slot.
     #
-    # Days with no resolved layout are skipped by the planner (see
-    # plan_leftover_links): without knowing what slot N will be, we can't tell
-    # the model which dish to scale.
+    # Somebody who chose no kinds of meals gets no leftovers, as before.
     layouts: list[list[str] | None] = [_resolve_layout(i) for i in range(days)]
     # The limits vary by DIET, not by preference: a frozen infant puree reheats
     # happily three days later, an adult roast does not. See leftover_policy_for.
     leftover_policy = leftover_policy_for(payload.youngest)
     leftover_plan: list[LeftoverAssignment] = (
         plan_leftover_links(layouts, policy=leftover_policy)
-        if payload.leftover_policy == "auto"
+        if payload.leftover_policy == "auto" and (request_layouts or user_default)
         else []
     )
     if leftover_plan:
@@ -899,6 +930,7 @@ async def generate_plan_days(
     async def write_day(day_i0: int, brief: DayBrief) -> SingleDayResponse:
         day_index = day_i0 + 1
         day_req, planned_dishes, kept, home_day = brief
+        day_req = day_req.model_copy(update={"first_day": start_date and start_date + timedelta(days=day_i0)})
         slot_layout = _resolve_layout(day_i0)
         # Ask for a bigger batch of any slot that feeds a later leftover.
         slot_portions = (

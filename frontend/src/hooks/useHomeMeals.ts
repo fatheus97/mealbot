@@ -4,9 +4,9 @@ import type { MealType } from "../types";
 /**
  * "Cook only from what you have" for some meals of the plan: today's breakfast
  * and lunch, say, before the shopping comes. Off, it is about all of them.
- * `days` are the meals the form asks for, null where the plan picks the type.
+ * `days` are the meals the form asks for.
  */
-export function useHomeMeals(days: (MealType | null)[][], stockOnly: boolean) {
+export function useHomeMeals(days: MealType[][], stockOnly: boolean) {
   const [some, setSome] = useState(false);
   // "day:meal", both from 0. A meal the plan no longer has waits here unused.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());

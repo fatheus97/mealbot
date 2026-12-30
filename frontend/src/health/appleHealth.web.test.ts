@@ -12,7 +12,7 @@ describe("saveCookedMeal with the real Capacitor core", () => {
       day_index: 0, meal_index: 0, withheld_reason: null, servings: 1, complete: true, coverage: 1,
       per_serving: { kcal: 540, kj: 2259, protein: 21, fat: 12, carbohydrate: 80 },
       ingredients: [], leftover_of: null, sources: ["ciqual"],
-    })).resolves.toBe(false);
+    }, new Date())).resolves.toBe(false);
     // Returned before trying, not after a failed call.
     expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();

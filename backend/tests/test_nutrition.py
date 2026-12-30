@@ -9,7 +9,7 @@ from __future__ import annotations
 import ast
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import get_args
 
@@ -36,7 +36,7 @@ from app.core.nutrition_reference import (
     nutrition_reference,
 )
 from app.core.security import get_password_hash
-from app.models.db_models import MealPlan, User
+from app.models.db_models import MealEntry, MealPlan, User
 from app.models.plan_models import (
     GRAMS_BASIS,
     IngredientAmount,
@@ -48,7 +48,14 @@ from app.models.plan_models import (
 from app.models.plan_models import FoodSource as ApiFoodSource
 from app.scripts import nutrition_gaps
 from app.scripts.nutrition_gaps import MIN_HOUSEHOLDS, StoredPlan, rank_gaps
-from app.services.nutrition import day_nutrition, item_key, missing_key, plan_nutrition
+from app.services.nutrition import (
+    BY_THE_PINCH,
+    LIGHT_KCAL_PER_100G,
+    day_nutrition,
+    item_key,
+    missing_key,
+    plan_nutrition,
+)
 from tests.conftest import TEST_PASSWORD
 
 
@@ -228,6 +235,32 @@ class TestSeasoningAndFat:
         assert meal.ingredients[1].status == "seasoning"
         assert meal.complete is True
         assert meal.per_serving is not None and meal.per_serving.kcal == pytest.approx(350)
+
+    @staticmethod
+    def _to_taste(name: str) -> MealNutrition:
+        """Read in the shipped table, not in the small one above."""
+        days = _days([_meal(RICE, {"name": name, "quantity_grams": 1, "is_spice": True})])
+        return day_nutrition(days, language="English", people_count=2, ref=nutrition_reference())[0].meals[0]
+
+    @pytest.mark.parametrize("name", [
+        "dried rosemary", "bay leaves", "ground cumin", "nutmeg", "garlic", "lemon juice", "soy sauce", "fresh thyme",
+    ])
+    def test_a_herb_or_a_splash_to_taste_leaves_the_meal_complete(self, name: str) -> None:
+        # Otherwise one herb without an amount keeps a whole meal out of the day's total and of Apple
+        # Health and Health Connect, which take complete meals only.
+        meal = self._to_taste(name)
+        assert (meal.ingredients[1].status, meal.complete) == ("seasoning", True)
+
+    @pytest.mark.parametrize("name", ["olive oil", "maple syrup", "sesame oil", "mayonnaise"])
+    def test_fat_and_sugar_to_taste_are_an_amount_not_given(self, name: str) -> None:
+        meal = self._to_taste(name)
+        assert (meal.ingredients[1].reason, meal.complete) == ("amount_not_given", False)
+
+    def test_what_goes_by_the_pinch_is_next_to_nothing(self) -> None:
+        for code in BY_THE_PINCH:
+            food = nutrition_reference().foods[str(code)]
+            grams = 5 if code == 11065 else 2  # vanilla extract: a teaspoon
+            assert food.kcal > LIGHT_KCAL_PER_100G and food.kcal * grams / 100 <= 12, food.name
 
     def test_a_honey_placeholder_is_an_amount_not_given(self) -> None:
         meal = _first(_days([_meal(RICE, {"name": "honey", "quantity_grams": 1, "is_spice": True})]))
@@ -658,6 +691,43 @@ class TestEndpoint:
         plan = await _plan(db_session, stranger)
         assert (await client.get(f"/api/plan/{plan.id}/nutrition")).status_code == 404
 
+    async def test_every_cooked_meal_with_its_figures_and_its_day(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        """GET /api/plan/cooked-figures: what a phone's health store is given at once."""
+        stranger = User(email="stranger@example.com", normalized_email=normalize_email("stranger@example.com"),
+                        hashed_password=get_password_hash(TEST_PASSWORD), email_verified_at=datetime.now(UTC))
+        db_session.add(stranger)
+        await db_session.flush()
+        await db_session.refresh(stranger)
+        cooked = datetime(2026, 12, 2, 6, 30, tzinfo=UTC)
+        two_days = MealPlanResponse.model_validate({"plan_id": None, "shopping_list": [], "days": [
+            {"meals": [_meal(RICE, CHICKEN, name="Counted")]},
+            {"meals": [_meal(RICE, name="Not cooked"), _meal(RICE, {"name": "zblunk", "quantity_grams": 30}, name="At least")]},
+        ]})
+        dated = await _plan(db_session, test_user, response=two_days.model_dump_json())
+        dated.start_date = date(2026, 12, 1)
+        cook_now = await _plan(db_session, test_user, kind="cook_now")
+        unreadable = await _plan(db_session, test_user, response="{}")
+        no_dates = await _plan(db_session, test_user, response=_response(_meal(RICE, name="No date")))
+        theirs = await _plan(db_session, stranger, response=_response(_meal(RICE, name="Theirs")))
+        for plan, day, meal, name, at in (
+            (dated, 1, 1, "Counted", cooked), (dated, 2, 1, "Not cooked", None), (dated, 2, 2, "At least", cooked),
+            (cook_now, 1, 1, "Cook now", cooked), (unreadable, 1, 1, "Unreadable", cooked),
+            (no_dates, 1, 1, "No date", cooked - timedelta(days=9)), (theirs, 1, 1, "Theirs", cooked),
+        ):
+            assert plan.id is not None
+            db_session.add(MealEntry(
+                household_id=plan.household_id, meal_plan_id=plan.id, day_index=day, meal_index=meal, name=name,
+                meal_type="hot_dinner", meal_json="{}", cooked_at=at,
+            ))
+        await db_session.flush()
+        body = (await client.get("/api/plan/cooked-figures")).json()
+        assert [(m["name"], m["day"], round(m["per_serving"]["kcal"])) for m in body["meals"]] == [
+            ("No date", None, 350), ("Counted", "2026-12-01", 515),
+        ]
+        assert body["incomplete"] == 3
+
     @pytest.mark.parametrize(("language", "rice", "chicken"), [
         ("English", "rice", "chicken breast"),
         ("Czech", "rýže", "kuřecí prsa"),  # no name_en: the Czech index
@@ -721,6 +791,10 @@ _ALLOWED_IMPORTERS = (
     "app/services/food_lookup.py", "app/services/learned_foods.py", "app/scripts/", "evals/",
     # Counts how far the food at home goes, from the Ciqual rows alone (tests/test_stock_meals.py).
     "app/services/stock_meals.py",
+    # Shows them too: what a phone's health store is given.
+    "app/services/cooked_figures.py",
+    # Counts how many meals have every figure, for the admin.
+    "app/services/workflow_numbers.py",
 )
 BACKEND = Path(__file__).resolve().parents[1]
 

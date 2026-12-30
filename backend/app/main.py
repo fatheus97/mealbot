@@ -10,6 +10,7 @@ from slowapi.middleware import SlowAPIMiddleware
 
 from app.api.access_request import router as access_request_router
 from app.api.admin import router as admin_router
+from app.api.admin_costs import router as admin_costs_router
 from app.api.apple import router as apple_router
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
@@ -206,6 +207,7 @@ app.include_router(recipe_router, prefix="/api")
 app.include_router(cookbook_router, prefix="/api")
 app.include_router(usage_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
+app.include_router(admin_costs_router, prefix="/api")
 app.include_router(billing_router, prefix="/api")
 app.include_router(apple_router, prefix="/api")
 app.include_router(google_play_router, prefix="/api")

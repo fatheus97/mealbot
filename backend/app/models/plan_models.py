@@ -5,6 +5,7 @@ from datetime import date, datetime
 from typing import TYPE_CHECKING, Annotated, Final, Literal, Self
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     Field,
     JsonValue,
@@ -431,6 +432,18 @@ class MealsAtHome(BaseModel):
     meals: int
 
 
+#: 1 = Monday, as date.isoweekday counts.
+_Weekdays = Annotated[list[Annotated[int, Field(ge=1, le=7)]], Field(max_length=7), AfterValidator(lambda v: sorted(set(v)))]
+
+
+class QuickMeals(BaseModel):
+    """The days on which a meal should be quick (services/tastes.minutes_for says how quick)."""
+
+    breakfasts: _Weekdays = Field(default_factory=list)
+    lunches: _Weekdays = Field(default_factory=list)
+    dinners: _Weekdays = Field(default_factory=list)
+
+
 class Tastes(BaseModel):
     """What a person said they like to eat, asked once after sign-up and
     editable in Settings. A taste, not a menu and not a constraint: diets and
@@ -440,24 +453,36 @@ class Tastes(BaseModel):
     lunches: list[str] = Field(default_factory=list, max_length=10)
     dinners: list[str] = Field(default_factory=list, max_length=10)
     likes: list[str] = Field(default_factory=list, max_length=10, description="Cuisines and ways of eating.")
+    #: None where nobody asked for a quick meal on any day.
+    quick: QuickMeals | None = None
+
+    @field_validator("quick")
+    @classmethod
+    def _none_when_empty(cls, v: QuickMeals | None) -> QuickMeals | None:
+        return v if v and (v.breakfasts or v.lunches or v.dinners) else None
 
     @field_validator(*_TASTE_FIELDS, mode="before")
     @classmethod
     def sanitize_input(cls, v: object, info: ValidationInfo) -> list[str]:
         return _dedup_preserve_order(_sanitized_strings(cls, v, info.field_name))
 
-    def dishes_for(self, slot: str) -> list[str]:
-        """The favourites that suit a meal of this kind (a MealType value)."""
-        if slot.endswith("breakfast"):
-            return self.breakfasts
+    @staticmethod
+    def lists_for(slot: str) -> tuple[Literal["breakfasts", "lunches", "dinners"], ...]:
+        """Which lists are about a meal of this kind (a MealType value)."""
+        if slot.endswith("breakfast") or slot == "brunch":
+            return ("breakfasts",)
         if slot.endswith("lunch"):
-            return self.lunches
+            return ("lunches",)
         if slot.endswith("dinner"):
-            return self.dinners
-        return _dedup_preserve_order(self.lunches + self.dinners) if slot == "main_course" else []
+            return ("dinners",)
+        return ("lunches", "dinners") if slot == "main_course" else ()
+
+    def dishes_for(self, slot: str) -> list[str]:
+        """The favourites that suit it."""
+        return _dedup_preserve_order([dish for name in self.lists_for(slot) for dish in getattr(self, name)])
 
     def said(self) -> bool:
-        return bool(self.breakfasts or self.lunches or self.dinners or self.likes)
+        return bool(self.breakfasts or self.lunches or self.dinners or self.likes or self.quick)
 
 
 class WhoEats(BaseModel):
@@ -543,6 +568,9 @@ class MealPlanRequest(WhoEats):
     # (exclude), which others in the household share: the privacy policy says
     # that everyone's preferences stay their own.
     tastes: Tastes | None = Field(default=None, exclude=True)
+    # The calendar day of the first day this asks for, where the plan has one.
+    # Server-owned too, and kept with the plan as MealPlan.start_date.
+    first_day: date | None = Field(default=None, exclude=True)
     meals_per_day: int = Field(
         ge=1,
         le=6,
@@ -1006,8 +1034,18 @@ class TriedDish(BaseModel):
     foods: list[str] = Field(default_factory=list, max_length=4)
 
 
+class TurnedDown(BaseModel):
+    """A dish somebody said no to while one meal was looked for, and their own words
+    about it, if they said any. Never stored."""
+    dish: str = Field(max_length=200)
+    said: str | None = Field(default=None, max_length=300)
+
+
 #: How many turned-down dishes a meal remembers, the latest ones.
 MAX_TRIED: Final = 20
+#: How many of the noes with their words one search for a meal goes on with: the
+#: first, which says what they were after, and the latest.
+MAX_TURNED_DOWN: Final = 8
 
 
 class PlannedMeal(GeneratedMeal):
@@ -1070,9 +1108,6 @@ class PlannedMeal(GeneratedMeal):
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
     day_slot: str | None = Field(default=None, max_length=60)
-    # Added to the running plan on its own (add_meal), so its screen offers
-    # another one in its place.
-    added: bool = False
     # The dishes that stood here before and were turned down, oldest first. The
     # next one must be none of them, not only not the last.
     tried: list[TriedDish] = Field(default_factory=list)
@@ -1460,6 +1495,24 @@ class PlanNutrition(BaseModel):
     source: SourceAttribution
 
 
+class CookedMealFigures(BaseModel):
+    """One serving of a cooked meal, for Apple Health or Health Connect."""
+
+    meal_entry_id: int
+    name: str
+    meal_type: str
+    # The day it is planned for; None in a plan without dates.
+    day: date | None
+    cooked_at: datetime
+    per_serving: NutrientValues
+
+
+class CookedFigures(BaseModel):
+    meals: list[CookedMealFigures]
+    # Cooked too, but without figures or with incomplete ones.
+    incomplete: int
+
+
 class CookTemperaturesRequest(BaseModel):
     """POST /api/plan/cook-temperatures: the ingredients of the dish in cook
     mode as the client holds them, so an unsaved Cook Now edit counts too.
@@ -1590,13 +1643,39 @@ class MoveMealRequest(BaseModel):
     content_version: str = Field(max_length=64)
 
 
-class AddMealRequest(BaseModel):
+#: A signed MealProposal: a recipe takes some 5 000 characters of it.
+_Proposal = Annotated[str, Field(max_length=200_000)]
+
+
+class ProposeMealRequest(BaseModel):
     """One more meal for a day of a running plan, or another one in place of a
     meal of that day (its position, 0-based)."""
     meal_type: MealType
     instead_of: int | None = Field(default=None, ge=0, le=100)
+    # What they feel like instead, in their own words, or what was wrong with
+    # the dish of ``rejected``. Never stored.
+    wish: str | None = Field(default=None, max_length=300)
+    #: The proposal they said no to.
+    rejected: _Proposal | None = None
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
+
+    @field_validator("wish", mode="before")
+    @classmethod
+    def _one_plain_line(cls, v: object) -> object:
+        return " ".join(str(_strip_prompt_fence_tags(v)).split()) or None if isinstance(v, str) else v
+
+
+class MealProposal(BaseModel):
+    """A dish to say yes or no to. The plan does not have it yet."""
+    meal: PlannedMeal
+    #: The same dish signed (services/meal_proposals.py), to be sent back with the answer.
+    proposal: str
+
+
+class AddMealRequest(BaseModel):
+    """The yes."""
+    proposal: _Proposal
 
 
 class CalendarMeal(BaseModel):
@@ -1672,6 +1751,14 @@ class RegeneratePlanRequest(BaseModel):
     # Optional for tabs still running the bundle before 2026-12-19, which send
     # none. DELETE the default after 2027-01-31.
     content_version: str | None = Field(default=None, max_length=64)
+    # A day picked for this draft and not saved yet (Confirm does). The new
+    # meals have to be quick on the days it will really be cooked on.
+    start_date: date | None = None
+
+    @field_validator("start_date")
+    @classmethod
+    def _within_range(cls, v: date | None) -> date | None:
+        return validate_plan_start_date(v)
 
 
 class ScannedReceiptItem(BaseModel):

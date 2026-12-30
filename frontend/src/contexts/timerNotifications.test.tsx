@@ -27,11 +27,18 @@ const phone = vi.hoisted(() => ({
   // no such thing, and an older iPhone has the plugin but no alarms.
   alarmsAllowed: null as boolean | "too old" | null,
   alarms: [] as { id: number; at: number; title: string; stop: string; open: string }[],
+  // Android: the timers whose alarm is an alarm clock. An older app has no such thing.
+  clocks: null as { id: number; at: number }[] | null,
 }));
 
 vi.mock("@capacitor/core", () => ({
-  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: (name: string) => phone.inApp && (name !== "MealTimer" || phone.alarmsAllowed !== null), getPlatform: () => phone.platform, PluginHeaders: [] },
+  Capacitor: { isNativePlatform: () => phone.inApp, isPluginAvailable: (name: string) => phone.inApp && (name !== "MealTimer" || phone.alarmsAllowed !== null) && (name !== "TimerAlarm" || phone.clocks !== null), getPlatform: () => phone.platform, PluginHeaders: [] },
   registerPlugin: () => ({
+    // As TimerAlarm.java: only for a timer the notifications plugin has set.
+    ringOnTime: async ({ id, at }: { id: number; at: number }) => {
+      if (!phone.pending.some((p) => p.id === id)) throw new Error("No such timer");
+      phone.clocks!.push({ id, at });
+    },
     // As MealTimerPlugin.swift: what is neither wanted nor kept goes.
     setAlarms: async ({ timers, keep }: { timers: typeof phone.alarms; keep: number[] }) => {
       if (phone.broken) throw new Error("the phone said no");
@@ -55,6 +62,7 @@ vi.mock("@capacitor/local-notifications", () => ({
     createChannel: async (channel: { id: string; name: string; sound?: string }) => {
       phone.channels = phone.channels.filter((c) => c.id !== channel.id).concat(channel);
     },
+    getDeliveredNotifications: async () => ({ notifications: [...phone.delivered] }),
     getPending: async () => ({ notifications: [...phone.pending] }),
     schedule: async ({ notifications }: ScheduleOptions) => {
       if (phone.broken) throw new Error("the phone said no");
@@ -143,6 +151,10 @@ const ringOnLockedPhone = (n: LocalNotificationSchema) => {
   phone.pending = phone.pending.filter((p) => p.id !== n.id);
   phone.delivered.push({ id: n.id });
 };
+/** Ringing, it is swiped away on the lock screen. */
+const swipeAway = () => {
+  phone.delivered = [];
+};
 /** The app starts with a tap on `n`, and the recipe is still loading. */
 const startFromTap = async (n: LocalNotificationSchema) => {
   phone.tapped = { id: n.id };
@@ -171,7 +183,7 @@ class FakeAudio {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [], alarmsAllowed: null, alarms: [] });
+  Object.assign(phone, { display: "granted", answer: "granted", pending: [], delivered: [], scheduled: [], known: [], tapped: null, asked: 0, inApp: true, platform: "ios", exact: "granted", broken: false, channels: [], alarmsAllowed: null, alarms: [], clocks: null });
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   hidden = false;
   beep.mockClear();
@@ -275,6 +287,17 @@ describe("cooking timers on the phone's list", () => {
     await click("1 hour 30 minutes");
     expect(phone.pending).toHaveLength(2);
   });
+
+  it("hands over the next timer though the phone does not say what it has rung for", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    vi.spyOn(LocalNotifications, "getDeliveredNotifications").mockRejectedValue(new Error("no list"));
+    await click("1 hour 30 minutes");
+    expect(phone.pending).toHaveLength(1);
+  });
 });
 
 describe("when the time is up", () => {
@@ -309,15 +332,42 @@ describe("when the time is up", () => {
     expect(beep).not.toHaveBeenCalled();
   });
 
-  it("rings in the page, as before, when the app is opened without a tap on it", async () => {
+  it.each(["is still there", "was swiped away"])("opened without a tap, does not ring again: the notification %s", async (what) => {
     await open();
     await click("10 minutes");
     await setHidden(true);
     ringOnLockedPhone(phone.pending[0]);
+    if (what === "was swiped away") swipeAway();
     await setHidden(false);
-    expect(beep).toHaveBeenCalled();
+    await settle(3000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
     // Seen in the page now, so it leaves the phone's list of notifications.
     expect(phone.delivered).toEqual([]);
+  });
+
+  it("rings for a timer that ends in front after another one has rung on the phone", async () => {
+    await open();
+    await click("10 minutes");
+    await click(/1 hour 30 minutes/);
+    await setHidden(true);
+    ringOnLockedPhone(phone.pending[0]);
+    await setHidden(false);
+    await settle(3000);
+    expect(beep).not.toHaveBeenCalled();
+    await settle(80 * 60_000);
+    expect(beep).toHaveBeenCalled();
+  });
+
+  it("goes on ringing in front for a timer that ended there before the phone was locked", async () => {
+    await open();
+    await click("10 minutes");
+    await settle(600_000);
+    await setHidden(true);
+    beep.mockClear();
+    await setHidden(false);
+    await settle(1000);
+    expect(beep).toHaveBeenCalled();
   });
 
   it("stays in an open cook mode instead of opening another one over it", async () => {
@@ -397,7 +447,7 @@ describe("after iOS has ended the app", () => {
     expect(reopened).not.toHaveBeenCalled();
   });
 
-  it("rings in the page when the app is opened without a tap", async () => {
+  it("does not ring again when the app is opened without a tap", async () => {
     await open();
     await click("10 minutes");
     const [rung] = phone.pending;
@@ -405,7 +455,9 @@ describe("after iOS has ended the app", () => {
     ringOnLockedPhone(rung);
     render(page({ cooking: false }));
     await settle();
-    expect(beep).toHaveBeenCalled();
+    await settle(3000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
     expect(phone.delivered).toEqual([]);
   });
 
@@ -653,6 +705,41 @@ describe("on Android", () => {
     expect(phone.delivered).toEqual([]);
   });
 
+  it("makes the phone's alarm an alarm clock, in an app that can", async () => {
+    phone.clocks = [];
+    await open();
+    await click("10 minutes");
+    await click(/1 hour 30 minutes/);
+    expect(phone.clocks).toEqual([]);
+    await setHidden(true);
+    expect(phone.clocks).toEqual([
+      { id: 1, at: Date.parse("2026-12-20T17:10:00Z") },
+      { id: 2, at: Date.parse("2026-12-20T18:30:00Z") },
+    ]);
+  });
+
+  it("leaves the alarm as it is while the phone allows no exact ones", async () => {
+    phone.clocks = [];
+    phone.exact = "denied";
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    expect(phone.pending).toHaveLength(1);
+    expect(phone.clocks).toEqual([]);
+  });
+
+  it.each(["is still there", "was swiped away"])("once the phone has rung, the page does not start again: the notification %s", async (what) => {
+    await open();
+    await click("10 minutes");
+    await setHidden(true);
+    ringOnLockedPhone(phone.pending[0]);
+    if (what === "was swiped away") swipeAway();
+    await setHidden(false);
+    await settle(3000);
+    expect(screen.getByText(/time's up/i)).toBeInTheDocument();
+    expect(beep).not.toHaveBeenCalled();
+  });
+
   it("in front, the page rings", async () => {
     await open();
     await click("10 minutes");
@@ -661,7 +748,7 @@ describe("on Android", () => {
     expect(phone.scheduled).toEqual([]);
   });
 
-  it("hidden, the phone rings and the page does not, until it is seen again", async () => {
+  it("hidden, the page leaves it to the phone, and rings when it is seen before a late phone has", async () => {
     await open();
     await click("10 minutes");
     await setHidden(true);

@@ -161,6 +161,10 @@ Gates, enforced in backend/tests/test_nutrition_reference.py. A row that fails a
 Growth after launch:
 - `backend/app/scripts/nutrition_gaps.py` is a read-only ranking of unmapped keys by grams over stored response_json. It prints only keys, counts and grams, and only for keys seen in plans of at least 3 different households. Ingredient lists can reveal diets, and the mapping session runs on Claude, which privacy.html does not name as a processor. The threshold keeps one user's free text and diet hints on the server.
 - New alias rows arrive in data-only PRs through the same gates.
+- A note is only for a name a gate refuses, so a choice that passes them is explained here (2026-12-30):
+  - Minced beef and pork together is row 6256, minced beef with 20 % fat (249 kcal, 17.2 g protein, 20 g fat). Half of our beef row 6254 and half of our pork row 28476 make 254 kcal, 18.8 g and 19.8 g. "Minced meat" alone stays refused.
+  - Vegetable mixes for the wok are row 20265, plain cut vegetables. Row 20273, "Asian-style", is seasoned and has 5 g of oil in 100 g.
+  - Soft tofu is row 20906, silky tofu. It holds more water than the plain firm one.
 - The "not counted" lists the owner sees on his own plans are the other input.
 - Since 2026-12-27 a nightly job covers the names in between, see the next section.
 
@@ -190,11 +194,11 @@ The computation is pure functions in `backend/app/services/nutrition.py`, run on
 
 Each ingredient gets one of these results:
 - Counted: the contribution is the per-100 g value x quantity_grams / 100.
-- Seasoning placeholder: is_spice is true, the weight is exactly 1 g and the row is seasoning-flagged. It counts as covered at 0. A placeholder stands for a teaspoon or two, and rows within the seasoning bounds hide a few kcal per serving at most, which is below the 10 kcal display rounding.
+- Seasoning placeholder: is_spice is true, the weight is exactly 1 g, and the row is seasoning-flagged, has at most 110 kcal per 100 g (garlic, lemon juice, soy sauce, fresh herbs), or is one of the richer dried herbs and spices listed in `BY_THE_PINCH`. It counts as covered at 0. A placeholder stands for a teaspoon or two, and these rows hide a few kcal per serving at most, which is below the 10 kcal display rounding.
 - Not counted, with a reason:
   - not recognised: no usable key for the plan language;
   - not in the table;
-  - amount not given: a 1 g is_spice placeholder for a food without the seasoning flag, such as honey, sesame oil or soy sauce without the flag;
+  - amount not given: a 1 g is_spice placeholder for a food without the seasoning flag, such as honey, maple syrup or sesame oil;
   - frying fat, amount eaten unknown: a row with at least 80 g fat per 100 g whose grams in the dish, divided by the meal's servings (defined below), exceed 50 g. The per-serving amount is computed first, from the same servings denominator as the figure, and the rule is applied to the ingredient before it is summed, so a fat that fails it adds nothing to dish_total. Shallow-frying oil at or below the limit is counted in full, which errs high.
 
 Raw versus cooked:

@@ -264,7 +264,7 @@ async def repeat_plan(
         new = HealthEntry.typed_by(kitchen.user_id, added)
         _screen_for_eaters(original, [new], request.language, request.allergens, None, alone=True)
         even = [a.value for a in traces]
-        entries = _with_own(_with_own(entries, new), HealthEntry(kitchen.user_id, None, [], even, [], traces=even))
+        entries = _with_own(_with_own(entries, new), HealthEntry(kitchen.user_id, None, [], allergens=even, avoid_ingredients=[], traces=even))
         written_for_the_age = True
     else:
         entries = for_eaters.entries
@@ -291,7 +291,7 @@ async def repeat_plan(
     for day in original.days:
         for meal in day.meals:
             # Said of the fridge and the cookbook of that week.
-            meal.from_home = meal.home_asked = meal.from_cookbook = meal.added = False
+            meal.from_home = meal.home_asked = meal.from_cookbook = False
             meal.tried = []
             # The screen above looks for allergens only.
             meal.as_generated = meal.as_generated and same_wishes

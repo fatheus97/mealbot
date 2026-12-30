@@ -410,6 +410,7 @@ _LOCKING_HANDLERS: list[tuple[str, str, str, object]] = [
     ("plan", "post", "/api/plan/999999/meals/999999/later", {"content_version": "x"}),
     ("plan", "put", "/api/plan/rests/999999", {"portions": 1}),
     ("plan", "patch", "/api/plan/999999/days/0/meals/0", _EDIT),
+    ("plan", "post", "/api/plan/999999/days/0/meals", {"proposal": "x"}),
     ("plan", "post", "/api/plan/999999/repeat", {"start_date": None}),
     (
         "shopping",
@@ -771,7 +772,6 @@ class TestAWriteSaysWhichPlanItSaw:
             "from_cookbook": True,
             "as_generated": True,
             "day_slot": "5 dinner 1",
-            "added": True,
             "tried": [{"name": "Soup", "foods": ["leek"]}],
             "wording": 1,
         })

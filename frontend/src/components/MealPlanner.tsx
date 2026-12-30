@@ -1,4 +1,4 @@
-import { Fragment, useState, useCallback, useMemo, useRef, useEffect, useId, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useState, useCallback, useMemo, useRef, useEffect, useId, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
 import type { AllergenWarning } from "../types";
 import { AllergenEditWarning } from "./AllergenEditWarning";
@@ -13,6 +13,7 @@ import { MealCard } from "./MealCard";
 import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
 import { MoveMeal } from "./MoveMeal";
+import { RememberDish } from "./RememberDish";
 import { RestButton } from "./Rests";
 import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
@@ -41,7 +42,7 @@ import { HomeMeals } from "./HomeMeals";
 import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
-import { type MealType } from "../constants/mealTypes";
+import { DAY_OF, type MealType } from "../constants/mealTypes";
 import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
@@ -51,7 +52,8 @@ import { FinishPlan } from "./FinishPlan";
 import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
-import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { listFor, NO_TASTES } from "../utils/tastes";
+import { canSaveMeals, eatenAt, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 import { useHealthStore } from "../store/useHealthStore";
 import { thisShop } from "../appstore/mealbotStore";
 import { Toast } from "./auth/Toast";
@@ -541,9 +543,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   };
 
   // As the server reads it: the saved layout before the count.
-  const everyDay: (MealType | null)[] = profile?.default_day_layout?.length
+  const everyDay: MealType[] = profile?.default_day_layout?.length
     ? profile.default_day_layout
-    : Array.from({ length: mealsPerDay }, () => null);
+    : DAY_OF[Math.min(Math.max(mealsPerDay, 1), DAY_OF.length) - 1];
   const homeMeals = useHomeMeals(
     customizeDays ? resizeLayouts(dayLayouts, days, userDefaultLayout) : Array.from({ length: days }, () => everyDay),
     stockOnly,
@@ -565,7 +567,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     });
 
     regenerateMutation.mutate(
-      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version } },
+      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version, start_date: pickedStartDate || undefined } },
       {
         onError: keepAfterConflict,
         onSuccess: () => {
@@ -646,12 +648,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const [healthTold, setHealthTold] = useState(false);
   const [moving, setMoving] = useState<{ planId: number; entryId: number; name: string } | null>(null);
   const [another, setAnother] = useState<{ planId: number; entryId: number } | null>(null);
+  // The dish made by their own words, for "remember it?".
+  const [wished, setWished] = useState<Omit<ComponentProps<typeof RememberDish>, "onClose"> | null>(null);
   // Its place now: somebody else can have moved it.
   const anotherDay = another?.planId === planId ? currentPlan?.entry_ids?.findIndex((d) => d.includes(another.entryId)) ?? -1 : -1;
   // One notice for all, so that a second one never lies over the first.
   const [planChange, setPlanChange] = useState<string | null>(null);
-  const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
+  const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string; meal_type: string }) => {
+    const start = currentPlan?.start_date;
+    const at = eatenAt(start ? addDaysISO(start, dayIdx) : null, entry.meal_type, new Date());
+    const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx), at);
     if (saved && firstMealSaved()) setHealthTold(true);
   };
 
@@ -661,6 +667,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (!entry) return;
 
     if (entry.cooked_at) {
+      setHealthTold(false); // "is now in Health Connect" is not true any more
       uncookMutation.mutate(
         { planId, mealEntryId: entry.id },
         { onSuccess: () => void removeCookedMeal(entry.id) },
@@ -825,9 +832,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         isToday={planDayIndex(currentPlan.start_date, today, currentPlan.days.length) === idx}
         onMove={planId && entry && !meal.leftover_of
           ? () => setMoving({ planId, entryId: entry.id, name: meal.name }) : undefined}
-        // Not where the server keeps the meal: its star, its leftovers. Nor on a
-        // day that is over, whose food nobody buys (as "Add a meal" in PlanDay).
-        onAnother={planId && meal.added && entry && !entry.is_favorite && !isDayOver(currentPlan.start_date, idx, today) && !leftoverStorageOf(currentPlan, idx, mealIdx)
+        // Not where the server keeps the meal, for its star. Nor on a day that
+        // is over, whose food nobody buys (as "Add a meal" in PlanDay).
+        onAnother={planId && entry && !entry.is_favorite && !meal.leftover_of && !isDayOver(currentPlan.start_date, idx, today)
           ? () => setAnother({ planId, entryId: entry.id }) : undefined}
         onStartCooking={() => {
           cookMutation.reset(); // clear any prior cook error so it can't bleed into this session
@@ -982,6 +989,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           <Stepper
             label={t("planner.mealsPerDay")}
             hint={<InfoHint text={t("planner.mealsPerDayHint")} label={t("planner.mealsPerDayHintLabel")} />}
+            note={customizeDays ? undefined : everyDay.map((type) => t(`mealType.${type}` as const)).join(", ")}
             value={mealsPerDay}
             min={1}
             max={5}
@@ -1226,12 +1234,16 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           day={anotherDay}
           insteadOf={currentPlan.entry_ids[anotherDay].indexOf(another.entryId)}
           onClose={() => setAnother(null)}
-          onAdded={(index, now) => {
-            setPlanChange(t("addMeal.anotherDone", { name: now.days[anotherDay].meals[index].name }));
+          onAdded={(index, now, byWish) => {
+            const made = now.days[anotherDay].meals[index];
             setAnother(null);
+            const field = byWish && profile ? listFor(made, profile.tastes ?? NO_TASTES) : null;
+            if (field) setWished({ name: made.name, field }); // which names it too
+            else setPlanChange(t("addMeal.anotherDone", { name: made.name }));
           }}
         />
       )}
+      {wished && <RememberDish {...wished} onClose={() => setWished(null)} />}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}

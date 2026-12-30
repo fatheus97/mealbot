@@ -160,7 +160,8 @@ can change an answer here.
 | Apple's type | what it is in Mealbot | purpose |
 |---|---|---|
 | Email Address | the account | App Functionality |
-| Health | diets and allergies a person enters. What the app writes into Apple Health stays on the phone and does not count | App Functionality |
+| Name | first names or nicknames of the people somebody cooks for, saved in Settings, Household. The user's own name is never asked for | App Functionality |
+| Health | diets and allergies a person enters, their own and those of the people they cook for. What the app writes into Apple Health stays on the phone and does not count | App Functionality |
 | Sensitive Info | halal and kosher can show a religion | App Functionality |
 | Photos or Videos | receipts and food photos for the scan, which Google and OpenAI keep for up to 55 days, and a picture added to feedback | App Functionality |
 | Customer Support | feedback. With the person's tick in the form Claude reads it, and Anthropic may train its models on it: that is the other purpose | App Functionality, Other Purposes |
@@ -169,9 +170,14 @@ can change an answer here.
 | Purchase History | the state of the subscription | App Functionality |
 | Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
 | Other Usage Data | how much AI a household used, counted in tokens for the monthly allowance, never what was in it | App Functionality |
+| Other Data Types | the month and year of birth of a child somebody cooks for. Apple has no type for it | App Functionality |
 | Other Diagnostic Data | the last errors of the page, sent only with feedback, and the server's access log with the IP address. Apple wants an IP address declared by what it is used for, and ours keeps the service running and safe | App Functionality |
 
-Not collected: name, address and phone, payment data (Apple takes the payment), location, contacts,
+Name and Other Data Types are new since the people without an account went live (2026-12-30). They are not
+in App Store Connect yet: add them there before "Publish". Apple's page says nothing about people whom the
+user types in, so both follow its rule for a field that asks for a name (read on 2026-12-30).
+
+Not collected: address and phone, payment data (Apple takes the payment), location, contacts,
 browsing and search history, device id, advertising data.
 
 Health has no second purpose, although a report can mention an allergy. Apple counts whatever people

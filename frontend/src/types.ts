@@ -110,6 +110,13 @@ export interface PlannedMeal {
   added?: boolean;
 }
 
+/** A dish to say yes or no to: the plan does not have it yet. `proposal` is the same
+ *  dish signed by the server, sent back with the answer (POST /plan/{id}/days/{day}/meals). */
+export interface MealProposal {
+  meal: PlannedMeal;
+  proposal: string;
+}
+
 // GET /plan/{id}/nutrition (backend/app/models/plan_models.py, PlanNutrition).
 // Values are unrounded so the arithmetic can be redone; the UI rounds.
 export interface NutrientValues {
@@ -248,6 +255,8 @@ export interface FrozenMeal {
 export interface RegeneratePlanRequest {
   frozen_meals: FrozenMeal[];
   content_version?: string | null;
+  /** A date picked for the draft that Confirm has not saved yet. */
+  start_date?: string;
 }
 
 // Body for PATCH /api/plan/{id}/days/{day}/meals/{meal}. meal_type is not
@@ -370,6 +379,23 @@ export interface CalendarPlanEntry {
 }
 export interface CalendarResponse {
   plans: CalendarPlanEntry[];
+}
+
+/** GET /plan/cooked-figures: one serving of a cooked meal, for the phone's health store. */
+export interface CookedMealFigures {
+  meal_entry_id: number;
+  name: string;
+  meal_type: string;
+  // null in a plan without dates
+  day: string | null;
+  cooked_at: string;
+  per_serving: NutrientValues;
+}
+
+export interface CookedFigures {
+  meals: CookedMealFigures[];
+  // Cooked too, but without figures or with incomplete ones.
+  incomplete: number;
 }
 
 /** GET /plan/past-meals: a meal of a past day nobody marked as cooked. */
@@ -834,12 +860,21 @@ export interface AuthState {
   refreshProfile: () => Promise<AuthLoginResponse | null>;
 }
 
+/** The weekdays a meal should be quick on: 1 is Monday, 7 Sunday. */
+export interface QuickMeals {
+  breakfasts: number[];
+  lunches: number[];
+  dinners: number[];
+}
+
 /** What a person likes to eat (server: plan_models.Tastes). */
 export interface Tastes {
   breakfasts: string[];
   lunches: string[];
   dinners: string[];
   likes: string[];
+  /** null: no meal has to be quick. */
+  quick?: QuickMeals | null;
 }
 
 export interface UserProfile extends BillingProfile {
@@ -934,47 +969,90 @@ export interface OverviewStats {
   generations_by_surface: SurfaceCount[];
 }
 
-export interface UsageBucket {
-  period: string; // ISO date
+// GET /admin/stats/workflows (backend workflow_schemas.WorkflowsResponse).
+export type WorkflowBy = "person" | "rule" | "ai" | "job" | "outside";
+export type WorkflowState = "live" | "ready" | "planned";
+
+export interface WorkflowLive {
+  label: string;
+  value: number;
+  of: number | null;
+  unit: "count" | "czk";
+  /** As it is today, whatever days were asked for. */
+  ever: boolean;
+}
+
+export interface WorkflowEval {
+  day: string; // ISO date
+  what: string;
+  before: string | null;
+  after: string;
+  how: string;
+  pr: number | null;
+}
+
+export interface WorkflowStep {
+  id: string;
+  name: string;
+  what: string;
+  by: WorkflowBy;
+  state: WorkflowState;
+  path: string | null;
+  function: string | null;
+  back: string | null;
+  live: WorkflowLive[];
+  measured: WorkflowEval[];
+}
+
+export interface Workflow {
+  id: string;
+  group: string;
+  name: string;
+  why: string;
+  stages: WorkflowStep[][];
+}
+
+export interface WorkflowsResponse {
+  since: string;
+  flows: Workflow[];
+}
+
+// GET /admin/stats/usage (backend cost_schemas.UsageStatsResponse).
+export interface UsageTotals {
   calls: number;
   prompt_tokens: number;
-  completion_tokens: number;
   total_tokens: number;
+  czk: number;
 }
 
-export interface SurfaceUsageAgg {
-  surface: string;
-  calls: number;
-  total_tokens: number;
+export interface UsageBucket extends UsageTotals {
+  period: string; // ISO date
 }
 
-export interface ProviderUsageAgg {
-  provider: string;
-  calls: number;
-  total_tokens: number;
+export interface UsageShare extends UsageTotals {
+  key: string;
+}
+
+export interface PersonUsage extends UsageTotals {
+  user_id: number;
+  email: string;
+  payer: string;
 }
 
 export interface UsageStatsResponse {
   from_date: string;
   to_date: string;
-  granularity: string;
+  granularity: StatGranularity;
+  totals: UsageTotals;
+  previous: UsageTotals;
+  people: number;
   series: UsageBucket[];
-  by_surface: SurfaceUsageAgg[];
-  by_provider: ProviderUsageAgg[];
-}
-
-export interface UserUsageAgg {
-  user_id: number;
-  email: string;
-  calls: number;
-  total_tokens: number;
-  avg_tokens_per_call: number;
-}
-
-export interface UsageByUserResponse {
-  users_with_usage: number;
-  avg_tokens_per_user: number;
-  top_users: UserUsageAgg[];
+  by_surface: UsageShare[];
+  by_model: UsageShare[];
+  by_payer: UsageShare[];
+  top_people: PersonUsage[];
+  /** Our own tests: by the bills, so only whole months, of every month the window touches. */
+  tests: { month: string; provider: string; czk: number; read_on: string }[];
 }
 
 export interface ActivityBucket {
@@ -1052,17 +1130,69 @@ export interface FoodNamesResponse {
   total: number;
 }
 
-// GET /admin/stats/ai-cost (backend AiCostRow): a month at one AI provider, in crowns.
+// A month at one AI provider, in crowns (backend cost_schemas.AiCostRow).
 export interface AiCostRow {
   month: string; // its first day, YYYY-MM-DD
   provider: string;
   app_czk: number;
+  tests_czk: number | null; // of the bill, what the app had not used
   billed_czk: number | null;
   billed_on: string | null;
+  final: boolean; // read after the month had ended
 }
 
-export interface AiCostResponse {
-  rows: AiCostRow[];
+// GET /admin/stats/costs (backend cost_schemas.CostStatsResponse), all in crowns.
+export type CostCategory = "servers" | "tools" | "accounts" | "other" | "ads";
+export type CostEvery = "once" | "month" | "year";
+
+export interface CostItemBody {
+  name: string;
+  category: CostCategory;
+  every: CostEvery;
+  czk: number;
+  starts: string;
+  ends: string | null;
+  note: string;
+}
+
+export interface CostItem extends CostItemBody {
+  id: number;
+}
+
+export interface CostMonth {
+  month: string;
+  revenue: number;
+  ai_app: number;
+  fees: number;
+  ads: number;
+  ai_tests: number;
+  servers: number;
+  tools: number;
+  accounts: number;
+  other: number;
+  variable: number;
+  fixed: number;
+  result: number;
+  not_final: string[]; // providers whose bill is missing or was read too early
+}
+
+export interface PlanMargin {
+  plan: "monthly" | "yearly";
+  price_czk: number;
+  fee_czk: number;
+  ai_czk: number;
+  left_czk: number;
+  needed: number | null; // customers on this plan alone, to cover the fixed costs
+  missing: number | null; // on top of those who pay now
+}
+
+export interface CostStatsResponse {
+  months: CostMonth[];
+  items: CostItem[];
+  bills: AiCostRow[];
+  break_even: { fixed_czk: number; plans: PlanMargin[]; paying: number; covered_czk: number; in_profit_by: string | null };
+  eur_czk_rate: number;
+  other_currency_sales: number;
 }
 
 // GET /admin/stats/steps (backend PageStepRow): anonymous daily totals.
