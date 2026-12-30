@@ -40,8 +40,8 @@ export interface CookTimer {
   finished: boolean;
   /** Epoch ms when it was paused or ended, so an old one does not come back. */
   stoppedAt?: number;
-  /** The page does not ring for it: its notification was tapped on the phone, or
-   *  the phone rings for it as an alarm. */
+  /** The page does not ring for it: the phone has done so while the page was away,
+   *  its notification was tapped there, or the phone rings for it as an alarm. */
   heard?: boolean;
   /**
    * Identifies the surface this timer was started from, so the bubble can be a
@@ -289,11 +289,14 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
     [reopeners],
   );
 
+  const onRung = (ids: number[]) => {
+    if (ids.length > 0) setTimers((prev) => prev.map((t) => (ids.includes(t.id) ? { ...t, heard: true } : t)));
+  };
   // A tap on the phone's notification is the answer to it. The page opens where
   // it was left, and goes on to that timer's recipe as the bubble would, unless
   // cook mode is open: its bar lists every timer already.
   const onTap = (id: number) => {
-    setTimers((prev) => prev.map((t) => (t.id === id ? { ...t, heard: true } : t)));
+    onRung([id]);
     const key = timers.find((t) => t.id === id)?.reopenKey;
     if (!key || suppressCount > 0) return;
     const reopen = getReopen(key);
@@ -309,7 +312,7 @@ export function CookTimerProvider({ owner = null, children }: { owner?: number |
       });
       return next.some((t, i) => t !== prev[i]) ? next : prev;
     });
-  const lockProblem = useTimerNotifications(timers, onTap, onAlarms);
+  const lockProblem = useTimerNotifications(timers, onTap, onAlarms, onRung);
   const [lockNoteHidden, setLockNoteHidden] = useState(false);
   const hideLockNote = useCallback(() => setLockNoteHidden(true), []);
 

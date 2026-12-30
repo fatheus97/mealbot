@@ -22,6 +22,10 @@ interface MealTimerPlugin {
 }
 const MealTimer = registerPlugin<MealTimerPlugin>("MealTimer");
 
+/** mobile/android, TimerAlarm.java: makes the alarm a timer has there an alarm clock, which no
+ *  phone delivers late. An app built before it has the plain exact alarm. */
+const TimerAlarm = registerPlugin<{ ringOnTime(options: { id: number; at: number }): Promise<void> }>("TimerAlarm");
+
 /**
  * Both questions are needed. The package registers a web implementation, so
  * isPluginAvailable alone says yes in every browser.
@@ -41,13 +45,39 @@ let allowed = false;
 /** Android: it has taken the timers over, and it rings on time. */
 let handedOver = false;
 
+/** The timers this page gave the phone to ring for. */
+let given = new Set<number>();
+/** When this page was last hidden, while it is and until it has asked what rang meanwhile. */
+let hiddenAt = Infinity;
+/** The page has just started or come back in front, and has not asked that yet. */
+let asking = false;
+
 /**
  * On a page nobody sees, the phone rings instead of it. iOS has the timers all
  * the time and soon stops the page. Android lets the page run and gets the
  * timers only then: when that failed, or it may be late, the page rings too.
+ *
+ * Nor does the page ring before it knows whether the phone has done so already.
  */
 export function phoneRings(): boolean {
-  return document.hidden && (Capacitor.getPlatform() === "android" ? handedOver : allowed);
+  return asking || (document.hidden && (Capacitor.getPlatform() === "android" ? handedOver : allowed));
+}
+
+/**
+ * The timers that ended while nobody saw the page and that the phone has rung for, so the page
+ * does not start again when the app is opened. Their notification is on the phone, or was swiped
+ * away and waits no more. One the phone is late with still waits: that one is the page's to ring.
+ */
+async function rung(timers: CookTimer[]): Promise<number[]> {
+  const ended = timers.filter((t) => t.finished || (t.running && t.endsAt != null && t.endsAt <= Date.now()));
+  if (ended.length === 0) return [];
+  const { notifications: shown } = await LocalNotifications.getDeliveredNotifications();
+  const { notifications: waiting } = await LocalNotifications.getPending();
+  return ended
+    .filter(({ id, endsAt, stoppedAt }) =>
+      shown.some((n) => n.id === id) ||
+      (given.has(id) && (endsAt ?? stoppedAt ?? 0) >= hiddenAt && !waiting.some((n) => n.id === id)))
+    .map(({ id }) => id);
 }
 
 /** Android's own page of settings, for this app: its switch for exact alarms. */
@@ -159,7 +189,9 @@ async function reconcile(
   getWanted: () => LocalNotificationSchema[],
   setProblem: (problem: LockProblem) => void,
   handToAlarms: () => ReturnType<typeof setAlarms>,
+  hearRung: () => Promise<void>,
 ) {
+  if (!document.hidden) await hearRung();
   if (Capacitor.getPlatform() === "android") return reconcileOnAndroid(getWanted, setProblem);
   if (document.hidden) return;
   const alarms = await handToAlarms();
@@ -180,6 +212,7 @@ async function reconcile(
   const stale = pending.filter((p) => !wanted.some((w) => w.id === p.id));
   if (stale.length > 0) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
   if (allowed && wanted.length > 0) await LocalNotifications.schedule({ notifications: wanted });
+  given = new Set(allowed ? wanted.map(({ id }) => id) : []);
 }
 
 /**
@@ -210,6 +243,10 @@ async function reconcileOnAndroid(
       // opens the phone's settings by itself.
       const isExactNotification = await exactAlarms();
       await LocalNotifications.schedule({ notifications: wanted.map((n) => ({ ...n, isExactNotification })) });
+      given = new Set([...given, ...wanted.map(({ id }) => id)]);
+      if (isExactNotification && Capacitor.isPluginAvailable("TimerAlarm")) {
+        for (const { id, schedule } of wanted) await TimerAlarm.ringOnTime({ id, at: schedule!.at!.getTime() });
+      }
       handedOver = isExactNotification;
     } catch (err) {
       handedOver = false;
@@ -218,6 +255,7 @@ async function reconcileOnAndroid(
     return;
   }
   handedOver = false;
+  given.clear();
   if (getWanted().length > 0) {
     allowed = await permitted();
     setProblem(!allowed ? "silent" : (await exactAlarms()) ? null : "late");
@@ -237,20 +275,21 @@ let queue: Promise<void> = Promise.resolve();
 /**
  * Keeps the phone's alarms or notifications in step with `timers`. `onTap` gets
  * the timer whose notification was tapped, `onAlarms` the timers the phone rings
- * for by itself. Returns what is wrong with ringing on a locked phone, known from
+ * for by itself, `onRung` the ones it has rung for while the page was away. Returns what is wrong with ringing on a locked phone, known from
  * the first timer on.
  */
 export function useTimerNotifications(
   timers: CookTimer[],
   onTap: (timerId: number) => void,
   onAlarms: (timerIds: number[]) => void,
+  onRung: (timerIds: number[]) => void,
 ): LockProblem {
   const i18n = useI18n();
   const [problem, setProblem] = useState<LockProblem>(null);
 
-  const latest = useRef({ timers, i18n, onTap, onAlarms });
+  const latest = useRef({ timers, i18n, onTap, onAlarms, onRung });
   useEffect(() => {
-    latest.current = { timers, i18n, onTap, onAlarms };
+    latest.current = { timers, i18n, onTap, onAlarms, onRung };
   });
 
   const sync = useCallback(() => {
@@ -260,10 +299,22 @@ export function useTimerNotifications(
           const alarms = await setAlarms(latest.current.timers, latest.current.i18n);
           latest.current.onAlarms(Array.isArray(alarms) ? alarms : []);
           return alarms;
+        }, async () => {
+          try {
+            latest.current.onRung(await rung(latest.current.timers));
+          } finally {
+            asking = false;
+            hiddenAt = Infinity;
+          }
         }),
       )
       // The timer itself works without it, as it does in a browser.
       .catch((err: unknown) => console.warn("Timer notifications failed", err));
+  }, []);
+
+  // Before the first sync below, and before the page rings for a timer it finds ended.
+  useEffect(() => {
+    if (canNotify()) asking = !document.hidden;
   }, []);
 
   // Changes when a deadline does and when one that ended is dismissed, not on
@@ -280,12 +331,17 @@ export function useTimerNotifications(
     if (!canNotify()) return;
     // Back in front: maybe from the phone's Settings, with notifications allowed.
     // Out of sight: only Android has something to do.
-    document.addEventListener("visibilitychange", sync);
+    const onVisibility = () => {
+      asking = !document.hidden;
+      if (document.hidden) hiddenAt = Date.now();
+      sync();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     const listener = LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
       latest.current.onTap(notification.id);
     });
     return () => {
-      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener("visibilitychange", onVisibility);
       void listener.then((handle) => handle.remove());
     };
   }, [sync]);

@@ -6,6 +6,8 @@ import { APP, api, check, finish, inPage, shell, shot, start, stop, until } from
 const lock = () => shell("input keyevent KEYCODE_SLEEP");
 const unlock = () => shell("input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard");
 const alarms = () => shell(`dumpsys alarm | grep -A3 'Alarm{.*${APP}' || true`);
+// The end of the timer that the phone holds as an alarm clock, which no phone moves.
+const clock = () => shell(`dumpsys alarm | grep -A14 'Alarm{.*${APP}' | grep triggerTime || true`);
 const shown = () => shell(`dumpsys notification --noredact | grep 'NotificationRecord(.*${APP}' || true`);
 const exact = "Capacitor.nativePromise('LocalNotifications', 'checkExactNotificationSetting', {}).then((r) => r.exact_alarm)";
 
@@ -24,6 +26,7 @@ async function run(kind) {
   got = alarms();
   // "window=0" is an alarm to the second.
   check(`${kind}: the phone has the alarm`, got.includes(APP) && got.includes("window=0") === (kind === "exact"), got);
+  check(`${kind}: as an alarm clock only when it may`, (clock() !== "") === (kind === "exact"), clock());
 }
 
 if (api >= 33) shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
@@ -41,16 +44,18 @@ if (api >= 34) {
 }
 await run("exact");
 // A phone that lies still on the counter falls into deep sleep (Doze) after a while, and Android
-// then holds back every alarm that was not set for it, exact ones too.
+// then holds back every alarm, exact ones too. Not with an alarm clock ahead: it does not fall
+// asleep so deep before one, even when told to.
+const endsAt = await inPage("endsAt");
 shell("dumpsys battery unplug; dumpsys deviceidle enable all");
-shell("dumpsys deviceidle force-idle");
+shell("dumpsys deviceidle force-idle || true");
 got = shell("dumpsys deviceidle get deep");
-check("the phone is in deep sleep", got === "IDLE", got);
+check("no deep sleep with an alarm clock ahead", got !== "IDLE", got);
 for (let i = 0; i < 60 && !shown(); i++) await sleep(1000);
 got = shown();
-check("the sleeping phone shows the timer", got.includes("channel=timers"), got);
-got = shell("dumpsys deviceidle get deep");
-check("it was asleep all the time", got === "IDLE", got);
+const late = Math.round((Date.now() - endsAt) / 1000);
+check("the locked phone shows the timer", got.includes("channel=timers"), got);
+check("on time", late >= -1 && late <= 4, `${late} seconds late`);
 shell("dumpsys deviceidle unforce; dumpsys battery reset");
 got = shell("dumpsys notification --noredact | grep -m1 \"mId='timers'\" || true");
 check("with our sound", got.includes(`android.resource://${APP}/raw/timer`), got);

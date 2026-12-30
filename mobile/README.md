@@ -182,6 +182,8 @@ app, and docs/mobile-apps.md, "Android", says what it still needs. What it does 
 - `MealHealth.java` is the Android half of `meal-health`: one serving of a cooked meal goes to Health
   Connect, on Android 14 and later. The link to our privacy policy in Android's question opens
   `PrivacyPolicy.java`, which hands it to the browser; Health Connect asks no app that has none.
+- `TimerAlarm.java` makes the alarm of a cooking timer an alarm clock, so the phone shows it as its next
+  alarm. Some phones deliver an ordinary app's exact alarm late, see docs/mobile-apps.md.
 - `MealbotStore.java` is the Android half of `meal-store`: the subscription through Google Play. The
   emulator run has no Google Play and only shows that it answers.
 - Phone backups leave the app out, because they would carry the sign-in cookies.
