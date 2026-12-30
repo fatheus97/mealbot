@@ -80,6 +80,26 @@ final class AlarmTests: XCTestCase {
         picture("save")
     }
 
+    /// Settings, "Add meals cooked before": many at once, and once more without a second copy.
+    func testMealsCookedBeforeGoToAppleHealth() {
+        let app = XCUIApplication()
+        app.launch()
+        press(app, "Save two past meals")
+        // On a second try (ios.yml) iOS has its answer already and asks nothing.
+        let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Turn On All'")).firstMatch
+        if all.waitForExistence(timeout: 40) {
+            picture("health-1-question")
+            all.tap()
+            app.buttons["Allow"].firstMatch.tap()
+        }
+        says(app, "Past meals: {\"saved\":true}")
+        press(app, "Save two past meals", "Past meals: {\"saved\":true}")
+        let health = XCUIApplication(bundleIdentifier: "com.apple.Health")
+        health.launch()
+        sleep(8)
+        picture("health-2-app")
+    }
+
     private func rings(_ title: String, within seconds: TimeInterval) -> XCUIElement {
         let found = alert(title)
         XCTAssertTrue(found.waitForExistence(timeout: seconds), ios.debugDescription)
