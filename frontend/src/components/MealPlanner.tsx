@@ -53,7 +53,7 @@ import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
 import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
 import { listFor, NO_TASTES } from "../utils/tastes";
-import { canSaveMeals, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
+import { canSaveMeals, eatenAt, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 import { useHealthStore } from "../store/useHealthStore";
 import { thisShop } from "../appstore/mealbotStore";
 import { Toast } from "./auth/Toast";
@@ -654,8 +654,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const anotherDay = another?.planId === planId ? currentPlan?.entry_ids?.findIndex((d) => d.includes(another.entryId)) ?? -1 : -1;
   // One notice for all, so that a second one never lies over the first.
   const [planChange, setPlanChange] = useState<string | null>(null);
-  const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string }) => {
-    const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx));
+  const recordCooked = async (dayIdx: number, mealIdx: number, entry: { id: number; name: string; meal_type: string }) => {
+    const start = currentPlan?.start_date;
+    const at = eatenAt(start ? addDaysISO(start, dayIdx) : null, entry.meal_type, new Date());
+    const saved = await saveCookedMeal(entry.id, entry.name, figuresAt(dayIdx, mealIdx), at);
     if (saved && firstMealSaved()) setHealthTold(true);
   };
 

@@ -585,6 +585,21 @@ export const en = {
     "Your iPhone asks the first time. If you refused and changed your mind, open the Health app, tap your profile, then Apps, then Mealbot.",
   "phoneHealth.google.change":
     "Your phone asks the first time. If you refused and changed your mind, search for Health Connect in the phone's settings, then open App permissions and Mealbot.",
+  "phoneHealth.import.button": "Add meals cooked before",
+  "phoneHealth.import.looking": "Looking for them...",
+  "phoneHealth.import.note": "For meals you marked as cooked in a browser or on another device.",
+  "phoneHealth.import.title_one": "Add {count} meal?",
+  "phoneHealth.import.title_other": "Add {count} meals?",
+  "phoneHealth.import.text":
+    "One serving of each, on its own day, from {from} to {to}. A meal that is there already is not added twice.",
+  "phoneHealth.import.incomplete_one": "{count} more cooked meal has incomplete figures and stays out.",
+  "phoneHealth.import.incomplete_other": "{count} more cooked meals have incomplete figures and stay out.",
+  "phoneHealth.import.confirm": "Add",
+  "phoneHealth.import.adding": "Adding...",
+  "phoneHealth.import.done_one": "{count} meal added.",
+  "phoneHealth.import.done_other": "{count} meals added.",
+  "phoneHealth.import.none": "No cooked meal with complete figures yet.",
+  "phoneHealth.import.failed": "That did not work, nothing was added. Please try again.",
   "phoneHealth.apple.added":
     "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. You can switch it off in Settings, under Nutrition.",
   "phoneHealth.google.added":

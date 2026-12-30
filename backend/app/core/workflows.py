@@ -230,7 +230,7 @@ _COOK: Final = Flow(
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
             Step("cook.health", "Apple Health and Health Connect", "One serving, only when every figure is known. "
-                 "Only in the phone apps.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
+                 "Only in the phone apps. Meals cooked before can be added in Settings.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
             Step("cook.waste", "Thrown away", "What went to waste and why.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
         ),

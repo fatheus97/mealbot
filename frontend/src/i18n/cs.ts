@@ -533,6 +533,27 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Poprvé se vás iPhone zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot.",
   "phoneHealth.google.change":
     "Poprvé se vás telefon zeptá. Pokud jste to odmítli a\u00a0chcete to povolit, vyhledejte v\u00a0nastavení telefonu Health Connect a\u00a0otevřete Oprávnění aplikací a\u00a0Mealbot.",
+  "phoneHealth.import.button": "Přidat dříve uvařená jídla",
+  "phoneHealth.import.looking": "Hledám je...",
+  "phoneHealth.import.note": "Pro jídla, která jste označili jako uvařená v\u00a0prohlížeči nebo na jiném zařízení.",
+  "phoneHealth.import.title_one": "Přidat {count} jídlo?",
+  "phoneHealth.import.title_few": "Přidat {count} jídla?",
+  "phoneHealth.import.title_many": "Přidat {count} jídla?",
+  "phoneHealth.import.title_other": "Přidat {count} jídel?",
+  "phoneHealth.import.text":
+    "Jedna porce každého, vždy k\u00a0jeho dni, od {from} do {to} včetně. Jídlo, které tam už je, se nepřidá podruhé.",
+  "phoneHealth.import.incomplete_one": "Ještě {count} uvařené jídlo má neúplné údaje, a\u00a0proto se nepřidá.",
+  "phoneHealth.import.incomplete_few": "Ještě {count} uvařená jídla mají neúplné údaje, a\u00a0proto se nepřidají.",
+  "phoneHealth.import.incomplete_many": "Ještě {count} uvařeného jídla má neúplné údaje, a\u00a0proto se nepřidá.",
+  "phoneHealth.import.incomplete_other": "Ještě {count} uvařených jídel má neúplné údaje, a\u00a0proto se nepřidá.",
+  "phoneHealth.import.confirm": "Přidat",
+  "phoneHealth.import.adding": "Přidávám...",
+  "phoneHealth.import.done_one": "{count} jídlo přidáno.",
+  "phoneHealth.import.done_few": "{count} jídla přidána.",
+  "phoneHealth.import.done_many": "{count} jídla přidáno.",
+  "phoneHealth.import.done_other": "{count} jídel přidáno.",
+  "phoneHealth.import.none": "Zatím tu není žádné uvařené jídlo s\u00a0úplnými údaji.",
+  "phoneHealth.import.failed": "Nepovedlo se to a\u00a0nic se nepřidalo. Zkuste to prosím znovu.",
   "phoneHealth.apple.added":
     "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "phoneHealth.google.added":

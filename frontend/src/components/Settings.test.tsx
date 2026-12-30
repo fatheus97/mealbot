@@ -31,8 +31,13 @@ vi.mock('../api', () => ({
   createPortalSession: vi.fn(),
 }));
 
-vi.mock('../health/appleHealth', () => ({ canSaveMeals: vi.fn(() => false) }));
-import { canSaveMeals } from '../health/appleHealth';
+vi.mock('../health/appleHealth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../health/appleHealth')>()),
+  canSaveMeals: vi.fn(() => false),
+  canImportMeals: vi.fn(() => false),
+  importMeals: vi.fn(),
+}));
+import { canImportMeals, canSaveMeals, importMeals } from '../health/appleHealth';
 import { useHealthStore } from '../store/useHealthStore';
 vi.mock('../appstore/mealbotStore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../appstore/mealbotStore')>()),
@@ -584,6 +589,66 @@ describe('Settings: nutrition section', () => {
 
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Failed to save preferences. Please try again.'));
     expect(await shown()).not.toBeChecked();
+  });
+
+  describe('meals cooked before', () => {
+    const meal = (id: number, day: string) => ({
+      meal_entry_id: id, name: 'Dal', meal_type: 'lunch', day, cooked_at: '2026-12-30T07:00:00Z',
+      per_serving: { kcal: 540, kj: 2259, protein: 21, fat: 12, carbohydrate: 80 },
+    });
+    const figures = (body: object, ok = true) => mockedAuthFetch.mockImplementation((url: string) =>
+      Promise.resolve(url === '/plan/cooked-figures' ? { ok, status: ok ? 200 : 500, json: () => Promise.resolve(body) } : { ok: true, json: () => Promise.resolve([]) }));
+    const ask = async () => {
+      vi.mocked(canSaveMeals).mockReturnValue(true);
+      vi.mocked(canImportMeals).mockReturnValue(true);
+      renderSettings();
+      await userEvent.click(await screen.findByRole('button', { name: 'Add meals cooked before' }));
+    };
+    afterEach(() => vi.mocked(canImportMeals).mockReturnValue(false));
+
+    it('says how many and of which days, and adds them only after a yes', async () => {
+      const meals = [meal(1, '2026-12-18'), meal(2, '2026-12-29')];
+      figures({ meals, incomplete: 3 });
+      vi.mocked(importMeals).mockResolvedValue(2);
+      await ask();
+      const dialog = await screen.findByRole('dialog', { name: 'Add 2 meals?' });
+      expect(dialog).toHaveTextContent('from December 18, 2026 to December 29, 2026');
+      expect(dialog).toHaveTextContent('3 more cooked meals have incomplete figures and stay out.');
+      expect(importMeals).not.toHaveBeenCalled();
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+      expect(await screen.findByText('2 meals added.')).toBeVisible();
+      expect(vi.mocked(importMeals).mock.calls[0][0]).toEqual(meals);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('when the phone refuses, says where to allow it', async () => {
+      figures({ meals: [meal(1, '2026-12-18')], incomplete: 0 });
+      vi.mocked(importMeals).mockRejectedValue(Object.assign(new Error('no'), { code: 'DENIED' }));
+      await ask();
+      await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add' }));
+      expect(await within(screen.getByRole('dialog')).findByText(/then Apps, then Mealbot/)).toBeVisible();
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['none', { meals: [], incomplete: 4 }, true, 'No cooked meal with complete figures yet.'],
+      ['a failure', {}, false, 'That did not work, nothing was added. Please try again.'],
+    ])('%s is said without a dialog', async (_, body, ok, said) => {
+      figures(body, ok);
+      await ask();
+      expect(await screen.findByText(said)).toBeVisible();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('is not offered while nothing goes to Health', async () => {
+      useHealthStore.setState({ on: false });
+      vi.mocked(canSaveMeals).mockReturnValue(true);
+      vi.mocked(canImportMeals).mockReturnValue(true);
+      renderSettings();
+      await shown();
+      expect(screen.queryByRole('button', { name: 'Add meals cooked before' })).not.toBeInTheDocument();
+    });
   });
 
   it('in the phone app switches Apple Health on its own, on this phone', async () => {

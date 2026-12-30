@@ -1,9 +1,10 @@
 import { useAuth } from "../contexts/AuthContext";
 import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
 import { thisShop } from "../appstore/mealbotStore";
-import { canSaveMeals } from "../health/appleHealth";
+import { canImportMeals, canSaveMeals } from "../health/appleHealth";
 import { useI18n } from "../i18n";
 import { useHealthStore } from "../store/useHealthStore";
+import { HealthImport } from "./HealthImport";
 import { SwitchRow } from "./NewFormParts";
 import styles from "./Settings.module.css";
 
@@ -48,6 +49,7 @@ export function NutritionSettings() {
             onChange={setOn}
           />
           <p className={styles.note}>{t(on ? `phoneHealth.${shop}.change` : "phoneHealth.off")}</p>
+          {on && canImportMeals() && <HealthImport />}
         </>
       )}
     </div>

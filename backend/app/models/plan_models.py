@@ -1495,6 +1495,24 @@ class PlanNutrition(BaseModel):
     source: SourceAttribution
 
 
+class CookedMealFigures(BaseModel):
+    """One serving of a cooked meal, for Apple Health or Health Connect."""
+
+    meal_entry_id: int
+    name: str
+    meal_type: str
+    # The day it is planned for; None in a plan without dates.
+    day: date | None
+    cooked_at: datetime
+    per_serving: NutrientValues
+
+
+class CookedFigures(BaseModel):
+    meals: list[CookedMealFigures]
+    # Cooked too, but without figures or with incomplete ones.
+    incomplete: int
+
+
 class CookTemperaturesRequest(BaseModel):
     """POST /api/plan/cook-temperatures: the ingredients of the dish in cook
     mode as the client holds them, so an unsaved Cook Now edit counts too.

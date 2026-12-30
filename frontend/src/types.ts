@@ -381,6 +381,23 @@ export interface CalendarResponse {
   plans: CalendarPlanEntry[];
 }
 
+/** GET /plan/cooked-figures: one serving of a cooked meal, for the phone's health store. */
+export interface CookedMealFigures {
+  meal_entry_id: number;
+  name: string;
+  meal_type: string;
+  // null in a plan without dates
+  day: string | null;
+  cooked_at: string;
+  per_serving: NutrientValues;
+}
+
+export interface CookedFigures {
+  meals: CookedMealFigures[];
+  // Cooked too, but without figures or with incomplete ones.
+  incomplete: number;
+}
+
 /** GET /plan/past-meals: a meal of a past day nobody marked as cooked. */
 export interface PastMeal {
   meal_entry_id: number;
