@@ -85,6 +85,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.wording", _DEC30, "Recipes with 15 g or less of something still in grams", "18 %", "5 %",
              "1,110 recorded Czech and English recipes, what is left is mostly fresh herbs", 1172),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
+    Measured("plan.day", _DEC30, "Foods whose amount in the steps is not the one on the list", None, "29 of 2,395", "652 recorded English recipes, most of them amounts for one bowl", 1175),
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC27, "English meals with every figure", "38 %", "67 %", "5 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC30, "English meals with every figure", "81 %", "85 %", "652 recorded meals, not kept aside", 1171),
@@ -118,6 +119,9 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Food knowledge -----------------------------------------------------------------
     Measured("nutrition.table", date(2026, 11, 15), "Meals with at least a figure of their energy", None, "84 %", "827 test answers, the ones the table was made from", 600),
     Measured("nutrition.table", date(2026, 11, 15), "Weight of Czech and Slovak plans that is not counted", "9.6 %", "5.1 %", "144 test answers", 607),
+    Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
+    Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
+    Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),
     Measured("nutrition.choose", _DEC27, "Foods nobody had looked at that get a row", None, "11 of 60", f"{_LITE} and gpt-6-luna", 1047),

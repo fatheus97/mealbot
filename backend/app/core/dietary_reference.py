@@ -339,7 +339,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "tagliatelle", "tagliolini", "fettuccine", "linguine", "penne", "rigatoni",
         "fusilli", "farfalle", "bucatini", "pappardelle", "cannelloni", "ravioli",
         "tortellini", "vermicelli", "dumpling", "pierogi", "gyoza", "wonton",
-        "spaetzle", "pancake", "waffle", "crepe", "filo", "phyllo", "wrap", "matzo",
+        "spaetzle", "pancake", "waffle", "crepe", "crêpe", "ice cream cone", "filo", "phyllo", "wrap", "matzo",
         "matzah", "chapati", "roti", "cake", "muffin", "scone", "cookie", "wafer",
         "ladyfinger", "graham", "pizza base", "pizza crust", "pie crust", "muesli",
         "granola", "cornflake", "corn flake", "breakfast cereal", "freekeh", "emmer",
@@ -371,6 +371,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti", "wonton wrapper", "pancake mix",
         # Bottled dressings of mayonnaise.
         "ranch dressing", "thousand island", "blue cheese dressing",
+        "burger sauce", "carbonara sauce", "crepe", "crêpe", "amaretti",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
@@ -401,6 +402,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "reblochon", "neufchatel", "boursin", "philadelphia", "babybel", "leerdammer",
         "fromage frais", "raita", "panna cotta", "tiramisu", "cheesecake",
         "butterscotch", "fudge", "carbonara sauce", "vodka sauce", "korma sauce",
+        "hollandaise", "bearnaise", "béarnaise", "creamed spinach", "crepe", "crêpe",
         "emmentaler", "emmenthal", "cambozola", "danish blue", "danablu", "red leicester", "double gloucester",
         "wensleydale", "chevre", "chèvre", "bocconcini", "cordon bleu", "pancake mix",
         "infant formula", "baby formula", "follow-on formula", "stage 1 formula", "stage 2 formula",
@@ -434,25 +436,26 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
 # costs a look at the packet.
 _STOCK = r"stock|broth|bouillon"
 _MIXES = r"curry (?:powder|paste)|(?:spice|seasoning) (?:mix|blend)"
-_SAUSAGES = r"sausage|frankfurter|chorizo|salami"
+_SAUSAGES = r"sausage|frankfurter|chorizo|salami|bratwurst"
+_BURGERS = r"burger patt(?:y|ie)|(?:beef|chicken|veggie|vegan|vegetarian|plant-based) burger"
 FREE_FROM_PRODUCTS: dict[Allergen, str] = {
-    Allergen.CELERY: f"{_STOCK}|{_MIXES}|{_SAUSAGES}",
+    Allergen.CELERY: f"{_STOCK}|{_MIXES}|{_SAUSAGES}|root vegetable",
     # Mustard seed is in the brine of most Czech pickled cucumbers.
     Allergen.MUSTARD: (
         "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
         "coleslaw|(?:salad|caesar|ranch|thousand island|blue cheese) dressing|barbecue sauce|"
         # Most of what is sold as wasabi is horseradish and mustard.
-        f"wasabi|cheese sauce|{_MIXES}|{_SAUSAGES}"
+        f"wasabi|cheese sauce|burger sauce|curry sauce|{_MIXES}|{_SAUSAGES}"
     ),
     Allergen.CEREALS_WITH_GLUTEN: (
-        f"{_STOCK}|{_MIXES}|{_SAUSAGES}|meatball|burger patt(?:y|ie)|veggie burger|falafel|"
+        f"{_STOCK}|{_MIXES}|{_SAUSAGES}|{_BURGERS}|meatball|falafel|shaoxing|curry sauce|"
         "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|(?:instant|cream) soup|soup mix"
     ),
-    Allergen.EGGS: "honey mustard dressing",
+    Allergen.EGGS: "honey mustard dressing|pancake(?! mix)",
     Allergen.SOYBEANS: "kimchi|worcester(?:shire)? sauce",
     Allergen.MILK: (
         f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|(?<!black )(?<!white )pudding(?! rice)|"
-        "protein powder|caramel"
+        "protein powder|caramel|(?:peppercorn|mushroom|curry) sauce|pancake(?! mix)"
     ),
 }
 

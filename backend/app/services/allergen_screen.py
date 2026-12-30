@@ -252,6 +252,8 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
     Allergen.FISH: frozenset({
         # a deer, not a fish
         "roe deer",
+        # made for fish, not of it
+        "fish seasoning", "fish spice", "seasoning for fish", "spice for fish", "spices for fish",
     }),
     Allergen.TREE_NUTS: frozenset({
         # aquatic tuber / fungus — not nuts despite the name
@@ -262,6 +264,8 @@ _SAFE_COMPOUNDS: dict[Allergen, frozenset[str]] = {
         # naturally gluten-free flours/starches (oats ARE a gluten cereal, so
         # "oat flour" is deliberately NOT here)
         "rice flour", "almond flour", "coconut flour", "chickpea flour",
+        # made for pasta, not of it
+        "pasta seasoning", "spaghetti seasoning", "pasta spice", "seasoning for pasta", "spices for pasta",
         "gram flour", "corn flour", "cornflour", "cornstarch", "corn starch",
         "tapioca flour", "tapioca starch", "potato flour", "potato starch",
         "buckwheat flour", "quinoa flour", "cassava flour", "plantain flour",

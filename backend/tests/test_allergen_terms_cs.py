@@ -25,7 +25,7 @@ def _meal(name: str = "rice", steps: list[str] | None = None) -> PlannedMeal:
     return PlannedMeal(
         name="Test",
         meal_type=MealType.MAIN_COURSE,
-        ingredients=[IngredientAmount(name=name, quantity_grams=100)],
+        ingredients=[IngredientAmount(name=name[:100], quantity_grams=100)],
         steps=steps or [],
     )
 
@@ -42,7 +42,10 @@ def _english(name: str) -> set[str]:
 
 #: (allergen, Czech names, why the Czech check rightly says nothing)
 QUIET = [
-    ("eggs", r"^(?!va).*nudle", "this food is an egg noodle, the word does not say so"),
+    ("eggs", r"^(?!va).*nudle|pappardelle", "this food is an egg noodle, the word does not say so"),
+    ("eggs", r"pudink", "Czech pudding is set with starch, the English custard with eggs"),
+    ("eggs", r"palačink", "read in steps too, where it is a dish that can be made without"),
+    ("eggs", r"^(?!brio).*(burger|hot dog)", "one English alias is brioche buns"),
     ("cereals_with_gluten", r"cizrn", "chickpeas; the English food name has 'pea flour'"),
     ("cereals_with_gluten", r"polenta|kukuřičná krupice", "maize, named 'corn semolina'"),
     ("cereals_with_gluten", r"rýžové", "rice, named 'rice vermicelli noodles'"),
@@ -57,8 +60,13 @@ QUIET = [
     ("milk", r"^(?!.*kysan).*(rostlinn|s[oó]jov|vegansk)", "a plant drink or soy cream, no milk"),
     ("milk", r"krekry", "one English alias is cream crackers"),
     ("milk", r"tlačenka", "head cheese is meat"),
+    ("milk", r"palačink", "a dish of the steps, as with eggs"),
+    ("milk", r"^(?!brio).*(burger|hot dog)", "brioche buns, as with eggs"),
     ("milk", r"povidla|švestkový džem", "one English alias is plum butter"),
-    ("soybeans", r"rostlinn|vegansk", "does not say which plant; one English alias says 'e.g. soy'"),
+    ("fish", r"olivy plněné (papri|česne)", "one filling of three; the food is named after the anchovy"),
+    ("sesame", r"bagel|burger|hot dog", "one English alias has the seeds on it"),
+    ("sesame", r"grissini", "the food is named 'without sesame'"),
+    ("soybeans", r"rostlinn|vegansk|vegetarián", "does not say which plant; one English alias says 'e.g. soy'"),
     ("soybeans", r"skleněné", "mostly mung bean starch; its food is named 'soy vermicelli'"),
     ("tree_nuts", r"granola|müsli", "the food has nuts, the word does not say so"),
 ]
@@ -66,7 +74,10 @@ QUIET = [
 #: (allergen, Czech names, why the Czech check rightly says more)
 LOUD = [
     ("cereals_with_gluten", r"knedlík", "dumplings, or what the food is bought for"),
-    ("cereals_with_gluten", r"^(miso|tahini) pasta$", "a paste, but an English dish too"),
+    ("eggs", r"^linecké těsto$", "made with yolks here, the English shortbread is not"),
+    ("celery", r"zelenina", "mostly carrot, with parsley root and celeriac"),
+    ("cereals_with_gluten", r"^(((světl|tmav)á )?miso|tahini) pasta$", "a paste, but an English dish too"),
+    ("milk", r"^mléčná rýže$", "made of milk; 'rice pudding' gets the label to buy one without"),
     ("milk", r"^rostlinný sýr$", "a cheese made with plant fat can still hold milk protein"),
 ]
 
@@ -238,6 +249,11 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("ranch dresink", "eggs milk"),
         ("dresink tisíc ostrovů", "eggs"),
         ("medovohořčičný dresink", "mustard"),
+        ("omáčka carbonara", "eggs milk"),
+        ("hamburgerová omáčka", "eggs"),
+        ("zmrzlinový kornout", "cereals_with_gluten milk"),
+        ("rybí kořeněné filé", "fish"),
+        ("mušle, těstoviny", "cereals_with_gluten molluscs"),
         # an accent sent as a character of its own, as some keyboards do
         (unicodedata.normalize("NFD", "máslo"), "milk"),
     ],
@@ -323,6 +339,9 @@ def test_a_step_warns(step: str, allergens: str) -> None:
         "veganská majonéza bez vajec",
         "vejčitá rajčata",
         "hrachový protein bez sóji",
+        "koření na ryby",
+        "koření na těstoviny",
+        "bezlepkové pláty na lasagne",
         # steps
         "Vařte do změknutí, ovšem sledujte teplotu a míchejte.",
         "Opečte dokřupava a podávejte křupavé, s křoupavou zeleninou.",

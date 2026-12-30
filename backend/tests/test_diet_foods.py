@@ -98,8 +98,9 @@ def _may(name: str, diet: DietType) -> bool:
 def test_every_meat_of_the_nutrition_table_is_known() -> None:
     # Its codes group the foods: these groups are meat, offal and sausages. Jam shares one of them.
     meat = ("6", "8", "14", "21", "28", "30", "36", "40")
+    jams = ("30990", "30993", "30994", "30999")
     with Path("data/nutrition/aliases.csv").open(encoding="utf-8") as table:
-        names = [row["key"] for row in csv.DictReader(table) if row["food"][:-3] in meat and row["food"] not in ("30994", "30999")]
+        names = [row["key"] for row in csv.DictReader(table) if row["food"][:-3] in meat and row["food"] not in jams]
     assert len(names) > 400
     assert [name for name in names if not is_off_the_diet(name, [VEGETARIAN])] == []
 

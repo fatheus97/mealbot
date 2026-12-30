@@ -40,9 +40,9 @@ NUTRITION = load_reference()
 # the nutrition table cannot silently go without a temperature line.
 ANIMAL = re.compile(
     r"\b(chicken|turkey|duck|goose|poultry|pork|beef|lamb|mutton|veal|rabbit|venison|meat|minced|sausage"
-    r"|frankfurter|ham|bacon|salami|serrano|lard|liver|egg|fish|salmon|cod|tuna|trout|carp|mackerel|herring"
+    r"|frankfurter|ham|bacon|boar|salami|serrano|lard|liver|egg|fish|salmon|cod|tuna|trout|carp|mackerel|herring"
     r"|sardine|pollock|hake|pangasius|tilapia|anchov(?:y|ie)|shrimp|prawn|mussel|squid|octopus|lobster"
-    r"|scallop|clam|crab|crayfish|halibut|swordfish|seabream|bass|haddock|saithe|snapper|pike)(?:e?s)?\b",
+    r"|scallop|clam|crab|roe|plaice|crayfish|halibut|swordfish|seabream|bass|haddock|saithe|snapper|pike)(?:e?s)?\b",
     re.IGNORECASE,
 )
 RAW = re.compile(r"\braw\b", re.IGNORECASE)
