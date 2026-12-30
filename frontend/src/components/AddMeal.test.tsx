@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { allowAi } from "../aiYes";
 import { authFetch } from "../api";
 import { lackingMeal } from "../constants/mealTypes";
 import { useLocaleStore } from "../store/useLocaleStore";
@@ -12,6 +13,7 @@ import { AddMeal } from "./AddMeal";
 import { PlanDay } from "./PlanDay";
 
 vi.mock("../api", async (original) => ({ ...(await original<typeof import("../api")>()), authFetch: vi.fn() }));
+vi.mock("../aiYes", async (original) => ({ ...(await original<typeof import("../aiYes")>()), allowAi: vi.fn(async () => {}) }));
 const fetched = vi.mocked(authFetch);
 
 const meal = (name: string, meal_type: string) => ({ name, meal_type, ingredients: [], steps: [] });
@@ -110,8 +112,9 @@ describe("a meal added to a day", () => {
     await userEvent.keyboard("{Escape}"); // the same as No: it does not throw the dish away
     expect(wrong()).toHaveValue("");
     expect(wrong()).toHaveAccessibleDescription(/^What you wrote before still counts/);
+    await userEvent.keyboard("{Escape}"); // nor does the next one
+    expect(screen.getByRole("heading", { name: "Omelette" })).toHaveFocus();
     expect(onClose).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Back to the suggestion" }));
 
     await userEvent.click(screen.getByRole("button", { name: "Yes, put it in the plan" }));
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith(1, now, true));
@@ -137,6 +140,24 @@ describe("a meal added to a day", () => {
     // The reason goes with the dish it was about.
     await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
     expect(screen.queryByText("This plan changed in the meantime.")).not.toBeInTheDocument();
+    // So does the one of a try that failed.
+    fetched.mockImplementation(async () => answer({}, 502));
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/^Mealbot could not suggest a meal/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the suggestion" }));
+    await userEvent.click(screen.getByRole("button", { name: "No, something else" }));
+    expect(screen.queryByText(/^Mealbot could not suggest a meal/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Leave the plan as it is" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks before anything goes to the AI in a phone app, and sends nothing after a no", async () => {
+    vi.mocked(allowAi).mockRejectedValueOnce(new Error("Without your agreement no meal."));
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+    expect(await screen.findByText("Without your agreement no meal.")).toBeInTheDocument();
+    expect(sent()).toEqual([]);
   });
 
   it("stays open with the reason when it did not work", async () => {

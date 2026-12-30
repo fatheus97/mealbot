@@ -23,9 +23,11 @@ class SignedProposal(BaseModel):
     plan_id: int
     day: int
     meal_type: MealType
-    instead_of: int | None
-    #: Of the plan the dish was written for.
-    content_version: str
+    #: The rows it was written for: the meal it takes the place of, then the leftovers
+    #: planned of that one, or the meals of the day it joins. While those stand, the
+    #: rest of the plan may change: somebody at home edits Friday, or moves the meal.
+    replaces: bool
+    rows: list[int]
     language: str
     meal: PlannedMeal
     #: What was turned down on the way to it, with the words said to each.
@@ -37,13 +39,13 @@ def sign_proposal(offer: SignedProposal) -> str:
     return jwt.encode(claims, settings.secret_key, algorithm=ALGORITHM)
 
 
-def read_proposal(token: str, plan_id: int, day: int) -> SignedProposal:
-    """409 for one that is too old, not ours or of another day."""
+def read_proposal(token: str, plan_id: int) -> SignedProposal:
+    """409 for one that is too old, not ours or of another plan."""
     try:
         claims = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM], audience=_AUDIENCE, options={"require": ["exp"]})
         offer = SignedProposal.model_validate(claims.get("offer"))
     except (jwt.PyJWTError, ValidationError) as exc:
         raise LocalizedHTTPException(409, "plan_changed_meanwhile") from exc
-    if (offer.plan_id, offer.day) != (plan_id, day):
+    if offer.plan_id != plan_id:
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     return offer

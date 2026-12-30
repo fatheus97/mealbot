@@ -1035,11 +1035,12 @@ export function useProposeMeal() {
       /** The proposal they said no to. */
       rejected?: string;
     }): Promise<MealProposal> => {
+      await allowAi();
       const res = await authFetch(`/plan/${planId}/days/${day}/meals/proposal`, {
         method: "POST",
         body: JSON.stringify({ meal_type: mealType, content_version: contentVersion, instead_of: insteadOf, wish, rejected }),
       });
-      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.failed")));
+      if (!res.ok) throw new Error(await extractErrorDetail(res, getI18n().t("addMeal.notWritten")));
       return res.json();
     },
     onError: (_, { planId }) => readCookingAgain(queryClient, planId),

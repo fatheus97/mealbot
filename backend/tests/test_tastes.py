@@ -309,6 +309,11 @@ async def test_everything_they_said_to_the_dishes_before_counts() -> None:
 @pytest.mark.parametrize(("said", "diet"), [
     (["bez masa", "něco lehčího"], "vegetarian"), (["něco se slaninou", "vlastně bez masa"], "vegetarian"),
     (["bez masa", "tak radši se slaninou"], None), (["něco lehčího", "méně brambor"], None),
+    (["bez masa", "nemusí být bez masa"], None), (["vegansky", "něco teplého, nemusí to být veganské"], None),
+    (["bez masa", "nechci bezmasé"], None), (["no meat", "actually with meat"], None), (["bez masa", "chci i nějaké maso"], None),
+    # This does not take it back, and a new one holds again.
+    (["no meat", "with mashed potatoes"], "vegetarian"),
+    (["bez masa", "nemusí být bez masa", "radši vegansky"], "vegan"),
 ])
 async def test_a_diet_they_named_holds_until_they_say_otherwise(said: list[str], diet: str | None) -> None:
     meal = PlannedMeal(name="Rýže", meal_type=MealType.LUNCH, steps=["Uvařte."], ingredients=[IngredientAmount(name="rýže", quantity_grams=200)])

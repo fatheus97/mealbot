@@ -3,7 +3,6 @@ import { useAddMeal, useProposeMeal } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
 import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { MEAL_TYPES, lackingMeal, type MealType } from "../constants/mealTypes";
-import ui from "../theme/ui.module.css";
 import type { MealPlanResponse, MealProposal } from "../types";
 import { formatDuration } from "../utils/duration";
 import { dayDateLabel } from "../utils/planDates";
@@ -53,6 +52,11 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
     old && meals.some(({ leftover_of: of }) => of?.day_index === day && of.meal_index === insteadOf) ? [dayName(index)] : []
   ));
 
+  const back = () => {
+    propose.reset(); // or an old failure would stand there at the next no
+    setRefusing(false);
+  };
+
   // One dialog all the way: the same component in the same place, so its focus stays inside.
   if (deciding) {
     const { meal } = offer;
@@ -101,7 +105,9 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
       destructive={false}
       loading={propose.isPending}
       error={propose.error?.message ?? null}
-      onCancel={onClose}
+      // Escape or a tap beside it must not throw away a dish and the words they typed.
+      cancelLabel={offer ? t("addMeal.back") : undefined}
+      onCancel={offer ? back : onClose}
       onConfirm={() => propose.mutate({
         planId, day, mealType: old?.meal_type ?? mealType, contentVersion: plan.content_version ?? "", insteadOf,
         wish: said, rejected: offer?.proposal,
@@ -132,8 +138,8 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
         {later.length > 0 && <p id={`${wishId}-later`} className={newForm.note}>
           {t("addMeal.anotherRest", { days: new Intl.ListFormat(locale).format(later) })}
         </p>}
-        {offer && <button type="button" disabled={propose.isPending} onClick={() => setRefusing(false)} className={`${ui.secondary} ${styles.back}`}>
-          {t("addMeal.back")}
+        {offer && <button type="button" disabled={propose.isPending} onClick={onClose} className={`${newForm.link} ${styles.leave}`}>
+          {t("addMeal.leave")}
         </button>}
       </div>}
       {!old && !offer && <div className={newForm.row}>

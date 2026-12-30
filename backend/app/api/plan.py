@@ -1384,11 +1384,6 @@ def _runs(plan: MealPlan) -> None:
         raise LocalizedHTTPException(409, "plan_finished")
 
 
-def _is_as_seen(plan: MealPlan, version: str) -> None:
-    if content_version(plan.response_json) != version:
-        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
-
-
 @router.post("/{plan_id}/days/{day_index}/meals/proposal", response_model=MealProposal)
 @limiter.limit("10/minute", key_func=user_id_key_func)
 async def propose_meal(
@@ -1411,22 +1406,27 @@ async def propose_meal(
     kitchen = Kitchen.of(current_user)
     plan = await load_plan(session, kitchen, plan_id)
     _runs(plan)
-    _is_as_seen(plan, body.content_version)
+    if content_version(plan.response_json) != body.content_version:
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     asked, plan_obj = await _asked_for(session, current_user, plan)
     if not 0 <= day_index < len(plan_obj.days):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     there = plan_obj.days[day_index].meals
-    old = None if body.instead_of is None else await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
-    if old is None and len(there) >= MAX_MEALS_A_DAY:
+    rows = [row.id or 0 for row in (
+        await _rows_of_day(session, plan_id, day_index) if body.instead_of is None
+        else await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
+    )]
+    replaces = body.instead_of is not None
+    if not replaces and len(there) >= MAX_MEALS_A_DAY:
         raise LocalizedHTTPException(409, "plan_day_full")
 
     # Without what the meals ahead will use, those of this plan included.
     stock, _left_out = await stock_for_generation(
-        session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=old.id if old else None
+        session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=rows[0] if replaces else None
     )
     before = there[body.instead_of] if body.instead_of is not None else None
-    no = None if body.rejected is None else read_proposal(body.rejected, plan_id, day_index)
-    if no is not None and no.instead_of != body.instead_of:
+    no = None if body.rejected is None else read_proposal(body.rejected, plan_id)
+    if no is not None and (no.replaces != replaces or (no.rows[0] != rows[0] if replaces else no.day != day_index)):
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     refused = no.meal if no else before
     tried = turned_down(refused, asked.language) if refused else []
@@ -1467,12 +1467,14 @@ async def propose_meal(
     except Exception as exc:
         logger.exception("A meal for plan %d could not be written", plan_id)
         raise LocalizedHTTPException(502, "plan_regeneration_failed") from exc
+    # Deleted while the model wrote: a 404, and usage_capture writes the usage down.
+    await load_plan(session, kitchen, plan_id)
     if current_user.id is not None:
         record_llm_usage(session, user_id=current_user.id, surface="add_meal", usages=usages, meal_plan_id=plan_id)
         await session.commit()
     return MealProposal(meal=meal, proposal=sign_proposal(SignedProposal(
-        plan_id=plan_id, day=day_index, meal_type=body.meal_type, instead_of=body.instead_of,
-        content_version=body.content_version, language=asked.language or "English", meal=meal, turned_down=said,
+        plan_id=plan_id, day=day_index, meal_type=body.meal_type, replaces=replaces, rows=rows,
+        language=asked.language or "English", meal=meal, turned_down=said,
     )))
 
 
@@ -1496,21 +1498,27 @@ async def add_meal(
     await lock_kitchen(session, kitchen)
     plan = await load_plan(session, kitchen, plan_id)
     _runs(plan)
-    offer = read_proposal(body.proposal, plan_id, day_index)
-    _is_as_seen(plan, offer.content_version)
+    offer = read_proposal(body.proposal, plan_id)
     meal = offer.meal
     try:
         plan_obj = MealPlanResponse.model_validate_json(plan.response_json)
     except ValidationError as exc:
         logger.exception("Failed to parse stored data for plan %d", plan_id)
         raise LocalizedHTTPException(500, "plan_data_unreadable") from exc
-    if offer.instead_of is not None:
-        # A star or a cook since then does not change the version.
-        old = await _to_replace(session, plan_id, plan_obj, day_index, offer.instead_of)
+    rows = await _rows_of_day(session, plan_id, day_index)
+    # Where the old dish stands now. On another day than they see it on is a 409 too:
+    # the screen reads the plan again, and their next yes finds it.
+    at = next((row.meal_index - 1 for row in rows if offer.replaces and row.id == offer.rows[0]), None)
+    if at is not None:
+        rows = await _to_replace(session, plan_id, plan_obj, day_index, at)
+    if {row.id for row in rows} != {*offer.rows} or (at is None and (offer.replaces or offer.day != day_index)):
+        raise LocalizedHTTPException(409, "plan_changed_meanwhile")
+    if at is not None:
+        old = rows[0]
         there = plan_obj.days[day_index].meals
-        leftovers = leftover_dependents(plan_obj, day_index, offer.instead_of)
-        meal.day_slot = there[offer.instead_of].day_slot
-        there[offer.instead_of] = meal
+        leftovers = leftover_dependents(plan_obj, day_index, at)
+        meal.day_slot = there[at].day_slot
+        there[at] = meal
         for d, m in leftovers:
             rest = plan_obj.days[d].meals[m]
             rest.name, rest.steps = leftover_display_name(meal.name, offer.language), leftover_steps(meal.name, offer.language)
@@ -1560,21 +1568,28 @@ async def _entry_at(session: AsyncSession, plan_id: int, day: int, index: int) -
     ).execution_options(populate_existing=True))).scalar_one_or_none()
 
 
+async def _rows_of_day(session: AsyncSession, plan_id: int, day: int) -> list[MealEntry]:
+    return list((await session.execute(select(MealEntry).where(
+        col(MealEntry.meal_plan_id) == plan_id, col(MealEntry.day_index) == day + 1,
+    ).order_by(col(MealEntry.meal_index)).execution_options(populate_existing=True))).scalars())
+
+
 async def _to_replace(
     session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
-) -> MealEntry:
-    """The row of a meal another one may take the place of. Refuses only where
-    something would be lost; which meals show the button is the screen's choice."""
+) -> list[MealEntry]:
+    """The row of a meal another one may take the place of, then those of the leftovers
+    planned of it. Refuses only where something would be lost; which meals show the
+    button is the screen's choice."""
     entry = await _entry_at(session, plan_id, day, index)
     if entry is None or index >= len(plan_obj.days[day].meals):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
     if entry.cooked_at is not None or entry.is_favorite or plan_obj.days[day].meals[index].leftover_of is not None:
         raise LocalizedHTTPException(409, "plan_meal_stays")
-    for d, m in leftover_dependents(plan_obj, day, index):
-        rest = await _entry_at(session, plan_id, d, m)
-        if rest is not None and rest.cooked_at is not None:
-            raise LocalizedHTTPException(409, "plan_meal_stays")  # eaten, so it was cooked
-    return entry
+    found = [await _entry_at(session, plan_id, d, m) for d, m in leftover_dependents(plan_obj, day, index)]
+    rests = [rest for rest in found if rest is not None]
+    if any(rest.cooked_at is not None for rest in rests):
+        raise LocalizedHTTPException(409, "plan_meal_stays")  # eaten, so it was cooked
+    return [entry, *rests]
 
 
 async def _meal_added(
@@ -1583,7 +1598,7 @@ async def _meal_added(
     if user.id is not None:
         record_generation(
             session, user_id=user.id, surface="add_meal", output_json=plan.response_json,
-            request_json=offer.model_dump_json(include={"meal_type", "instead_of"}), meal_plan_id=plan.id,
+            request_json=offer.model_dump_json(include={"meal_type", "replaces"}), meal_plan_id=plan.id,
         )
     await session.commit()
     await session.refresh(plan)

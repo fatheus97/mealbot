@@ -47,6 +47,7 @@ from app.services.diet_screen import (
     diet_of_a_wish,
     foods_off_the_diet,
     read_by_name,
+    takes_a_diet_back,
 )
 from app.services.infant_screen import (
     InfantScreenError,
@@ -589,6 +590,8 @@ async def generate_partial_day(
 
     words = [turn.said for turn in turned_down if turn.said]
     wish = bool(words)
+    # What was said before "nemusí to být bez masa" sets no diet any more.
+    words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
     # The latest words on their own first: "vlastně bez masa" after "něco se slaninou".
     if wish and (diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language)):
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})

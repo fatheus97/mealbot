@@ -122,6 +122,22 @@ _PLANTS: Final = re.compile(r"\b(?:vegetari|(veg[aá]n))\w*", re.IGNORECASE)
 _NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|not|don'?t)\b", re.IGNORECASE)
 
 
+#: "Tak radši s masem", "actually with meat". Not "s náhražkou masa".
+_MEAT_AFTER_ALL: Final = re.compile(
+    r"\b(?:s|se|with|chci|chtěl\w*|want|víc|více|viac|more) (?:(?:i|klidně|nějak\w+|trochou|some) )*(?:m[aä]s(?:o|a|u|em|om)|meat)\b", re.IGNORECASE,
+)
+
+
+def takes_a_diet_back(words: str) -> bool:
+    """Whether ``words``, said to a dish offered after "bez masa", lift it again:
+    "nemusí být bez masa", "nechci bezmasé"."""
+    for part in re.split(r"[,.;:!?\n]", " ".join(words.split())):
+        named = _NO_MEAT.search(part) or _PLANTS.search(part)
+        if _NO_NO.search(part[:named.start()]) if named else _MEAT_AFTER_ALL.search(part) and not _NO_NO.search(part):
+            return True
+    return False
+
+
 def diet_of_a_wish(wish: str, *, language: str | None) -> DietType | None:
     """The diet that one dish made from ``wish`` keeps to: told "bez masa", the model
     still put dried ham into it, twice of two (measured 2026-12-30). None where they

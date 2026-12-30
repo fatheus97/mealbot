@@ -21,6 +21,7 @@
   cursor: pointer;
 }
 
-.back {
-  margin-top: 12px;
+.leave {
+  display: block;
+  margin-top: 8px;
 }

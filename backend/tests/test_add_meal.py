@@ -13,6 +13,7 @@ from app.core.config import settings
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
 from app.core.security import create_access_token
+from app.llm.usage import LlmCallUsage, record_call_usage
 from app.models.db_models import (
     Household,
     LlmUsage,
@@ -170,10 +171,11 @@ async def test_what_cannot_be_added_asks_no_model(
     assert await _days(client, plan_id) == before
 
 
-async def test_a_plan_changed_while_the_model_wrote_is_left_alone(
+async def test_the_rest_of_the_plan_may_change_while_they_decide(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
 ) -> None:
-    plan_id, _ = await _plan(db_session, test_user)
+    """Somebody at home edits another dish or moves this one: the dish they like is not lost."""
+    plan_id, ids = await _plan(db_session, test_user)
 
     async def meanwhile(*_: object, **__: object) -> SingleDayResponse:
         plan = await db_session.get(MealPlan, plan_id)
@@ -182,9 +184,50 @@ async def test_a_plan_changed_while_the_model_wrote_is_left_alone(
         await db_session.commit()
         return SingleDayResponse(meals=[_meal("Risotto", MealType.LUNCH)])
 
+    beside, _ = await _offer(client, plan_id, 0)
     resp, _ = await _add(client, plan_id, 0, model=AsyncMock(side_effect=meanwhile))
-    assert resp.status_code == 409
-    assert (await _days(client, plan_id))[0] == ["Stew", "Pasta"]
+    assert resp.status_code == 200, resp.text
+    assert (await _days(client, plan_id))[0] == ["Stew", "Risotto", "Pasta"]
+    # The day has another meal now: it may be the one that was missing.
+    assert (await _yes(client, plan_id, 0, beside)).status_code == 409
+
+    offer, _ = await _offer(client, plan_id, 1, instead_of=1)
+    later = f"/api/plan/{plan_id}/meals/{ids['Chicken']}/later"
+    moved = await client.post(later, json={"content_version": (await client.get(later)).json()["content_version"]})
+    assert moved.status_code == 200, moved.text
+    assert (await _days(client, plan_id))[1:] == [["Curry"], ["Chicken"], ["Leftovers: Chicken", "Soup"]]
+    # Their screen still has it on the old day; it reads the plan again after this.
+    assert (await _yes(client, plan_id, 1, offer)).status_code == 409
+    again, _ = await _offer(client, plan_id, 2, instead_of=0, no=offer)
+    assert again.status_code == 200, again.text
+    assert (await _yes(client, plan_id, 2, offer)).status_code == 200
+    assert (await _days(client, plan_id))[1:] == [["Curry"], ["Risotto"], ["Zbytky: Risotto", "Soup"]]
+
+
+async def test_what_an_offer_cost_is_written_down_also_when_nobody_took_it(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    """The monthly cap counts it, and a plan deleted meanwhile is a 404 and no crash."""
+    plan_id, _ = await _plan(db_session, test_user)
+    delete = False
+
+    async def writes(*_: object, **__: object) -> SingleDayResponse:
+        record_call_usage(LlmCallUsage(
+            provider="gemini", model="gemini-3.5-flash-lite", prompt_tokens=100, completion_tokens=20, total_tokens=120,
+        ))
+        if delete:
+            assert (await client.delete(f"/api/plan/{plan_id}")).is_success
+        return SingleDayResponse(meals=[_meal("Risotto", MealType.LUNCH)])
+
+    async def spent() -> list[tuple[str, int]]:
+        rows = await db_session.execute(select(LlmUsage.surface, LlmUsage.total_tokens))
+        return [(surface, tokens) for surface, tokens in rows]
+
+    offer, _ = await _offer(client, plan_id, 0, model=AsyncMock(side_effect=writes))
+    assert offer.status_code == 200 and await spent() == [("add_meal", 120)]
+    delete = True
+    offer, _ = await _offer(client, plan_id, 0, model=AsyncMock(side_effect=writes))
+    assert offer.status_code == 404, offer.text
 
 
 async def test_a_refused_meal_is_named_and_a_failure_changes_nothing(
@@ -405,7 +448,7 @@ async def test_nothing_changes_before_the_yes_and_a_no_brings_another_one(
     assert await _days(client, plan_id) == [["Goulash", "Pasta"], ["Curry", "Eggs with chives"], ["Zbytky: Eggs with chives", "Soup"]]
     made = done.json()["days"][1]["meals"][1]
     assert [d["name"] for d in made["tried"]] == ["Chicken", "Fried eggs", "Omelette", "Eggs with ham"]
-    assert (await db_session.execute(select(MachineGeneration.request_json))).scalars().all() == ['{"meal_type":"hot_dinner","instead_of":1}']
+    assert (await db_session.execute(select(MachineGeneration.request_json))).scalars().all() == ['{"meal_type":"hot_dinner","replaces":true}']
     # Twice yes is once.
     assert (await _yes(client, plan_id, 1, offer)).status_code == 409
 
@@ -428,7 +471,7 @@ async def test_only_an_offer_of_ours_for_that_meal_is_taken(
     plan_id, _ = await _plan(db_session, test_user)
     before = await _days(client, plan_id)
     offer, _ = await _offer(client, plan_id, 1, instead_of=0)
-    ours = offer.json()["proposal"]
+    ours, version = offer.json()["proposal"], (await client.get(f"/api/plan/{plan_id}")).json()["content_version"]
     told = jwt.decode(ours, settings.secret_key, algorithms=["HS256"], audience="meal-proposal")
 
     def signed(key: str = settings.secret_key, **claims: object) -> str:
@@ -436,9 +479,10 @@ async def test_only_an_offer_of_ours_for_that_meal_is_taken(
 
     session = create_access_token(test_user.id or 0, 1)
     for bad in ("x", ours[:-3], session, signed("another key " * 4), signed(aud="x"), signed(aud=None), signed(exp=1), signed(exp=None), signed(offer={})):
-        for body, path in (({"proposal": bad}, ""), ({"meal_type": "lunch", "content_version": told["offer"]["content_version"], "instead_of": 0, "rejected": bad}, "/proposal")):
+        for body, path in (({"proposal": bad}, ""), ({"meal_type": "lunch", "content_version": version, "instead_of": 0, "rejected": bad}, "/proposal")):
             assert (await client.post(f"/api/plan/{plan_id}/days/1/meals{path}", json=body)).status_code == 409, (bad[:9], path)
-    # Another day's, or another meal's.
+    # Another day's, another meal's, or for a day and not a meal.
+    assert (await _offer(client, plan_id, 1, no=offer))[0].status_code == 409
     assert (await _yes(client, plan_id, 0, offer)).status_code == 409
     assert (await _offer(client, plan_id, 1, instead_of=1, no=offer))[0].status_code == 409
     # Nor does it pass for a session (deps.get_current_user reads one like this).
