@@ -84,7 +84,7 @@ async def test_a_later_figure_replaces_the_bill_of_the_month(
 @pytest.mark.usefixtures("one_session")
 @pytest.mark.parametrize("args", [
     ["2026-13", "gemini", "1"], ["2026-12", "somebody", "1"], ["2026-12", "gemini", "-1"],
-    ["2026-12", "gemini", "nan"], ["2026-12", "gemini", "798,47"], ["2026-12", "gemini", "1e12"],
+    ["2026-12", "gemini", "nan"], ["2026-12", "gemini", "12,34"], ["2026-12", "gemini", "1e12"],
 ])
 async def test_a_slip_in_the_command_keeps_nothing(db_session: AsyncSession, args: list[str]) -> None:
     with pytest.raises(SystemExit):
