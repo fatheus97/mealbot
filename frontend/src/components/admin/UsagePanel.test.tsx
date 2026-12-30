@@ -24,6 +24,15 @@ beforeEach(() => {
 });
 
 describe("UsagePanel", () => {
+  it("leaves the nightly job and deleted accounts out of what a person used", async () => {
+    const { by_payer } = usageStats();
+    const more = ["job", "gone"].map((key) => ({ ...by_payer[0], key, czk: 500 }));
+    vi.mocked(api.fetchAdminUsage).mockResolvedValue(usageStats({ by_payer: [...by_payer, ...more] }));
+    renderWithProviders(<UsagePanel />);
+    expect(await screen.findByText(/^6,25.Kč each on average$/)).toBeInTheDocument();
+    expect(screen.getByText("Deleted accounts")).toBeInTheDocument();
+  });
+
   it("shows crowns first, and one switch turns everything into tokens", async () => {
     renderWithProviders(<UsagePanel />);
     const chart = await screen.findByRole("figure", { name: "Crowns" });

@@ -56,7 +56,7 @@ export function UsagePanel() {
     rows.map((r) => ({ label: names[r.key] ?? r.key, value: of(r), note: calls(r.calls) }));
   const data = usage.data;
   const each = (n: number, by: number) => (by ? n / by : 0);
-  const ofPeople = data?.by_payer.filter((p) => p.key !== "job").reduce((sum, p) => sum + of(p), 0) ?? 0;
+  const ofPeople = data?.by_payer.filter((p) => p.key !== "job" && p.key !== "gone").reduce((sum, p) => sum + of(p), 0) ?? 0;
   const spent = data && (
     <StatCard key="czk" label="Spent" value={czk(data.totals.czk)} sub={change(data.totals.czk, data.previous.czk, period)} />
   );
@@ -80,7 +80,7 @@ export function UsagePanel() {
         <Choice label="Show in" options={UNITS} value={unit} onChange={setUnit} />
         <InfoHint
           label="About usage"
-          text="What the app itself used, worked out from its own calls at list prices, so a little under the bill. Tokens in are what we send, tokens out what comes back, the model's thinking included. Our own tests are not here, they are in Costs. Days are UTC days."
+          text="What the app itself used, worked out from its own calls at list prices, so it can differ a little from the bill. Tokens in are what we send, tokens out what comes back, the model's thinking included. Our own tests are not here, they are in Costs. Days are UTC days."
         />
       </div>
 

@@ -125,7 +125,7 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
   const left = in_profit_by ? monthsBetween(thisMonth, in_profit_by) : null;
 
   let verdict = "At these costs a customer leaves nothing, so no number of them is enough.";
-  if (fixed_czk === 0) verdict = "No fixed costs are typed in yet.";
+  if (fixed_czk === 0) verdict = "No fixed costs are running now.";
   else if (missing === 0) verdict = "The fixed costs are covered.";
   else if (missing !== null) {
     verdict = `${count(missing)} more paying ${missing === 1 ? "customer" : "customers"} and the fixed costs are covered.`;
@@ -156,7 +156,7 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
       </div>
       {fixed_czk > 0 && missing !== null && (
         <div aria-hidden style={{ height: 10, margin: "0.6rem 0", background: colors.border, borderRadius: 5 }}>
-          <div style={{ height: "100%", width: `${Math.min(100, (covered_czk / fixed_czk) * 100)}%`, background: colors.accent, borderRadius: 5 }} />
+          <div style={{ height: "100%", width: `${Math.max(0, Math.min(100, (covered_czk / fixed_czk) * 100))}%`, background: colors.accent, borderRadius: 5 }} />
         </div>
       )}
       <p style={{ margin: "0.5rem 0 1rem", color: colors.text }}>{verdict}</p>

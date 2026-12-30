@@ -58,7 +58,7 @@ describe("CostsPanel", () => {
   it.each([
     ["covered", missing(0), "The fixed costs are covered."],
     ["one short", missing(1), "1 more paying customer and the fixed costs are covered."],
-    ["not begun", { ...missing(0), fixed_czk: 0 }, "No fixed costs are typed in yet."],
+    ["not begun", { ...missing(0), fixed_czk: 0 }, "No fixed costs are running now."],
     ["due", { in_profit_by: "2026-12-01" }, "3 more paying customers and the fixed costs are covered. The goal is this month."],
     ["late", { in_profit_by: "2026-11-01" }, "3 more paying customers and the fixed costs are covered. The goal was Nov 2026."],
     ["hopeless", { plans: costStats().break_even.plans.map((p) => ({ ...p, left_czk: -5, needed: null, missing: null })) }, /no number of them is enough/],

@@ -14,7 +14,7 @@ import math
 from datetime import UTC, date, datetime
 from typing import Final
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -97,10 +97,15 @@ def _break_even(fixed: float, ai_czk: float, paying: dict[Plan, int], goal: date
 
 
 async def _paying(session: AsyncSession, now: datetime) -> dict[Plan, int]:
-    """Who pays now, by plan. ponytail: a yearly one at Google counts as monthly, the
+    """Who pays now, by plan. What an account bought elsewhere before stays on it, so
+    the plan is read where the subscription runs. ponytail: a yearly one at Google counts as monthly, the
     account does not say which it is; read it from the purchase once we sell there."""
     yearly = or_(
-        col(User.subscription_price_id).in_(annual_price_ids()), col(User.apple_product_id) == APPLE_YEARLY,
+        and_(col(User.subscription_status) == "active", col(User.subscription_price_id).in_(annual_price_ids())),
+        and_(
+            col(User.apple_status) == "active", col(User.apple_expires_at) > now,
+            col(User.apple_product_id) == APPLE_YEARLY,
+        ),
     )
     both = await session.execute(select(func.count(), func.count().filter(yearly)).select_from(User).where(pays_now(now)))
     everybody, by_the_year = both.one()

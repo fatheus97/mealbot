@@ -239,6 +239,25 @@ async def test_who_pays_by_the_year_covers_less(
     assert (monthly.needed, monthly.missing, yearly.needed, yearly.missing) == (1, 1, 2, 1)
 
 
+@pytest.mark.parametrize("fields", [
+    {"subscription_status": "active", "subscription_price_id": "price_a_month",
+     "apple_status": "expired", "apple_product_id": "mealbot.annual", "apple_expires_at": NOW - timedelta(days=9)},
+    {"subscription_status": "canceled", "subscription_price_id": "price_a_year", "apple_status": "active",
+     "apple_environment": "Production", "apple_product_id": "mealbot.monthly", "apple_expires_at": NOW + timedelta(days=9)},
+])
+async def test_a_plan_from_before_does_not_count(
+    db_session: AsyncSession, test_user: User, monkeypatch: pytest.MonkeyPatch, fields: dict[str, object],
+) -> None:
+    monkeypatch.setattr(settings, "stripe_price_id_annual", "price_a_year")
+    for name, value in fields.items():
+        setattr(test_user, name, value)
+    db_session.add(_sale("in_1", 499, NOW, user_id=test_user.id))
+    await db_session.flush()
+    even = (await cost_stats(db_session, NOW)).break_even
+    assert even.paying == 1
+    assert even.covered_czk == pytest.approx(even.plans[0].left_czk)
+
+
 async def test_a_customer_who_leaves_nothing_never_covers_anything(
     db_session: AsyncSession, test_user: User,
 ) -> None:
