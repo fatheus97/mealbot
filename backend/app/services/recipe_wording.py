@@ -254,12 +254,14 @@ def with_tidy_steps(meal: PlannedMeal) -> PlannedMeal:
 
 def _tidy_steps(meal: PlannedMeal) -> None:
     text = " ".join(meal.steps)
-    if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
+    # An English recipe may name a food of the fridge in Czech: "300 g kuřecích prsou".
+    english = re.search(r"\b(?:the|until|with)\b", text) is not None
+    if re.search(r"[dhjk]ejte\b" if english else r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
         said = [*(ing.name for ing in meal.ingredients), *meal.steps]
         meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), said)
         _drain_tins(meal, _CZECH_TINS)
-    elif re.search(r"\b(?:the|until|with)\b", text):
+    elif english:
         meal.steps = [_english(step) for step in meal.steps]
         _drain_tins(meal, _ENGLISH_TINS)
     meal.wording = WORDING

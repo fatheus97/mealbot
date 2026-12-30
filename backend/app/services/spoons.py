@@ -1,4 +1,4 @@
-"""Spoonfuls, and cloves of garlic, for the small weights a recipe step still gives in grams.
+"""Spoonfuls, cloves of garlic and centimetres of ginger, for the small weights a recipe step still gives in grams.
 
 The prompt asks for spoons up to 45 g (prompts/_steps.jinja) and the model keeps
 to it for most days of a plan and forgets it for a whole day now and then: "2 g
@@ -28,20 +28,28 @@ class _Kind(NamedTuple):
 
 
 _WET: Final = _Kind(5, 15)
-_SUGAR: Final = _Kind(4, 12)
+_SUGAR: Final = _Kind(4.2, 12.6)
 _SALT: Final = _Kind(5, 15, pinch=1.5)
 _SPICE: Final = _Kind(2, 6, most=18, pinch=0.7)
 _DRIED: Final = _Kind(1, 3, most=6, pinch=0.3)
 _POWDER: Final = _Kind(2.7, 8, most=24)
 _BAKING: Final = _Kind(4, 12, most=24)
+_SEEDS: Final = _Kind(3.3, 10, most=30)
+_SAFFRON: Final = _Kind(0.7, 2, most=1, pinch=1)
 _CLOVE_GRAMS: Final = 5
 _MOST_CLOVES: Final = 6
+_GINGER_GRAMS: Final = 5  # one centimetre of the root
+_MOST_GINGER: Final = 6
 
 # What the noun and its adjectives have to look like. The first that fits counts.
-# Fresh herbs, a red pepper and minced ginger go by the piece or the handful.
+# Fresh herbs and a red pepper go by the piece or the handful. A spoon of thyme or
+# rosemary leaves weighs the same dried and fresh, so their bare name is enough.
+# Dried yeast stays in grams: 7 g is what a sachet says.
 _CZECH_FOODS: Final = (
-    (re.compile(r"(?!.*čerstv)(?:.*sušen\w+ )(?:majoránky|oregana|tymiánu|bazalky|rozmarýnu|petržele|petrželky|kopru|máty|libečku)|majoránky|oregana"), _DRIED),
-    (re.compile(r".*(?:mlet|uzen|drcen|pálivé|sušen)\w* (?:\w+ )*(?:papriky|koriandru|zázvoru|česneku|chilli|hřebíčku|anýzu)|(?:.* )?(?:pepře|kmínu|skořice|kurkumy|kari|koření|muškátového oříšku)"), _SPICE),
+    (re.compile(r"(?!.*čerstv)(?:.*sušen\w+ )(?:majoránky|oregana|tymiánu|bazalky|rozmarýnu|petržele|petrželky|kopru|máty|libečku)|majoránky|oregana|tymiánu|rozmarýnu"), _DRIED),
+    (re.compile(r".*(?:mlet|uzen|drcen|pálivé|sušen)\w* (?:\w+ )*(?:papriky|koriandru|zázvoru|česneku|chilli|hřebíčku|anýzu)|(?:.* )?(?:pepře|kmínu|cuminu|skořice|kurkumy|kari|koření|muškátového oříšku)|(?:.* )?(?:citronové|citrónové|limetkové|pomerančové) kůry|(?:rozpustné|instantní) kávy|(?:strouhaného|nastrouhaného) (?:\w+ )?zázvoru"), _SPICE),
+    (re.compile(r"šafránu"), _SAFFRON),
+    (re.compile(r"(?:.* )?(?:chia|sezamových|sezamového|lněných|slunečnicových|dýňových|makových) (?:semínek|semínka|semen)|(?:.* )?sezamu"), _SEEDS),
     (re.compile(r"(?:.* )?soli"), _SALT),
     (re.compile(r"(?:.* )?cukru"), _SUGAR),
     (re.compile(r"(?:kypřicího )?prášku do pečiva|jedlé sody"), _BAKING),
@@ -49,13 +57,15 @@ _CZECH_FOODS: Final = (
     (re.compile(r"(?:.* )?(?:oleje|másla|sádla|medu|hořčice|octa|octu|šťávy|protlaku|sirupu|omáčky|majonézy|kečupu|pesta|vody|mléka|smetany|vývaru|vína|jogurtu)"), _WET),
 )
 _ENGLISH_FOODS: Final = (
-    (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano"), _DRIED),
-    (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes)"), _SPICE),
+    (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano|(?:(?:finely )?chopped )?(?:thyme|rosemary)(?: leaves)?"), _DRIED),
+    (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes|pepper flakes|garam masala|(?:five spice|pepper|turmeric) powder|(?:cajun|italian|taco) (?:seasoning|spice)|(?:lemon|lime|orange) zest|(?:grated|minced) (?:fresh )?ginger|caraway seeds?|cumin seeds?)"), _SPICE),
+    (re.compile(r"saffron(?: threads?)?"), _SAFFRON),
+    (re.compile(r"(?:.* )?(?:sesame|chia|poppy|flax|sunflower|pumpkin) seeds?"), _SEEDS),
     (re.compile(r"(?:.* )?salt"), _SALT),
     (re.compile(r"(?:.* )?sugar"), _SUGAR),
     (re.compile(r"baking powder|baking soda|bicarbonate of soda"), _BAKING),
     (re.compile(r"(?:.* )?(?:cocoa|cocoa powder|cornflour|cornstarch|starch|flour)"), _POWDER),
-    (re.compile(r"(?:.* )?(?:oil|butter|lard|ghee|honey|mustard|vinegar|juice|puree|purée|paste|syrup|sauce|mayonnaise|ketchup|pesto|water|milk|cream|stock|broth|yogurt|yoghurt)"), _WET),
+    (re.compile(r"(?:.* )?(?:oil|butter|lard|ghee|honey|mustard|vinegar|juice|puree|purée|paste|syrup|sauce|mayonnaise|ketchup|pesto|water|milk|cream|stock|broth|yogurt|yoghurt|extract|essence|sriracha)"), _WET),
 )
 
 # "5–10 g", "5 g až 10 g", "1/2 g": the number is only the end of the amount, and
@@ -63,8 +73,9 @@ _ENGLISH_FOODS: Final = (
 RANGE_BEFORE: Final = re.compile(r"\d\s*(?:g|ml|ks)?\s*(?:[-–—/]|to|or|až|nebo|či)\s*$", re.IGNORECASE)
 _GRAMS: Final = r"(?<![\w.,-])(?P<grams>\d+(?:[.,]\d+)?) ?(?:g|ml) "
 # The adjectives are what the genitive endings say: "15 g extra panenského oleje".
+# "Koření" ends like one of them, so the noun after it must not be an "a" or a "na".
 _CZECH: Final = re.compile(
-    _GRAMS + r"(?P<food>(?:(?:extra|bio|\w+(?:ého|ího|é|í|ých|ích)) ){0,4}(?:prášku do pečiva|\w+))"
+    _GRAMS + r"(?P<food>(?:(?:extra|bio|\w+(?:ého|ího|é|í|ých|ích)) ){0,4}(?:prášku do pečiva|chia semín\w+|(?!(?:a|i|do|na|o|po|pro|s|se|u|v|ve|z|ze)\b)\w+))"
     r"(?P<aside> \([^()]*(?:lž[ií][cč]|strouž)[^()]*\))?"
 )
 _ENGLISH: Final = re.compile(
@@ -78,6 +89,7 @@ _LZICKA: Final = {
     1.0: ("1 lžičku", "1 lžičky", "1 lžičce", "1 lžičce", "1 lžičkou"),
     1.5: ("1,5 lžičky",) * 5,
     2.0: ("2 lžičky", "2 lžiček", "2 lžičkám", "2 lžičkách", "2 lžičkami"),
+    2.5: ("2,5 lžičky",) * 5,
 }
 _LZICE: Final = {
     1.0: ("1 lžíci", "1 lžíce", "1 lžíci", "1 lžíci", "1 lžící"),
@@ -91,6 +103,8 @@ _STROUZEK: Final = {
     **{n: (f"{n} stroužky", f"{n} stroužků", f"{n} stroužkům", f"{n} stroužcích", f"{n} stroužky") for n in (2, 3, 4)},
     **{n: (f"{n} stroužků", f"{n} stroužků", f"{n} stroužkům", f"{n} stroužcích", f"{n} stroužky") for n in (5, 6)},
 }
+_CZECH_GINGER: Final = re.compile(r"(?:(?:čerstvého|oloupaného|kořene|kořenu) ){0,2}zázvoru")
+_ENGLISH_GINGER: Final = re.compile(r"(?:(?:fresh|peeled) ){0,2}ginger(?: root)?")
 _CZECH_GARLIC: Final = re.compile(r"(?!.*(?:sušen|mlet))(?:.* )?česneku")
 _ENGLISH_GARLIC: Final = re.compile(r"((?:(?:finely|roughly|minced|crushed|chopped|sliced|grated|peeled|fresh) )*)garlic(?: cloves?)?")
 _SPETKA: Final = ("špetku", "špetky", "špetce", "špetce", "špetkou")
@@ -131,13 +145,19 @@ def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: 
     if grams <= kind.pinch:
         return "pinch", 1
     sizes = [("tea", n, n * kind.teaspoon) for n in _LZICKA] + [("table", n, n * kind.tablespoon) for n in _LZICE]
-    spoon, count, weight = min(sizes, key=lambda size: abs(size[2] - grams))
+    # The nearest for its own size: 10 g is as far from 8 as from 12, and only the 12 is within a fifth.
+    spoon, count, weight = min(sizes, key=lambda size: abs(size[2] - grams) / size[2])
     return (spoon, count) if abs(weight - grams) <= weight / 5 + 0.01 else None
 
 
 def _cloves(grams: float) -> int:
     count = round(grams / _CLOVE_GRAMS)
     return count if grams >= 3 and count <= _MOST_CLOVES else 0
+
+
+def _ginger(grams: float) -> int:
+    length = round(grams / _GINGER_GRAMS)
+    return length if grams >= 3 and length <= _MOST_GINGER else 0
 
 
 def _case(sentence: str, start: int, last: tuple[int, int | None]) -> int | None:
@@ -184,6 +204,10 @@ def _czech_sentence(sentence: str) -> str:
             if not (cloves := _cloves(grams)):
                 continue
             count, text = float(cloves), _STROUZEK[cloves][case]
+        elif _CZECH_GINGER.fullmatch(food):
+            if not (length := _ginger(grams)):
+                continue
+            count, text = float(length), f"{length} cm"
         elif spoons := _spoons(food, _CZECH_FOODS, grams):
             spoon, count = spoons
             text = (_SPETKA if spoon == "pinch" else _LZICKA[count] if spoon == "tea" else _LZICE[count])[case]
@@ -213,12 +237,14 @@ def _english(match: re.Match[str]) -> str:
     if garlic := _ENGLISH_GARLIC.fullmatch(match["food"]):
         cloves = _cloves(grams)
         return f"{cloves} {garlic[1]}garlic clove{'' if cloves == 1 else 's'}" if cloves else match[0]
+    before = match.string[: match.start()]
+    article = "" if re.search(r"\b(?:the|remaining|other) $", before) else "a "
+    if _ENGLISH_GINGER.fullmatch(match["food"]):
+        return f"{article}{length} cm piece of {match['food']}" if (length := _ginger(grams)) else match[0]
     spoons = _spoons(match["food"], _ENGLISH_FOODS, grams)
     if spoons is None:
         return match[0]
     spoon, count = spoons
-    before = match.string[: match.start()]
-    article = "" if re.search(r"\b(?:the|remaining|other) $", before) else "a "
     if spoon == "pinch":
         text = f"{article}pinch"
     elif count == 0.5:
