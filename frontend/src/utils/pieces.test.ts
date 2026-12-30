@@ -155,6 +155,8 @@ describe('formatRecipeAmount', () => {
     [5, 'sugar', '1 lžička (5 g)'],
     [15, 'brown sugar', '1 lžíce (15 g)'],
     [2, 'vanilla extract', 'půl lžičky (2 g)'],
+    [10, 'sugar', '2,5 lžičky (10 g)'], // as far from 2 spoons as from 3
+    [10, 'fresh ginger', '2 cm (10 g)'],
     [10, 'garlic clove', '2 stroužky (10 g)'],
     [5, 'garlic', '1 stroužek (5 g)'],
     [30, 'garlic', '6 stroužků (30 g)'],
@@ -167,6 +169,8 @@ describe('formatRecipeAmount', () => {
     [1, 'honey'],
     [30, 'plain flour'], // level or heaped spoons differ twofold
     [100, 'garlic'],
+    [100, 'ginger'],
+    [10, 'ginger ale'],
     [30, 'butter bean'],
     [30, 'peanut oil cake'],
     [0, 'olive oil'],
