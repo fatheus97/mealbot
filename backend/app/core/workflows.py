@@ -293,8 +293,8 @@ _SAFE: Final = Flow(
                  RULE, "app/core/storage_reference.py:storage_reference"),
             Step("safe.opened", "How long it keeps once opened", "",
                  RULE, "app/services/fridge_dates.py:fridge_dates"),
-            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan. Told to the AI, not checked.",
-                 RULE, "app/core/pulses.py:dried_pulses"),
+            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan. A recipe that soaks no beans means a tin, and says so.",
+                 RULE, "app/services/recipe_wording.py:say_how_pulses_come"),
         ),
     ),
 )

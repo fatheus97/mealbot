@@ -21,13 +21,13 @@ _PULSES: Final = tuple(
     (re.compile(rf"(?:(?:{words}|{_COLOURS})\b[ ,]*)*(?:{food})(?:[ ,]+(?:{words}|{_COLOURS})\b)*"), note)
     for food, words, note in (
         (r"hrách", r"zelen\w+", 'hrách (dried peas, NOT green peas: those are "hrášek")'),
-        (r"fazole", r"ledvin\w+|adzuki|mungo|pinto", 'fazole (dried beans, NOT green beans: those are "fazolky")'),
+        (r"fazole", r"ledvin\w+|máslov\w+|adzuki|mungo|pinto|borlotti|cannellini|kidney", 'fazole (dried beans, NOT green beans: those are "fazolky")'),
         (r"čočka", r"zelen\w+", "čočka (dried lentils)"),
         (r"cizrna", r"římsk\w+", "cizrna (dried chickpeas)"),
         (r"(?:split|dried|dry) (?:green |yellow )?peas?", r"green", "split peas (dried peas, NOT green peas)"),
-        (r"(?<!green )beans?", r"kidney|navy|pinto|cannellini|butter|haricot|adzuki|mung", "beans (dried beans)"),
+        (r"(?<!green )beans?", r"kidney|navy|pinto|cannellini|borlotti|butter|haricot|adzuki|mung", "beans (dried beans)"),
         (r"lentils?", r"green|puy|beluga", "lentils (dried)"),
-        (r"chickpeas?", r"kabuli|desi", "chickpeas (dried)"),
+        (r"chickpeas?|garbanzos?(?: beans?)?", r"kabuli|desi", "chickpeas (dried)"),
     )
 )
 
