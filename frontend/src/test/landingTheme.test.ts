@@ -20,6 +20,7 @@ const PAGES = [
   "cs/lednice.html",
   "cs/spotrebovat.html",
   "cs/bezlepkovy-jidelnicek.html",
+  "cs/jak-dlouho-vydrzi-po-otevreni.html",
   "support.html",
   "cs/support.html",
 ];
