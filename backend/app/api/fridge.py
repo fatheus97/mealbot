@@ -37,6 +37,8 @@ from app.models.plan_models import (
     KeepTimeRequest,
     KeepTimeResponse,
     MealsAtHome,
+    NameAnswer,
+    NameQuestion,
     ReceiptScanResponse,
     RestockStatus,
     ScannedItemDTO,
@@ -46,6 +48,7 @@ from app.models.plan_models import (
     WasteEntryDTO,
     WasteRecordedResponse,
 )
+from app.services.food_names import count_answer, decided_names, note_unknown, question_for
 from app.services.fridge_dates import FridgeDates, fridge_dates, keep_time_of, scan_date
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
@@ -571,11 +574,10 @@ async def scan_receipt(
     if current_user.id is None:
         raise HTTPException(status_code=500, detail="Invalid user state")
     fridge_items = await get_fridge_items(session, kitchen.household_id)
-    items = named_as_at_home(scan_result.items, [i.name for i in fridge_items], language)
-
-    # Filter out ready_to_eat items if user doesn't track snacks
-    if not current_user.track_snacks:
-        items = [item for item in items if item.item_type == "ingredient"]
+    # Snacks are left out for somebody who does not track them.
+    read = [i for i in scan_result.items if current_user.track_snacks or i.item_type == "ingredient"]
+    decided = await decided_names(session, language)
+    items = named_as_at_home(read, [i.name for i in fridge_items], language, decided)
 
     purchase_date = scan_result.purchase_date if isinstance(scan_result, ReceiptScanResponse) else None
     today = date.today()
@@ -585,8 +587,8 @@ async def scan_receipt(
     scanned_items = [_scanned_item(item, base_date, language, dates) for item in items]
 
     # Telemetry: persist the raw scan so /fridge/merge can capture the user's
-    # corrections. This is the ONLY DB write on the scan path (fridge is only
-    # read), so the commit is guarded — a telemetry-insert failure must not 500
+    # corrections. With the names below, the ONLY DB writes on the scan path
+    # (fridge is only read), so the commit is guarded — a telemetry-insert failure must not 500
     # an already-successful, already-paid-for OCR/LLM scan. On failure we roll
     # back and degrade to generation_id=None; the items are returned regardless.
     generation_id: int | None = None
@@ -620,7 +622,34 @@ async def scan_receipt(
         )
         await session.rollback()
 
-    return ScannedItemsResponse(items=scanned_items, generation_id=generation_id)
+    # The names our table lacks, on their own: a failure here must cost neither
+    # the scan nor the record of it above.
+    question: NameQuestion | None = None
+    try:
+        read_names = [item.name for item in read]
+        await note_unknown(session, language, read_names, decided, today)
+        index = await question_for(session, language, read_names, decided)
+        await session.commit()
+        question = None if index is None else NameQuestion(index=index, read=read_names[index])
+    except Exception:
+        logger.exception("Failed to keep the names of a scan")
+        await session.rollback()
+
+    return ScannedItemsResponse(items=scanned_items, generation_id=generation_id, question=question)
+
+
+@router.post("/name-answer", status_code=204)
+@limiter.limit("20/minute", key_func=user_id_key_func)
+async def answer_name_question(
+    request: Request,
+    body: NameAnswer,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+) -> None:
+    """Count one answer to a scan's question (services/food_names.py). Kept
+    without the account; the owner decides, not the count."""
+    await count_answer(session, app_language(request), body.name, good=body.good, today=date.today())
+    await session.commit()
 
 
 @router.post("/merge", response_model=list[FridgeItemDTO])

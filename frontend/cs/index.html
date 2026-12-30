@@ -645,6 +645,79 @@
         }
       }
     </style>
+    <style>
+      /* The app itself, beside the words: three of its screens cross-faded by CSS
+         alone (the CSP allows no inline script), 3 s each. The negative delays
+         start the cycle mid-way, so the first hand-over is a cross-fade too. */
+      #hero {
+        display: grid;
+        gap: 2rem;
+      }
+      .demo {
+        margin: 0 auto;
+        width: 100%;
+        max-width: 250px;
+      }
+      .frames {
+        position: relative;
+        aspect-ratio: 540 / 1150;
+      }
+      .frames img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        animation: frame 9s linear infinite;
+      }
+      .frames img:nth-child(1) {
+        animation-delay: -9s;
+      }
+      .frames img:nth-child(2) {
+        animation-delay: -6s;
+      }
+      .frames img:nth-child(3) {
+        animation-delay: -3s;
+      }
+      @keyframes frame {
+        0% {
+          opacity: 1;
+        }
+        26.7% {
+          opacity: 1;
+        }
+        33.3% {
+          opacity: 0;
+        }
+        93.3% {
+          opacity: 0;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+      /* No motion wanted: one still frame, the week of meals. */
+      @media (prefers-reduced-motion: reduce) {
+        .frames img {
+          animation: none;
+        }
+        .frames img.still {
+          opacity: 1;
+        }
+      }
+      .demo figcaption {
+        margin-top: 0.6rem;
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+        text-align: center;
+      }
+      @media (min-width: 700px) {
+        #hero {
+          grid-template-columns: 1fr 250px;
+          align-items: center;
+        }
+      }
+    </style>
   </head>
   <body>
     <header class="wrap site-head">
@@ -654,35 +727,41 @@
       <!-- HERO -->
       <section id="hero">
         <div>
-          <div>
-            <h1>Jídelníčky, které respektují každou dietu i alergen, které kombinujete</h1>
-            <p class="muted">
-              Veganská strava, bezlepková dieta, low-FODMAP, alergie na arašídy: naplánujte si všechno
-              najednou. Recepty píše umělá inteligence a každý kontrolujeme na alergeny, které zadáte, i na
-              jejich běžné deriváty. Výjimkou jsou jen siřičitany.
-            </p>
-          </div>
-        </div>
+          <h1>Jídelníčky, které respektují každou dietu i alergen, které kombinujete</h1>
+          <p class="muted">
+            Veganská strava, bezlepková dieta, low-FODMAP, alergie na arašídy: naplánujte si všechno
+            najednou. Recepty píše umělá inteligence a každý kontrolujeme na alergeny, které zadáte, i na
+            jejich běžné deriváty. Výjimkou jsou jen siřičitany.
+          </p>
 
-        <div id="cta-box">
-          <div id="cta-buttons">
-            <!-- Registration is open, so this is a real link to /app (works
-                 with no JS: the SPA has its own sign-up form there), and with
-                 JS it opens the register dialog below. Only when /api/config
-                 says registration is closed does cta.ts turn it into an
-                 in-page anchor to the request form at the bottom
-                 (html{scroll-behavior} makes that jump smooth). -->
-            <a id="cta-primary" class="btn btn-primary" href="/app">Vyzkoušet 10 dní zdarma</a>
-            <a id="cta-login" class="btn btn-secondary" href="/app">Přihlásit se</a>
+          <div id="cta-box">
+            <div id="cta-buttons">
+              <!-- Registration is open, so this is a real link to /app (works
+                   with no JS: the SPA has its own sign-up form there), and with
+                   JS it opens the register dialog below. Only when /api/config
+                   says registration is closed does cta.ts turn it into an
+                   in-page anchor to the request form at the bottom
+                   (html{scroll-behavior} makes that jump smooth). -->
+              <a id="cta-primary" class="btn btn-primary" href="/app">Vyzkoušet 10 dní zdarma</a>
+              <a id="cta-login" class="btn btn-secondary" href="/app">Přihlásit se</a>
+            </div>
           </div>
+          <!-- This and the three other access-model claims below (the FAQ answer,
+               the Access heading and its intro) are rewritten by
+               cta.ts applyRegistrationCopy when /api/config reports registration
+               is closed. The wording here is the open state, which is true today
+               and stays up if that fetch never resolves: the register endpoint
+               enforces the flag itself, and the dialog words its 403. -->
+          <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99&nbsp;€ měsíčně, zrušit můžete kdykoli.</p>
         </div>
-        <!-- This and the three other access-model claims below (the FAQ answer,
-             the Access heading and its intro) are rewritten by
-             cta.ts applyRegistrationCopy when /api/config reports registration
-             is closed. The wording here is the open state, which is true today
-             and stays up if that fetch never resolves: the register endpoint
-             enforces the flag itself, and the dialog words its 403. -->
-        <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99&nbsp;€ měsíčně, zrušit můžete kdykoli.</p>
+        <figure class="demo">
+          <div class="frames">
+            <img class="still" src="/src/landing/shots/cs-week.webp" width="540" height="1150" alt="Jídla na sedm dní z lednice, první den otevřený: omeleta se špenátem a zapečené těstoviny" />
+            <img src="/src/landing/shots/cs-avoid.webp" width="540" height="1150" alt="Diety ke kombinování a 14 alergenů, kterým se vyhnout, vybrané jsou arašídy, skořápkové plody a sezam" />
+            <img src="/src/landing/shots/cs-cook.webp" width="540" height="1150" alt="Krok receptu přes celou obrazovku, minutka běží" />
+          </div>
+          <figcaption>Ukázka z aplikace s vymyšlenými daty</figcaption>
+        </figure>
       </section>
 
       <!-- THE DIFFERENTIATOR -->
@@ -934,6 +1013,8 @@
         <a href="/cs/terms">Obchodní podmínky</a>
         &middot;
         <a href="/cs/bezlepkovy-jidelnicek">Bezlepkový jídelníček na týden</a>
+        &middot;
+        <a href="/cs/jak-dlouho-vydrzi-po-otevreni">Jak dlouho vydrží potraviny po otevření</a>
         &middot;
         <a href="/" hreflang="en" lang="en">English</a>
       </p>

@@ -25,6 +25,7 @@ vi.mock('../api', () => ({
   fetchUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   scanReceipt: vi.fn(),
+  answerNameQuestion: vi.fn(),
   mergeFridgeItems: vi.fn(),
 }));
 
@@ -34,7 +35,7 @@ vi.mock('../appstore/mealbotStore', async (original) => ({
   thisShop: vi.fn(() => 'apple'),
 }));
 
-import { scanReceipt, mergeFridgeItems } from '../api';
+import { answerNameQuestion, scanReceipt, mergeFridgeItems } from '../api';
 import { inApp, thisShop } from '../appstore/mealbotStore';
 
 const mockedScanReceipt = scanReceipt as ReturnType<typeof vi.fn>;
@@ -1250,6 +1251,50 @@ describe('ReceiptScanner', () => {
 
       await waitFor(() => expect(mockedScanReceipt).toHaveBeenCalledTimes(1));
     });
+  });
+});
+
+describe('the one name it asks about', () => {
+  const scan = async (question: { index: number; read: string } | null) => {
+    vi.mocked(answerNameQuestion).mockClear();
+    mockedScanReceipt.mockResolvedValue({
+      generation_id: 7, question,
+      items: ['milk', 'hard Italian cheese'].map((name) => (
+        { name, quantity_grams: 100, need_to_use: false, item_type: 'ingredient' as const }
+      )),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<ReceiptScanner currentFridge={[]} />);
+    await user.upload(screen.getByLabelText(/select receipt image/i), createFile());
+    await screen.findByDisplayValue('milk');
+    return user;
+  };
+  const inRow = (name: string) => within(screen.getByDisplayValue(name).closest('li')!);
+
+  it('asks at that row only, and counts the first answer', async () => {
+    const user = await scan({ index: 1, read: 'Grana Padano' });
+    const row = inRow('hard Italian cheese');
+    expect(row.getByText('We read "Grana Padano" and call it "hard Italian cheese". Is that right?')).toBeInTheDocument();
+    expect(inRow('milk').queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
+
+    await user.click(row.getByRole('button', { name: 'No' }));
+    expect(row.getByRole('status')).toHaveTextContent('Thank you. You can write the right name in the row.');
+    expect(row.getByRole('button', { name: 'No' })).toHaveFocus();
+    await user.click(row.getByRole('button', { name: 'Yes' }));
+    expect(vi.mocked(answerNameQuestion).mock.calls).toEqual([['Grana Padano', false]]);
+    expect(row.getByRole('button', { name: 'No' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('says when a name is new to us, and stops asking once it is rewritten', async () => {
+    const user = await scan({ index: 0, read: 'Milk' });
+    expect(inRow('milk').getByText('"milk" is new to us. Is that the right name for it?')).toBeInTheDocument();
+    await user.type(screen.getByDisplayValue('milk'), 'y');
+    expect(screen.queryByText(/new to us/)).not.toBeInTheDocument();
+  });
+
+  it('asks nothing when the server has no question', async () => {
+    await scan(null);
+    expect(screen.queryByRole('button', { name: 'Yes' })).not.toBeInTheDocument();
   });
 });
 

@@ -201,10 +201,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Souhlas se zpracováním údajů o stravě (HealthConsentCheckbox) ────────
   "healthConsent.label":
-    "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny, kterým se chci vyhnout), používal ke generování a kontrole jídelníčků a receptů pro mě a pro domácnost, kterou sdílím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je ostatním členům této domácnosti. Tyto údaje mohou vypovídat o mém zdraví nebo náboženském vyznání. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
+    "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny k vynechání), používal ke generování a kontrole jídelníčků a receptů pro mě a pro lidi, pro které vařím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je členům mé domácnosti. Tyto údaje mohou vypovídat o zdraví nebo náboženském vyznání, mém i těchto lidí. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
   "healthConsent.privacyLink": "Zásadách ochrany osobních údajů",
   "healthConsent.note":
-    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení.",
+    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení. Lidi, u kterých jste nějaké omezení uložili, do nich ale nezařadíte.",
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
@@ -216,13 +216,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI vám píše jídelníčky a\u00a0recepty, čte účtenky a\u00a0fotky jídla, které naskenujete, a\u00a0třídí vaši zpětnou vazbu.",
   "aiAsk.sent": "Proto Googlu a\u00a0někdy i\u00a0OpenAI posíláme:",
   "aiAsk.sentPlan":
-    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
+    "co zadáte pro jídelníček nebo recept, třeba chutě, pro kolik lidí vaříte, věkovou skupinu nejmladšího dítěte a\u00a0co máte v\u00a0lednici, názvy jídel z\u00a0posledních jídelníčků, a\u00a0když vám v\u00a0receptu něco chybí, tak i\u00a0ten recept a\u00a0zásoby vaší spíže",
   "aiAsk.sentScan": "účtenky, fotky a\u00a0zkopírovaný text, které skenujete",
   "aiAsk.sentFeedback": "text vaší zpětné vazby",
   "aiAsk.anthropic": "Text zpětné vazby čte i\u00a0AI od Anthropicu, ale jen když to ve formuláři dovolíte.",
   "aiAsk.identity": "Vaše jméno ani e-mailovou adresu k\u00a0tomu nikdy nepřidáváme.",
   "aiAsk.health":
-    "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme, jen když k\u00a0tomu dáte samostatný souhlas.",
+    "Typy stravy, alergie a\u00a0suroviny, kterým se chcete vyhnout, posíláme jen se samostatným souhlasem: vaším, nebo toho člena domácnosti, který je uložil.",
   "aiAsk.healthWhen": "Požádáme vás o\u00a0něj, až něco z\u00a0toho poprvé zadáte.",
   "aiAsk.more": "Více v\u00a0{privacy}.",
   "aiAsk.more.privacyLink": "Zásadách ochrany osobních údajů",
@@ -433,9 +433,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
   "household.joinInvited":
-    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice a zásoby spíže půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
+    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
   "household.joinCode": "Pozvánka",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
@@ -512,12 +512,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.year": "Rok narození",
   "people.mustAvoid": "Co nesmí jíst",
   "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že žádnou dietu ani alergii nemá.",
-  "people.vouchChild": "Jsem rodič nebo opatrovník dítěte, nebo s uložením souhlasil jeho rodič.",
+  "people.vouchChild": "Jsem rodič nebo zákonný zástupce dítěte, nebo s uložením souhlasil jeho rodič.",
   "people.vouchAdult": "Tato osoba ví, že to o ní ukládám, a souhlasí s tím.",
   "people.save": "Uložit",
   "people.along": "Kdo jde s vámi?",
   "people.alongNote":
-    "Co jste o nich vyplnili vy, odejde s vámi, i když tu zůstanou. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
+    "Co jste o nich vyplnili vy, odejde s těmi, které berete s sebou, a u ostatních se smaže. Co vyplnili ostatní, zůstane tady. Jména a věk tu zůstanou taky.",
   "phoneHealth.apple.title": "Aplikace Zdraví",
   "phoneHealth.google.title": "Health Connect",
   "phoneHealth.alone": "Každý přepínač funguje sám za sebe.",
@@ -538,9 +538,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.google.added":
     "Jedna porce tohoto jídla je teď v\u00a0Health Connect. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "settings.healthConsent.givenOn":
-    "Dne {date} jste souhlasili se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Dne {date} jste souhlasili se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.given":
-    "Souhlasili jste se zpracováním svých typů stravy, alergií a surovin, kterým se chcete vyhnout.",
+    "Souhlasili jste se zpracováním typů stravy, alergií a surovin k vynechání, které zadáte.",
   "settings.healthConsent.none":
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
   "settings.healthConsent.changed":
@@ -1527,6 +1527,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.takePhoto": "Vyfotit",
   "receipt.heading": "Naskenovat do lednice",
   "receipt.openedAsk": "Otevřené balení ({amount}). Kolik zbývá?",
+  "receipt.nameNew": "„{name}“ zatím neznáme. Je to správný název?",
+  "receipt.nameChanged": "Přečetli jsme „{read}“ a říkáme tomu „{name}“. Je to správně?",
+  "receipt.nameYes": "Ano",
+  "receipt.nameNo": "Ne",
+  "receipt.nameThanks": "Děkujeme.",
+  "receipt.nameThanksNo": "Děkujeme. Správný název můžete napsat přímo do řádku.",
   "receipt.leftAlmostEmpty": "skoro nic",
   "receipt.itemLeft": "Položka {n}: zbývá {amount}",
   "receipt.rowNeedsQty": "Řádek {n} ({name}) potřebuje množství větší než 0.",

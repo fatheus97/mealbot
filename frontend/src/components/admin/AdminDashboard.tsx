@@ -8,6 +8,7 @@ import { RevenuePanel } from "./RevenuePanel";
 import { UserManagementPanel } from "./UserManagementPanel";
 import { InvitePanel } from "./InvitePanel";
 import { FeedbackPanel } from "./FeedbackPanel";
+import { FoodNamesPanel } from "./FoodNamesPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
@@ -43,7 +44,7 @@ function fmtDay(iso: string): string {
   return `${MONTHS[Number(parts[1])] ?? parts[1]} ${Number(parts[2])}`;
 }
 
-type TabId = "overview" | "revenue" | "generation" | "users" | "invites" | "feedback" | "notices";
+type TabId = "overview" | "revenue" | "generation" | "users" | "invites" | "feedback" | "names" | "notices";
 
 const ADMIN_TABS: TabDef[] = [
   { id: "overview", label: "Overview" },
@@ -52,6 +53,7 @@ const ADMIN_TABS: TabDef[] = [
   { id: "users", label: "User Management" },
   { id: "invites", label: "Invites" },
   { id: "feedback", label: "Feedback" },
+  { id: "names", label: "Food names" },
   { id: "notices", label: "Notices" },
 ];
 
@@ -476,6 +478,10 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
 
         <TabPanel id="feedback" active={tab === "feedback"}>
           <FeedbackPanel />
+        </TabPanel>
+
+        <TabPanel id="names" active={tab === "names"}>
+          <FoodNamesPanel />
         </TabPanel>
 
         <TabPanel id="notices" active={tab === "notices"}>

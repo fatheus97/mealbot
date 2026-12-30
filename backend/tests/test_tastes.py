@@ -116,7 +116,12 @@ def test_every_cuisine_gets_a_third_of_the_lunches_and_dinners(likes: list[str],
 def test_no_cuisine_is_dealt_unasked_or_beside_a_wish_for_one(asked: dict[str, object]) -> None:
     assert cuisines_of(_req(**asked)) == []
     assert deal_cuisines(_req(**asked), [1, 2, 3]) == {}
-    assert cuisines_of(_req(taste_preferences=["bez hub", "homemade bread"])) == [ASIAN]
+    assert cuisines_of(_req(taste_preferences=["bez hub", "homemade bread", "quick meals at home"])) == [ASIAN]
+
+
+def test_a_cuisine_written_twice_is_dealt_once() -> None:
+    likes = ["Italian", "italian cuisine", "Greek", "home classics", "home"]
+    assert cuisines_of(_req(tastes={"likes": likes})) == ["italian cuisine", "Greek", "home classics"]
 
 
 @pytest.mark.parametrize("from_home", [False, True])

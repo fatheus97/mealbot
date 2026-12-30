@@ -148,7 +148,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Zásady ochrany osobních údajů</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-29">29. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2026-12-30">30. prosince 2026</time></p>
 
       <p>
         Popisujeme zde, co Mealbot s vašimi údaji skutečně dělá. Psali jsme to podle
@@ -194,12 +194,24 @@
       <p>
         Vaše předvolby vaření (země, jazyk, jednotky, zda zahrnovat koření), obsah vaší
         lednice a zásoby ve spíži, vaše jídelníčky a recepty, kdy jste jídlo označili jako
-        uvařené a co jste odškrtli v nákupním seznamu. Pokud si to v Nastavení zapnete, i to, jak
-        dopadlo jídlo z lednice: jestli jste ho snědli, vyhodili, nebo jestli bylo i po datu ještě dobré. Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
+        uvařené a kolik z něj zbylo, a co jste odškrtli v nákupním seznamu. Pokud si to v Nastavení zapnete, i to, jak
+        dopadlo jídlo z lednice: jestli jste ho snědli, vyhodili, nebo jestli bylo i po datu ještě dobré. Pokud si
+        uložíte lidi, pro které vaříte, i jejich jména a u dítěte měsíc a rok narození (viz níže „Lidé,
+        pro které vaříte“). Textová pole, která vyplníte (chuťové preference, suroviny, kterým se chcete
         vyhnout, poznámky), ukládáme přesně tak, jak jste je napsali. Údaje o zdraví prosím
         uvádějte jen v polích pro typy stravy, alergie a suroviny, kterým se chcete vyhnout, na
         která se vztahuje váš souhlas (viz níže), nikoli v chuťových preferencích, poznámkách ani
         v položkách lednice.
+      </p>
+      <p>
+        Když naskenujete účtenku, jídlo nebo zkopírovaný text, přidáme do svého seznamu názvů
+        potravin ty názvy, které v něm ještě nejsou, a počítáme, kolikrát se každý z nich
+        naskenoval. Po skenu se vás můžeme zeptat, jestli je jeden z názvů správný, a odpovědi
+        sčítáme. Seznam procházíme a rozhodujeme, jak se má která potravina od té chvíle po
+        naskenování jmenovat, a to u všech uživatelů. U názvu uchováváme jazyk, tyto počty, měsíc
+        posledního skenu a to, jak jsme rozhodli, ne však váš účet ani domácnost. Název v seznamu
+        zůstane i po smazání vašeho účtu. Dokud účet máte, jsou názvy z vašich skenů také v kopii
+        toho, co nám AI vrátila (viz níže „Technické údaje“).
       </p>
 
       <h3>Dietní omezení a alergie</h3>
@@ -217,12 +229,37 @@
         z údajů uložených s vašimi jídelníčky, již vygenerovaná jídla ale zůstanou, jak jsou.
       </p>
       <p>
-        Pokud plánujete jídlo pro další lidi, například pro domácnost nebo dítě, zadávejte jejich
-        typy stravy a alergie jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný
-        zástupce. Ukládáme je jako součást vašich jídelníčků, bez jmen. Svá práva mohou tito lidé
-        uplatnit prostřednictvím vás, nebo nám mohou napsat e-mail. Kdo s vámi sdílí domácnost
-        a má vlastní účet, ukládá své typy stravy a alergie se svým vlastním souhlasem (viz „Sdílená
-        domácnost“).
+        Kdo s vámi sdílí domácnost a má vlastní účet, ukládá své typy stravy a alergie se svým
+        vlastním souhlasem (viz „Sdílená domácnost“).
+      </p>
+
+      <h3>Lidé, pro které vaříte</h3>
+      <p>
+        Můžete si uložit lidi, pro které vaříte a kteří nemají účet, například děti nebo hosty: jméno
+        (stačí přezdívka), u dítěte měsíc a rok narození a jejich typy stravy, alergie a suroviny,
+        kterým se mají vyhnout. Podle měsíce narození vynecháváme jídla, která se pro dítě v daném věku
+        nehodí, a počítáme, kolik uvařit. Google a OpenAI dostanou věkovou skupinu nejmladšího
+        dítěte, které jí, a v jednom seznamu všechno, čemu se má někdo ze strávníků vyhnout. Jména ani měsíc
+        narození nedostanou nikdy.
+      </p>
+      <p>
+        Čemu se má někdo vyhnout, ukládejte jen s jeho souhlasem, nebo pokud jste jeho rodič či zákonný
+        zástupce nebo vám to rodič dovolil. Při každém uložení vás Mealbot požádá, abyste to potvrdili,
+        a uchovává, kdo a kdy to potvrdil. Tyto údaje ukládáme a používáme na základě vašeho souhlasu
+        popsaného výše: když ho odvoláte, údaje, které jste uložili, se smažou a Mealbot si je
+        vyžádá znovu, než pro toho člověka sestaví nový jídelníček. Jméno a měsíc narození zůstanou,
+        dokud ho neodeberete.
+      </p>
+      <p>
+        Řekněte jim nebo rodiči dítěte, co ukládáte a že Google a OpenAI dostanou to, čemu se mají
+        vyhnout, a věkovou skupinu nejmladšího dítěte. Svůj souhlas mohou vzít zpět stejnou cestou:
+        řeknou vám to a vy údaje smažete. Hotové jídelníčky, které s nimi počítaly, je mají, dokud
+        nesmažete i je.
+      </p>
+      <p>
+        Typy stravy a alergie můžete přidat i jen k jednomu jídelníčku, aniž byste někoho ukládali.
+        Uchováváme je jako součást jídelníčku, beze jména, a platí pro ně stejné pravidlo. Lidé, které
+        zadáte, mohou svá práva uplatnit prostřednictvím vás, nebo nám mohou napsat e-mail.
       </p>
 
       <h3>Platba</h3>
@@ -315,8 +352,9 @@
       </p>
       <p>
         Uchováváme také kopii toho, co jsme AI poslali a co nám vrátila, spolu s vašimi případnými úpravami
-        jejího výstupu, abychom viděli, kde AI chybuje. Tato kopie neobsahuje vaše typy stravy,
-        alergie ani suroviny, kterým se chcete vyhnout: před uložením je odstraníme. V aplikaci ji
+        jejího výstupu, abychom viděli, kde AI chybuje. Tato kopie neobsahuje typy stravy,
+        alergie ani suroviny k vynechání, vaše ani cizí: před uložením je odstraníme.
+        Když jí i dítě, zůstává v ní věková skupina nejmladšího. V aplikaci ji
         nelze vypnout, ale můžete proti ní vznést námitku (viz níže).
       </p>
       <p>
@@ -341,12 +379,14 @@
           a někdy do <strong>API společnosti OpenAI</strong>. Tento
           požadavek obsahuje vaše <strong>deklarované alergeny, vaše typy stravy</strong> (včetně
           halal, košer, diabetické, low-FODMAP a dětské stravy), volný text se surovinami,
-          kterým se chcete vyhnout, chuťové preference, velikost domácnosti, obsah
+          kterým se chcete vyhnout, chuťové preference, počet lidí, kteří jedí, obsah
           lednice a názvy jídel z vašich posledních jídelníčků, aby nový nabídl jiná. Obsahuje
           i vaši zemi, jazyk a jednotky, délku a rozvržení jídelníčku, co chcete spotřebovat,
           a pokud měníte jen část jídelníčku, i jídla, která v něm už jsou. Když nám řeknete, že
           vám v receptu něco chybí, posíláme i ten recept, co v něm chybí, a zásoby vaší spíže,
-          abyste se dozvěděli, čím to nahradit.
+          abyste se dozvěděli, čím to nahradit. Když s vámi jedí další lidé, je v požadavku v jednom
+          seznamu to, čemu se máte vyhnout vy i oni, bez údaje, koho se to týká, a věková skupina
+          nejmladšího dítěte.
         </p>
         <p>
           <strong>Nepředáváme s ním vaši e-mailovou adresu, jméno ani žádný identifikátor účtu.</strong>
@@ -403,7 +443,7 @@
           <tbody>
             <tr>
               <td>Google (Gemini API)</td>
-              <td>Váš požadavek na jídelníček včetně dietních omezení, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF, textu naskenovaného ze schránky a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence nebo v tom textu.</td>
+              <td>Váš požadavek na jídelníček včetně dietních omezení všech, kdo jedí, věkové skupiny nejmladšího dítěte, obsahu lednice, fotografií účtenek a jídla, textu účtenek v PDF, textu naskenovaného ze schránky a textu zpětné vazby. Žádné údaje o totožnosti kromě toho, co je vidět na účtence nebo v tom textu.</td>
               <td>Generování jídelníčků a receptů a přiřazení surovin k naší tabulce výživových hodnot</td>
             </tr>
             <tr>
@@ -499,7 +539,8 @@
         <strong>Připojení.</strong> Když se k domácnosti připojíte, vaše jídelníčky, které nikdy
         nebyly potvrzené, se smažou a ostatní jídelníčky s recepty, kuchařka, lednice a zásoby spíže se stanou
         součástí její sdílené kuchyně: každý člen je vidí a může měnit a zůstanou domácnosti, i když
-        odejdete. Vaše uložené typy stravy, alergie a předvolby zůstávají vaše.
+        odejdete. S vámi přejdou i lidé, pro které vaříte: každý člen je uvidí a může je upravit.
+        Vaše uložené typy stravy, alergie a předvolby zůstávají vaše.
       </p>
       <p>
         <strong>Vaše typy stravy a alergie.</strong> S výše popsaným souhlasem se typy stravy, alergie
@@ -510,25 +551,35 @@
         zkontroluje podle alergenů, kterým se jídelníček měl vyhnout, včetně těch přidaných jen pro
         tento jídelníček, a když nějaký najde, upozorní ho na to. Bez vašeho platného souhlasu ostatní
         členové vidí jen to, že nějaké máte uložené, ne jaké, a pro nové jídelníčky se tyto údaje
-        nepoužívají. Když souhlas odvoláte, vaše typy stravy a alergie uložené v Nastavení se smažou
-        a každý sdílený jídelníček sestavený s vašimi typy stravy a alergiemi přijde o všechny údaje
+        nepoužívají. Když souhlas odvoláte, vaše typy stravy a alergie uložené v Nastavení se smažou,
+        stejně jako ty, které jste uložili u lidí, pro které vaříte, a každý sdílený jídelníček sestavený s kterýmikoli z nich přijde o všechny údaje
         o stravě a alergiích, i o ty ostatních členů; jídla v něm zůstanou.
+      </p>
+      <p>
+        <strong>Lidé, pro které vaříte.</strong> Každý člen vidí lidi uložené v domácnosti i s jejich
+        jmény a věkem a může je upravit nebo smazat. Čemu se člověk má vyhnout, se ostatním zobrazuje
+        a pro nové jídelníčky používá, jen dokud platí souhlas člena, který to uložil naposledy.
       </p>
       <p>
         <strong>Odchod.</strong> Když odejdete, přejdete do vlastní domácnosti a vezmete si s sebou
         své uložené typy stravy, alergie a předvolby. Sdílená kuchyň zůstává ostatním. Typy stravy
         a alergie, které jste uložili v Nastavení, se odstraní z jídelníčků, které jste sdíleli, a ty
         ostatním dál fungují; jídelníček, do kterého jste přidali typy stravy nebo alergie jen pro
-        něj, přijde o všechny údaje o stravě a alergiích a bude u něj uvedeno, že o ně přišel. Platí
+        něj, nebo který vznikl podle toho, co jste uložili o někom, pro koho vaříte, přijde o všechny údaje o stravě a alergiích a bude u něj uvedeno, že o ně přišel. Platí
         to i pro jídelníčky, které jste si přinesli, když jste se připojili. Vaše jídelníčky,
-        které nikdy nebyly potvrzené, se smažou, stejně jako pozvánky, které jste poslali. Pokud váš účet
-        deaktivujeme, z domácnosti vás přesuneme stejným způsobem.
+        které nikdy nebyly potvrzené, se smažou, stejně jako pozvánky, které jste poslali. Vyberete si,
+        kteří z lidí, pro které vaříte, půjdou s vámi. Jejich jména a věk zůstanou i v domácnosti, ze
+        které odcházíte. Čemu se mají vyhnout, pokud jste to uložili vy, odejde s těmi, které berete s sebou,
+        a u ostatních se to smaže. Pokud váš účet
+        deaktivujeme, z domácnosti vás přesuneme stejným způsobem, a to se všemi, u kterých jste něco
+        uložili.
       </p>
       <p>
         <strong>Smazání účtu</strong> ve sdílené domácnosti smaže váš účet, vaše předvolby a vaše
         jídelníčky, které nikdy nebyly potvrzené. Sdílená kuchyň zůstane ostatním členům a jídelníčky sestavené
-        s vašimi typy stravy nebo alergiemi si ponechají jídla, ale přijdou o všechny údaje o stravě
-        a alergiích, i o ty ostatních členů.
+        s vašimi typy stravy nebo alergiemi, nebo s těmi, které jste uložili u lidí, pro které vaříte, si ponechají jídla, ale přijdou o všechny údaje o stravě
+        a alergiích, i o ty ostatních členů. Lidé, pro které vaříte, zůstanou domácnosti, ale bez typů
+        stravy a alergií, které jste u nich uložili vy.
       </p>
 
       <h2>Na jakém právním základě vaše údaje používáme</h2>
@@ -548,6 +599,14 @@
             <tr>
               <td>Používání vašich typů stravy, alergií a surovin, kterým se chcete vyhnout, včetně jejich předávání společnostem Google a OpenAI a zobrazování členům vaší domácnosti</td>
               <td>Váš výslovný souhlas (čl. 9 odst. 2 písm. a) a čl. 6 odst. 1 písm. a)), který můžete kdykoli odvolat v Nastavení</td>
+            </tr>
+            <tr>
+              <td>Stejné používání typů stravy, alergií a surovin, kterým se mají vyhnout lidé, pro které vaříte</td>
+              <td>Výslovný souhlas (čl. 9 odst. 2 písm. a) a čl. 6 odst. 1 písm. a)): ten, který za dítě dáváte jako rodič či zákonný zástupce, nebo ten, který vám dal daný člověk nebo rodič dítěte a vy nám ho potvrzujete</td>
+            </tr>
+            <tr>
+              <td>Uchování jmen lidí, pro které vaříte, a měsíce a roku narození dětí, jejich zobrazení členům vaší domácnosti a použití věku pro jídelníčky a porce, včetně předání věkové skupiny nejmladšího dítěte společnostem Google a OpenAI</td>
+              <td>Váš a náš oprávněný zájem na tom, aby jídelníčky vyhovovaly všem, kdo jedí (čl. 6 odst. 1 písm. f))</td>
             </tr>
             <tr>
               <td>Sdílení lednice, zásob spíže, jídelníčků a kuchařky vaší domácnosti s jejími členy a zobrazování jejich e-mailových adres a toho, čí předplatné pro ně platí, ostatním členům</td>
@@ -576,6 +635,10 @@
             <tr>
               <td>Kampaňové štítky a odkazující web uložené k registraci nebo k žádosti o přístup</td>
               <td>Náš oprávněný zájem vědět, které naše kampaně a reklamy přivádějí lidi do Mealbotu (čl. 6 odst. 1 písm. f))</td>
+            </tr>
+            <tr>
+              <td>Přidání názvů naskenovaných potravin do našeho seznamu názvů a sčítání odpovědí na ně</td>
+              <td>Náš oprávněný zájem a oprávněný zájem našich uživatelů na tom, aby skener potraviny pojmenoval správně (čl. 6 odst. 1 písm. f))</td>
             </tr>
             <tr>
               <td>Kopie požadavků na AI a vašich úprav jejího výstupu</td>
@@ -661,6 +724,8 @@
             <tr><td>Kampaňové štítky a odkazující web</td><td>Uchovávány spolu s účtem nebo žádostí o přístup a smazány spolu s nimi; denní součty, ve kterých o vás nic není, nemají pevně stanovený konec</td></tr>
             <tr><td>Žádosti o přístup z úvodní stránky</td><td>Smazány 30 dní poté, co je vyřídíme (pošleme pozvánku nebo žádost odmítneme); nevyřízená zůstává, dokud ji nevyřídíme</td></tr>
             <tr><td>Názvy surovin přiřazené k naší tabulce výživových hodnot</td><td>Bez pevného data smazání; není u nich, z čího jídelníčku pocházejí</td></tr>
+            <tr><td>Názvy naskenovaných potravin v našem seznamu názvů</td><td>Bez pevného data smazání, jakmile rozhodneme, jak se má potravina jmenovat. Ostatní se smažou zhruba rok po posledním skenu. V seznamu není, kdo je naskenoval</td></tr>
+            <tr><td>Lidé, pro které vaříte</td><td>Dokud je některý člen domácnosti nesmaže, nebo do smazání posledního účtu v ní. Čemu se mají vyhnout, se smaže i tehdy, když člen, který to uložil, odvolá souhlas, odejde z domácnosti bez nich nebo si smaže účet; jídelníčky, které s tím počítaly, pak přijdou o všechny údaje o stravě a alergiích, i když ten člověk odejde s tím, kdo domácnost opouští. Když někdo člověka jen upraví nebo smaže, hotový jídelníček si nechá to, s čím byl sestavený, a jeho kopie může také. Věková skupina nejmladšího dítěte v jídelníčku zůstává vždy</td></tr>
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>
@@ -714,8 +779,8 @@
           </li>
           <li>
             <strong>Ve sdílené domácnosti export uvádí, co je sdílené.</strong> Obsahuje
-            jídelníčky, lednici, zásoby spíže a kuchařku domácnosti a z typů stravy a alergií jen
-            ty vaše. Nejsou v něm typy stravy a alergie ostatních členů ani to, co si zadali při
+            jídelníčky, lednici, zásoby spíže a kuchařku domácnosti, jména a měsíce narození lidí, pro
+            které vaříte, a z typů stravy a alergií jen ty vaše a ty, které jste uložili u těchto lidí. Nejsou v něm typy stravy a alergie ostatních členů ani to, co si zadali při
             sestavování jídelníčků. Z jejich nepotvrzených jídelníčků obsahuje jen ty s vašimi typy
             stravy a alergiemi, a z nich jen termíny, velikost a vaše vlastní typy stravy a alergie:
             zbytek si exportují sami. Po odchodu z domácnosti nám napište, pokud chcete to, co jste
@@ -729,7 +794,8 @@
           <li>
             <strong>Smazání není úplné.</strong> Záznamy o fakturách a vrácených platbách
             uchováváme, protože nám to ukládá daňový zákon, už bez vazby na váš účet, ale s vaším
-            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; váš
+            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; názvy
+            potravin z vašich skenů zůstávají v našem seznamu názvů, bez vazby na váš účet; váš
             zákaznický záznam u Stripe
             a jakékoli hlášení chyby, které už doputovalo do našeho issue trackeru, se
             automaticky neodstraňují; a v zálohách databáze zůstanete až 14 dní. Každý úkon,
@@ -768,8 +834,10 @@
 
       <h2>Děti</h2>
       <p>
-        Mealbot není určen lidem mladším 18 let. Volba dětské stravy je pro dospělé,
-        kteří plánují jídlo pro kojence; údaje od dětí vědomě neshromažďujeme.
+        Mealbot není určen lidem mladším 18 let a údaje od dětí vědomě neshromažďujeme. Co o dětech
+        víme, nám zadávají dospělí, kteří pro ně vaří: jméno nebo přezdívku, měsíc a rok narození a to,
+        čemu se dítě má vyhnout. Rodič či zákonný zástupce to může kdykoli nechat opravit nebo smazat,
+        v aplikaci nebo e-mailem. Viz „Lidé, pro které vaříte“.
       </p>
 
       <h2>Změny</h2>
