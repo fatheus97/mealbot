@@ -114,7 +114,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
   // that an open editor and the cook mode go by.
   const over = isDayOver(plan.start_date, day, today);
   const planId = isFinished || busy || over ? null : plan.plan_id;
-  const canAddMeal = planId !== null && plan.content_version;
+  const canAddMeal = planId !== null && !!plan.content_version;
 
   const goToDay = (next: number) => {
     setDay(next);
