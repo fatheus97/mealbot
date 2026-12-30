@@ -111,11 +111,20 @@ class TestWhatIsLeftOpen:
         assert _cook([row], ("kuřecí prsa", 300))[0] == [("kuřecí prsa", 300, TODAY, _in(1), "use_by", False)]
 
     def test_no_meat_gets_longer_than_its_figure(self) -> None:
-        storage = shipped_dates().storage
-        times = [row.unopened for row in storage.foods.values() if row.cook_category not in (None, "egg") and row.unopened]
-        assert times
-        assert all((time.high_days() or 0) >= 2 for time in times)
-        assert storage.foods["6254"].cook_category == "minced"  # what minced meat of no known kind reads
+        dates = shipped_dates()
+        meat = {food: row.unopened for food, row in dates.storage.foods.items() if row.cook_category not in (None, "egg") and row.unopened}
+        assert meat
+        for food, time in meat.items():
+            opened = dates._meat_opened(food, "")
+            assert opened is not None and opened.days is not None and 2 <= opened.days <= (time.high_days() or 0), food
+        assert dates.storage.foods["6254"].cook_category == "minced"  # what minced meat of no known kind reads
+
+    @pytest.mark.parametrize(
+        ("name", "opens"),
+        [("low fat minced beef", True), ("fat-free ground turkey", True), ("beef fat", False), ("chicken stock cubes", False), ("duck fat", False)],
+    )
+    def test_low_fat_mince_is_meat_and_fat_is_not(self, name: str, opens: bool) -> None:
+        assert (shipped_dates().once_opened(name) is not None) is opens
 
     def test_a_meal_ticked_off_later_opened_it_on_its_own_day(self) -> None:
         fridge, _ = _cook([_row("olivy", 200)], ("olivy", 60), day=_in(-2))

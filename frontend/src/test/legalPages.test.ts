@@ -188,7 +188,7 @@ describe.skipIf(!hasBuild)("legal pages", () => {
       "Your explicit consent",
       "you can withdraw your consent at any time in Settings",
       "Your right to object",
-      "This copy leaves out your diets, allergies and ingredients to avoid",
+      "This copy leaves out diets, allergies and ingredients to avoid, yours and other people's",
     ]) {
       expect(en, phrase).toMatch(new RegExp(ws(phrase).source, "i"));
     }
@@ -197,7 +197,7 @@ describe.skipIf(!hasBuild)("legal pages", () => {
       "Váš výslovný souhlas",
       "Souhlas můžete kdykoli odvolat v Nastavení",
       "Vaše právo vznést námitku",
-      "Tato kopie neobsahuje vaše typy stravy, alergie ani suroviny, kterým se chcete vyhnout",
+      "Tato kopie neobsahuje typy stravy, alergie ani suroviny k vynechání, vaše ani cizí",
     ]) {
       expect(cs, phrase).toMatch(ws(phrase));
     }
