@@ -166,7 +166,29 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
           <button ref={backRef} type="button" onClick={closeRecipe} aria-label={t("today.back")} className={ui.iconButton}>
             <span aria-hidden="true">‹</span>
           </button>
-          <h2 className={ui.subTitle}>{dayOf}</h2>
+          <h2 className={ui.subTitle} style={{ flex: 1 }}>{dayOf}</h2>
+          {/* Lets the recipe screen itself switch days (ticket #19): the same
+              goToDay the desktop header and the phone's day list already use,
+              so a day change here lands on the new day's first meal exactly
+              as it does everywhere else. */}
+          <button
+            type="button"
+            onClick={() => day > 0 && goToDay(day - 1)}
+            aria-disabled={day === 0}
+            aria-label={t("today.prevDay")}
+            className={ui.iconButton}
+          >
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => day < total - 1 && goToDay(day + 1)}
+            aria-disabled={day === total - 1}
+            aria-label={t("today.nextDay")}
+            className={ui.iconButton}
+          >
+            <span aria-hidden="true">›</span>
+          </button>
         </div>
       ) : (
         <header className={styles.header}>

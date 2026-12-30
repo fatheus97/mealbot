@@ -290,6 +290,41 @@ describe("PlanDay on a phone", () => {
     back.mockRestore();
   });
 
+  it("switches days from the recipe screen itself, landing on the new day's first meal", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    await user.click(screen.getByRole("button", { name: /Curry/ }));
+    expect(window.location.pathname).toBe("/app/recipe");
+
+    await user.click(screen.getByRole("button", { name: "Next day" }));
+    expect(screen.getByRole("heading", { name: "Day 2 of 3" })).toBeInTheDocument();
+    expect(recipe("Toast")).toBeVisible();
+    // Still the recipe screen, not kicked back to the list.
+    expect(window.location.pathname).toBe("/app/recipe");
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Previous day" }));
+    expect(screen.getByRole("heading", { name: "Day 1 of 3" })).toBeInTheDocument();
+    expect(recipe("Porridge")).toBeVisible();
+  });
+
+  it("disables the recipe screen's day switcher at either end of the plan", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom(null));
+    await user.click(screen.getByRole("button", { name: /Porridge/ }));
+    const prev = screen.getByRole("button", { name: "Previous day" });
+    expect(prev).toHaveAttribute("aria-disabled", "true");
+    await user.click(prev);
+    expect(screen.getByRole("heading", { name: "Day 1 of 3" })).toBeInTheDocument();
+
+    const next = screen.getByRole("button", { name: "Next day" });
+    await user.click(next);
+    await user.click(screen.getByRole("button", { name: "Next day" }));
+    expect(next).toHaveAttribute("aria-disabled", "true");
+    await user.click(next);
+    expect(screen.getByRole("heading", { name: "Day 3 of 3" })).toBeInTheDocument();
+  });
+
   it("says so when the plan left the day empty, on the list and on the recipe screen", () => {
     const plan: MealPlanResponse = { ...planFrom(null), days: [{ meals: [] }] };
     const { unmount } = renderDay(plan);
