@@ -72,7 +72,7 @@ _SLOW: Final = re.compile(
     r"|žebírk|žebra|rebr[áa]|nákyp|lasagn|lazan|musak|moussak|knedlo|rolád|španělsk\w+ ptáč|moravsk\w+ vrab|francouzsk\w+ brambor"
     r"|taj[ií]n|trhan\w+ (?:mas|vepř|hověz)|dušen\w+ hověz|sekaná\b|sekanou(?: [as]\b|$)|plněn\w+ papri|plnen\w+ papri|holub[ck]"
     r"|hrachov\w+ (?:polév|kaš)|polévka hrachov|hrachovk|kynut|kysnut|bramborov\w+ salát|zemiakov\w+ šalát"
-    r"|goulash|stews?\b|stewed (?:beef|lamb|meat|mutton|pork)|casserole|pie\b|braised|slow[- ]cooked|(?<!in )(?:beef|chicken|bone) broth|gratin|(?<!no-)(?<!no )bake\b|(?:baked|jacket) potato"
+    r"|goulash|stews?\b|stewed (?:beef|chicken|lamb|meat|mutton|pork)|casserole|pie\b|braised|slow[- ]cooked|(?<!in )(?:beef|chicken|bone) broth|gratin|(?<!no-)(?<!no )bake\b|(?:baked|jacket) potato|baked (?:pasta|ziti|macaroni)"
     r"|meatloaf|pulled (?:pork|beef|chicken)|ribs\b|sunday roast)",
     re.IGNORECASE,
 )

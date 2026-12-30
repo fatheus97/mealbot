@@ -104,6 +104,7 @@ from app.services.household import (
 from app.services.invite import create_invite, invite_link, invite_status
 from app.services.kitchen import Kitchen
 from app.services.page_steps import REPORT_DAYS, step_report
+from app.services.usage_stats import ever_subscribed
 
 logger = logging.getLogger(__name__)
 
@@ -206,18 +207,6 @@ async def stats_overview(
     )
 
 
-def _ever_subscribed(user: type[User]) -> ColumnElement[bool]:
-    """At Stripe or in an app store, now or before. Free test purchases do not count."""
-    return or_(
-        col(user.stripe_subscription_id).is_not(None),
-        and_(
-            col(user.apple_original_transaction_id).is_not(None),
-            col(user.apple_environment) == "Production",
-        ),
-        and_(col(user.google_purchase_token).is_not(None), not_(col(user.google_is_test))),
-    )
-
-
 @router.get("/stats/funnel", response_model=FunnelStatsResponse)
 async def stats_funnel(
     session: AsyncSession = Depends(get_session),
@@ -313,7 +302,7 @@ async def stats_funnel(
     cook = cooked_sub.c.user_id.is_not(None)
     paid = paid_sub.c.user_id.is_not(None)
     verified = col(User.email_verified_at).is_not(None)
-    subscribed = _ever_subscribed(User)
+    subscribed = ever_subscribed(User)
     member = aliased(User)
     covered = and_(
         not_(subscribed),
@@ -323,7 +312,7 @@ async def stats_funnel(
             or_(
                 col(member.is_admin),
                 col(member.is_comped),
-                _ever_subscribed(member),
+                ever_subscribed(member),
             ),
         ),
     )

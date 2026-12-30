@@ -52,6 +52,7 @@ import type {
   CostItemBody,
   CostStatsResponse,
   UsageStatsResponse,
+  WorkflowsResponse,
   UserProfile,
   WasteEntry,
   WasteRecordedResponse,
@@ -610,6 +611,12 @@ export async function fetchAdminFunnel(): Promise<FunnelStatsResponse> {
 export async function fetchAdminSteps(): Promise<PageStepsResponse> {
   const res = await authFetch("/admin/stats/steps");
   if (!res.ok) throw new Error(`Admin steps failed: ${res.status}`);
+  return res.json();
+}
+
+export async function fetchAdminWorkflows(days: number): Promise<WorkflowsResponse> {
+  const res = await authFetch(`/admin/stats/workflows?days=${days}`);
+  if (!res.ok) throw new Error(`Admin workflows failed: ${res.status}`);
   return res.json();
 }
 

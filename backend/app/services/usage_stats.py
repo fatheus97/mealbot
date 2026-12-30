@@ -4,7 +4,7 @@ admin's Usage tab shows it (owner, 2026-12-30)."""
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, case, exists, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -28,6 +28,18 @@ _TOP = 20
 
 def _at(day: date) -> datetime:
     return datetime(day.year, day.month, day.day, tzinfo=UTC)
+
+
+def ever_subscribed(user: type[User]) -> ColumnElement[bool]:
+    """At Stripe or in an app store, now or before. Free test purchases do not count."""
+    return or_(
+        col(user.stripe_subscription_id).is_not(None),
+        and_(
+            col(user.apple_original_transaction_id).is_not(None),
+            col(user.apple_environment) == "Production",
+        ),
+        and_(col(user.google_purchase_token).is_not(None), not_(col(user.google_is_test))),
+    )
 
 
 def pays_now(now: datetime) -> ColumnElement[bool]:

@@ -952,6 +952,54 @@ export interface OverviewStats {
   generations_by_surface: SurfaceCount[];
 }
 
+// GET /admin/stats/workflows (backend workflow_schemas.WorkflowsResponse).
+export type WorkflowBy = "person" | "rule" | "ai" | "job" | "outside";
+export type WorkflowState = "live" | "ready" | "planned";
+
+export interface WorkflowLive {
+  label: string;
+  value: number;
+  of: number | null;
+  unit: "count" | "czk";
+  /** As it is today, whatever days were asked for. */
+  ever: boolean;
+}
+
+export interface WorkflowEval {
+  day: string; // ISO date
+  what: string;
+  before: string | null;
+  after: string;
+  how: string;
+  pr: number | null;
+}
+
+export interface WorkflowStep {
+  id: string;
+  name: string;
+  what: string;
+  by: WorkflowBy;
+  state: WorkflowState;
+  path: string | null;
+  function: string | null;
+  back: string | null;
+  live: WorkflowLive[];
+  measured: WorkflowEval[];
+}
+
+export interface Workflow {
+  id: string;
+  group: string;
+  name: string;
+  why: string;
+  stages: WorkflowStep[][];
+}
+
+export interface WorkflowsResponse {
+  since: string;
+  flows: Workflow[];
+}
+
 // GET /admin/stats/usage (backend cost_schemas.UsageStatsResponse).
 export interface UsageTotals {
   calls: number;
