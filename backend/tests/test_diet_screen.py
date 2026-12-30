@@ -26,6 +26,7 @@ from app.services.diet_screen import DietScreenError, foods_off_the_diet
 from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import _checked_note
 from app.services.tastes import Favourite
+from app.services.week_outline import holds_avoided
 
 VEGAN, VEGETARIAN, HALAL = DietType.VEGAN, DietType.VEGETARIAN, DietType.HALAL
 
@@ -46,7 +47,7 @@ def _meal(*foods: tuple[str, str | None], steps: tuple[str, ...] = ("Uvařte.",)
       ("lahůdkové droždí (pro sýrovou chuť)", "nutritional yeast"), ("lněné vejce", "flax egg"), ("tofu ricotta", None), ("almond yogurt", None),
       ("coconut milk yogurt", None), ("vanilkový pudinkový prášek", "vanilla custard powder"), ("máslo z lískových ořechů", "hazelnut butter"),
       ("těstoviny mušle", "pasta shells"), ("mateřské mléko", "breast milk"), ("maso (sójové)", "soy mince"),
-      ("non-dairy milk", None), ("rostlinná smetana (sójová nebo ovesná)", "plant cream"), ("cashew sour cream", None), ("housky na párek", "buns")]),
+      ("non-dairy milk", None), ("tempehová slanina", "tempeh bacon"), ("kaviár z lilku", "eggplant caviar"), ("rostlinná smetana (sójová nebo ovesná)", "plant cream"), ("cashew sour cream", None), ("housky na párek", "buns")]),
     # A word for "none of it" that clears less than it seems.
     (VEGAN, [("vegetariánský sýr", "vegetarian cheese"), ("dairy-free mayonnaise", None), ("vejce nebo náhražka", "egg or egg substitute"), ("coconut milk with egg", None)], []),
     (VEGETARIAN, [("šunkový rohlík", "ham roll"), ("šunka (sójový lecitin)", "ham"), ("spaghetti and meatballs", None)], [("omáčka na kuře", "sauce")]),
@@ -137,7 +138,21 @@ async def test_their_own_words_do_not_bring_it_in(model: AsyncMock, keeps: dict[
     model.side_effect = [ham, ham, ham]
     with pytest.raises(DietScreenError) as refused:
         await generate_partial_day(req, [], ["dinner"], wish="vejce se šunkou")
-    assert "nejde dohromady" in refused.value.user_detail("cs") and "šunk" not in str(refused.value)
+    assert "Nepodařilo se nám to vytvořit bez surovin" in refused.value.user_detail("cs") and "šunk" not in str(refused.value)
+
+
+@pytest.mark.parametrize(("avoids", "food", "held"), [
+    ("šunka", "dušená šunka", True), ("houby", "sušené houby", True), ("mushrooms", "button mushroom", True), ("cibule", "jarní cibulka", True),
+    ("bílé fazole", "fazole bílé v nálevu", True), ("sýr", "tavený sýr", True), ("olivy", "černé olivy", True), ("smetana", "smetana bez laktózy", True),
+    # Another food whose name starts the same or says it has none.
+    ("olivy", "olivový olej", False), ("olives", "olive oil", False), ("peppers", "black pepper", False), ("laktóza", "mléko bez laktózy", False),
+    ("lactose", "lactose-free milk", False), ("cukr", "džem bez cukru", False), ("cukr", "cukrový hrášek", False), ("mandle", "mandarinka", False),
+    ("hot sauce", "tomato sauce", False), ("raw fish", "fish", False), ("mléko", "kokosové mléko", False),
+])
+def test_a_food_to_avoid_is_read_by_its_own_name(avoids: str, food: str, held: bool) -> None:
+    req = MealPlanRequest(language="Czech", avoid_ingredients=[avoids])
+    assert holds_avoided(_food(food), req) is held
+    assert not holds_avoided(_food(food).model_copy(update={"is_spice": True}), req)
 
 
 async def test_a_dish_with_an_allergen_is_not_the_one_served(model: AsyncMock) -> None:

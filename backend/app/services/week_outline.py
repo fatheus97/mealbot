@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from os.path import commonprefix
 from typing import Final, NamedTuple
 
 from app.core import diet_foods
@@ -180,6 +181,30 @@ def is_avoided(food: str, req: MealPlanRequest) -> bool:
         # Who avoids milk keeps coconut milk for it.
         and not (_is_dairy(avoided) and not _is_dairy(food))
         for avoided in req.avoid_ingredients
+    )
+
+
+#: Not the food it names: "mléko bez laktózy", "lactose-free milk", olive oil, black pepper.
+_NONE_OF_IT: Final = re.compile(r"\bbez \w+|\b\w+[- ]free\b|\bno \w+|\bolive oil\b|\b(?:black|white) pepper\b", re.IGNORECASE)
+
+
+def _says(word: str, avoided: str) -> bool:
+    """One word in another form, but not the adjective made of it ("cukr", "cukrový")
+    nor a longer word that starts alike ("mandle", "mandarinka")."""
+    if len(avoided) < 4:
+        return word == avoided
+    same = len(commonprefix([word, avoided]))
+    return same >= max(4, len(avoided) - 1) and len(word) - same <= 2
+
+
+def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
+    """Whether an ingredient of a finished dish is a food to avoid. Read more
+    narrowly than ``is_avoided``: there a wrong hit hides a food of the fridge,
+    here it refuses the dish. What it misses, the prompt still asks for."""
+    said = words_of(_NONE_OF_IT.sub(" ", ing.name))
+    return not ing.is_spice and is_avoided(ing.name, req) and any(
+        all(any(_says(word, wanted) for word in said) for wanted in words)
+        for avoided in req.avoid_ingredients if (words := words_of(avoided))
     )
 
 

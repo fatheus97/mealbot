@@ -43,7 +43,8 @@ _INSTEAD_OF_IT: Final = re.compile(
     r"(?:tofu|cashew|kešu|almond|mandlov\w*|coconut|kokosov\w*|soya?|sójov\w*|oat|ovesn\w*)(?: (?!(?:with|and|s|se|a)\b)\w+){0,2} "
     r"(?:milk|cream|yogh?urt|cheese|parmesan|ricotta|feta|mozzarella|jogurt\w*|sýr\w*|smetan\w*|parmaz[aá]n\w*)|"
     r"(?:hazelnut|walnut|pistachio|pecan|macadamia) butter|(?:flax(?:seed)?|chia) eggs?|lněn\w* vej\w*|custard powder|pudinkov\w* práš\w*|puding?k? v prášku|mateřsk\w* mlék\w*|breast ?milk|"
-    r"(?:těstovin\w*|cestovin\w*) mušl\w*|mušl\w* \(?těstovin\w*|pasta shells|shell pasta|oyster crackers)\b",
+    r"(?:těstovin\w*|cestovin\w*) mušl\w*|mušl\w* \(?těstovin\w*|pasta shells|shell pasta|oyster crackers|"
+    r"kaviár\w* z lilk\w*|(?:eggplant|aubergine) caviar)\b",
     re.IGNORECASE,
 )
 #: No meat or fish in it, but maybe milk and eggs.

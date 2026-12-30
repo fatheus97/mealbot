@@ -7,6 +7,7 @@ import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpEr
 import { getI18n } from '../i18n';
 import { dropKeptList, keepList, keepTicks, readKeptList, readKeptTicks } from '../utils/keptShopping';
 import { todayISO } from '../utils/planDates';
+import { addTastes, NO_TASTES, type TasteField } from '../utils/tastes';
 
 // --- Queries (Data Fetching) ---
 
@@ -371,6 +372,20 @@ export function useUpdateUserProfile() {
         queryClient.invalidateQueries({ queryKey: ['fridge'] }),
       ]);
     },
+  });
+}
+
+/** One more entry for a list of tastes. They are stored all at once, so into the
+ *  lists as the server has them now: another phone may have changed them. */
+export function useRememberTaste() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    scope: { id: 'userProfile' },
+    mutationFn: async ({ field, words }: { field: TasteField; words: string }) => {
+      const tastes = (await fetchUserProfile()).tastes ?? NO_TASTES;
+      return updateUserProfile({ tastes: { ...tastes, [field]: addTastes(tastes[field], words) } });
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['userProfile'] }),
   });
 }
 

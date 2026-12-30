@@ -1,8 +1,8 @@
 import { useId, useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useUpdateUserProfile, useUserProfile } from "../hooks/useServerState";
+import { useRememberTaste, useUserProfile } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
-import { addTastes, asTaste, NO_TASTES, type DishField } from "../utils/tastes";
+import { addTastes, asTaste, type DishField } from "../utils/tastes";
 import { ConfirmDialog } from "./ConfirmDialog";
 import newForm from "./NewForm.module.css";
 
@@ -16,17 +16,10 @@ export function RememberDish({ name, field, onClose }: {
 }) {
   const { t } = useI18n();
   const id = useId();
-  const save = useUpdateUserProfile();
+  const save = useRememberTaste();
   const [words, setWords] = useState(() => asTaste(name));
   const { userId } = useAuth();
-  const { data: profile, refetch } = useUserProfile(userId);
-  const list = profile?.tastes?.[field] ?? [];
-  const remember = async () => {
-    // The whole answer is stored at once: not over what was changed on another phone.
-    const tastes = (await refetch()).data?.tastes ?? NO_TASTES;
-    await save.mutateAsync({ tastes: { ...tastes, [field]: addTastes(tastes[field], words) } });
-    onClose();
-  };
+  const list = useUserProfile(userId).data?.tastes?.[field] ?? [];
   return (
     <ConfirmDialog
       title={t("remember.title")}
@@ -39,7 +32,7 @@ export function RememberDish({ name, field, onClose }: {
       loading={save.isPending}
       error={save.isError ? t("remember.failed") : null}
       onCancel={onClose}
-      onConfirm={() => void remember().catch(() => undefined)}
+      onConfirm={() => save.mutate({ field, words }, { onSuccess: onClose })}
     >
       <div className={`${newForm.block} ${newForm.asked}`}>
         <label htmlFor={id} className={newForm.label}>{t(`remember.${field}` as const)}</label>

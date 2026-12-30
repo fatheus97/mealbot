@@ -21,6 +21,7 @@ from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.llm.client import answered_by, llm_client
 from app.models.plan_models import (
+    IngredientAmount,
     LlmDayResponse,
     MealPlanRequest,
     PlannedMeal,
@@ -302,7 +303,7 @@ async def _generate_and_screen(
     mock_context: dict[str, object] | None = None,
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
-    avoided: Callable[[str], bool] | None = None,
+    avoided: Callable[[IngredientAmount], bool] | None = None,
 ) -> SingleDayResponse:
     """One day from the LLM, through ``ask_and_screen``."""
 
@@ -333,7 +334,7 @@ async def ask_and_screen[A: _DayAnswer](
     owned: Sequence[str],
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
-    avoided: Callable[[str], bool] | None = None,
+    avoided: Callable[[IngredientAmount], bool] | None = None,
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens and those of a gluten-free or dairy-free diet
@@ -395,7 +396,7 @@ async def ask_and_screen[A: _DayAnswer](
         last_infant = screen_meals_for_infant(response.meals, language=language, youngest=youngest)
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
         if avoided:
-            off_diet += [i.name for meal in response.meals for i in meal.ingredients if avoided(i.name)]
+            off_diet += [i.name for meal in response.meals for i in meal.ingredients if avoided(i)]
         if not last and not last_infant:
             if not off_diet:
                 return finished(raw, response)
@@ -559,7 +560,7 @@ async def generate_partial_day(
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import is_avoided  # which imports this module
+    from app.services.week_outline import holds_avoided  # which imports this module
 
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
@@ -617,7 +618,7 @@ async def generate_partial_day(
                 "slots": slots_to_generate, "language": req.language, "past_meals": req.past_meals,
             },
             max_retries=max_retries,
-            avoided=(lambda food: is_avoided(food, req)) if wish else None,
+            avoided=(lambda food: holds_avoided(food, req)) if wish else None,
         )
 
     favourites = {} if wish else favourites_for(req, slots_to_generate, instead_of=replaced_meals)

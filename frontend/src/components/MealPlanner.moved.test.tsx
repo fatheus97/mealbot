@@ -313,6 +313,11 @@ describe("a meal that moves to another place in the plan", () => {
     expect(words).toHaveValue("Fried eggs");
     await userEvent.type(words, " with asparagus");
     dinners.push("pizza"); // on another device, since this screen read the lists
+    // Not over newer lists: without them nothing is saved.
+    vi.mocked(fetchUserProfile).mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(screen.getByRole("button", { name: "Remember" }));
+    expect(await screen.findByText("It could not be saved. Please try again.")).toBeInTheDocument();
+    expect(updateUserProfile).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Remember" }));
     await waitFor(() => expect(updateUserProfile).toHaveBeenCalledExactlyOnceWith({
       tastes: { breakfasts: [], lunches: [], dinners: ["goulash", "pizza", "Fried eggs with asparagus"], likes: ["Italian"] },
