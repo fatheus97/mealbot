@@ -1070,9 +1070,6 @@ class PlannedMeal(GeneratedMeal):
     # plan moves (services/plan_shift.py): a main course that was the second
     # main meal of its day cannot be told from a lunch once it stands alone.
     day_slot: str | None = Field(default=None, max_length=60)
-    # Added to the running plan on its own (add_meal), so its screen offers
-    # another one in its place.
-    added: bool = False
     # The dishes that stood here before and were turned down, oldest first. The
     # next one must be none of them, not only not the last.
     tried: list[TriedDish] = Field(default_factory=list)
@@ -1595,8 +1592,15 @@ class AddMealRequest(BaseModel):
     meal of that day (its position, 0-based)."""
     meal_type: MealType
     instead_of: int | None = Field(default=None, ge=0, le=100)
+    # What they feel like instead, in their own words. Never stored.
+    wish: str | None = Field(default=None, max_length=300)
     #: The version of the plan the person looked at.
     content_version: str = Field(max_length=64)
+
+    @field_validator("wish", mode="before")
+    @classmethod
+    def _one_plain_line(cls, v: object) -> object:
+        return " ".join(str(_strip_prompt_fence_tags(v)).split()) or None if isinstance(v, str) else v
 
 
 class CalendarMeal(BaseModel):

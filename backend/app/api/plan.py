@@ -119,7 +119,9 @@ from app.services.learned_foods import learned_table
 from app.services.leftovers import (
     expand_leftover_groups,
     leftover_dependents,
+    leftover_display_name,
     leftover_source_names,
+    leftover_steps,
     refresh_leftover_text,
     validate_leftover_graph,
 )
@@ -1202,7 +1204,7 @@ async def regenerate_plan(
                 # New meals fill their slots, frozen ones stay where they are.
                 for idx, new_meal in zip(indices, new_meals_response.meals, strict=False):
                     new_meal.home_asked = day.meals[idx].home_asked
-                    new_meal.day_slot, new_meal.added = day.meals[idx].day_slot, day.meals[idx].added
+                    new_meal.day_slot = day.meals[idx].day_slot
                     new_meal.tried = turned_down(day.meals[idx], original_req.language)
                     merged_meals[idx] = new_meal
                 new_only = [merged_meals[i] for i in indices]
@@ -1387,8 +1389,10 @@ async def add_meal(
     entries, and the plan's other meals keep theirs.
 
     With ``instead_of`` it takes the place of that meal, and the model is told
-    every dish that stood there before. Not of one that is cooked, in the
-    cookbook (its entry is the only copy) or has leftovers planned."""
+    every dish that stood there before, or only what they said they feel like
+    instead (``wish``). Leftovers planned of the old dish are of the new one, which
+    is cooked for as many meals. Not of one that is cooked or eaten in part, in the
+    cookbook (its entry is the only copy) or a leftover itself."""
     kitchen = Kitchen.of(current_user)
 
     async def running() -> MealPlan:
@@ -1414,24 +1418,36 @@ async def add_meal(
     stock, _left_out = await stock_for_generation(
         session, kitchen.household_id, current_user.need_to_use_enabled, instead_of=old.id if old else None
     )
-    tried = turned_down(there[body.instead_of], asked.language) if body.instead_of is not None else []
+    before = there[body.instead_of] if body.instead_of is not None else None
+    tried = turned_down(before, asked.language) if before else []
+    wish = body.wish if before else None
+    leftovers = leftover_dependents(plan_obj, day_index, body.instead_of) if body.instead_of is not None else []
     staples = await load_staple_keys(session, kitchen.household_id)
     asked.stock_items = eatable(stock, asked)
     asked.past_meals = [
         *asked.past_meals, *await recent_dishes(session, kitchen.household_id),
-        *(meal.name for day in plan_obj.days for meal in day.meals),
+        *(meal.name for day in plan_obj.days for meal in day.meals if meal.leftover_of is None),
     ]
-    # Both were about the plan as a whole.
-    asked.ingredients_to_use, asked.stock_only = [], False
+    if wish:
+        # They may want the same food another way. As typed, and as cleaned by recent_dishes.
+        names = [dish.name[:50] for dish in tried]
+        names += MealPlanRequest(past_meals=names).past_meals
+        asked.past_meals = [name for name in asked.past_meals if name[:50] not in names]
+    # Both were about the plan as a whole. A meal made of what is at home stays one,
+    # unless they say what they want.
+    asked.ingredients_to_use = []
+    asked.stock_only = before is not None and not wish and (before.from_home or before.home_asked)
     try:
         with first_choice(pick_arm()):
             answer = await generate_partial_day(
                 asked, [m for i, m in enumerate(there) if i != body.instead_of], [body.meal_type.value],
-                replaced_meals=tried,
+                replaced_meals=tried, wish=wish, slot_portions=[1 + len(leftovers)],
                 staples=[name for name in staples if may_be_eaten(name, asked)],
             )
         meal = answer.meals[0]
-        meal.added, meal.tried = True, tried
+        meal.tried = tried
+        if wish and asked.taste_preferences:
+            meal.as_generated = False  # their words went before those
     except HTTPException:
         raise
     except ScreenError as exc:
@@ -1446,9 +1462,16 @@ async def add_meal(
     if body.instead_of is not None:
         # A star or a cook since then does not change the version.
         old = await _to_replace(session, plan_id, plan_obj, day_index, body.instead_of)
-        before = there[body.instead_of]
-        meal.day_slot, meal.added = before.day_slot, before.added
+        assert before is not None  # the same condition as above
+        meal.day_slot, meal.home_asked = before.day_slot, asked.stock_only
         there[body.instead_of] = meal
+        for d, m in leftovers:
+            rest = plan_obj.days[d].meals[m]
+            rest.name, rest.steps = leftover_display_name(meal.name, asked.language), leftover_steps(meal.name, asked.language)
+            row = await _entry_at(session, plan_id, d, m)
+            if row is not None:
+                row.name, row.leftover_source_name, row.meal_json = rest.name, meal.name, rest.model_dump_json()
+                session.add(row)
         plan.response_json = plan_obj.model_dump_json()
         # A row of its own: whoever cooks or stars the old dish on another phone
         # has its id, and must not get this one.
@@ -1482,23 +1505,29 @@ async def add_meal(
     return await _meal_added(session, current_user, plan, plan_obj, body, usages)
 
 
+async def _entry_at(session: AsyncSession, plan_id: int, day: int, index: int) -> MealEntry | None:
+    """The row of a meal as it is now, by its place in the plan (0-based)."""
+    return (await session.execute(select(MealEntry).where(
+        col(MealEntry.meal_plan_id) == plan_id,
+        col(MealEntry.day_index) == day + 1,
+        col(MealEntry.meal_index) == index + 1,
+    ).execution_options(populate_existing=True))).scalar_one_or_none()
+
+
 async def _to_replace(
     session: AsyncSession, plan_id: int, plan_obj: MealPlanResponse, day: int, index: int
 ) -> MealEntry:
     """The row of a meal another one may take the place of. Refuses only where
     something would be lost; which meals show the button is the screen's choice."""
-    entry = (await session.execute(select(MealEntry).where(
-        col(MealEntry.meal_plan_id) == plan_id,
-        col(MealEntry.day_index) == day + 1,
-        col(MealEntry.meal_index) == index + 1,
-    ).execution_options(populate_existing=True))).scalar_one_or_none()
+    entry = await _entry_at(session, plan_id, day, index)
     if entry is None or index >= len(plan_obj.days[day].meals):
         raise LocalizedHTTPException(404, "plan_meal_not_found")
-    if (
-        entry.cooked_at is not None or entry.is_favorite
-        or plan_obj.days[day].meals[index].leftover_of is not None or leftover_dependents(plan_obj, day, index)
-    ):
+    if entry.cooked_at is not None or entry.is_favorite or plan_obj.days[day].meals[index].leftover_of is not None:
         raise LocalizedHTTPException(409, "plan_meal_stays")
+    for d, m in leftover_dependents(plan_obj, day, index):
+        rest = await _entry_at(session, plan_id, d, m)
+        if rest is not None and rest.cooked_at is not None:
+            raise LocalizedHTTPException(409, "plan_meal_stays")  # eaten, so it was cooked
     return entry
 
 
@@ -1509,7 +1538,7 @@ async def _meal_added(
     if user.id is not None:
         record_generation(
             session, user_id=user.id, surface="add_meal", output_json=plan.response_json,
-            request_json=body.model_dump_json(), meal_plan_id=plan.id,
+            request_json=body.model_dump_json(exclude={"wish"}), meal_plan_id=plan.id,
         )
         record_llm_usage(session, user_id=user.id, surface="add_meal", usages=usages, meal_plan_id=plan.id)
     await session.commit()
@@ -2268,7 +2297,6 @@ async def edit_meal(
         grams_basis=existing.grams_basis,
         home_asked=existing.home_asked,
         day_slot=existing.day_slot,
-        added=existing.added,
         tried=existing.tried,
         wording=existing.wording,
         # Food added by hand, or more of it, may have to be bought.

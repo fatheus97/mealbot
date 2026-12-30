@@ -20,7 +20,7 @@ from itertools import takewhile
 from typing import Final, NamedTuple
 
 from fastapi import HTTPException
-from pydantic import TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from sqlalchemy import delete
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -47,6 +47,7 @@ from app.models.plan_models import (
     ShoppingListItem,
     SingleDayResponse,
     StockItemDTO,
+    TriedDish,
     WasteEntryDTO,
 )
 from app.services.allergen_screen import ScreenError
@@ -705,17 +706,36 @@ async def _write_at_once(
     return [written[day] for day in days]
 
 
+#: As many dishes as a request keeps, and how many of them may be turned down
+#: ones: twenty tries for one dinner would push out the whole week before.
+_PAST_MEALS: Final = 20
+_TURNED_DOWN: Final = 5
+
+
+class _Tried(BaseModel):
+    tried: list[TriedDish] = Field(default_factory=list)
+
+
+def _turned_down(meal_json: str) -> list[str]:
+    try:
+        return [dish.name for dish in _Tried.model_validate_json(meal_json).tried]
+    except ValidationError:
+        return []
+
+
 async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> list[str]:
     """What the household planned or cooked last, for ``past_meals``: a new week
     made without it repeated about four dishes in ten of the week before
     (measured 2026-12-22). A dish in the cookbook is left out, that one they want
-    again, and so is a leftover, which is not a dish of its own.
+    again, and so is a leftover, which is not a dish of its own. A few dishes
+    somebody turned down for another one count too: the next plan should not bring
+    those back.
 
     Names can be typed by users, so they go through the request's own cleaning,
     which also keeps the first twenty. Never store them with the new plan: they
     would outlive the plan they came from."""
-    names = await session.scalars(
-        select(MealEntry.name)
+    rows = await session.execute(
+        select(MealEntry.name, MealEntry.meal_json)
         .where(
             MealEntry.household_id == household_id,
             col(MealEntry.is_favorite).is_(False),
@@ -724,6 +744,17 @@ async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> lis
         .order_by(col(MealEntry.id).desc())
         .limit(40)
     )
+    names, tried = [], []
+    for name, meal in rows:
+        names.append(name)
+        tried += _turned_down(meal)
+    if tried:
+        liked = {*(await session.execute(select(MealEntry.name).where(
+            MealEntry.household_id == household_id, col(MealEntry.is_favorite).is_(True), col(MealEntry.name).in_(tried),
+        ))).scalars()}
+        tried = [name for name in tried if name not in liked][:_TURNED_DOWN]
+    at = _PAST_MEALS - len(tried)  # the last places of those that are kept
+    names[at:at] = tried
     return MealPlanRequest(past_meals=list(dict.fromkeys(name[:50] for name in names))).past_meals
 
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { authFetch, fetchPlanNutrition, fetchUserProfile, missingFromMeal, updateMeal } from "../api";
+import { authFetch, fetchPlanNutrition, fetchUserProfile, missingFromMeal, updateMeal, updateUserProfile } from "../api";
 import { AuthProvider } from "../contexts/AuthContext";
 import { CookTimerProvider, useOptionalCookTimerActions } from "../contexts/CookTimerContext";
 import { canSaveMeals, saveCookedMeal } from "../health/appleHealth";
@@ -278,10 +278,9 @@ describe("a meal that moves to another place in the plan", () => {
     await waitFor(() => expect(saveCookedMeal).toHaveBeenCalledWith(12, "Soup", figure(200)));
   });
 
-  it("tries another dish in the place of an added one, also when it moved meanwhile", async () => {
-    const added = { ...stew, added: true };
+  it("cooks what they feel like instead, also when the meal moved meanwhile, and remembers it", async () => {
     // A dish of its own has an entry of its own: the dialog's meal is gone before it closes.
-    const answered = { ...AFTER, content_version: "v3", days: [AFTER.days[0], { meals: [{ ...meal("Curry"), added: true }] }], entry_ids: [[12, 13], [21]] };
+    const answered = { ...AFTER, content_version: "v3", days: [AFTER.days[0], { meals: [meal("Fried eggs, sausages on the side")] }], entry_ids: [[12, 13], [21]] };
     const put = vi.fn();
     const usual = vi.mocked(authFetch).getMockImplementation()!;
     vi.mocked(authFetch).mockImplementation(async (url, init) => {
@@ -289,21 +288,41 @@ describe("a meal that moves to another place in the plan", () => {
         put(url, JSON.parse(String(init.body)));
         return answer(200, answered);
       }
-      const res = await usual(url, init);
-      if (url !== `/plan/${ID}`) return res;
-      const plan = await res.json() as typeof BEFORE;
-      return answer(200, { ...plan, days: plan.days.map((d) => ({ meals: d.meals.map((m) => (m.name === "Stew" ? added : m)) })) });
+      return usual(url, init);
     });
-    await show(true, { ...BEFORE, days: [{ meals: [added, soup, pie] }] });
-    await userEvent.click(await within(card()).findByRole("button", { name: "Try another one" }));
+    const dinners = ["goulash"];
+    vi.mocked(fetchUserProfile).mockImplementation(async () => structuredClone({
+      id: 1, email: "test@test.com", onboarding_completed: true, tastes: { breakfasts: [], lunches: [], dinners, likes: ["Italian"] },
+    }) as never);
+    vi.mocked(updateUserProfile).mockResolvedValue({} as never);
+    await show();
+    await userEvent.click(await within(card()).findByRole("button", { name: "Not in the mood for this" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /What do you feel like/ }), "fried eggs, sausages on the side");
     await partnerMovesStew();
     expect(screen.getByText(/in place of "Stew"/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
-    expect(await screen.findByText("In your plan instead: Curry")).toBeInTheDocument();
-    expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, { meal_type: "dinner", content_version: "v2", instead_of: 0 });
+    expect(await screen.findByText(/^In your plan now: Fried eggs, sausages on the side\./)).toBeInTheDocument();
+    expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, {
+      meal_type: "dinner", content_version: "v2", instead_of: 0, wish: "fried eggs, sausages on the side",
+    });
     expect(screen.queryByText(/in place of/)).not.toBeInTheDocument();
-    // Soup was planned with the rest: it has its own ways out.
-    expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
+
+    // Into the list they see in Preferences, in words they can change, and only when they say so.
+    expect(updateUserProfile).not.toHaveBeenCalled();
+    const words = screen.getByRole("textbox", { name: "What you like for dinner" });
+    expect(words).toHaveValue("Fried eggs");
+    await userEvent.type(words, " with asparagus");
+    dinners.push("pizza"); // on another device, since this screen read the lists
+    // Not over newer lists: without them nothing is saved.
+    vi.mocked(fetchUserProfile).mockRejectedValueOnce(new Error("offline"));
+    await userEvent.click(screen.getByRole("button", { name: "Remember" }));
+    expect(await screen.findByText("It could not be saved. Please try again.")).toBeInTheDocument();
+    expect(updateUserProfile).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Remember" }));
+    await waitFor(() => expect(updateUserProfile).toHaveBeenCalledExactlyOnceWith({
+      tastes: { breakfasts: [], lunches: [], dinners: ["goulash", "pizza", "Fried eggs with asparagus"], likes: ["Italian"] },
+    }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("keeps the recipe somebody cooks while another phone swaps the dish", async () => {
@@ -321,7 +340,7 @@ describe("a meal that moves to another place in the plan", () => {
 
   it.each([["starred", 0], ["of a day that is over", -1]])("does not offer another dish for one %s", async (_what, since) => {
     const start_date = addDaysISO(today, since);
-    const starred = { ...BEFORE, start_date, days: [{ meals: [{ ...stew, added: true }, soup, pie] }] };
+    const starred = { ...BEFORE, start_date, days: BEFORE.days };
     const usual = vi.mocked(authFetch).getMockImplementation()!;
     vi.mocked(authFetch).mockImplementation(async (url, init) => {
       if (url === `/plan/${ID}`) return answer(200, starred);
@@ -331,7 +350,7 @@ describe("a meal that moves to another place in the plan", () => {
     await show(since === 0, starred);
     await within(card()).findByRole("button", { name: "Something's missing" });
     // Its entry is the only copy the cookbook has.
-    expect(within(card()).queryByRole("button", { name: "Try another one" })).not.toBeInTheDocument();
+    expect(within(card()).queryByRole("button", { name: "Not in the mood for this" })).not.toBeInTheDocument();
   });
 
   it("stays in the recipe that is being cooked", async () => {

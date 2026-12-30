@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from os.path import commonprefix
 from typing import Final, NamedTuple
 
 from app.core import diet_foods
@@ -172,19 +173,53 @@ def _is_dairy(food: str) -> bool:
     return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
 
 
+def _singular(text: str) -> set[str]:
+    """Its words without an English plural: short ones ("egg", "eggs") have no stem to compare."""
+    return {word.removesuffix("s") for word in words_of(text)}
+
+
+def is_avoided(food: str, req: MealPlanRequest) -> bool:
+    """Whether ``food`` names one of the foods to avoid."""
+    said = _singular(food)
+    return any(
+        (_is_in(avoided, food) or (words := _singular(avoided)) and words <= said)
+        # Who avoids milk keeps coconut milk for it.
+        and not (_is_dairy(avoided) and not _is_dairy(food))
+        for avoided in req.avoid_ingredients
+    )
+
+
+#: Not the food it names: "mléko bez laktózy", "lactose-free milk", olive oil, black pepper.
+_NONE_OF_IT: Final = re.compile(r"\bbez \w+|\b\w+[- ]free\b|\bno \w+|\bolive oil\b|\b(?:black|white) pepper\b", re.IGNORECASE)
+
+
+def _says(word: str, avoided: str) -> bool:
+    """One word in another form, but not the adjective made of it ("cukr", "cukrový")
+    nor a longer word that starts alike ("mandle", "mandarinka")."""
+    if word.removesuffix("s") == avoided.removesuffix("s"):  # egg, eggs
+        return True
+    if len(avoided) < 4:
+        return False
+    same = len(commonprefix([word, avoided]))
+    return same >= max(4, len(avoided) - 1) and len(word) - same <= 2
+
+
+def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
+    """Whether an ingredient of a finished dish is a food to avoid. Read more
+    narrowly than ``is_avoided``: there a wrong hit hides a food of the fridge,
+    here it refuses the dish. What it misses, the prompt still asks for."""
+    said = words_of(_NONE_OF_IT.sub(" ", ing.name))
+    return not ing.is_spice and is_avoided(ing.name, req) and any(
+        all(any(_says(word, wanted) for word in said) for wanted in words)
+        for avoided in req.avoid_ingredients if (words := words_of(avoided))
+    )
+
+
 def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
     """Whether the household's diet, allergies and foods to avoid leave a food of
     the fridge to be cooked. By its name alone; what that does not say, the screens
     of the finished recipe find."""
-    said = set(words_of(food))
-    if any(
-        (_is_in(avoided, food) or (words := set(words_of(avoided))) and words <= said)
-        # Who avoids milk keeps coconut milk for it.
-        and not (_is_dairy(avoided) and not _is_dairy(food))
-        for avoided in req.avoid_ingredients
-    ):
-        return False
-    if is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
+    if is_avoided(food, req) or is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
         return False
     allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
     # The fridge is in the language of the shop, the recipes in that of the app:

@@ -229,7 +229,7 @@ def place_favourites(
         cell = random.choice(fits)
         dish = meal.model_copy(deep=True, update={
             "meal_type": free[cell], "from_cookbook": True, "from_home": False, "home_asked": False,
-            "added": False, "tried": [],
+            "tried": [],
             "generated_by": None,  # no model wrote it for this plan
             "meal_type_label": meal.meal_type_label if meal.meal_type == free[cell] else "",
         })
