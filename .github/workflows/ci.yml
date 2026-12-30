@@ -207,7 +207,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms" "/support" "/cs/support" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/support" "/cs/support" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -247,7 +247,7 @@ jobs:
               failed=1
             fi
           done
-          for route in "/" "/cs" "/privacy" "/terms" "/brandnew" "/cs/bezlepkovy-jidelnicek"; do
+          for route in "/" "/cs" "/privacy" "/terms" "/brandnew" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni"; do
             headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
             if grep -qi '^X-Robots-Tag:' <<<"$headers"; then
               echo "::error::${route} must stay indexable but sends X-Robots-Tag"
@@ -291,14 +291,15 @@ jobs:
               failed=1
             fi
           done
-          # The search page fails the same silent way, and must never carry the
-          # ad landings' noindex (it is a copy of their markup).
-          route="/cs/bezlepkovy-jidelnicek"
-          body="$(curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")" || body=""
-          if ! grep -q '<link rel="canonical" href="https://trymealbot.com/cs/bezlepkovy-jidelnicek"' <<<"$body" || grep -q 'name="robots"' <<<"$body"; then
-            echo "::error::${route} must be served from its own file and stay indexable"
-            failed=1
-          fi
+          # The search pages fail the same silent way, and must never carry the
+          # ad landings' noindex (they are a copy of their markup).
+          for route in "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni"; do
+            body="$(curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")" || body=""
+            if ! grep -q "<link rel=\"canonical\" href=\"https://trymealbot.com${route}\"" <<<"$body" || grep -q 'name="robots"' <<<"$body"; then
+              echo "::error::${route} must be served from its own file and stay indexable"
+              failed=1
+            fi
+          done
           # The app stores send people and App Review here.
           for route in "/support" "/cs/support"; do
             if ! curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}" | grep -q "<link rel=\"canonical\" href=\"https://trymealbot.com${route}\""; then
@@ -696,6 +697,11 @@ jobs:
             exit 1
           fi
           echo "both declare: $(echo "$fe" | tr '\n' ' ')"
+
+      # The same reason once more: the times are data of backend/, the page is
+      # HTML of frontend/, and somebody eats by them.
+      - name: The page on opened food shows FoodKeeper's times
+        run: python3 .github/scripts/check-opened-page.py
 
       # Cook mode shows a line for each category the server returns, through a
       # literal i18n map typed by these unions (frontend/src/types.ts). A

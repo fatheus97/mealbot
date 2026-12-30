@@ -2,7 +2,8 @@
 
 Nobody who does not know our name can find us: until December 2026 every page we
 had was about Mealbot itself. This file says which few pages are worth having and
-how to make one. First page: `/cs/bezlepkovy-jidelnicek`.
+how to make one. First page: `/cs/bezlepkovy-jidelnicek`. Second:
+`/cs/jak-dlouho-vydrzi-po-otevreni`.
 
 ## What people look for, ranked
 
@@ -23,6 +24,16 @@ judgement about how weak today's answers are and how well the app can do better.
 5. **Co uvařit z toho, co mám doma.** People want a tool here, and sites with
    thousands of recipes have one. Our answer is the app and `/cs/lednice`, not a
    static page.
+
+**A page of another kind, built on 29 December 2026: how long food keeps once
+opened.** Three searches ("jak dlouho vydrží potraviny po otevření", the same for
+passata and for pesto) and the pages behind them gave no Czech table: a list of
+fridge times that says nothing of opened packs, an article, a forum, and a leaflet of
+the health institute without a single time. We have the figures anyway, the app dates
+opened packs by them. It went ahead of the list above because it needs no recipes and
+no checking by hand: every time on it is FoodKeeper's, and
+`.github/scripts/check-opened-page.py` compares the page with the data in CI. A change
+to the table is a change of the row's `data-fk`, never of the number alone.
 
 Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
 belongs to Monash), and everything about diabetes, losing weight, pregnancy and
@@ -76,8 +87,9 @@ The owner reads the page before it goes out.
    the app answers with 200), `public/sitemap.xml`, the footer of `/cs` and the
    three checks in `.github/workflows/ci.yml`.
 4. One language means no hreflang, neither in the page nor in the sitemap.
-5. Copy `src/test/weeklyPlanPage.test.ts` and add the page to the lists in
-   `landingTheme`, `csRegister`, `authDialog`, `langRedirect` and `countStep`.
+5. Add the page to the lists in `src/test/searchPages.test.ts` (what every page here
+   must hold), `landingTheme`, `csRegister`, `authDialog`, `langRedirect` and
+   `countStep`, and give what is special to it a check of its own.
 6. Once it is live, tell the search engines that take part in IndexNow, Seznam and Bing among them
    (Google does not, it reads the sitemap):
 
