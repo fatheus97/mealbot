@@ -905,6 +905,15 @@ class TestProductTerms:
             ("chocolate hazelnut spread", Allergen.MILK),
             ("chocolate spread", Allergen.TREE_NUTS),
             ("soup vegetables", Allergen.CELERY),
+            ("hollandaise sauce", Allergen.MILK),
+            ("carbonara sauce", Allergen.EGGS),
+            ("burger sauce", Allergen.EGGS),
+            ("creamed spinach", Allergen.MILK),
+            ("ready-made crepes", Allergen.MILK),
+            ("ready-made crepes", Allergen.EGGS),
+            ("ice cream cones", Allergen.CEREALS_WITH_GLUTEN),
+            ("amaretti", Allergen.EGGS),
+            ("spiced fish fillet", Allergen.FISH),
         ],
     )
     def test_is_flagged_as_an_ingredient(self, name: str, allergen: Allergen) -> None:
@@ -927,6 +936,8 @@ class TestProductTerms:
             ("dark chocolate", Allergen.MILK),
             ("curry powder", Allergen.CRUSTACEANS),
             ("dried pasta", Allergen.EGGS),
+            ("fish seasoning", Allergen.FISH),
+            ("pasta seasoning", Allergen.CEREALS_WITH_GLUTEN),
         ],
     )
     def test_is_not_flagged(self, name: str, allergen: Allergen) -> None:
@@ -1029,6 +1040,12 @@ class TestFreeFromProducts:
         ("rýže na nákyp", "pudding rice", [Allergen.MILK], "rýže na nákyp"),
         ("vanilkový puding", "vanilla pudding", [Allergen.MILK], "vanilkový puding (bez mléka)"),
         ("kakao", "cocoa powder", [Allergen.MILK], "kakao"),
+        ("kořenová zelenina", "root vegetables", [Allergen.CELERY], "kořenová zelenina (bez celeru)"),
+        ("houbová omáčka", "mushroom sauce", [Allergen.MILK], "houbová omáčka (bez mléka)"),
+        ("kari omáčka", "curry sauce", [Allergen.MUSTARD], "kari omáčka (bez hořčice)"),
+        ("palačinky", "pancakes", [Allergen.EGGS, Allergen.MILK], "palačinky (bez vajec, bez mléka)"),
+        ("veganský burger", "vegan burgers", [Allergen.CEREALS_WITH_GLUTEN], "veganský burger (bez lepku)"),
+        ("shaoxing víno", "shaoxing wine", [Allergen.CEREALS_WITH_GLUTEN], "shaoxing víno (bez lepku)"),
     ])
     def test_the_name_says_which_kind(
         self, name: str, name_en: str, allergens: list[Allergen], labelled: str,

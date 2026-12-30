@@ -42,7 +42,7 @@ _BEAST: Final = (
     r"telec\w*|teľac\w*|veal|jehně\w*|jahňa\w*|lambs?|mutton|skopov\w*|baran\w*|kuř(?:e|ec|at|át)\w*|kura\w*|kurč\w*|"
     r"chickens?|slepi[cč]\w*|krůt\w*|mor(?:ka|ky|čac\w*)|turkeys?|kach[nň]\w*|kači(?:ca|c)\w*|kačac\w*|kačk\w*|ducks?|"
     r"hus(?:a|y|í\w*|ac\w*)|goose|foie gras|králi\w*|rabbits?|zajíc\w*|zaječ\w*|zajac\w*|zajač\w*|hares?|srnč\w*|jelen\w*|daňč\w*|diviny|"
-    r"zvěřin\w*|bažant\w*|pheasants?|křepel\w*|pštros\w*|venison|elk|bison|ostrich|partridges?|quails?|guinea fowl|capon|pigeon|squab|perličk\w*|merguez|game|drůbež\w*|hydin\w*|poultry"
+    r"zvěřin\w*|bažant\w*|deer|pheasants?|křepel\w*|pštros\w*|venison|elk|bison|ostrich|partridges?|quails?|guinea fowl|capon|pigeon|squab|perličk\w*|merguez|game|drůbež\w*|hydin\w*|poultry"
 )
 _MEAT_SHAPED: Final = (
     r"mas(?:o|a|em|ov\w*|ox)|mäs\w*|meat\w*|mince|jat[eé]r\w*|játr\w*|játrov\w*|jatýr\w*|pečeň|pečienk\w*|livers?|ledvin\w*|"

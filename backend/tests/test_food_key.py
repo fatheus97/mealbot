@@ -193,6 +193,20 @@ class TestOneFood:
         ("turkey breast", "sliced turkey breast"),  # raw, and sold cooked
         ("mleté maso", "mleté hovězí maso", "mleté vepřové maso", "mletá směs", "mleté kuřecí maso"),
         ("směs koření", "mleté maso", "koření na mleté maso"),
+        # the figures of one food, and something else to buy (_APART)
+        ("mrkev", "kořenová zelenina"),
+        ("carrot", "root vegetables"),
+        ("bílé zelí", "špičaté zelí"),
+        ("broccoli", "tenderstem broccoli"),
+        ("nutmeg", "mace"),
+        ("kečup", "ostrý kečup"),
+        ("olej", "chilli olej", "česnekový olej", "dýňový olej"),
+        ("vegetable oil", "chili oil", "truffle oil"),
+        ("bílý jogurt", "bílý jogurt bez laktózy"),
+        ("sour cream", "lactose-free sour cream"),
+        ("mozzarella", "mozzarella bez laktózy"),
+        ("sušená cibule", "cibulový prášek"),
+        ("sójová omáčka", "bezlepková sójová omáčka"),
     ])
     def test_different_purchases_never_share_one(self, names: tuple[str, ...]) -> None:
         for a, b in itertools.combinations(names, 2):
@@ -200,9 +214,10 @@ class TestOneFood:
 
     def test_merged_names_are_one_food_of_the_table(self) -> None:
         """Over every name the nutrition table holds, Czech and English, before
-        the table of food names joins more (test_shelf_names.py). Four groups
+        the table of food names joins more (test_shelf_names.py). Five groups
         cross two of its foods: a raw beef roast and cooked roast beef, the
-        same words; tinned diced tomatoes, filed under two; and "paprika", one
+        same words; tinned diced tomatoes, filed under two; "halibut", in Czech
+        shops the fatter Greenland one; and "paprika", one
         string for the Czech vegetable and the English spice."""
         groups: dict[str, list[Alias]] = defaultdict(list)
         for alias in load_reference().aliases.values():
@@ -211,6 +226,7 @@ class TestOneFood:
         assert sorted(crossing) == [
             ["beef roast", "roast beef"],
             ["canned diced tomatoes", "diced tomatoes canned"],
+            ["halibut"],
             ["konzervovaná krájená rajčata", "krájená rajčata v konzervě", "krájená rajčata v plechovce",
              "krájená rajčata z konzervy", "krájená rajčata z plechovky"],
             ["paprika", "papriky"],

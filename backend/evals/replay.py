@@ -27,8 +27,15 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app.core.diet_foods import with_diet_allergens
+from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
-from app.models.plan_models import GRAMS_BASIS, MealPlanRequest, PlannedMeal, SingleDayResponse
+from app.models.plan_models import (
+    GRAMS_BASIS,
+    IngredientAmount,
+    MealPlanRequest,
+    PlannedMeal,
+    SingleDayResponse,
+)
 from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
@@ -180,7 +187,21 @@ def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
     return out
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _nutrition)
+def _names(_: Sequence[Recording]) -> list[Number]:
+    """The names a food can have in the fridge. No answer is needed for them, and they
+    are food people buy, not only what a recipe of ours asked for."""
+    ref = nutrition_reference()
+    out = []
+    for lang, language in (("cs", "Czech"), ("en", "English")):
+        lacks = Number("nutrition.table", f"{language} names of our fridge without figures")
+        for name in sorted({shelf for of, _name, shelf in shelf_rows() if of == lang}):
+            food = IngredientAmount(name=name, quantity_grams=100)
+            lacks.count(missing_key(food, language, ref) is not None, name)
+        out.append(lacks)
+    return out
+
+
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _nutrition, _names)
 
 
 @cache
