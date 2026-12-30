@@ -27,6 +27,7 @@ from app.services.allergen_screen import AllergenScreenError, promised_by_name
 from app.services.diet_screen import DietScreenError, diet_of_a_wish, foods_off_the_diet
 from app.services.meal_planner import generate_partial_day
 from app.services.missing_ingredient import _checked_note
+from app.services.rule_counts import capture_rules
 from app.services.tastes import Favourite
 from app.services.week_outline import holds_avoided
 
@@ -121,9 +122,10 @@ async def test_with_food_off_the_diet_it_is_asked_for_once_more(model: AsyncMock
 
 async def test_with_such_food_every_time_the_last_dish_is_served(model: AsyncMock, caplog: pytest.LogCaptureFixture) -> None:
     model.side_effect = [_dinner(("šunka", "ham")), _dinner(("salám", "salami")), _dinner(("párky", "sausages"))]
-    with caplog.at_level(logging.INFO):
+    with caplog.at_level(logging.INFO), capture_rules() as counts:
         assert await _cook(VEGETARIAN) == ["párky"]
     assert model.await_count == 3
+    assert counts == {"answers_read": 3, "answers_diet": 3, "served_off_diet": 1}
     # A food next to a diet is health data or belief, so the log only counts.
     assert "diet 1 hit(s)" in caplog.text
     assert not [food for food in ("šunka", "salám", "párky", "ham", "vegetarian") if food in caplog.text]

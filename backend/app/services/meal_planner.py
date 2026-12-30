@@ -58,6 +58,7 @@ from app.services.infant_screen import (
 from app.services.kitchen import HouseholdId
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, tidy_wording
+from app.services.rule_counts import count_rule
 from app.services.stock_meals import makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
@@ -417,6 +418,7 @@ async def ask_and_screen[A: _DayAnswer](
         if not allergens and youngest is None and not read_by_name(diet_types) and avoided is None:
             return finished(raw, response)
 
+        count_rule("answers_read")
         last = screen_meals_for_allergens(response.meals, allergens, language=language)
         last_infant = screen_meals_for_infant(response.meals, language=language, youngest=youngest)
         off_diet = foods_off_the_diet(response.meals, diet_types, language=language, allowed=owned)
@@ -433,6 +435,10 @@ async def ask_and_screen[A: _DayAnswer](
                 return finished(raw, response)
             if avoided is None:
                 spare = raw, response
+        # An answer can be sent back for two of them at once.
+        count_rule("answers_allergen", bool(last))
+        count_rule("answers_child", bool(last_infant))
+        count_rule("answers_diet", bool(off_diet))
         logger.warning(
             "Screen rejected %s attempt %d/%d: allergens %s; infant %s; diet %d hit(s)",
             template_name,
@@ -459,8 +465,10 @@ async def ask_and_screen[A: _DayAnswer](
     # Not after a single try: its caller asks again without the planned dish.
     if spare and max_retries:
         logger.warning("Served %s as an earlier try had it: off the diet, or named after what it lacks", template_name)
+        count_rule("served_off_diet", not misnamed)
         return finished(*spare)
 
+    count_rule("gave_up", bool(max_retries))
     # Allergen first when both tripped: the user explicitly declared those, so
     # naming them is the more actionable message.
     if last:

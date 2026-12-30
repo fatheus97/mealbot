@@ -25,7 +25,7 @@ from app.core.meal_types import MealType
 from app.llm import client as llm_module
 from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage, record_call_usage
-from app.models.db_models import LlmUsage
+from app.models.db_models import LlmUsage, RuleCount
 from app.models.plan_models import (
     GeneratedMeal,
     IngredientAmount,
@@ -39,6 +39,7 @@ from app.models.plan_models import (
 )
 from app.services import week_outline
 from app.services.allergen_screen import AllergenScreenError
+from app.services.rule_counts import capture_rules
 from app.services.week_outline import (
     OutlineDay,
     Slot,
@@ -157,9 +158,11 @@ def test_a_goulash_is_not_for_a_quick_day() -> None:
     req = MealPlanRequest(language="Czech", tastes=Tastes(quick=QuickMeals(breakfasts=[5], dinners=[5])))
     req.first_day = friday
     meals = [_meal(1, "palačinky"), _meal(2, "hovězí guláš"), _meal(3, "palačinky s ovocem"), _meal(4, "vepřový guláš")]
-    week = _settle(meals, req, days=2, layout=layout)
+    with capture_rules() as counts:
+        week = _settle(meals, req, days=2, layout=layout)
     assert week is not None
     assert [day.dishes for day in week] == [[None, None], ["palačinky s ovocem", "vepřový guláš"]]
+    assert counts == {"titles_read": 4, "titles_slow": 2}
     # Asked for by name, it stays. So it does where nothing can be bought for another one.
     asked = req.model_copy(update={"taste_preferences": ["guláš jednou týdně"]})
     asked_week = _settle(meals, asked, days=2, layout=layout)
@@ -598,7 +601,7 @@ async def _day_prompts(client: AsyncClient, auth_headers: dict[str, str], model:
 
 @pytest.mark.parametrize("failure", ["down", "unforeseen", "empty", "too slow"])
 async def test_without_a_usable_outline_the_days_are_asked_as_before(
-    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, failure: str,
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, failure: str, db_session: AsyncSession,
 ) -> None:
     off = _install(monkeypatch, _varied)
     monkeypatch.setattr(settings, "week_outline_enabled", False)
@@ -623,6 +626,9 @@ async def test_without_a_usable_outline_the_days_are_asked_as_before(
 
     assert await _day_prompts(client, auth_headers, model) == as_before
     assert len(model.outline_prompts) == 1
+    # Saved with the request (deps.usage_capture), and with none of what it was about.
+    kept = {rule: n for rule, n in (await db_session.execute(select(col(RuleCount.rule), col(RuleCount.count)))).tuples()}
+    assert (kept["menus_asked"], kept["menus_failed"]) == (1, 1)
 
 
 FEW = [("potatoes", 500), ("tomatoes", 60), ("butter", 100)]

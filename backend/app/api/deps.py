@@ -15,6 +15,7 @@ from app.core.security import ALGORITHM
 from app.db import get_session
 from app.llm.usage import LlmCallUsage, capture_llm_usage
 from app.models.db_models import AuthSession, User
+from app.services.rule_counts import capture_rules, save_rule_counts
 from app.services.token_usage import USAGE_SURFACES, record_failed_usage
 
 logger = logging.getLogger(__name__)
@@ -263,7 +264,8 @@ def usage_capture(surface: str) -> Callable[..., AsyncIterator[list[LlmCallUsage
 
     When the handler raises, its calls are recorded here: they were paid for, and
     a request that always fails (a diet the model cannot keep to) would otherwise
-    never reach the monthly cap.
+    never reach the monthly cap. What our rules caught in the answers is saved here
+    either way (services/rule_counts.py).
     """
     if surface not in USAGE_SURFACES:
         raise ValueError(f"unknown usage surface {surface!r}")
@@ -272,12 +274,14 @@ def usage_capture(surface: str) -> Callable[..., AsyncIterator[list[LlmCallUsage
         current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
     ) -> AsyncIterator[list[LlmCallUsage]]:
         user_id = current_user.id  # now: the rollback below expires the row
-        with capture_llm_usage() as bucket:
+        with capture_llm_usage() as bucket, capture_rules() as counts:
             try:
                 yield bucket
             except Exception:
                 if user_id is not None:
                     await record_failed_usage(session, user_id=user_id, surface=surface, usages=bucket)
                 raise
+            finally:
+                await save_rule_counts(session, counts)
 
     return capture

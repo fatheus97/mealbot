@@ -1,0 +1,74 @@
+"""How often our rules catch what the AI got wrong, as daily totals: the numbers a
+prompt or a word list can be tuned by, on the admin's "How it works" tab.
+
+Totals only. Never who asked, what was refused or which allergy it was for: together
+those are somebody's health data, so nothing but the name of a rule comes in here.
+
+The rules run deep inside a request, without a database session, so they count into
+the request's own counter (like ``app.llm.usage``) and ``deps.usage_capture`` saves it.
+"""
+
+import logging
+from collections import Counter
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
+from datetime import UTC, date, datetime
+from typing import Literal
+
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.db_models import RuleCount
+
+logger = logging.getLogger(__name__)
+
+Rule = Literal[
+    # An answer with recipes, read against the rules, and why it was sent back.
+    "answers_read", "answers_allergen", "answers_child", "answers_diet",
+    # What it ended in, when no try was good.
+    "served_off_diet", "gave_up",
+    # The menu of the week: asked for, not usable or too late, its dishes, those taken out.
+    "menus_asked", "menus_failed", "titles_read", "titles_excluded", "titles_slow",
+]
+
+_counts: ContextVar[Counter[str] | None] = ContextVar("rule_counts", default=None)
+
+
+def count_rule(rule: Rule, times: int = 1) -> None:
+    """Outside a request that saves them (a script, a test) nothing is counted."""
+    counts = _counts.get()
+    if counts is not None and times:
+        counts[rule] += times
+
+
+@contextmanager
+def capture_rules() -> Iterator[Counter[str]]:
+    counts: Counter[str] = Counter()
+    token = _counts.set(counts)
+    try:
+        yield counts
+    finally:
+        _counts.reset(token)
+
+
+async def save_rule_counts(session: AsyncSession, counts: Mapping[str, int], day: date | None = None) -> None:
+    """Add them to today's totals. Commits, after the request is done with the session.
+    Never raises over the database: the recipe is on its way already."""
+    if not counts:
+        return
+    day = day or datetime.now(UTC).date()
+    try:
+        # What the request left uncommitted it did not want kept.
+        await session.rollback()
+        # Sorted, so two requests lock the rows in the same order.
+        for rule, times in sorted(counts.items()):
+            await session.execute(
+                insert(RuleCount).values(day=day, rule=rule, count=times)
+                .on_conflict_do_update(index_elements=["day", "rule"], set_={"count": RuleCount.__table__.c.count + times})  # type: ignore[attr-defined]
+            )
+        await session.commit()
+    except SQLAlchemyError as exc:
+        await session.rollback()
+        logger.warning("rule_counts_not_saved error=%s", type(exc).__name__)
