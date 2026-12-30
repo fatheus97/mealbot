@@ -542,6 +542,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.import.title_other": "Přidat {count} jídel?",
   "phoneHealth.import.text":
     "Jedna porce každého, vždy k\u00a0jeho dni, od {from} do {to} včetně. Jídlo, které tam už je, se nepřidá podruhé.",
+  "phoneHealth.import.textOneDay": "Jedna porce od každého jídla, ke dni {day}. Jídlo, které tam už je, se nepřidá podruhé.",
   "phoneHealth.import.incomplete_one": "Ještě {count} uvařené jídlo má neúplné údaje, a\u00a0proto se nepřidá.",
   "phoneHealth.import.incomplete_few": "Ještě {count} uvařená jídla mají neúplné údaje, a\u00a0proto se nepřidají.",
   "phoneHealth.import.incomplete_many": "Ještě {count} uvařeného jídla má neúplné údaje, a\u00a0proto se nepřidá.",
