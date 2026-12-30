@@ -600,6 +600,10 @@ export const en = {
   "phoneHealth.import.done_other": "{count} meals added.",
   "phoneHealth.import.none": "No cooked meal with complete figures yet.",
   "phoneHealth.import.failed": "That did not work, nothing was added. Please try again.",
+  "phoneHealth.apple.refused":
+    "Mealbot is not allowed to write there. Open the Health app, tap your profile, then Apps, then Mealbot, and allow it.",
+  "phoneHealth.google.refused":
+    "Mealbot is not allowed to write there. Search for Health Connect in the phone's settings, then open App permissions and Mealbot, and allow it.",
   "phoneHealth.apple.added":
     "One serving of this meal is now in Apple Health. Mealbot does this when you mark a meal as cooked. You can switch it off in Settings, under Nutrition.",
   "phoneHealth.google.added":

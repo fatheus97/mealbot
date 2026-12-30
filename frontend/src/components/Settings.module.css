@@ -184,6 +184,13 @@
   min-height: 18px;
 }
 
+.healthImport {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 16px;
+}
+
 .inline {
   display: flex;
   flex-wrap: wrap;

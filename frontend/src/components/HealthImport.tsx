@@ -24,23 +24,25 @@ export function HealthImport() {
   const refused = add.error !== null && "code" in add.error && add.error.code === "DENIED";
 
   return (
-    <div>
+    <div className={styles.healthImport}>
       <button
         type="button"
         className={ui.secondary}
-        disabled={cooked.isPending}
+        // Not disabled: that would drop the focus the dialog gives back.
+        aria-disabled={cooked.isPending}
         onClick={() => {
+          if (cooked.isPending) return;
           add.reset();
           cooked.mutate();
         }}
       >
         {t(cooked.isPending ? "phoneHealth.import.looking" : "phoneHealth.import.button")}
       </button>
-      <p className={styles.note}>{t("phoneHealth.import.note")}</p>
-      <p role="status" className={`${cooked.isError ? styles.error : styles.note} ${styles.status}`}>
-        {cooked.isError && t("phoneHealth.import.failed")}
-        {cooked.isSuccess && meals.length === 0 && t("phoneHealth.import.none")}
-        {add.isSuccess && tn("phoneHealth.import.done", add.data)}
+      <p role="status" className={cooked.isError ? styles.error : styles.note}>
+        {cooked.isError ? t("phoneHealth.import.failed")
+          : cooked.isSuccess && meals.length === 0 ? t("phoneHealth.import.none")
+          : add.isSuccess ? tn("phoneHealth.import.done", add.data)
+          : t("phoneHealth.import.note")}
       </p>
       {meals.length > 0 && (
         <ConfirmDialog
@@ -53,7 +55,7 @@ export function HealthImport() {
           destructive={false}
           loading={add.isPending}
           loadingLabel={t("phoneHealth.import.adding")}
-          error={add.isError ? t(refused ? `phoneHealth.${shop}.change` : "phoneHealth.import.failed") : null}
+          error={add.isError ? t(refused ? `phoneHealth.${shop}.refused` : "phoneHealth.import.failed") : null}
           onConfirm={() => add.mutate(meals)}
           onCancel={() => {
             cooked.reset();

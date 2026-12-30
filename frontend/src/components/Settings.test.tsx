@@ -626,9 +626,10 @@ describe('Settings: nutrition section', () => {
       vi.mocked(importMeals).mockRejectedValue(Object.assign(new Error('no'), { code: 'DENIED' }));
       await ask();
       await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add' }));
-      expect(await within(screen.getByRole('dialog')).findByText(/then Apps, then Mealbot/)).toBeVisible();
+      expect(await within(screen.getByRole('dialog')).findByText(/not allowed to write there/)).toBeVisible();
       await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add meals cooked before' })).toHaveFocus();
     });
 
     it.each([

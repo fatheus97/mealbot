@@ -554,6 +554,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "phoneHealth.import.done_other": "{count} jídel přidáno.",
   "phoneHealth.import.none": "Zatím tu není žádné uvařené jídlo s\u00a0úplnými údaji.",
   "phoneHealth.import.failed": "Nepovedlo se to a\u00a0nic se nepřidalo. Zkuste to prosím znovu.",
+  "phoneHealth.apple.refused":
+    "Mealbot tam nemá povoleno zapisovat. Otevřete aplikaci Zdraví, klepněte na svůj profil, pak na Aplikace a\u00a0na Mealbot, a\u00a0povolte to.",
+  "phoneHealth.google.refused":
+    "Mealbot tam nemá povoleno zapisovat. Vyhledejte v\u00a0nastavení telefonu Health Connect, otevřete Oprávnění aplikací a\u00a0Mealbot a\u00a0povolte to.",
   "phoneHealth.apple.added":
     "Jedna porce tohoto jídla je teď v\u00a0aplikaci Zdraví. Mealbot ji tam přidá pokaždé, když označíte jídlo jako uvařené. Vypnout to můžete v\u00a0Nastavení, v\u00a0oddílu Výživové hodnoty.",
   "phoneHealth.google.added":
