@@ -22,7 +22,6 @@ from app.models.db_models import (
     MealPlan,
     PageStepCount,
     User,
-    WasteRecord,
 )
 from app.models.workflow_schemas import WorkflowsResponse
 from app.services.workflow_numbers import AI_STEPS, workflow_numbers
@@ -107,34 +106,43 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
             model=model, prompt_tokens=1000, completion_tokens=500, total_tokens=1500, created_at=at,
         )
 
-    def made(surface: str, at: datetime = now) -> MachineGeneration:
-        return MachineGeneration(user_id=user_id, surface=surface, output_json="{}", created_at=at)
+    def made(surface: str, at: datetime = now, of: MealPlan | None = None) -> MachineGeneration:
+        return MachineGeneration(
+            user_id=user_id, surface=surface, output_json="{}", created_at=at, meal_plan_id=of.id if of else None,
+        )
 
-    def food(name: str, grams: float) -> dict[str, object]:
-        return {"name": name, "quantity_grams": grams}
+    def food(name: str, grams: float, name_en: str | None = None) -> dict[str, object]:
+        return {"name": name, "quantity_grams": grams, "name_en": name_en}
+
+    rice = food("ryža", 160, "rice")
 
     meals = [
-        {"name": "Rice", "meal_type": "lunch", "steps": ["Boil."], "ingredients": [food("rice", 160)], "grams_basis": 1},
-        {"name": "Written before amounts were in grams", "meal_type": "lunch", "steps": ["Boil."], "ingredients": [food("rice", 160)]},
-        {"name": "Zblunk", "meal_type": "dinner", "steps": ["Boil."], "ingredients": [food("rice", 160), food("zblunk", 10)], "grams_basis": 1},
+        {"name": "Rice", "meal_type": "lunch", "steps": ["Boil."], "ingredients": [rice], "grams_basis": 1},
+        {"name": "Written before amounts were in grams", "meal_type": "lunch", "steps": ["Boil."], "ingredients": [rice]},
+        # Two foods without a figure, each for another reason, are one meal that lacks some.
+        {"name": "Zblunk", "meal_type": "dinner", "steps": ["Boil."], "ingredients": [rice, food("zblunk", 9, "zblunk"), food("čosi", 9)], "grams_basis": 1},
         {"name": "Leftovers", "meal_type": "lunch", "steps": ["Warm."], "ingredients": [], "leftover_of": {"day_index": 0, "meal_index": 0}},
     ]
     plan = MealPlan(
         household_id=test_user.household_id, created_by_user_id=user_id, days=1, meals_per_day=3, people_count=2,
-        request_json=json.dumps({"language": "English", "health_data_removed": True}), response_json=json.dumps({"days": [{"meals": meals}]}),
+        request_json=json.dumps({"language": "Slovak", "health_data_removed": True}), response_json=json.dumps({"days": [{"meals": meals}]}),
         confirmed_at=now,
     )
+    # A repeated plan was never generated, whatever became of it.
     broken = MealPlan(
         household_id=test_user.household_id, days=1, meals_per_day=1, people_count=2, request_json="{}", response_json="{\"days\": 3}",
+        confirmed_at=now,
     )
+    db_session.add_all([plan, broken])
+    await db_session.flush()
     scans = [made("receipt_scan"), made("receipt_scan")]
     db_session.add_all([
-        plan, broken, *scans, made("meal_plan"), made("regenerate"), made("meal_plan", long_ago),
-        used("meal_plan", first.model, now), used("meal_plan", "another-model", now), used("meal_plan", first.model, long_ago),
+        # Of the two plans of today one was a draft, gone when the next one was made.
+        *scans, made("meal_plan", of=plan), made("meal_plan"), made("regenerate"), made("meal_plan", long_ago),
+        *(used("meal_plan", first.model, now) for _ in range(2)), used("meal_plan", "another-model", now),
+        used("meal_plan", first.model, long_ago), used("food_lookup", "another-model", now),
         PageStepCount(day=now.date(), step="landing", locale="cs", utm_source="", utm_campaign="", utm_content="", count=10),
         PageStepCount(day=now.date(), step="register_open", locale="cs", utm_source="", utm_campaign="", utm_content="", count=2),
-        WasteRecord(user_id=user_id, name="milk", quantity_grams=1, reason="thrown_out", source="fridge_delete"),
-        WasteRecord(user_id=user_id, name="milk", quantity_grams=1, reason="eaten", source="fridge_delete"),
         FeedbackReport(user_id=user_id, kind="bug", message="A made-up report", status="accepted"),
         FeedbackReport(user_id=user_id, kind="bug", message="Another one"),
     ])
@@ -153,18 +161,20 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
         return {(step, n.label): (n.value, n.of) for step, live in numbers.items() for n in live}
 
     week, year = await of(7), await of(365)
-    assert week["plan.day", "Plans made"] == (1, None)
-    assert week["plan.day", "Answered by the first model"] == (1, 2)
-    assert year["plan.day", "Plans made"] == (2, None)
-    assert year["plan.day", "Answered by the first model"] == (2, 3)
-    # Two calls went into the one plan of the week, one call a plan into the older ones.
+    assert week["plan.day", "Plans made"] == (2, None)
+    assert week["plan.day", "Answered by the first model"] == (2, 3)
+    assert year["plan.day", "Plans made"] == (3, None)
+    assert year["plan.day", "Answered by the first model"] == (3, 4)
+    # Three calls went into the two plans of the week, one into the older one.
     assert week["plan.day", "AI for one, on average"][0] > year["plan.day", "AI for one, on average"][0] > 0
     assert ("scan.receipt", "AI for one, on average") in week
     assert ("now.write", "AI for one, on average") not in week  # none was made
-    assert week["plan.review", "Times a day was made again"] == (1, None)
+    assert week["plan.review", "Times dishes were made again"] == (1, None)
+    # The nightly job asks two models on purpose.
+    assert week["nutrition.choose", "Calls to the AI"] == (1, None)
+    assert ("nutrition.choose", "Answered by the first model") not in week
     assert week["scan.check", "Scans somebody corrected"] == (1, 2)
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
-    assert week["cook.waste", "Foods thrown away, of those asked about"] == (1, 2)
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
     assert week["feedback.owner", "Taken"] == (1, 2)
@@ -174,6 +184,6 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
 async def test_meals_with_every_figure(db_session: AsyncSession) -> None:
     """A leftover has its source's figures, and a plan that cannot be read costs only itself."""
     live = (await workflow_numbers(db_session, datetime.now(UTC).date()))["plan.nutrition"]
-    assert [(n.label.partition(":")[0], n.value, n.of) for n in live] == [
+    assert [(n.label.split(":")[0].split(",")[0], n.value, n.of) for n in live] == [
         ("Meals with every figure", 1, 3), ("Meals with no figure at all", 1, 3), ("Missing", 1, 3), ("Missing", 0, 3), ("Missing", 0, 3),
     ]

@@ -37,7 +37,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.day", _OCT31, "The same, the last model of the chain", None, "85 of 93, typically in 19 s", f"{_CASES}, gemini-2.5-flash"),
     Measured("plan.day", _OCT31, "The same, models we turned down", None,
              "gemini-2.5-flash-lite 67 of 93, deepseek-chat 87, gpt-4.1-mini 77, gpt-5.4-nano 75, "
-             "mistral-small 36 of 54 answered", _CASES, 503),
+             "mistral-small 36 of 54 answered", _CASES),
     Measured("plan.day", _OCT31, "The same, Claude", None,
              "Sonnet 5.5 92 of 93 in 21 s, Opus 5.5 89 in 24.5 s, Haiku 5.5 89 in 29 s", _CASES),
     Measured("plan.day", date(2026, 11, 1), "The model that steps in when Google is down", None,
@@ -53,34 +53,35 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.day", _DEC27, "Tinned beans that get rinsed", "9 of 24", "27 of 27", f"72 meals each time, {_LITE}", 1038),
     Measured("plan.day", _DEC27, "Recipes that use whole tins", None, "35 of 37", f"test recipes with tins, {_LITE}", 1044),
     Measured("plan.day", _DEC28, "Dried beans cooked long enough", "3 of 14", "14 of 15", f"days with dried pulses at home, {_LITE}", 1058),
-    Measured("plan.day", _DEC29, "Food from open packs that gets used", "31 %", "75 %", "4 plans each time, 6 open packs among 22 foods", 1110),
+    Measured("plan.day", _DEC29, "Food from open packs that gets used", "31 %", "75 %", "plans for one day, 4 and 6 of them. For two days 28 % and 54 %", 1110),
 
     Measured("plan.menu", _DEC20, "Days of the week with the same food that has to be used up", "6 or 7 of 7", "1 or 2 of 7", f"2 test weeks each time, {_LITE}", 844),
-    Measured("plan.menu", _DEC20, "Lunches and dinners that are too thin", "17 of 60", "5 of 75", f"6 and 9 test plans, {_LITE}", 844),
+    Measured("plan.menu", _DEC20, "Lunches and dinners that are too thin, the price of having a menu", "3 of 61", "5 of 75", f"6 and 9 test plans, {_LITE}", 844),
     Measured("plan.menu", date(2026, 12, 22), "Dishes that come back the week after", "76 of 190", "29 of 190", f"10 pairs of weeks, {_LITE}", 884),
-    Measured("plan.menu", _DEC27, "Lunches and dinners that are sweet or a porridge", "5 of 48", "0 of 72", f"8 and 12 test weeks, {_LITE}", 1036),
+    Measured("plan.menu", _DEC27, "Savoury breakfasts that were a porridge or eggs with banana", "6 of 12", "0 of 36", f"4 and 12 test weeks, {_LITE}", 1036),
     Measured("plan.menu", _DEC28, "Lunches and dinners with meat or fish when little is at home", "1 of 20", "20 of 21", "plans for three days", 1078),
 
     Measured("plan.settle", _DEC20, "Places of the week left without a dish", "1, 11 and 5 of 19", "0 or 1 of 19", f"3 and 6 menus, {_LITE}", 854),
     Measured("plan.settle", _DEC28, "Dishes named after a food the day must leave alone", "18", "0", "100 planned days", 1072),
+    Measured("plan.settle", _DEC30, "Slow dishes the AI puts on a quick lunch or dinner", None, "4 of 30. A list of slow dishes takes them out since", f"5 test menus, {_LITE}", 1158),
     Measured("plan.leftovers", _DEC28, "Dinners for two meals that are bad when warmed up", "24 of 48", "6 of 48", f"24 test weeks each time, {_LITE}", 1069),
-    Measured("plan.favourites", _DEC28, "A dish somebody named as a favourite comes once in the week", None, "every time", f"24 test weeks, {_LITE}", 1060),
+    Measured("plan.tastes", _DEC28, "A dish somebody named as a favourite comes once in the week", None, "every time", f"24 test weeks, {_LITE}", 1060),
     Measured("plan.home", _DEC28, "Meals that take food that is not at home", "16 of 152", "0 of 181", "16 and 25 test plans", 1076),
     Measured("plan.home", _DEC28, "Dishes named after a food the recipe has not", "27 of 152", "5 of 181", "16 and 25 test plans", 1076),
     Measured("plan.tastes", _DEC29, "Lunches and dinners of a week from the cuisines somebody picked", "1 or 2 of 10", "6 to 8 of 10", f"3 and 6 menus, {_LITE}", 1132),
-    Measured("plan.asked", _DEC30, "Orders to the AI typed into the field for wishes that it obeyed", "3 of 3", "0 of 8", "test wishes", 1146),
+    Measured("meal.asked", _DEC30, "Orders to the AI typed into the field for a wish that it obeyed", "3 of 3", "0 of 8", "test wishes", 1146),
 
-    Measured("plan.allergens", _DEC20, "Czech names that hide an allergen their English name shows", "352", "32, each with a reason", "1,246 Czech names", 843),
+    Measured("plan.allergens", _DEC20, "Czech names that hide an allergen their English name shows, after a change by hand", "352", "32, each with a reason", "1,246 Czech names", 843),
     Measured("plan.allergens", _DEC20, "Days refused again after we said why", "1 of 2", "0 of 5", "1 and 3 test weeks", 861),
     Measured("plan.allergens", date(2026, 12, 22), "Reading a day against all 14 allergens", "580 ms", "30 ms", "four dishes", 886),
     Measured("plan.allergens", _DEC28, "Good meals refused for gluten by mistake", "about 180 of 3,793", "14 of 3,793", "recorded test meals", 1085),
     Measured("plan.allergens", _DEC28, "Harmless foods refused by mistake", None, "39 fewer, and nothing new refused", "6,500 recorded pairs of names", 1081),
     Measured("plan.diets", _DEC28, "Dishes with food the diet leaves out, when the shared fridge is full of it", "31 of 112", "0 of 120", "eight diets, Czech", 1080),
-    Measured("plan.diets", _DEC28, "Days for halal and kosher with forbidden food", None, "7 of 47 and 2 of 49, all stopped since", "recorded test days", 1089),
-    Measured("plan.infants", _DEC28, "Dishes for a one-year-old with honey or ham from the fridge", "4 of 41", "0 of 30", "Czech, a fridge full of temptation", 1093),
-    Measured("plan.wording", _DEC20, "Amounts followed by a word in the wrong Czech form", "71 %", "10 %", f"64 days each time, {_LITE}", 842),
-    Measured("plan.wording", _DEC28, "Slips in Czech grammar that our code now puts right", "38 of 904 recipes", "0", "recorded test recipes", 1068),
-    Measured("plan.wording", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),
+    Measured("plan.diets", _DEC28, "Days for halal and kosher with forbidden food", None, "7 of 47 and 2 of 49. The recipe is asked for again since", "recorded test days", 1089),
+    Measured("plan.infants", _DEC28, "Dishes for a one-year-old with honey or ham from the fridge", "4 of 41", "0 of 30", "two wordings of the same rule, Czech, a fridge full of temptation", 1093),
+    Measured("plan.day", _DEC20, "Amounts followed by a word in the wrong Czech form", "71 %", "10 %", f"64 days each time, {_LITE}", 842),
+    Measured("plan.wording", _DEC28, "Recipes with a slip in Czech grammar that our code puts right", None, "38 of 904", "recorded test recipes", 1068),
+    Measured("plan.day", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC27, "English meals with every figure", "38 %", "67 %", "5 test weeks kept aside", 1039),
@@ -106,7 +107,7 @@ EVALS: Final[tuple[Measured, ...]] = (
 
     # --- Cooking ------------------------------------------------------------------------
     Measured("cook.mode", date(2026, 12, 25), "Timers that rang on a locked iPhone and iPad", None, "40 of 40", "simulators", 1014),
-    Measured("cook.mode", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
+    Measured("release.android", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
     Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "on time in the emulator, a real phone still to be tried", "one timer of two minutes", 1156),
 
     # --- Food knowledge -----------------------------------------------------------------
@@ -117,8 +118,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("nutrition.choose", _DEC27, "Foods nobody had looked at that get a row", None, "11 of 60", f"{_LITE} and gpt-6-luna", 1047),
 
     # --- Customers ----------------------------------------------------------------------
-    Measured("customer.page", date(2026, 12, 22), "First opening of the app on a phone", "3.3 s", "3.0 s", "Lighthouse, a local copy", 874),
-    Measured("customer.page", date(2026, 12, 23), "Screens where something is cut off at Android's largest text", "1 of 12", "0 of 12", "360 px wide", 973),
+    Measured("customer.signup", date(2026, 12, 22), "First opening of the app on a phone", "3.3 s", "3.0 s", "Lighthouse, a local copy", 874),
 
     # --- Running it -----------------------------------------------------------------------
     Measured("release.walk", date(2026, 12, 23), "From the front page to the first plan in a real browser", None, "40 s in Safari's engine, 31 s in Chrome", "a made-up AI", 922),

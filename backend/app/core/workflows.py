@@ -80,11 +80,12 @@ _PLAN: Final = Flow(
                  "Without their consent to health data it stops here.",
                  RULE, "app/services/health_consent.py:resolve_eaters"),
             Step("plan.fridge", "What is at home",
-                 "The fridge without food that is out of date or that somebody must not eat, "
-                 "and with what spoils first marked.",
+                 "The fridge without food that is out of date, that confirmed plans still need or that "
+                 "somebody must not eat, and with what spoils first marked.",
                  RULE, "app/services/planned_food.py:stock_for_generation"),
             Step("plan.budget", "Is there AI left for this account",
-                 "Every household has a monthly allowance. Over it, nothing is asked of the AI.",
+                 "Every household has a monthly allowance, a trial one for its whole time. "
+                 "Over it, nothing is asked of the AI.",
                  RULE, "app/services/usage_budget.py:get_budget_status"),
         ),
         (
@@ -94,9 +95,10 @@ _PLAN: Final = Flow(
                  "Puts a favourite dish into some of the places, when it suits everybody and was not cooked lately.",
                  RULE, "app/services/cookbook_dishes.py:place_favourites"),
             Step("plan.home", "Meals only from what is at home",
-                 "Deals the food at home among the meals that must not need any shopping.",
+                 "Says how many meals the food at home is enough for, and deals it among them.",
                  RULE, "app/services/week_outline.py:home_slots"),
-            Step("plan.tastes", "Tastes", "Deals the cuisines they picked among the lunches and dinners.",
+            Step("plan.tastes", "Tastes", "Deals the cuisines they picked among the lunches and dinners, "
+                 "and says which meals have to be quick.",
                  RULE, "app/services/tastes.py:deal_cuisines"),
         ),
         (Step("plan.menu", "Week's menu", "One call for the names of all dishes, so that no two are alike "
@@ -104,24 +106,26 @@ _PLAN: Final = Flow(
               AI, "app/services/week_outline.py:draft_week",
               back="Without an answer in time every day is planned by itself"),),
         (Step("plan.settle", "Check of the menu", "Takes out dishes that name what somebody must not eat, "
-              "and too much of one food. A spare dish takes the place.",
+              "too much of one food, and a slow dish on a quick day. A spare dish takes the place.",
               RULE, "app/services/week_outline.py:settle_outline"),),
-        (Step("plan.day", "Recipes", "One call a day, all days at once: amounts, steps and minutes of each dish.",
+        (Step("plan.day", "Recipes", "One call a day, up to four days at once: amounts, steps and minutes of each dish.",
               AI, "app/services/meal_planner.py:generate_single_day",
               back="The next model answers when one is down or too slow"),),
         (
-            Step("plan.allergens", "Allergens", "Reads every ingredient and step against our lists of words, "
-                 "in Czech, Slovak and English. Refuses the day when in doubt.",
+            Step("plan.allergens", "Allergens", "Reads every ingredient by its Czech and its English name, and English "
+                 "steps, against our lists of words. Refuses the day when in doubt. Sulphites are only asked of the AI.",
                  RULE, "app/services/allergen_screen.py:screen_meals_for_allergens",
-                 back="Back to the recipes, up to twice, with what was refused. Then no plan at all"),
-            Step("plan.infants", "Small children", "Honey, whole nuts, salt and more, by the child's age.",
+                 back="Back to the recipes with what was refused, up to three times. Then no plan at all"),
+            Step("plan.infants", "Small children", "Honey, raw eggs, whole nuts and more, by the child's age. Sizes and amounts are only asked of the AI.",
                  RULE, "app/services/infant_screen.py:screen_meals_for_infant", back="Back to the recipes, the same way"),
-            Step("plan.diets", "Diets", "Food that a diet leaves out.",
-                 RULE, "app/services/diet_screen.py:foods_off_the_diet", back="Back to the recipes, the same way"),
+            Step("plan.diets", "Diets", "Food that a vegetarian, vegan, pescatarian, halal or kosher diet leaves out. Without "
+                 "gluten or milk is checked as an allergy. Diets about amounts, such as keto, are only asked of the AI.",
+                 RULE, "app/services/diet_screen.py:foods_off_the_diet",
+                 back="Back to the recipes. After the last try the dish is served as it is"),
         ),
         (
             Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
-                 "whole tins, no words left in English.", RULE, "app/services/recipe_wording.py:tidy_wording"),
+                 "beans from a tin rinsed.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",
@@ -133,7 +137,7 @@ _PLAN: Final = Flow(
             Step("plan.shopping", "Shopping list", "What the recipes need minus what is at home, in packs as they are sold.",
                  RULE, "app/services/shopping.py:draft_shopping_list"),
         ),
-        (Step("plan.review", "Looks at it", "Changes a recipe by hand, swaps a dish, has a day made again.",
+        (Step("plan.review", "Looks at it", "Changes a recipe by hand, swaps a dish, has dishes made again.",
               PERSON, "frontend/src/components/PlanDraft.tsx"),),
         (Step("plan.confirmed", "Confirms the plan", "From now on the food at home is reserved for it.",
               PERSON, "app/api/plan.py:confirm_plan"),),
@@ -150,14 +154,14 @@ _ONE_MEAL: Final = Flow(
               RULE, "app/services/diet_screen.py:diet_of_a_wish"),),
         (Step("meal.write", "One recipe", "Knows the rest of the week and every dish turned down so far.",
               AI, "app/services/meal_planner.py:generate_partial_day"),),
-        (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets, and here also food they avoid.",
+        (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, once they said what they want.",
               RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
         (Step("meal.offered", "Yes, or no and why", "The plan does not change before the yes.",
               PERSON, "app/services/meal_proposals.py:sign_proposal", back="Back to the recipe, with the no and its reason"),),
         (Step("meal.in", "Into the plan", "The shopping list and what is reserved at home change with it. "
               "Refused when somebody added an allergy meanwhile.", RULE, "app/api/plan.py:add_meal"),),
-        (Step("meal.taste", "Remember it?", "Offers to add what they said to their tastes.",
-              PERSON, "app/services/tastes.py:favourites_for"),),
+        (Step("meal.taste", "Remember it?", "Offers to add the new dish to what they like.",
+              PERSON, "frontend/src/components/RememberDish.tsx"),),
     ),
 )
 
@@ -196,14 +200,15 @@ _SCAN: Final = Flow(
               "What it lacks keeps the AI's name and waits in Food names.",
               RULE, "app/core/shelf_names.py:shelf_name"),),
         (
-            Step("scan.keeps", "How long it keeps", "By the table of storage times, opened packs by a table of their own.",
+            Step("scan.keeps", "How long it keeps", "By the table of storage times, opened packs by a table of their own. "
+                 "What they lack has the AI's guess, marked as one.",
                  RULE, "app/services/fridge_dates.py:scan_date"),
-            Step("scan.question", "“Did we get this right?”", "At most one question a scan, about a name the table changed.",
+            Step("scan.question", "“Did we get this right?”", "At most one question a scan: about a name our table lacks, else one it changed.",
                  PERSON, "app/services/food_names.py:question_for"),
         ),
         (Step("scan.check", "Looks it over", "Corrects what was read badly.", PERSON,
               "frontend/src/components/ReceiptScanner.tsx"),),
-        (Step("scan.saved", "Into the fridge", "Joined with the same food that is there already.",
+        (Step("scan.saved", "Into the fridge", "Joined with the same food that is there already, when the date is the same.",
               RULE, "app/services/fridge_service.py:merge_into_fridge_buckets"),),
     ),
 )
@@ -216,7 +221,7 @@ _COOK: Final = Flow(
               RULE, "app/services/shopping.py:shared_shopping_list"),),
         (Step("cook.bought", "Bought", "What was ticked goes into the fridge, with a look at the amounts.",
               PERSON, "frontend/src/components/ShoppingList.tsx"),),
-        (Step("cook.mode", "Cooking mode", "Step by step with timers. The phone rings when it is locked.",
+        (Step("cook.mode", "Cooking mode", "Step by step with timers. In the phone app they ring on a locked phone.",
               PERSON, "frontend/src/contexts/timerNotifications.ts"),),
         (Step("cook.done", "Cooked", "Marks the meal.", PERSON, "app/api/plan.py:cook_meal"),),
         (
@@ -224,14 +229,15 @@ _COOK: Final = Flow(
                  RULE, "app/services/fridge_service.py:allocate_fifo"),
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
-            Step("cook.health", "Apple Health and Health Connect", "One serving, only when every figure is known.",
-                 OUTSIDE, "frontend/src/health/appleHealth.ts"),
+            Step("cook.health", "Apple Health and Health Connect", "One serving, only when every figure is known. "
+                 "Only in the phone apps.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
             Step("cook.waste", "Thrown away", "What went to waste and why.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
         ),
         (Step("cook.moved", "“Not cooking today”", "The meal and the later ones of its kind move by a day.",
               RULE, "app/services/plan_shift.py:move_later"),),
-        (Step("cook.finish", "Finishing the plan", "Asks about the meals nobody marked, and frees the food.",
+        (Step("cook.finish", "Finishing the plan", "Frees the food of the meals that were not cooked, and asks what became of food past its date "
+              "when they want to be asked.",
               PERSON, "app/services/plan_service.py:finish_plan_fridge"),),
     ),
 )
@@ -240,15 +246,15 @@ _NUTRITION: Final = Flow(
     "nutrition", KNOWLEDGE, "Energy of a food nobody has asked about yet",
     "The table of nutrients grows by itself, and an unsure answer waits for a person.",
     (
-        (Step("nutrition.table", "The reviewed table", "Czech, Slovak and English names on the rows of the official French table of foods.",
+        (Step("nutrition.table", "The reviewed table", "Czech and English names on the rows of the official French table of foods.",
               RULE, "app/core/nutrition_reference.py:nutrition_reference"),),
-        (Step("nutrition.missing", "What is missing", "Names seen in several households that the table lacks.",
+        (Step("nutrition.missing", "What is missing", "Names in the saved plans that the table lacks, at most 60 a night.",
               RULE, "app/services/nutrition.py:missing_key"),),
         (Step("nutrition.choose", "Two models choose a row", "Each by itself, every night, from rows our rules let through.",
               AI, "app/services/food_lookup.py:match_names"),),
-        (Step("nutrition.agree", "Do they agree", "The same row twice is used from then on. Two different ones are not.",
+        (Step("nutrition.agree", "Do they agree", "The same row twice, or two with nearly the same figures, is used from then on.",
               RULE, "app/scripts/food_lookup.py:learn"),),
-        (Step("nutrition.asks", "The owner decides", "A mail with what two models could not agree on.",
+        (Step("nutrition.asks", "The owner decides", "On Sundays both models look again. What is left goes to a mail.",
               PERSON, "app/scripts/food_lookup.py:settle"),),
         (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not.",
               RULE, None, PLANNED),),
@@ -266,29 +272,27 @@ _NAMES: Final = Flow(
         (Step("names.answers", "People's answers", "Good or bad, counted.", PERSON, "app/services/food_names.py:count_answer"),),
         (Step("names.owner", "The owner decides", "In the tab Food names. Used from then on.",
               PERSON, "app/services/food_names.py:decide"),),
-        (Step("names.file", "Into the table for good", "Approved names go into the file with the next release.",
+        (Step("names.file", "Into the table for good", "Approved names are read once more and moved into the file by hand.",
               PERSON, "docs/food-names.md"),),
     ),
 )
 
 _SAFE: Final = Flow(
     "safe", KNOWLEDGE, "The rules that keep a plan safe",
-    "None of these is left to the AI.",
+    "Our own lists. The finished recipe is checked against most of them, the rest is only told to the AI.",
     (
         (
-            Step("safe.allergens", "Words of 14 allergens", "And products that hide one.",
+            Step("safe.allergens", "Words of 14 allergens", "And products that hide one. Checked, all but sulphites.",
                  RULE, "app/core/dietary_reference.py:resolve_dietary_context"),
-            Step("safe.diets", "Foods each diet leaves out", "By the name of the food.",
+            Step("safe.diets", "Foods a diet leaves out", "By the name of the food. Checked for five diets.",
                  RULE, "app/core/diet_foods.py:is_off_the_diet"),
-            Step("safe.children", "What a small child must not get", "By age.",
+            Step("safe.children", "What a small child must not get", "By age. Checked.",
                  RULE, "app/core/diet_foods.py:is_not_for_the_age"),
-        ),
-        (
             Step("safe.storage", "How long food keeps", "Rather a day less than a day more.",
                  RULE, "app/core/storage_reference.py:storage_reference"),
             Step("safe.opened", "How long it keeps once opened", "",
                  RULE, "app/services/fridge_dates.py:fridge_dates"),
-            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan.",
+            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan. Told to the AI, not checked.",
                  RULE, "app/core/pulses.py:dried_pulses"),
         ),
     ),
@@ -310,9 +314,9 @@ _CUSTOMER: Final = Flow(
         (Step("customer.signup", "Signs up", "An address and a password, or an invite.", PERSON, "app/api/user.py:register_user"),),
         (Step("customer.address", "Confirms the address", "One reminder after a day.",
               PERSON, "app/services/email_verification.py:redeem"),),
-        (Step("customer.questions", "Five questions about taste", "Each can be skipped.",
+        (Step("customer.questions", "Questions about taste", "Each can be skipped.",
               PERSON, "frontend/src/components/Tastes.tsx"),),
-        (Step("customer.trial", "Trial", "Starts with a card. One for a person.", PERSON, "app/services/trial_guard.py:capture_and_enforce"),),
+        (Step("customer.trial", "Trial", "Starts with a card. One for a household and for a card.", PERSON, "app/services/trial_guard.py:capture_and_enforce"),),
         (
             Step("customer.web", "Pays on the web", "Stripe.", OUTSIDE, "app/services/stripe_service.py:create_checkout_session"),
             Step("customer.apple", "Pays in the iPhone app", "Waits for the release in the App Store.",
@@ -337,11 +341,14 @@ _FEEDBACK: Final = Flow(
               AI, "app/services/feedback_triage.py:triage_report"),),
         (Step("feedback.owner", "The owner takes it", "In the tab Feedback, with a comment for whoever fixes it.",
               PERSON, "frontend/src/components/admin/FeedbackPanel.tsx"),),
-        (Step("feedback.ticket", "A ticket on GitHub", "", RULE, "app/services/feedback_ticket.py:create_issue_for_report"),),
+        (
+            Step("feedback.ticket", "A ticket on GitHub", "Only if the sender agreed that Claude reads it.",
+                 RULE, "app/services/feedback_ticket.py:create_issue_for_report"),
+            Step("feedback.credit", "Thanks", "A discount for a report that was taken, for those who pay monthly on the web.",
+                 RULE, "app/services/feedback_credit.py:maybe_grant_credit"),
+        ),
         (Step("feedback.fix", "Claude writes the fix", "Every morning. Small ones go on by themselves, big ones wait.",
               AI, ".claude/commands/work-tickets.md"),),
-        (Step("feedback.credit", "Thanks", "A discount for a report that was taken.",
-              RULE, "app/services/feedback_credit.py:maybe_grant_credit"),),
     ),
 )
 
@@ -353,7 +360,7 @@ _RELEASE: Final = Flow(
         (
             Step("release.tests", "Tests", "Of the server and of the web.", RULE, ".github/workflows/ci.yml"),
             Step("release.walk", "A walk through the app", "A real Chrome and a real Safari engine: "
-                 "sign-up to the first plan, and a scan of 26 screens for people who see badly.",
+                 "sign-up to the first plan, and a check of every main screen for people who see badly.",
                  RULE, "e2e/signup.mjs"),
             Step("release.review", "A second model reads it", "A serious finding stops the change.",
                  AI, ".github/workflows/claude-review.yml", back="Back to the change"),
@@ -383,13 +390,17 @@ _NIGHT: Final = Flow(
                  JOB, "deploy/systemd/mealbot-food-lookup.timer"),
             Step("night.reminder", "Reminder to confirm the address", "One, never a second.",
                  JOB, "app/services/email_verification.py:remind_unconfirmed"),
-        ),
-        (
-            Step("night.money", "Payments that need a look", "A failed card, a refund, a country where we may not sell.",
+            Step("night.money", "Taxes that need a look", "A reminder every month, and a message when sales come near a VAT limit.",
                  JOB, "app/services/billing_alerts.py:run_billing_alerts"),
             Step("night.clean", "Old records go", "Sessions, links and requests past their time.",
                  JOB, "app/services/authsession_cleanup.py:sweep_expired_auth_sessions"),
-            Step("night.disk", "Is the disk filling up", "", JOB, "app/scripts/disk_alert.py:decide"),
+            Step("night.disk", "Is the disk filling up", "Every hour.", JOB, "app/scripts/disk_alert.py:decide"),
+            Step("night.tidy", "Foods nobody could agree on", "Every Sunday: both models look again, doubles are joined, "
+                 "and the owner gets a mail with the rest.", JOB, "deploy/systemd/mealbot-food-tidy.timer"),
+            Step("night.room", "Old versions of the app go", "Every Sunday, for room on the disk.",
+                 JOB, "deploy/systemd/mealbot-docker-cleanup.timer"),
+            Step("night.alike", "Favourites prepared for finding alike ones", "Every night. The AI is not shown them now.",
+                 JOB, "deploy/systemd/mealbot-embedding-backfill.timer"),
         ),
     ),
 )

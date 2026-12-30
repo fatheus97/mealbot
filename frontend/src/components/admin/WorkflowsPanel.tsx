@@ -86,7 +86,7 @@ function LiveNumber({ live }: { live: WorkflowLive }) {
   return (
     <li style={{ marginTop: 6 }}>
       <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
-        <span>{live.label}{live.ever && <span style={small}> (today)</span>}</span>
+        <span>{live.label}{live.ever && <span style={small}> (as of today)</span>}</span>
         <span style={{ fontWeight: 600, color: colors.text, whiteSpace: "nowrap" }}>
           {live.of === 0 ? "none yet" : live.unit === "czk" ? czk(live.value) : count(live.value)}
           {!!live.of && ` of ${count(live.of)}`}
@@ -224,7 +224,7 @@ export function WorkflowsPanel() {
   const [chosen, setChosen] = useState<string | null>(null);
   const map = useRef<HTMLDivElement>(null);
   const cameFrom = useRef<string | null>(null);
-  const { data, isLoading, error } = useQuery({
+  const { data, isLoading, error, isPlaceholderData } = useQuery({
     queryKey: ["admin", "workflows", period],
     queryFn: () => fetchAdminWorkflows(Number(period)),
     placeholderData: keepPreviousData,
@@ -247,8 +247,11 @@ export function WorkflowsPanel() {
   };
 
   return (
-    <QueryState isLoading={isLoading} error={error}>
+    <>
       <Choice label="Numbers of the last" options={PERIODS.map(([days, name]) => [days, name] as const)} value={period} onChange={setPeriod} />
+      <p style={{ ...small, margin: "0.5rem 0 0" }}>Everybody counts, us too. Only the steps of new accounts leave us and invited people out.</p>
+      <QueryState isLoading={isLoading} error={error}>
+      <div style={{ opacity: isPlaceholderData ? 0.5 : 1 }}>
       {flow ? <Diagram key={flow.id} flow={flow} period={PERIODS.find(([days]) => days === period)![2]} back={back} /> : (
         <div ref={map} style={{ marginTop: "1.25rem" }}>
           <StatRow>
@@ -267,6 +270,8 @@ export function WorkflowsPanel() {
           <NotLive flows={flows} open={setChosen} />
         </div>
       )}
-    </QueryState>
+      </div>
+      </QueryState>
+    </>
   );
 }

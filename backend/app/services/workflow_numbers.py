@@ -5,8 +5,10 @@ Counts only, over everybody. No number here is about a person, and none reads
 allergies, diets or ages: those were given for cooking, not for statistics.
 """
 
+import asyncio
 import logging
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from typing import Final
 
@@ -36,20 +38,20 @@ from app.models.db_models import (
     PageStepCount,
     SaleRecord,
     User,
-    WasteRecord,
 )
 from app.models.plan_models import SingleDayResponse
 from app.models.workflow_schemas import FlowOut, Live, MeasuredOut, StepOut, WorkflowsResponse
 from app.services.learned_foods import learned_table
 from app.services.llm_cost import cost_of
-from app.services.nutrition import day_nutrition
-from app.services.usage_stats import pays_now
+from app.services.nutrition import Learned, day_nutrition
+from app.services.usage_stats import ever_subscribed, pays_now
 
 logger = logging.getLogger(__name__)
 
 #: The step in which the AI works for each LlmUsage.surface.
 AI_STEPS: Final = {
     "meal_plan": "plan.day",
+    "regenerate": "plan.review",
     "add_meal": "meal.write",
     "single_recipe": "now.write",
     "missing_ingredient": "now.missing",
@@ -100,29 +102,33 @@ async def _ai(session: AsyncSession, since: datetime, out: Numbers) -> None:
         .where(col(MachineGeneration.created_at) >= since).group_by(col(MachineGeneration.surface))
     )).tuples().all())
     names = {
-        "meal_plan": "Plans made", "add_meal": "Dishes said yes to", "single_recipe": "Recipes made",
-        "missing_ingredient": "Answers given", "receipt_scan": "Photos and texts read",
+        "meal_plan": "Plans made", "regenerate": "Times dishes were made again", "add_meal": "Dishes said yes to",
+        "single_recipe": "Recipes made", "missing_ingredient": "Recipes rewritten", "receipt_scan": "Receipts, texts and photos of food read",
     }
     for surface, step in AI_STEPS.items():
         if surface in names:
             out[step].append(Live(label=names[surface], value=made.get(surface, 0)))
-        out[step].append(Live(label="Calls to the AI", value=calls[surface]))
-        # A model left the chain since: its calls count as answered by another.
-        out[step].append(Live(label="Answered by the first model", value=by_first[surface], of=calls[surface]))
+        out[step].append(Live(label="Calls to the AI, menus included" if surface == "meal_plan" else "Calls to the AI", value=calls[surface]))
+        # The nightly job asks two models on purpose. A model that left the chain
+        # since: its calls count as answered by another.
+        if surface != "food_lookup":
+            out[step].append(Live(label="Answered by the first model", value=by_first[surface], of=calls[surface]))
         if made.get(surface):
             out[step].append(Live(label="AI for one, on average", value=czk[surface] / made[surface], unit="czk"))
-    out["plan.review"].append(Live(label="Times a day was made again", value=made.get("regenerate", 0)))
 
 
 async def _plans(session: AsyncSession, since: datetime, out: Numbers) -> None:
-    planned = (col(MealPlan.kind) == "planned", col(MealPlan.created_at) >= since)
-    confirmed = await _count(session, MealPlan, *planned, col(MealPlan.confirmed_at).is_not(None))
-    out["plan.confirmed"].append(Live(label="Plans confirmed", value=confirmed, of=await _count(session, MealPlan, *planned)))
+    # Of the plans made: a draft nobody confirmed is deleted with the next one, only
+    # what was generated is still known of it.
+    generated = (col(MachineGeneration.surface) == "meal_plan", col(MachineGeneration.created_at) >= since)
+    confirmed = await _count(session, MachineGeneration, *generated, col(MachineGeneration.meal_plan_id).in_(
+        select(col(MealPlan.id)).where(col(MealPlan.confirmed_at).is_not(None))
+    ))
+    out["plan.confirmed"].append(Live(label="Plans confirmed", value=confirmed, of=await _count(session, MachineGeneration, *generated)))
     cooked = (col(MealEntry.cooked_at) >= since,)
     out["cook.done"].append(Live(label="Meals cooked", value=await _count(session, MealEntry, *cooked)))
     out["cook.rests"].append(Live(
-        label="Cooked meals with something left", value=await _count(session, MealEntry, *cooked, col(MealEntry.rest_portions).is_not(None)),
-        of=await _count(session, MealEntry, *cooked),
+        label="Meals with portions left", value=await _count(session, MealEntry, col(MealEntry.rest_portions).is_not(None)), ever=True,
     ))
     out["cook.finish"].append(Live(label="Plans finished", value=await _count(session, MealPlan, col(MealPlan.finished_at) >= since)))
     out["plan.favourites"].append(Live(
@@ -136,21 +142,11 @@ async def _plans(session: AsyncSession, since: datetime, out: Numbers) -> None:
     out["plan.review"].append(Live(label="Recipes changed by hand", value=edits))
     scans = await _count(session, MachineGeneration, col(MachineGeneration.surface) == "receipt_scan", col(MachineGeneration.created_at) >= since)
     out["scan.check"].append(Live(label="Scans somebody corrected", value=min(scans, changed.get("receipt_merge", 0)), of=scans))
-    gone = dict((await session.execute(
-        select(col(WasteRecord.reason), func.count()).where(col(WasteRecord.created_at) >= since).group_by(col(WasteRecord.reason))
-    )).tuples().all())
-    out["cook.waste"].append(Live(label="Foods thrown away, of those asked about", value=gone.get("thrown_out", 0), of=sum(gone.values())))
 
 
-async def _nutrition(session: AsyncSession, since: datetime, out: Numbers) -> None:
-    """How many meals show every figure, and why the others do not."""
-    rows = (await session.execute(
-        select(col(MealPlan.id), col(MealPlan.request_json), col(MealPlan.response_json), col(MealPlan.people_count))
-        .where(col(MealPlan.kind) == "planned", col(MealPlan.created_at) >= since)
-        .order_by(col(MealPlan.created_at).desc()).limit(_PLANS)
-    )).all()
-    ref, learned = nutrition_reference(), await learned_table(session)
-    meals = complete = without = 0
+def _figures(rows: Sequence[tuple[int | None, str, str, int]], learned: Learned) -> list[Live]:
+    ref = nutrition_reference()
+    meals = complete = without = lacks = 0
     why: Counter[str] = Counter()
     for plan_id, request_json, response_json, people in rows:
         try:
@@ -165,14 +161,26 @@ async def _nutrition(session: AsyncSession, since: datetime, out: Numbers) -> No
                 shown = meal.per_serving is not None
                 complete += shown and meal.complete
                 without += not shown
-                why.update({str(i.reason) for i in meal.ingredients if i.status == "not_counted"})
-    out["plan.nutrition"] += [
-        Live(label="Meals with every figure", value=complete, of=meals),
+                reasons = {str(i.reason) for i in meal.ingredients if i.status == "not_counted"}
+                why.update(reasons)
+                lacks += bool(reasons & {"not_recognised", "not_in_table"})
+    return [
+        Live(label=f"Meals with every figure, in the newest {_PLANS} plans", value=complete, of=meals),
         Live(label="Meals with no figure at all", value=without, of=meals),
-        Live(label="Missing: a food our table lacks", value=why["not_recognised"] + why["not_in_table"], of=meals),
+        Live(label="Missing: a food our table lacks", value=lacks, of=meals),
         Live(label="Missing: a recipe without an amount", value=why["amount_not_given"], of=meals),
         Live(label="Missing: fat left in the pan", value=why["frying_fat"], of=meals),
     ]
+
+
+async def _nutrition(session: AsyncSession, since: datetime, out: Numbers) -> None:
+    """How many meals show every figure, and why the others do not."""
+    rows = (await session.execute(
+        select(col(MealPlan.id), col(MealPlan.request_json), col(MealPlan.response_json), col(MealPlan.people_count))
+        .where(col(MealPlan.kind) == "planned", col(MealPlan.created_at) >= since)
+        .order_by(col(MealPlan.created_at).desc()).limit(_PLANS)
+    )).tuples().all()
+    out["plan.nutrition"] += await asyncio.to_thread(_figures, rows, await learned_table(session))
 
 
 async def _knowledge(session: AsyncSession, since: date, out: Numbers) -> None:
@@ -220,7 +228,7 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
     for step, label, reached in (
         ("customer.address", "New accounts with a confirmed address", col(User.email_verified_at).is_not(None)),
         ("customer.questions", "New accounts that had the questions", col(User.questions_seen) > 0),
-        ("customer.trial", "New accounts that started a trial", col(User.stripe_subscription_id).is_not(None)),
+        ("customer.trial", "New accounts that started a trial or paid at once", ever_subscribed(User)),
     ):
         out[step].append(Live(label=label, value=await _count(session, User, *new, reached), of=accounts))
     out["customer.web"].append(Live(label="Pay now, on the web or in an app", value=await _count(session, User, pays_now(datetime.now(UTC))), ever=True))

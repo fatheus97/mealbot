@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api";
@@ -66,7 +66,7 @@ describe("WorkflowsPanel", () => {
     const card = screen.getByRole("heading", { name: "Step menu" }).parentElement!;
     expect(text(card)).toContain("↩ A dish that is refused comes back.");
     expect(within(card).getAllByRole("listitem").slice(0, 4).map(text)).toEqual([
-      "Asked12", "Cost2,50 Kč", "Meals with every figure (today)3 of 4 · 75 %", "Plans confirmednone yet",
+      "Asked12", "Cost2,50 Kč", "Meals with every figure (as of today)3 of 4 · 75 %", "Plans confirmednone yet",
     ]);
     expect(within(card).getByText("Last 30 days")).toBeInTheDocument();
     expect(text(card)).toContain("Favourites3 of 9 → 9 of 99 made-up kitchens · 28 Dec 2026 · #1060");
@@ -89,5 +89,16 @@ describe("WorkflowsPanel", () => {
     await user.click(screen.getByRole("button", { name: "90 days" }));
     expect(vi.mocked(api.fetchAdminWorkflows).mock.calls).toEqual([[30], [90]]);
     expect(await screen.findByRole("heading", { name: "At night" })).toBeInTheDocument();
+  });
+
+  it("keeps the choice of days when one of them cannot be loaded", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<WorkflowsPanel />);
+    await screen.findByRole("button", { name: /At night/ });
+    vi.mocked(api.fetchAdminWorkflows).mockRejectedValueOnce(new Error("Admin workflows failed: 500"));
+    await user.click(screen.getByRole("button", { name: "90 days" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /At night/ })).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "30 days" }));
+    expect(await screen.findByRole("button", { name: /At night/ })).toBeInTheDocument();
   });
 });
