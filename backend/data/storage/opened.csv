@@ -12,6 +12,7 @@ food,fk_id,note
 9815,,FoodKeeper gives it no time once opened.
 11010,,FoodKeeper gives it no time once opened.
 11179,354,
+11189,,FoodKeeper gives it no time once opened.
 11207,359,
 11214,,FoodKeeper gives it no time once opened.
 12001,,FoodKeeper gives it no time once opened.
@@ -135,3 +136,10 @@ off:cottage,9,
 off:houskovy-knedlik,,FoodKeeper gives it no time once opened.
 off:tvaroh-jemny,,FoodKeeper gives it no time once opened.
 off:tvaroh-odtucneny,,FoodKeeper gives it no time once opened.
+usda:170067,372,
+usda:170845,,FoodKeeper times a grated cheese only while its pack is closed.
+usda:171019,625,
+usda:173562,623,
+usda:173592,623,
+usda:173961,565,
+usda:174074,599,

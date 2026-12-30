@@ -92,6 +92,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"raviol", r"tortel(?:l?in|l?on)",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
+        # Sauces thickened with wheat or made with malt.
+        r"hoisin", r"worcest", r"worchest",
         # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance. A Slovak
         # names food in the Czech app too, and a missed word here is a missed allergy.
         r"chlieb", r"rozok", r"rozk", r"muk(?:a|y|u|ou)\b", r"mucn", r"cestovin", r"rezanc", r"pecivo\b",
@@ -111,6 +113,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
+        r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr",
+        r"smes\w* na (?:livan|palacin)",
         r"smakoun", r"laskonk", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
@@ -135,7 +139,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (
         r"soj", r"tofu", r"tempeh", r"miso\b", r"edamam", r"natt(?:o|a)", r"tamari(?!n)",
-        r"kecap manis", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
+        r"kecap manis", r"hoisin", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
     ),
     Allergen.MILK: (
         r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"mliek", r"mliec", r"smotan", r"slahack", r"cmar\b", r"bezlaktoz", r"laktoz",
@@ -157,6 +161,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
         r"naan", r"nutel", r"(?:cokolad|liskoorisk)\w* pomaz", r"vanock", r"mazan(?:ec|c)",
         r"maasdam", r"parmigian", r"gran\w* moravi", r"philadelphi", r"t(?:z|s)a(?:t|d)?zik", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
+        r"smes\w* na (?:livan|palacin)",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",
@@ -165,9 +170,10 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"studentsk\w* smes", r"nugat", r"nutel", r"cokolad\w* pomaz", r"gianduj", r"pest(?:o|a|u|em)\b",
     ),
     Allergen.CELERY: (r"celer", r"(?:korenov|polevkov)\w* zelenin", r"zelenin\w* (?:do polev|(?:pod|na) svick)"),
-    Allergen.MUSTARD: (r"horcic", r"dijon", r"kremzsk"),
+    Allergen.MUSTARD: (r"horcic", r"medovohorcic", r"dijon", r"kremzsk"),
     Allergen.SESAME: (
         r"sezam", r"tahin", r"hum+us", r"cizrnov\w* pomaz", r"chalv", r"halv(?:a|y|u|ou)\b", r"gomasi",
+        r"hoisin",
     ),
     # "Lupínky" are chips or flakes.
     Allergen.LUPIN: (r"lupin(?!e?k)", r"vlci\w* bob"),
@@ -236,7 +242,7 @@ CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
         # Czech adjectives clear it.
         (
             r"arasidov|burakov|sezamov|mandlov|orechov|liskooriskov|pistaciov|rajcatov"
-            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari",
+            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari|wasabi",
             r"past(?:a|y|e|u|ou)\b",
         ),
     ),

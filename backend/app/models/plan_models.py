@@ -1419,9 +1419,9 @@ IngredientStatus = Literal["counted", "seasoning", "water", "not_counted"]
 NotCountedReason = Literal["not_recognised", "not_in_table", "amount_not_given", "frying_fat"]
 MealWithheldReason = Literal["legacy", "coverage", "leftover_unresolved"]
 PlanUnavailableReason = Literal["cook_now", "infant", "health_data_removed"]
-# The table a provenance row comes from: Ciqual 2025, or an Open Food Facts
-# label median (backend/data/nutrition/off).
-FoodSource = Literal["ciqual", "off"]
+# The table a provenance row comes from: Ciqual 2025, an Open Food Facts label
+# median (backend/data/nutrition/off) or USDA FoodData Central (.../nutrition/usda).
+FoodSource = Literal["ciqual", "off", "usda"]
 
 
 class IngredientNutrition(BaseModel):
@@ -1430,10 +1430,11 @@ class IngredientNutrition(BaseModel):
     grams: float
     status: IngredientStatus
     reason: NotCountedReason | None = None
-    # Which of the two ids is set says the source: alim_code for a Ciqual
-    # food, off_id for an Open Food Facts row.
+    # Which of the ids is set says the source: alim_code for a Ciqual food,
+    # off_id for an Open Food Facts row, usda_id for a row of the USDA.
     alim_code: int | None = None
     off_id: str | None = None
+    usda_id: str | None = None
     # Open Food Facts only: how many labels the medians are of. confidence,
     # a Ciqual letter, is then None.
     label_products: int | None = None

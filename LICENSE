@@ -35,3 +35,6 @@ cover the data below, which is made available under its own licence:
 - The values in backend/data/nutrition/foods.csv and ciqual.csv come from the
   Ciqual 2025 food composition table (Anses, https://doi.org/10.57745/RDMHWY) and are
   reused under the Licence Ouverte / Etalab 2.0.
+- The values in backend/data/nutrition/usda/foods.csv come from USDA FoodData
+  Central (SR Legacy, https://fdc.nal.usda.gov), which is in the public domain
+  (CC0 1.0), and are recalculated as the README in that folder says.

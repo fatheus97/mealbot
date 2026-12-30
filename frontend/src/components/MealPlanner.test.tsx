@@ -4012,13 +4012,14 @@ describe('MealPlanner nutrition (opt-in)', () => {
     const base = figure(540);
     mockedFetchNutrition.mockResolvedValue({
       ...base,
-      days: [{ ...base.days[0], meals: [{ ...base.days[0].meals[0], sources: ['ciqual', 'off'] }] }],
+      days: [{ ...base.days[0], meals: [{ ...base.days[0].meals[0], sources: ['ciqual', 'off', 'usda'] }] }],
     });
     render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText(NOT_ADVICE)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Food Facts' }))
       .toHaveAttribute('href', 'https://world.openfoodfacts.org');
+    expect(screen.getByRole('link', { name: 'FoodData Central (USDA)' })).toHaveAttribute('href', 'https://fdc.nal.usda.gov');
     expect(screen.getByRole('link', { name: 'Open Database License (ODbL)' }))
       .toHaveAttribute('href', 'https://opendatacommons.org/licenses/odbl/1-0/');
     expect(screen.getByRole('link', { name: 'in our public repository' }))

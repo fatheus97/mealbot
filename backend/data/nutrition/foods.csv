@@ -30,6 +30,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 6256,"Beef, minced steak, 20% fat, raw",249,1030,17.2,20,0,0,0,0,0,0,0,D
 6270,"Beef, chuck, raw",144,602,21.2,6.54,0,0,0,0,0,0,0,D
 6521,"Veal, escalope, raw",114,480,20.5,3.28,0.58,0,0,0,0,0,0,D
+6536,"Veal, minced steak, 15% fat, raw",208,864,18.2,15,0,0,0,0,0,0,0,D
 6583,"Veal, knuckle or shank, raw",118,496,21.3,3.66,0,0,0,0,0,0,0,D
 7000,Bread (average),276,1170,8.97,1.36,55,0,3.86,2.38,0.012,0.022,0,D
 7001,"Bread, French bread, baguette",287,1220,9.06,1.4,58.3,0,2.7,2.3,0,0,0,A
@@ -174,6 +175,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 11104,"Soy sauce, prepacked",39.9,170,7.25,0,1.72,0,0.9,0,0,0.76,1,A
 11174,"Broth or stock, poultry, dehydrated",193,810,13,8,17,0,0.5,4,0,0,1,C
 11179,"Pesto sauce, prepacked",370,1530,3.94,35.4,6.6,0,2.5,3.2,0,1.39,1,A
+11189,"Cheese sauce for risotto or pasta, prepacked",118,489,3.11,9.53,4.24,0,1.4,0.68,0,0,1,A
 11194,"Nuoc mam sauce or fish sauce, prepacked",81.2,345,9.3,0,10.9,0,0.2,8.34,0,0,0,D
 11207,"Tomato sauce, with vegetables, prepacked",66.8,279,1.54,2.9,7.57,0,2.12,5.22,0,,1,A
 11214,"Soy ""cream""",152,628,3.25,14.7,2.03,0,,1.6,0,0.13,1,A
@@ -384,6 +386,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20171,"Cos or romaine lettuce, raw",17.2,71.8,1.23,0.3,1.35,,2.1,1.19,0,,0,D
 20172,"Tomato, cherry, raw",31.8,135,1.31,0,5.62,0,1.2,4.8,0,0.56,1,B
 20173,"Snow pea, raw",43,181,2.8,0.2,6.2,,2.6,4,0,,0,D
+20180,"Onion, dried",355,1500,8.95,0.46,74.1,,9.2,37.4,0,0,1,C
 20181,"Parsnip, raw",67.9,286,1.2,0.3,12.6,0.81,4.9,4.8,0,0.48,0,C
 20183,"Mung bean, sprouted, raw",28.3,119,2.81,0,3.4,,1.7,3.4,0,,1,A
 20188,"Bamboo shoots, canned, drained",19.3,81,1.63,0.31,1.9,,1.2,1.89,0,,0,D

@@ -256,8 +256,8 @@ _NUTRITION: Final = Flow(
               RULE, "app/scripts/food_lookup.py:learn"),),
         (Step("nutrition.asks", "The owner decides", "On Sundays both models look again. What is left goes to a mail.",
               PERSON, "app/scripts/food_lookup.py:settle"),),
-        (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not.",
-              RULE, None, PLANNED),),
+        (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not. Recalculated the European way.",
+              RULE, "app/scripts/usda_rows.py:european"),),
     ),
 )
 

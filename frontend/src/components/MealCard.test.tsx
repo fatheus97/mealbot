@@ -680,6 +680,23 @@ describe("MealCard nutrition", () => {
     ).toBeInTheDocument();
   });
 
+  it("credits the USDA for a row of the American table, and only then", async () => {
+    const user = userEvent.setup();
+    const capers = ing({ name: "capers", alim_code: null, usda_id: "usda:172238", source_name: "Capers, canned", confidence: null });
+    const { unmount } = renderCard({
+      nutrition: { ...FIGURE, ingredients: [ing({}), capers], sources: ["ciqual", "usda"] }, nutritionSource: SOURCE,
+    });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    const row = screen.getByRole("cell", { name: "Capers, canned (USDA 172238)" }).closest("tr");
+    expect(within(row!).getByRole("cell", { name: "USDA" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "FoodData Central (USDA)" })).toHaveAttribute("href", "https://fdc.nal.usda.gov");
+    unmount();
+
+    renderCard({ nutrition: FIGURE, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.queryByRole("link", { name: /USDA/ })).not.toBeInTheDocument();
+  });
+
   it("marks a row AI chose, and explains the mark only when there is one", async () => {
     const user = userEvent.setup();
     const hint = /AI chose this row/;

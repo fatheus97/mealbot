@@ -90,7 +90,7 @@ Use Ciqual 2025 as the only source for v1. As built: since OFF 4, four packaged 
 4. Its English names line up with name_en, and raw and cooked pairs exist ("Chicken, breast, without skin, raw" / "Chicken, breast, without skin, grilled/pan-fried").
 
 Rejected for v1:
-- USDA FDC: US conventions and no quark. It is the candidate for a later per-row fallback, with the conversion recorded on the row.
+- USDA FDC: US conventions and no quark. Since 2026-12-30 it fills single gaps, with the conversion recorded on the row (see the fourth round below).
 - NutriDatabaze.cz: no licence grant, and the repo is public. Reconsider it only after ÚZEI gives written consent, and then only as a private import into the prod database.
 - CoFID: stale, and its conventions differ.
 - EuroFIR: paid, with unpublished terms and no Czech data for commercial clients.
@@ -361,6 +361,12 @@ PR 3 as built (2026-11-14) differs from the earlier sections (the source table, 
   - Left out: white pudding (Ciqual's is the French one with milk, the Irish one is made with oats), cooking apples (much less sugar than an eating one), gammon as sold raw, chard (Ciqual has the stalks without the leaves).
   - What is still missing is mostly food Ciqual does not have at all: salsa, black beans, capers, kimchi, sriracha, coconut cream, protein powder.
   - These names also showed gaps in the other checks: filled pasta is egg dough, shortbread is butter, white pudding is pork.
+- A fourth round (2026-12-30): 46 foods Ciqual lacks, from USDA FoodData Central (`backend/data/nutrition/usda`, its README has the source and the conversion). On the recorded answers English meals with every figure went from 85 % to 89 %, Czech ones from 91 % to 92 %. As before, those answers were looked at while the names were picked.
+  - The figures are recalculated the European way: fibre leaves the carbohydrate, protein is nitrogen times 6.25 where the USDA names a factor of its own, and energy follows Reg. 1169/2011. Without that almond butter would show 21 g of protein, less than the almonds in it (22.6 to 25.8 in Ciqual).
+  - Left out: canned coconut cream (fattier than the tins sold here), tempeh, soba and coconut milk (no fibre value), salsa verde (the Mexican one is tomatillos, the Italian one is oil and herbs), cream of tartar (what the USDA calls its carbohydrate is an acid), and three things that are different here: thousand island dressing (377 kcal, 200 to 310 on European labels), honey mustard dressing (463 against 70 to 590) and grated horseradish in a jar, which has oil and sugar here.
+  - Grated and low-moisture mozzarella, used on pizza, is a drier cheese than the ball in brine: 298 kcal instead of 227.
+  - A USDA row carries no confidence letter. The panel writes "USDA" there and names FoodData Central as the source.
+  - The names showed gaps in the allergy check again: a Czech hoisin sauce had neither soya nor gluten, "worcester sauce" no fish, bran flakes no gluten, a pancake mix no milk or egg, and bottled dressings of mayonnaise no egg. A second reader found the next ones: hoisin has sesame in it (25 of 29 European labels), and cheese sauce, kimchi, Worcester sauce and honey mustard dressing hold wheat, mustard, soya or egg only with some brands, so they are kept and labelled.
 
 PR 6 as built (2026-11-12) differs from the slice below in five places:
 - MealPlanner owns the query and hands each MealCard its own entry, the way it already hands down leftoverSource. The plan is MealPlanner state rather than a cached query, so there was nothing for a card to select from, and the card stays free of data hooks.
@@ -436,7 +442,6 @@ Follow-ups, not scheduled:
 - CookMode.
 - The calendar, which would need a denormalised column.
 - Showing sugars and fibre.
-- A per-row USDA FDC fallback, with the conversion recorded on the row.
 - NutriDatabaze rows after written ÚZEI consent, as a private prod-database import that never enters the public repo.
 - Eval-only `protein_share` and `carb_share` graders with new synthetic high_protein and low_carb cases. Their thresholds would be 20% of energy from protein (Reg. 1924/2006 Annex, verified) and under 26% from carbohydrate (Feinman 2015, curated, secondary sources only).
 - A user-facing diet verdict is rejected for now, for two reasons. At realistic coverage, worst-case bounds almost never give one. Worked example: a 25% protein plan at 90% gram coverage reads neither MET nor NOT MET. And verdict lines come close to an adequacy judgement, which needs legal review first.

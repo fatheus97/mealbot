@@ -131,8 +131,8 @@ export type NutritionIngredientStatus = "counted" | "seasoning" | "water" | "not
 export type NotCountedReason = "not_recognised" | "not_in_table" | "amount_not_given" | "frying_fat";
 export type MealWithheldReason = "legacy" | "coverage" | "leftover_unresolved";
 export type PlanNutritionUnavailableReason = "cook_now" | "infant" | "health_data_removed";
-// The table a provenance row comes from: Ciqual 2025 or an Open Food Facts label median.
-export type NutritionFoodSource = "ciqual" | "off";
+// The table a provenance row comes from: Ciqual 2025, an Open Food Facts label median or USDA FoodData Central.
+export type NutritionFoodSource = "ciqual" | "off" | "usda";
 
 // POST /plan/cook-temperatures (backend CookTemperatures). Only categories
 // with a figure come back, so whole cuts of beef never do. The CI job
@@ -156,13 +156,15 @@ export interface IngredientNutrition {
   grams: number;
   status: NutritionIngredientStatus;
   reason: NotCountedReason | null;
-  // Which of the two ids is set says the source.
+  // Which of the ids is set says the source. A server from before a deploy
+  // sends no usda_id.
   alim_code: number | null;
   off_id: string | null;
+  usda_id?: string | null;
   // Open Food Facts only: how many labels the medians are of.
   label_products: number | null;
-  // The matched row's English name, shown as provenance: Ciqual's own, or ours
-  // for an Open Food Facts row.
+  // The matched row's English name, shown as provenance: the table's own, or
+  // ours for an Open Food Facts row.
   source_name: string | null;
   // The nightly job matched the name to its row; nobody checked it.
   matched_by_ai: boolean;
