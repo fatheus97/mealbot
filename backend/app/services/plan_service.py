@@ -753,7 +753,8 @@ async def recent_dishes(session: AsyncSession, household_id: HouseholdId) -> lis
             MealEntry.household_id == household_id, col(MealEntry.is_favorite).is_(True), col(MealEntry.name).in_(tried),
         ))).scalars()}
         tried = [name for name in tried if name not in liked][:_TURNED_DOWN]
-    names[_PAST_MEALS - len(tried):0] = tried
+    at = _PAST_MEALS - len(tried)  # the last places of those that are kept
+    names[at:at] = tried
     return MealPlanRequest(past_meals=list(dict.fromkeys(name[:50] for name in names))).past_meals
 
 
