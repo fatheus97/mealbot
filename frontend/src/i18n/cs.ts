@@ -581,7 +581,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "pizza, zapékané brambory, omeleta, polévka, kari, tortilla, burger, salát, zapékané těstoviny, pečená zelenina",
   "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
-    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
+    "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, jídla jako z restaurace, poctivá domácí jídla, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
   "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",

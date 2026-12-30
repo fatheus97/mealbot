@@ -59,6 +59,17 @@ def deal_cuisines(req: MealPlanRequest, mains: Sequence[int]) -> dict[int, str]:
     return {slot: cuisines[n % len(cuisines)] for n, slot in enumerate(sorted(random.sample(mains, count)))}
 
 
+#: "Jídla jako z restaurace", "restaurant-style dishes".
+_RESTAURANT: Final = re.compile(r"\b(?:restaura|reštaur|gourmet)", re.IGNORECASE)
+
+
+def eats_as_in_a_restaurant(req: MealPlanRequest) -> bool:
+    """Read here, because as one of the likes it changed nothing: next to a rule that
+    asks for what people cook at home, the menu was goulash and schnitzel with it as
+    without it (measured 2026-12-30)."""
+    return req.tastes is not None and req.youngest != AgeBand.BABY and any(map(_RESTAURANT.search, req.tastes.likes))
+
+
 class Favourite(NamedTuple):
     name: str
     #: False: a kind of food ("Italian"), not one dish.
