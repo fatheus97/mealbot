@@ -50,7 +50,8 @@ export function UsagePanel() {
   const say = unit === "czk" ? czk : count;
   const other = (t: UsageTotals) => (unit === "czk" ? `${count(t.total_tokens)} tokens` : czk(t.czk));
   const calls = (n: number) => `${count(n)} ${n === 1 ? "call" : "calls"}`;
-  const when = (iso: string) => (bars === "month" ? month(iso) : bars === "week" ? `week of ${day(iso)}` : day(iso));
+  const when = (iso: string) => (bars === "month" ? { label: month(iso) }
+    : bars === "week" ? { label: `week of ${day(iso)}`, tick: day(iso) } : { label: day(iso) });
   const shares = (rows: UsageShare[], names: Record<string, string> = {}) =>
     rows.map((r) => ({ label: names[r.key] ?? r.key, value: of(r), note: calls(r.calls) }));
   const data = usage.data;
@@ -96,7 +97,7 @@ export function UsagePanel() {
 
             <Section title={`${unit === "czk" ? "Spent" : "Tokens"} by ${bars}`}>
               <BarChart
-                data={data.series.map((b) => ({ label: when(b.period), value: of(b), note: `${other(b)}, ${calls(b.calls)}` }))}
+                data={data.series.map((b) => ({ ...when(b.period), value: of(b), note: `${other(b)}, ${calls(b.calls)}` }))}
                 title={unit === "czk" ? "Crowns" : "Tokens"}
                 formatValue={say}
               />
@@ -145,7 +146,7 @@ export function UsagePanel() {
         <QueryState isLoading={activity.isLoading} error={activity.error}>
           {activity.data && (
             <>
-              <BarChart data={activity.data.series.map((b) => ({ label: when(b.period), value: b.generations }))} title="Plans, recipes and scans" height={120} />
+              <BarChart data={activity.data.series.map((b) => ({ ...when(b.period), value: b.generations }))} title="Plans, recipes and scans" height={120} />
               {activity.data.by_surface.length > 0 && <div style={{ marginTop: "1.25rem" }}>
                 <ShareBars rows={activity.data.by_surface.map((s) => ({ label: FEATURES[s.surface] ?? s.surface, value: s.count }))} />
               </div>}

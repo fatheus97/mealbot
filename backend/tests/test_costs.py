@@ -56,14 +56,22 @@ def _refund(invoice: str, cents: int, at: datetime, status: str = "succeeded") -
 @pytest.mark.parametrize(("item", "paid"), [
     (_cost("once", "1", date(2026, 12, 18)), ["2026-12"]),
     (_cost("month", "1", date(2026, 12, 31)), ["2026-12", "2027-01", "2027-02"]),
-    (_cost("month", "1", date(2026, 12, 31), date(2027, 1, 1)), ["2026-12", "2027-01"]),
+    # It ended in January, before the day it is paid on.
+    (_cost("month", "1", date(2026, 12, 31), date(2027, 1, 30)), ["2026-12"]),
+    (_cost("month", "1", date(2026, 12, 31), date(2027, 1, 31)), ["2026-12", "2027-01"]),
     (_cost("year", "1", date(2026, 1, 9)), ["2027-01"]),
-    (_cost("year", "1", date(2026, 1, 9), date(2026, 12, 31)), []),
+    (_cost("year", "1", date(2026, 1, 9), date(2027, 1, 8)), []),
     (_cost("month", "1", date(2027, 3, 1)), []),
 ])
 def test_a_cost_stands_in_the_months_it_is_paid_in(item: CostItem, paid: list[str]) -> None:
     months = [date(2026, 11, 1), date(2026, 12, 1), date(2027, 1, 1), date(2027, 2, 1)]
-    assert [f"{m:%Y-%m}" for m in months if is_paid_in(item, m)] == paid
+    assert [f"{m:%Y-%m}" for m in months if is_paid_in(item, m, today=date(2027, 2, 28))] == paid
+
+
+@pytest.mark.parametrize("every", ["once", "month", "year"])
+def test_a_payment_still_to_come_is_not_counted(every: str) -> None:
+    item = _cost(every, "1", date(2027, 2, 15))
+    assert [is_paid_in(item, date(2027, 2, 1), today=date(2027, 2, day)) for day in (14, 15)] == [False, True]
 
 
 def test_what_goes_on_counts_a_yearly_fee_as_its_twelfth() -> None:
@@ -74,7 +82,8 @@ def test_what_goes_on_counts_a_yearly_fee_as_its_twelfth() -> None:
         _cost("month", "70", date(2027, 2, 1), category="ads"),  # not a fixed cost
         _cost("month", "50", date(2026, 1, 1), date(2027, 1, 31)),  # ended
         _cost("month", "30", date(2027, 2, 16)),  # begins tomorrow
-        _cost("month", "7", date(2026, 1, 1), date(2027, 2, 1)),  # its last month
+        _cost("month", "7", date(2026, 1, 1), date(2027, 2, 15)),  # its last day
+        _cost("month", "60", date(2026, 1, 1), date(2027, 2, 14)),  # ended yesterday
     ]
     assert fixed_a_month(items, today) == pytest.approx(207)
 
@@ -113,7 +122,7 @@ async def test_a_month_adds_up_like_an_income_statement(db_session: AsyncSession
     assert m.fees == pytest.approx(fee_on(4.99 * rate) + fee_on(35.88 * rate) + fee_on(99))
     assert m.ai_app == pytest.approx(gemini + openai)
     assert m.ai_tests == pytest.approx(300 - gemini)
-    assert m.unbilled == ["openai"]
+    assert m.not_final == ["openai"]
     assert (m.servers, m.accounts, m.tools, m.ads, m.other) == (250, 2400, 90, 800, 0)
     assert m.fixed == 2740
     assert m.variable == pytest.approx(m.ai_app + m.ai_tests + m.fees + 800)
@@ -124,21 +133,53 @@ async def test_a_month_adds_up_like_an_income_statement(db_session: AsyncSession
     assert (await cost_stats(db_session, NOW)).other_currency_sales == 1
 
 
-async def test_our_tests_never_cost_less_than_nothing(db_session: AsyncSession) -> None:
-    """The bill was read in the middle of the month and the app used more since."""
+def _used(prompt: int, at: datetime, **who: int | None) -> LlmUsage:
+    return LlmUsage(
+        surface="meal_plan", provider="gemini", model="gemini-2.5-flash", prompt_tokens=prompt,
+        completion_tokens=0, total_tokens=prompt, created_at=at, **who,
+    )
+
+
+def _worth(prompt: int) -> float:
+    return cost_of(prompt, prompt, "gemini", "gemini-2.5-flash") * settings.eur_czk_rate
+
+
+async def test_a_bill_read_in_the_middle_of_a_month_keeps_the_tests_it_showed(db_session: AsyncSession) -> None:
     db_session.add_all([
-        LlmUsage(
-            surface="meal_plan", provider="gemini", model="gemini-2.5-flash", prompt_tokens=10_000_000,
-            completion_tokens=0, total_tokens=10_000_000, created_at=NOW,
-        ),
-        ProviderBill(month=date(2027, 2, 1), provider="gemini", czk=Decimal("1"), read_on=date(2027, 2, 2)),
+        _used(1_000_000, datetime(2027, 2, 10, 23, 59, tzinfo=UTC)),
+        _used(50_000_000, datetime(2027, 2, 11, tzinfo=UTC)),
+        ProviderBill(month=date(2027, 2, 1), provider="gemini", czk=Decimal("100"), read_on=date(2027, 2, 10)),
     ])
-    assert (await _by_month(db_session))["2027-02"].ai_tests == 0
+    february = (await _by_month(db_session))["2027-02"]
+    assert february.ai_tests == pytest.approx(100 - _worth(1_000_000))
+    assert february.ai_app == pytest.approx(_worth(51_000_000))
+    assert february.not_final == ["gemini"]
+
+
+async def test_a_final_bill_is_what_was_paid_also_under_our_own_sum(db_session: AsyncSession) -> None:
+    january = datetime(2027, 1, 10, tzinfo=UTC)
+    db_session.add_all([
+        _used(1_000_000, january),
+        ProviderBill(month=date(2027, 1, 1), provider="gemini", czk=Decimal("2"), read_on=date(2027, 2, 1)),
+    ])
+    january_2027 = (await _by_month(db_session))["2027-01"]
+    assert _worth(1_000_000) > 2
+    assert (january_2027.ai_app, january_2027.ai_tests, january_2027.not_final) == (2, 0, [])
+
+
+async def test_a_bill_older_than_anything_else_begins_the_list(db_session: AsyncSession) -> None:
+    db_session.add_all([
+        _cost("month", "250", date(2026, 12, 5)),
+        ProviderBill(month=date(2026, 11, 1), provider="gemini", czk=Decimal("500"), read_on=date(2026, 12, 1)),
+    ])
+    months = await _by_month(db_session)
+    assert list(months)[0] == "2026-11"
+    assert months["2026-11"].result == -500
 
 
 async def test_before_the_first_cost_there_is_one_empty_month(db_session: AsyncSession) -> None:
     stats = await cost_stats(db_session, NOW)
-    assert [(m.month, m.result, m.unbilled) for m in stats.months] == [(date(2027, 2, 1), 0, [])]
+    assert [(m.month, m.result, m.not_final) for m in stats.months] == [(date(2027, 2, 1), 0, [])]
     assert [p.needed for p in stats.break_even.plans] == [0, 0]
     assert stats.break_even.in_profit_by is None
 
@@ -150,35 +191,61 @@ async def test_the_break_even_is_the_fixed_costs_over_what_a_customer_leaves(
         _cost("month", "400", date(2026, 12, 1)),
         # Two people of one household: one subscription covers both.
         *(
-            LlmUsage(
-                surface="meal_plan", provider="gemini", model="gemini-2.5-flash", prompt_tokens=100_000,
-                completion_tokens=0, total_tokens=100_000, user_id=uid, household_id=test_user.household_id,
-                created_at=NOW - timedelta(days=days),
-            )
+            _used(100_000, NOW - timedelta(days=days), user_id=uid, household_id=test_user.household_id)
             for uid, days in ((test_user.id, 1), (None, 29), (test_user.id, 31))
         ),
     ])
     await db_session.flush()
     monthly, yearly = (await cost_stats(db_session, NOW)).break_even.plans
     rate = settings.eur_czk_rate
-    ai = 2 * cost_of(100_000, 100_000, "gemini", "gemini-2.5-flash") * rate
+    ai = 2 * _worth(100_000)
     assert monthly.ai_czk == yearly.ai_czk == pytest.approx(ai)
     assert monthly.left_czk == pytest.approx(4.99 * rate - fee_on(4.99 * rate) - ai)
     assert yearly.left_czk == pytest.approx((35.88 * rate - fee_on(35.88 * rate)) / 12 - ai)
     for plan in (monthly, yearly):
         assert plan.needed is not None
         assert plan.needed * plan.left_czk >= 400 > (plan.needed - 1) * plan.left_czk
+        assert plan.missing == plan.needed  # nobody pays yet
+
+
+@pytest.mark.parametrize("fields", [
+    {"subscription_status": "active", "subscription_price_id": "price_a_year"},
+    {"apple_status": "active", "apple_environment": "Production", "apple_product_id": "mealbot.annual",
+     "apple_expires_at": NOW + timedelta(days=9)},
+])
+async def test_who_pays_by_the_year_covers_less(
+    db_session: AsyncSession, test_user: User, monkeypatch: pytest.MonkeyPatch, fields: dict[str, object],
+) -> None:
+    """Fixed costs that one monthly customer covers, and the one there is pays yearly."""
+    monkeypatch.setattr(settings, "stripe_price_id_annual", "price_a_year")
+    for name, value in fields.items():
+        setattr(test_user, name, value)
+    stranger = User(email="a@example.com", normalized_email="a@example.com", hashed_password="x")
+    db_session.add_all([
+        stranger, _cost("month", "100", date(2026, 12, 1)), _sale("in_1", 3588, NOW, user_id=test_user.id),
+    ])
+    await db_session.flush()
+    await db_session.refresh(stranger)
+    db_session.add_all([
+        _used(10_000, NOW, household_id=test_user.household_id),
+        _used(90_000_000, NOW, household_id=stranger.household_id),  # who does not pay does not count
+    ])
+    await db_session.flush()
+    even = (await cost_stats(db_session, NOW)).break_even
+    monthly, yearly = even.plans
+    assert monthly.ai_czk == pytest.approx(_worth(10_000))
+    assert even.paying == 1
+    assert even.covered_czk == pytest.approx(yearly.left_czk)
+    assert (monthly.needed, monthly.missing, yearly.needed, yearly.missing) == (1, 1, 2, 1)
 
 
 async def test_a_customer_who_leaves_nothing_never_covers_anything(
     db_session: AsyncSession, test_user: User,
 ) -> None:
-    db_session.add(LlmUsage(
-        surface="meal_plan", provider="gemini", model="gemini-2.5-flash", prompt_tokens=100_000_000,
-        completion_tokens=0, total_tokens=100_000_000, household_id=test_user.household_id, created_at=NOW,
-    ))
+    db_session.add(_used(100_000_000, NOW, household_id=test_user.household_id))
     await db_session.flush()
-    assert [p.needed for p in (await cost_stats(db_session, NOW)).break_even.plans] == [None, None]
+    plans = (await cost_stats(db_session, NOW)).break_even.plans
+    assert [(p.needed, p.missing) for p in plans] == [(None, None), (None, None)]
 
 
 @pytest.mark.parametrize(("fields", "pays"), [

@@ -1050,8 +1050,10 @@ export interface AiCostRow {
   month: string; // its first day, YYYY-MM-DD
   provider: string;
   app_czk: number;
+  tests_czk: number | null; // of the bill, what the app had not used
   billed_czk: number | null;
   billed_on: string | null;
+  final: boolean; // read after the month had ended
 }
 
 // GET /admin/stats/costs (backend cost_schemas.CostStatsResponse), all in crowns.
@@ -1086,7 +1088,7 @@ export interface CostMonth {
   variable: number;
   fixed: number;
   result: number;
-  unbilled: string[];
+  not_final: string[]; // providers whose bill is missing or was read too early
 }
 
 export interface PlanMargin {
@@ -1095,14 +1097,15 @@ export interface PlanMargin {
   fee_czk: number;
   ai_czk: number;
   left_czk: number;
-  needed: number | null;
+  needed: number | null; // customers on this plan alone, to cover the fixed costs
+  missing: number | null; // on top of those who pay now
 }
 
 export interface CostStatsResponse {
   months: CostMonth[];
   items: CostItem[];
   bills: AiCostRow[];
-  break_even: { fixed_czk: number; plans: PlanMargin[]; paying: number; in_profit_by: string | null };
+  break_even: { fixed_czk: number; plans: PlanMargin[]; paying: number; covered_czk: number; in_profit_by: string | null };
   eur_czk_rate: number;
   other_currency_sales: number;
 }

@@ -118,12 +118,13 @@ class TestUsageStats:
         assert trial.id is not None
         now = datetime.now(UTC)
         job = _usage(uid, "food_lookup", total=20, created_at=now)
-        job.user_id = None
+        gone = _usage(uid, "meal_plan", total=40, created_at=now)
+        job.user_id = gone.user_id = None  # the nightly job, and somebody who deleted the account
         db_session.add_all([
             _usage(uid, "meal_plan", total=1_000_000, prompt=400_000, created_at=now),
             _usage(trial.id, "receipt_scan", total=50, created_at=now - timedelta(days=2)),
             _usage(uid, "meal_plan", "openai", total=30, created_at=now - timedelta(days=30)),
-            job,
+            job, gone,
             _usage(uid, "meal_plan", total=7, created_at=now - timedelta(days=31)),  # the window before
             _usage(uid, "meal_plan", total=9, created_at=now - timedelta(days=62)),  # before both
         ])
@@ -134,7 +135,7 @@ class TestUsageStats:
         body = resp.json()
         assert len(body["series"]) == 31  # the quiet days are there too
         assert [b["period"] for b in body["series"]] == sorted(b["period"] for b in body["series"])
-        assert (body["totals"]["calls"], body["totals"]["total_tokens"]) == (4, 1_000_100)
+        assert (body["totals"]["calls"], body["totals"]["total_tokens"]) == (5, 1_000_140)
         assert (body["previous"]["calls"], body["previous"]["total_tokens"]) == (1, 7)
         for cut in ("series", "by_surface", "by_model", "by_payer"):
             for field in ("calls", "prompt_tokens", "total_tokens", "czk"):
@@ -144,11 +145,12 @@ class TestUsageStats:
                 cost_of(prompt, total, provider, "gemini-2.5-flash") * settings.eur_czk_rate
                 for prompt, total, provider in [
                     (400_000, 1_000_000, "gemini"), (10, 50, "gemini"), (10, 30, "openai"), (10, 20, "gemini"),
+                    (10, 40, "gemini"),
                 ]
             )
         )
         assert body["by_surface"][0]["key"] == "meal_plan"
-        assert {r["key"]: r["total_tokens"] for r in body["by_payer"]} == {"ours": 1_000_030, "trial": 50, "job": 20}
+        assert {r["key"]: r["total_tokens"] for r in body["by_payer"]} == {"ours": 1_000_030, "trial": 50, "job": 20, "gone": 40}
         assert [(p["email"], p["payer"], p["calls"]) for p in body["top_people"]] == [
             (test_user.email, "ours", 2), ("other@example.com", "trial", 1),
         ]

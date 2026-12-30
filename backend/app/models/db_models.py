@@ -1936,7 +1936,7 @@ class CostItem(SQLModel, table=True):
     every: str = Field(max_length=10, nullable=False)  # costs.Every
     czk: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
     starts: date = Field(nullable=False)  # the first payment
-    ends: date | None = Field(default=None)  # the last month it may be paid in
+    ends: date | None = Field(default=None)  # no payment after this day
     note: str = Field(default="", max_length=200, nullable=False)
 
 

@@ -32,7 +32,7 @@ export const usageStats = (over: Partial<UsageStatsResponse> = {}): UsageStatsRe
 
 export const costMonth = (over: Partial<CostMonth> = {}): CostMonth => ({
   month: "2026-12-01", revenue: 0, ai_app: 0, fees: 0, ads: 0, ai_tests: 0, servers: 0, tools: 0, accounts: 0, other: 0,
-  variable: 0, fixed: 0, result: 0, unbilled: [], ...over,
+  variable: 0, fixed: 0, result: 0, not_final: [], ...over,
 });
 
 export const costStats = (over: Partial<CostStatsResponse> = {}): CostStatsResponse => ({
@@ -40,21 +40,22 @@ export const costStats = (over: Partial<CostStatsResponse> = {}): CostStatsRespo
     costMonth({ month: "2026-11-01", revenue: 125, fees: 9, variable: 9, servers: 250, fixed: 250, result: -134 }),
     costMonth({
       revenue: 250, ai_app: 0.3, ai_tests: 40.7, fees: 19, ads: 800, variable: 860, servers: 250, accounts: 2400,
-      fixed: 2650, result: -3260, unbilled: ["openai"],
+      fixed: 2650, result: -3260, not_final: ["openai"],
     }),
   ],
   items: [
     { id: 7, name: "Server", category: "servers", every: "month", czk: 250, starts: "2026-11-05", ends: null, note: "in Nuremberg" },
     { id: 8, name: "Autumn ads", category: "ads", every: "once", czk: 800, starts: "2026-12-18", ends: null, note: "" },
   ],
-  bills: [{ month: "2026-12-01", provider: "gemini", app_czk: 0.3, billed_czk: 41, billed_on: "2026-12-29" }],
+  bills: [{ month: "2026-12-01", provider: "gemini", app_czk: 0.3, tests_czk: 40.7, billed_czk: 41, billed_on: "2026-12-29", final: false }],
   break_even: {
     fixed_czk: 450,
     plans: [
-      { plan: "monthly", price_czk: 125, fee_czk: 9.25, ai_czk: 5, left_czk: 110.75, needed: 5 },
-      { plan: "yearly", price_czk: 74.75, fee_czk: 2.19, ai_czk: 5, left_czk: 67.56, needed: 7 },
+      { plan: "monthly", price_czk: 125, fee_czk: 9.25, ai_czk: 5, left_czk: 110.75, needed: 5, missing: 3 },
+      { plan: "yearly", price_czk: 74.75, fee_czk: 2.19, ai_czk: 5, left_czk: 67.56, needed: 7, missing: 4 },
     ],
     paying: 2,
+    covered_czk: 221.5,
     in_profit_by: null,
   },
   eur_czk_rate: 25,

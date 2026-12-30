@@ -8,14 +8,15 @@ const wholeCrowns = new Intl.NumberFormat("cs-CZ", { style: "currency", currency
 
 export const count = (n: number) => whole.format(n);
 
-/** Hellers only where they say something. */
-export const czk = (n: number) => (Math.abs(n) >= 100 ? wholeCrowns : crowns).format(n);
+/** Hellers only where they say something, and no minus before a zero. */
+export const czk = (n: number) => (Math.abs(n) >= 100 ? wholeCrowns : crowns).format(Math.abs(n) < 0.005 ? 0 : n);
 
 /** For a chart's axis and the tops of its bars. */
 export function short(n: number): string {
   const size = Math.abs(n);
-  if (size >= 1e6) return `${upToOne.format(n / 1e6)}M`;
-  if (size >= 1e3) return `${upToOne.format(n / 1e3)}k`;
+  // Four signs at most before the letter: there is little room on a bar.
+  if (size >= 1e6) return `${(size < 1e8 ? upToOne : whole).format(n / 1e6)}M`;
+  if (size >= 1e3) return `${(size < 1e5 ? upToOne : whole).format(n / 1e3)}k`;
   return size >= 10 ? whole.format(n) : n.toLocaleString("cs-CZ", { maximumSignificantDigits: 2 });
 }
 

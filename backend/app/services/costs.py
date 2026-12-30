@@ -9,11 +9,12 @@ Only ``fixed_a_month`` spreads the yearly fees, to say what a month needs.
 Not here yet: what Apple and Google pay out. SaleRecord holds Stripe's payments only.
 """
 
+import calendar
 import math
 from datetime import UTC, date, datetime
 from typing import Final
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col
 
@@ -27,9 +28,10 @@ from app.models.cost_schemas import (
     Plan,
     PlanMargin,
 )
-from app.models.db_models import CostItem, LlmUsage, MoneyGoal, User
-from app.services.ai_costs import MonthCost, cost_by_month
+from app.models.db_models import CostItem, LlmUsage, MoneyGoal, ProviderBill, User
+from app.services.ai_costs import MonthCost, cost_by_month, next_month
 from app.services.revenue_service import sales_ledger
+from app.services.stripe_service import annual_price_ids
 from app.services.usage_stats import ai_czk_per_household, pays_now
 
 FIXED: Final = ("servers", "tools", "accounts", "other")
@@ -42,20 +44,23 @@ _FEE_SHARE: Final = 0.022
 _FEE_CZK: Final = 6.5
 
 
+APPLE_YEARLY: Final = "mealbot.annual"
+
+
 def month_of(day: date) -> date:
     return day.replace(day=1)
 
 
-def _next(month: date) -> date:
-    return date(month.year + month.month // 12, month.month % 12 + 1, 1)
-
-
-def is_paid_in(item: CostItem, month: date) -> bool:
-    """Whether ``item`` was paid in the month that starts on ``month``."""
-    first = month_of(item.starts)
+def is_paid_in(item: CostItem, month: date, today: date) -> bool:
+    """Whether ``item`` was paid in the month that starts on ``month``: always on the
+    same day of the month, not after ``ends`` and not in the days still to come."""
     if item.every == "once":
-        return month == first
-    return first <= month <= (item.ends or month) and (item.every == "month" or month.month == first.month)
+        return month == month_of(item.starts) and item.starts <= today
+    if item.every == "year" and month.month != item.starts.month:
+        return False
+    last = calendar.monthrange(month.year, month.month)[1]
+    paid = month.replace(day=min(item.starts.day, last))
+    return item.starts <= paid <= min(item.ends or today, today)
 
 
 def fixed_a_month(items: list[CostItem], today: date) -> float:
@@ -63,7 +68,7 @@ def fixed_a_month(items: list[CostItem], today: date) -> float:
     share = {"month": 1.0, "year": 1 / 12, "once": 0.0}
     return sum(
         float(i.czk) * share[i.every] for i in items
-        if i.category in FIXED and i.starts <= today and (i.ends is None or i.ends >= month_of(today))
+        if i.category in FIXED and i.starts <= today and (i.ends is None or i.ends >= today)
     )
 
 
@@ -71,17 +76,35 @@ def fee_on(czk: float) -> float:
     return czk * _FEE_SHARE + _FEE_CZK
 
 
-def _margin(fixed: float, ai_czk: float) -> list[PlanMargin]:
-    out = []
+def _break_even(fixed: float, ai_czk: float, paying: dict[Plan, int], goal: date | None) -> BreakEven:
+    plans = []
+    covered = 0.0
     for plan, eur, months in _PLANS:
         payment = eur * settings.eur_czk_rate
         price, fee = payment / months, fee_on(payment) / months
-        left = price - fee - ai_czk
-        out.append(PlanMargin(
-            plan=plan, price_czk=price, fee_czk=fee, ai_czk=ai_czk, left_czk=left,
-            needed=math.ceil(fixed / left) if left > 0 else None,
+        plans.append(PlanMargin(
+            plan=plan, price_czk=price, fee_czk=fee, ai_czk=ai_czk, left_czk=price - fee - ai_czk,
+            needed=None, missing=None,
         ))
-    return out
+        covered += paying[plan] * plans[-1].left_czk
+    for margin in plans:
+        if margin.left_czk > 0:
+            margin.needed = math.ceil(fixed / margin.left_czk)
+            margin.missing = max(0, math.ceil((fixed - covered) / margin.left_czk))
+    return BreakEven(
+        fixed_czk=fixed, plans=plans, paying=sum(paying.values()), covered_czk=covered, in_profit_by=goal,
+    )
+
+
+async def _paying(session: AsyncSession, now: datetime) -> dict[Plan, int]:
+    """Who pays now, by plan. ponytail: a yearly one at Google counts as monthly, the
+    account does not say which it is; read it from the purchase once we sell there."""
+    yearly = or_(
+        col(User.subscription_price_id).in_(annual_price_ids()), col(User.apple_product_id) == APPLE_YEARLY,
+    )
+    both = await session.execute(select(func.count(), func.count().filter(yearly)).select_from(User).where(pays_now(now)))
+    everybody, by_the_year = both.one()
+    return {"monthly": everybody - by_the_year, "yearly": by_the_year}
 
 
 async def _earned(session: AsyncSession) -> tuple[dict[date, float], dict[date, float], int]:
@@ -105,20 +128,23 @@ async def _earned(session: AsyncSession) -> tuple[dict[date, float], dict[date, 
     return revenue, fees, unknown
 
 
-def _statement(month: date, revenue: float, fees: float, items: list[CostItem], ai: list[MonthCost]) -> CostMonth:
+def _statement(
+    month: date, today: date, revenue: float, fees: float, items: list[CostItem], ai: list[MonthCost],
+) -> CostMonth:
     paid = {category: 0.0 for category in (*FIXED, "ads")}
     for item in items:
-        if is_paid_in(item, month):
+        if is_paid_in(item, month, today):
             paid[item.category] += float(item.czk)
     of_month = [row for row in ai if row.month == month]
-    ai_app = sum(row.app_czk for row in of_month)
-    ai_tests = sum(max(0.0, float(row.billed_czk) - row.app_czk) for row in of_month if row.billed_czk is not None)
+    # A final bill is what was paid, also where our own sum comes out higher.
+    ai_app = sum(min(row.app_czk, float(row.billed_czk or 0)) if row.final else row.app_czk for row in of_month)
+    ai_tests = sum(row.tests_czk or 0.0 for row in of_month)
     variable = ai_app + fees + paid["ads"] + ai_tests
     fixed = sum(paid[category] for category in FIXED)
     return CostMonth(
         month=month, revenue=revenue, ai_app=ai_app, fees=fees, ai_tests=ai_tests, **paid,
         variable=variable, fixed=fixed, result=revenue - variable - fixed,
-        unbilled=[row.provider for row in of_month if row.billed_czk is None],
+        not_final=[row.provider for row in of_month if not row.final],
     )
 
 
@@ -130,30 +156,31 @@ async def cost_stats(session: AsyncSession, now: datetime) -> CostStatsResponse:
     revenue, fees, unknown = await _earned(session)
     first_call = (await session.execute(select(func.min(col(LlmUsage.created_at))))).scalar_one()
     begun = [i.starts for i in items if i.starts <= today] + [*revenue]
+    first_bill = (await session.execute(select(func.min(col(ProviderBill.month))))).scalar_one()
+    if first_bill is not None:
+        begun.append(first_bill)
     if first_call is not None:
         begun.append(first_call.astimezone(UTC).date())
     month = month_of(min(begun, default=today))
     ai = await cost_by_month(session, month)
     months: list[CostMonth] = []
     while month <= this_month:
-        months.append(_statement(month, revenue.get(month, 0.0), fees.get(month, 0.0), items, ai))
-        month = _next(month)
+        months.append(_statement(month, today, revenue.get(month, 0.0), fees.get(month, 0.0), items, ai))
+        month = next_month(month)
 
-    fixed = fixed_a_month(items, today)
-    paying = await session.execute(select(func.count()).select_from(User).where(pays_now(now)))
     goal = await session.get(MoneyGoal, 1)
     return CostStatsResponse(
         months=months,
         items=[CostItemRead.model_validate(item, from_attributes=True) for item in items],
         bills=[
             AiCostRow(
-                month=r.month, provider=r.provider, app_czk=r.app_czk,
-                billed_czk=None if r.billed_czk is None else float(r.billed_czk), billed_on=r.billed_on,
+                month=r.month, provider=r.provider, app_czk=r.app_czk, tests_czk=r.tests_czk,
+                billed_czk=None if r.billed_czk is None else float(r.billed_czk), billed_on=r.billed_on, final=r.final,
             ) for r in ai
         ],
-        break_even=BreakEven(
-            fixed_czk=fixed, plans=_margin(fixed, await ai_czk_per_household(session, now)),
-            paying=paying.scalar_one(), in_profit_by=goal.in_profit_by if goal else None,
+        break_even=_break_even(
+            fixed_a_month(items, today), await ai_czk_per_household(session, now), await _paying(session, now),
+            goal.in_profit_by if goal else None,
         ),
         eur_czk_rate=settings.eur_czk_rate, other_currency_sales=unknown,
     )

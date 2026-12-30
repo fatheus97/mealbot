@@ -29,6 +29,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+const missing = (howMany: number) => ({ plans: costStats().break_even.plans.map((p) => ({ ...p, missing: howMany })) });
+
 describe("CostsPanel", () => {
   it("lays the months out as an income statement, the newest first", async () => {
     await open();
@@ -38,7 +40,7 @@ describe("CostsPanel", () => {
     expect(cells(/^AI, our tests/)).toEqual(["41", "41?", "0"]);
     expect(cells(/^Fixed together/)).toEqual(["2 900", "2 650", "250"]);
     expect(cells(/^Result/)).toEqual(["−3 394", "−3 260", "−134"]);
-    expect(screen.getByText(/no bill typed in for openai in Dec 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/the final bill is not typed in for openai in Dec 2026/)).toBeInTheDocument();
   });
 
   it("says how many customers are missing and, with a goal, how many a month", async () => {
@@ -54,10 +56,12 @@ describe("CostsPanel", () => {
   });
 
   it.each([
-    ["covered", { paying: 5 }, "The fixed costs are covered."],
-    ["one short", { paying: 4 }, "1 more paying customer and the fixed costs are covered."],
+    ["covered", missing(0), "The fixed costs are covered."],
+    ["one short", missing(1), "1 more paying customer and the fixed costs are covered."],
+    ["not begun", { ...missing(0), fixed_czk: 0 }, "No fixed costs are typed in yet."],
+    ["due", { in_profit_by: "2026-12-01" }, "3 more paying customers and the fixed costs are covered. The goal is this month."],
     ["late", { in_profit_by: "2026-11-01" }, "3 more paying customers and the fixed costs are covered. The goal was Nov 2026."],
-    ["hopeless", { plans: costStats().break_even.plans.map((p) => ({ ...p, left_czk: -5, needed: null })) }, /no number of them is enough/],
+    ["hopeless", { plans: costStats().break_even.plans.map((p) => ({ ...p, left_czk: -5, needed: null, missing: null })) }, /no number of them is enough/],
   ])("has the right words when it is %s", async (_, over, words) => {
     await open(costStats({ break_even: { ...costStats().break_even, ...over } }));
     expect(screen.getByText(words)).toBeInTheDocument();
@@ -92,6 +96,14 @@ describe("CostsPanel", () => {
     expect(api.writeAdminCosts).toHaveBeenCalledWith("PUT", "/admin/costs/items/7", expect.objectContaining({ ends: "2027-06-30", note: "in Nuremberg" }));
   });
 
+  it("changes one cost at a time, so nothing typed is lost", async () => {
+    const user = await open();
+    await user.click(screen.getByRole("button", { name: "Change Server" }));
+    expect(screen.getByRole("button", { name: "Change Autumn ads" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Change Autumn ads" })).toBeEnabled();
+  });
+
   it("deletes a cost only after asking", async () => {
     const user = await open();
     await user.click(screen.getByRole("button", { name: "Delete Autumn ads" }));
@@ -112,8 +124,8 @@ describe("CostsPanel", () => {
   });
 
   it("stands on its own before the first cost", async () => {
-    await open(costStats({ months: [costMonth()], items: [], bills: [], break_even: { ...costStats().break_even, fixed_czk: 0, paying: 0, plans: costStats().break_even.plans.map((p) => ({ ...p, needed: 0 })) } }));
+    await open(costStats({ months: [costMonth()], items: [], bills: [], break_even: { ...costStats().break_even, fixed_czk: 0, paying: 0, plans: costStats().break_even.plans.map((p) => ({ ...p, needed: 0, missing: 0, ai_czk: 0 })) } }));
     expect(screen.getByText("Nothing yet. The AI and the payment fees count themselves.")).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined/);
+    expect(document.body.textContent).not.toMatch(/NaN|Infinity|undefined|-0,00/);
   });
 });

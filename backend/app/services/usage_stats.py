@@ -56,9 +56,11 @@ def pays_now(now: datetime) -> ColumnElement[bool]:
 def _payer(now: datetime) -> ColumnElement[str]:
     """Who stands behind a call, by what the account is today: we ourselves and the
     people we let in for free, a paying customer, a trial, an account that does not
-    pay itself (it ended, or somebody of the household pays), or no account."""
+    pay now (it ended, the card failed, or somebody of the household pays), our
+    nightly job, or an account that was deleted."""
     return case(
-        (col(LlmUsage.user_id).is_(None), "job"),
+        (col(LlmUsage.surface) == "food_lookup", "job"),
+        (col(LlmUsage.user_id).is_(None), "gone"),
         (or_(col(User.is_admin), col(User.is_comped)), "ours"),
         (pays_now(now), "paying"),
         (col(User.subscription_status) == "trialing", "trial"),
@@ -154,8 +156,8 @@ async def usage_stats(
 
 
 async def ai_czk_per_household(session: AsyncSession, now: datetime) -> float:
-    """What the AI costs for one household that used it, over the last 30 days: one
-    subscription covers a household."""
+    """What the AI cost for one paying household over the last 30 days (one
+    subscription covers a household). While nobody pays: for any that used it."""
     spent: defaultdict[int, float] = defaultdict(float)
     rows = await session.execute(
         select(
@@ -168,4 +170,7 @@ async def ai_czk_per_household(session: AsyncSession, now: datetime) -> float:
     )
     for household_id, provider, name, prompt, total in rows.all():
         spent[int(household_id or 0)] += cost_of(prompt, total, provider, name) * settings.eur_czk_rate
+    paying = (await session.execute(select(col(User.household_id)).where(pays_now(now)).distinct())).scalars().all()
+    if paying:
+        return sum(spent[int(household or 0)] for household in paying) / len(paying)
     return sum(spent.values()) / len(spent) if spent else 0.0

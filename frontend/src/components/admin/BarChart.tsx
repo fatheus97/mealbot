@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useIsMobile } from "../../hooks/useIsMobile";
+import { useCallback, useState } from "react";
 import { count, niceTop, short } from "./numbers";
 import { colors } from "./theme";
 
@@ -11,6 +10,8 @@ export interface BarPart {
 
 export interface Bar {
   label: string;
+  /** A shorter name for under the bar. */
+  tick?: string;
   value: number;
   /** The bar split into parts that add up to `value`, the same ones in every bar. */
   parts?: BarPart[];
@@ -27,9 +28,22 @@ interface BarChartProps {
   formatValue?: (v: number) => string;
 }
 
-/** How many bars still leave room for a number on each. */
-const ALL_NUMBERED = { mobile: 8, desktop: 31 };
 const AXIS = 44;
+/** The pixels the longest of the texts takes at 11 px. */
+const widthOf = (texts: string[]) => Math.max(...texts.map((t) => t.length * 6.2 - (t.match(/[\s,]/g)?.length ?? 0) * 3.2));
+/** Before the first measurement, and in tests: a chart across a computer's screen. */
+const UNMEASURED = 1000;
+
+function useWidth() {
+  const [width, setWidth] = useState(UNMEASURED);
+  const ref = useCallback((node: HTMLElement | null) => {
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
 
 /**
  * Columns with their numbers written down: an axis, the value on top of each bar
@@ -37,7 +51,7 @@ const AXIS = 44;
  * table under the chart. Pointing at or tapping a bar only repeats them.
  */
 export function BarChart({ data, title, color = colors.accent, height = 160, formatValue = count }: BarChartProps) {
-  const isMobile = useIsMobile();
+  const [plot, width] = useWidth();
   const [at, setAt] = useState<number | null>(null);
   if (data.every((d) => d.value === 0)) {
     return (
@@ -52,9 +66,10 @@ export function BarChart({ data, title, color = colors.accent, height = 160, for
     );
   }
   const top = niceTop(Math.max(...data.map((d) => d.value)));
-  const numbered = data.length <= (isMobile ? ALL_NUMBERED.mobile : ALL_NUMBERED.desktop);
+  const room = width / data.length;
+  const numbered = room >= widthOf(data.map((d) => short(d.value))) + 3;
   const highest = data.reduce((best, d, i) => (d.value > data[best].value ? i : best), 0);
-  const labelEvery = Math.ceil(data.length / (isMobile ? 5 : 12));
+  const labelEvery = Math.ceil((widthOf(data.map((d) => d.tick ?? d.label)) + 8) / room);
   const parts = data[0].parts;
   const shown = at === null ? undefined : data[at];
 
@@ -70,7 +85,7 @@ export function BarChart({ data, title, color = colors.accent, height = 160, for
         ))}
       </div>
 
-      <div aria-hidden style={{ position: "relative", height, marginTop: 22, marginLeft: AXIS }}>
+      <div ref={plot} aria-hidden style={{ position: "relative", height, margin: `22px 8px 0 ${AXIS}px` }}>
         {[1, 0.5, 0].map((share) => (
           <div
             key={share}
@@ -115,7 +130,7 @@ export function BarChart({ data, title, color = colors.accent, height = 160, for
               </div>
               {i % labelEvery === 0 && (
                 <span style={{ position: "absolute", top: "100%", marginTop: 6, fontSize: 11, lineHeight: "14px", color: colors.textMuted, whiteSpace: "nowrap" }}>
-                  {d.label}
+                  {d.tick ?? d.label}
                 </span>
               )}
             </div>
@@ -123,20 +138,19 @@ export function BarChart({ data, title, color = colors.accent, height = 160, for
         </div>
 
         {shown && at !== null && (
-          <div
-            data-testid="bar-tip"
-            style={{
-              position: "absolute", bottom: "100%", marginBottom: -8, zIndex: 1, pointerEvents: "none",
-              // Pinned to the nearer side, so it never leaves the screen.
-              ...(at < data.length / 2
-                ? { left: `${(at / data.length) * 100}%` }
-                : { right: `${((data.length - 1 - at) / data.length) * 100}%` }),
-              background: colors.text, color: colors.card, borderRadius: 6, padding: "6px 10px", fontSize: 12, lineHeight: 1.5, whiteSpace: "nowrap",
-            }}
-          >
-            <strong style={{ fontSize: 14 }}>{formatValue(shown.value)}</strong> {shown.label}
-            {shown.parts?.map((p) => <div key={p.name}>{formatValue(p.value)} {p.name}</div>)}
-            {shown.note && <div>{shown.note}</div>}
+          // What is left of the width stands before and after it in the bar's proportion,
+          // so it goes along with the bars and never leaves the chart.
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: "100%", marginBottom: -8, zIndex: 1, pointerEvents: "none", display: "flex" }}>
+            <div style={{ flex: `${at} 1 0` }} />
+            <div
+              data-testid="bar-tip"
+              style={{ background: colors.text, color: colors.card, borderRadius: 6, padding: "6px 10px", fontSize: 12, lineHeight: 1.5 }}
+            >
+              <strong style={{ fontSize: 14 }}>{formatValue(shown.value)}</strong> {shown.label}
+              {shown.parts?.map((p) => <div key={p.name}>{formatValue(p.value)} {p.name}</div>)}
+              {shown.note && <div>{shown.note}</div>}
+            </div>
+            <div style={{ flex: `${data.length - 1 - at} 1 0` }} />
           </div>
         )}
       </div>

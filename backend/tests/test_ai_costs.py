@@ -77,7 +77,7 @@ async def test_a_later_figure_replaces_the_bill_of_the_month(
     assert answer.status_code == 200
     assert answer.json()["bills"] == [{
         "month": bill.month.isoformat(), "provider": "gemini", "app_czk": pytest.approx(6.9),
-        "billed_czk": 123.45, "billed_on": now.date().isoformat(),
+        "tests_czk": pytest.approx(116.55), "billed_czk": 123.45, "billed_on": now.date().isoformat(), "final": False,
     }]
 
 

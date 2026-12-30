@@ -14,6 +14,7 @@ export const PAYERS: Record<string, string> = {
   paying: "Paying customers",
   trial: "Trials",
   ours: "Us and guests",
-  free: "No subscription of their own",
+  free: "Not paying now",
   job: "Nightly jobs",
+  gone: "Deleted accounts",
 };

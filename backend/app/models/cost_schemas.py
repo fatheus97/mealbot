@@ -12,7 +12,7 @@ Granularity = Literal["day", "week", "month"]
 #: "servers", "tools", "accounts" and "other" are fixed costs, "ads" a variable one.
 CostCategory = Literal["servers", "tools", "accounts", "other", "ads"]
 Every = Literal["once", "month", "year"]
-Payer = Literal["paying", "trial", "ours", "free", "job"]
+Payer = Literal["paying", "trial", "ours", "free", "job", "gone"]
 Plan = Literal["monthly", "yearly"]
 
 _Crowns = Annotated[Decimal, Field(ge=0, lt=10**8, max_digits=10, decimal_places=2)]
@@ -107,19 +107,21 @@ class MoneyGoalWrite(BaseModel):
 
 class AiCostRow(BaseModel):
     """One month at one AI provider, in crowns. ``billed_czk`` is what the
-    provider says, null until somebody typed it in."""
+    provider says, null until somebody typed it in; ``tests_czk`` what of it the app
+    did not use. ``final``: the bill was read after the month had ended."""
 
     month: date
     provider: str
     app_czk: float
+    tests_czk: float | None
     billed_czk: float | None
     billed_on: date | None
+    final: bool
 
 
 class CostMonth(BaseModel):
-    """A month as an income statement, in crowns, as the money moved.
-    ``ai_tests`` counts only the providers whose bill is typed in, the others
-    are named in ``unbilled``."""
+    """A month as an income statement, in crowns, as the money moved. ``not_final``
+    names the AI providers whose bill is missing or was read before the month ended."""
 
     month: date
     revenue: float
@@ -134,12 +136,13 @@ class CostMonth(BaseModel):
     variable: float
     fixed: float
     result: float
-    unbilled: list[str]
+    not_final: list[str]
 
 
 class PlanMargin(BaseModel):
-    """What one customer on this plan leaves in a month, and how many of them cover
-    the fixed costs: null when they leave nothing."""
+    """What one customer on this plan leaves in a month. ``needed``: how many of them
+    alone cover the fixed costs; ``missing``: how many on top of those who pay now.
+    Both null when they leave nothing."""
 
     plan: Plan
     price_czk: float
@@ -147,12 +150,14 @@ class PlanMargin(BaseModel):
     ai_czk: float
     left_czk: float
     needed: int | None
+    missing: int | None
 
 
 class BreakEven(BaseModel):
     fixed_czk: float  # a month, a yearly fee as its twelfth
     plans: list[PlanMargin]
     paying: int
+    covered_czk: float  # what those who pay now leave of it
     in_profit_by: date | None
 
 

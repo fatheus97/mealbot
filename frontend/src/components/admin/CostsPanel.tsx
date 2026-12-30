@@ -45,7 +45,7 @@ export function CostsPanel() {
 
 function Costs({ stats }: { stats: CostStatsResponse }) {
   const now = stats.months[stats.months.length - 1];
-  const sum = (of: keyof Omit<CostMonth, "month" | "unbilled">) => stats.months.reduce((all, m) => all + m[of], 0);
+  const sum = (of: keyof Omit<CostMonth, "month" | "not_final">) => stats.months.reduce((all, m) => all + m[of], 0);
   const spent = (m: CostMonth) => m.variable + m.fixed;
   return (
     <>
@@ -61,7 +61,7 @@ function Costs({ stats }: { stats: CostStatsResponse }) {
         hint={
           <InfoHint
             label="About the way to profit"
-            text="What one customer pays, less the payment fee and the AI one household used in the last 30 days. The fixed costs divided by what is left is how many customers cover them. A yearly fee counts as a twelfth. Ads and tests of the AI come on top. Before taxes."
+            text="What one customer pays, less the payment fee and the AI a paying household used in the last 30 days on average (while nobody pays, any household that used it). The fixed costs divided by what is left is how many customers cover them. A yearly fee counts as a twelfth. Ads and tests of the AI come on top. Before taxes."
           />
         }
       >
@@ -104,7 +104,7 @@ function Costs({ stats }: { stats: CostStatsResponse }) {
         hint={
           <InfoHint
             label="About AI bills"
-            text="The app is worked out from its own calls at list prices. Billed is what the provider's page says for all our keys, typed in by hand on the day under it. Our tests are the difference; a question mark means that nobody has typed the bill in yet."
+            text="The app is worked out from its own calls at list prices. Billed is what the provider's page says for all our keys, typed in by hand on the day under it. Our tests are what the bill held on that day and the app had not used. A question mark means that nobody has typed the bill in yet; not final, that it was read before the month ended."
           />
         }
       >
@@ -117,21 +117,21 @@ function Costs({ stats }: { stats: CostStatsResponse }) {
 
 function WayToProfit({ stats }: { stats: CostStatsResponse }) {
   const write = useWrite();
-  const { plans, paying, fixed_czk, in_profit_by } = stats.break_even;
+  const { plans, paying, covered_czk, fixed_czk, in_profit_by } = stats.break_even;
   const thisMonth = `${today().slice(0, 7)}-01`;
   const months = monthsFrom(thisMonth, 25);
   if (in_profit_by && !months.includes(in_profit_by)) months.unshift(in_profit_by);
-  const needed = plans[0].needed;
-  const missing = needed === null ? null : Math.max(0, needed - paying);
+  const missing = plans[0].missing; // new customers are taken to pay by the month
   const left = in_profit_by ? monthsBetween(thisMonth, in_profit_by) : null;
 
   let verdict = "At these costs a customer leaves nothing, so no number of them is enough.";
-  if (needed !== null && missing === 0) verdict = "The fixed costs are covered.";
+  if (fixed_czk === 0) verdict = "No fixed costs are typed in yet.";
+  else if (missing === 0) verdict = "The fixed costs are covered.";
   else if (missing !== null) {
     verdict = `${count(missing)} more paying ${missing === 1 ? "customer" : "customers"} and the fixed costs are covered.`;
     if (left !== null && left > 0) {
       verdict += ` That is ${count(Math.ceil(missing / left))} a month until ${month(in_profit_by!)}.`;
-    } else if (left !== null) verdict += ` The goal was ${month(in_profit_by!)}.`;
+    } else if (left !== null) verdict += left === 0 ? " The goal is this month." : ` The goal was ${month(in_profit_by!)}.`;
   }
 
   return (
@@ -139,7 +139,7 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem 2rem", justifyContent: "space-between", alignItems: "flex-end" }}>
         <div style={{ fontSize: 15, color: colors.textBody }}>
           <span style={{ fontSize: 34, fontWeight: 700, color: colors.text }}>{count(paying)}</span>
-          {needed !== null && <> of {count(needed)}</>} paying customers
+          {fixed_czk > 0 && missing !== null && <> of {count(paying + missing)}</>} paying customers
         </div>
         <label style={fieldStyle}>
           In profit by
@@ -154,9 +154,9 @@ function WayToProfit({ stats }: { stats: CostStatsResponse }) {
           </select>
         </label>
       </div>
-      {needed !== null && needed > 0 && (
+      {fixed_czk > 0 && missing !== null && (
         <div aria-hidden style={{ height: 10, margin: "0.6rem 0", background: colors.border, borderRadius: 5 }}>
-          <div style={{ height: "100%", width: `${Math.min(100, (paying / needed) * 100)}%`, background: colors.accent, borderRadius: 5 }} />
+          <div style={{ height: "100%", width: `${Math.min(100, (covered_czk / fixed_czk) * 100)}%`, background: colors.accent, borderRadius: 5 }} />
         </div>
       )}
       <p style={{ margin: "0.5rem 0 1rem", color: colors.text }}>{verdict}</p>
@@ -195,7 +195,7 @@ const LINES: (Line | string)[] = [
   { name: "Revenue after refunds", of: (m) => m.revenue, strong: true },
   "Variable costs",
   { name: "AI, the app", of: (m) => m.ai_app },
-  { name: "AI, our tests", of: (m) => m.ai_tests, aside: (m) => m.unbilled.length > 0 && "?" },
+  { name: "AI, our tests", of: (m) => m.ai_tests, aside: (m) => m.not_final.length > 0 && "?" },
   { name: "Payment fees", of: (m) => m.fees },
   { name: "Ads", of: (m) => m.ads },
   { name: "Variable together", of: (m) => m.variable, strong: true },
@@ -210,7 +210,7 @@ const LINES: (Line | string)[] = [
 
 function Statement({ stats }: { stats: CostStatsResponse }) {
   const months = [...stats.months].reverse();
-  const unbilled = months.filter((m) => m.unbilled.length > 0);
+  const open = months.filter((m) => m.not_final.length > 0);
   return (
     <>
       <div style={{ overflowX: "auto" }}>
@@ -242,9 +242,9 @@ function Statement({ stats }: { stats: CostStatsResponse }) {
           </tbody>
         </table>
       </div>
-      {(unbilled.length > 0 || stats.other_currency_sales > 0) && (
+      {(open.length > 0 || stats.other_currency_sales > 0) && (
         <p style={{ fontSize: 13, color: colors.textMuted, margin: "0.6rem 0 0" }}>
-          {unbilled.length > 0 && `? Not all of it: no bill typed in for ${unbilled.map((m) => `${m.unbilled.join(" and ")} in ${month(m.month)}`).join(", ")}. `}
+          {open.length > 0 && `? Maybe not all of it: the final bill is not typed in for ${open.map((m) => `${m.not_final.join(" and ")} in ${month(m.month)}`).join(", ")}. `}
           {stats.other_currency_sales > 0 && `${count(stats.other_currency_sales)} sales in other currencies are left out.`}
         </p>
       )}
@@ -280,7 +280,7 @@ function CostItems({ items }: { items: CostItem[] }) {
                   <td style={{ ...cell, ...leftward }}>{fullDay(item.starts)}</td>
                   <td style={{ ...cell, ...leftward }}>{item.ends && fullDay(item.ends)}</td>
                   <td style={cell}>
-                    <button type="button" style={linkButton} aria-label={`Change ${item.name}`} onClick={() => setEdited(item)}>Change</button>
+                    <button type="button" style={{ ...linkButton, ...(edited && { color: colors.textMuted, cursor: "default" }) }} disabled={edited !== null} aria-label={`Change ${item.name}`} onClick={() => setEdited(item)}>Change</button>
                     <button type="button" style={linkButton} aria-label={`Delete ${item.name}`} onClick={() => { remove.reset(); setLeaving(item); }}>Delete</button>
                   </td>
                 </tr>
