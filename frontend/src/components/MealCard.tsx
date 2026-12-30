@@ -84,7 +84,7 @@ interface MealCardProps {
   onMissing?: () => void;
   /** Opens "Not cooking today" for this meal. */
   onMove?: () => void;
-  /** Opens "Try another one" for a meal added to the plan. */
+  /** Opens "Not in the mood for this": another dish in its place. */
   onAnother?: () => void;
   /** The meal is planned for today. */
   isToday?: boolean;
