@@ -471,6 +471,18 @@ async def test_nothing_changes_before_the_yes_and_a_no_brings_another_one(
     assert (await _yes(client, plan_id, 1, offer)).status_code == 409
 
 
+async def test_a_long_search_goes_on_with_the_first_words_and_the_latest(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+) -> None:
+    plan_id, _ = await _plan(db_session, test_user)
+    offer, model = None, AsyncMock()
+    for n in range(12):
+        offer, model = await _offer(client, plan_id, 1, MealType.HOT_DINNER, instead_of=1, wish=f"no {n}", no=offer)
+        assert offer.status_code == 200, offer.text
+    assert model.await_args is not None
+    assert [turn.said for turn in model.await_args.kwargs["turned_down"]] == ["no 0", *(f"no {n}" for n in range(5, 12))]
+
+
 async def test_a_no_to_a_meal_added_says_what_was_wrong_with_it(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
 ) -> None:
