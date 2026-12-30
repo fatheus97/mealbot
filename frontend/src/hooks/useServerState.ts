@@ -1,6 +1,6 @@
 import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealProposal, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealProposal, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, CookedFigures, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -1116,6 +1116,17 @@ export function usePastMeals(userId: number | null, today: string) {
     },
     enabled: userId !== null,
     ...SHARED,
+  });
+}
+
+/** Every cooked meal with complete figures, asked for by a tap: a mutation, so nothing keeps an old answer. */
+export function useCookedFigures() {
+  return useMutation({
+    mutationFn: async (): Promise<CookedFigures> => {
+      const res = await authFetch('/plan/cooked-figures');
+      if (!res.ok) throw new Error(`Cooked figures fetch failed: ${res.status}`);
+      return res.json();
+    },
   });
 }
 

@@ -50,6 +50,7 @@ from app.models.plan_models import (
     CalendarPlanEntry,
     CalendarResponse,
     ConfirmPlanRequest,
+    CookedFigures,
     CookPastMealsRequest,
     CookTemperatureLine,
     CookTemperatures,
@@ -91,6 +92,7 @@ from app.models.plan_models import (
 )
 from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
+from app.services.cooked_figures import cooked_figures
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     get_fridge_items,
@@ -386,6 +388,20 @@ async def rests(
 ) -> list[Rest]:
     """What is left at home of the meals cooked."""
     return await rests_of(session, Kitchen.of(current_user).household_id)
+
+
+# GET /api/plan/cooked-figures: before GET /{plan_id} as well
+@router.get("/cooked-figures", response_model=CookedFigures)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def get_cooked_figures(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_session),
+    ref: NutritionReference = Depends(nutrition_reference),
+) -> CookedFigures:
+    """Every meal the household marked as cooked, with one serving's figures: the
+    phone app writes them to Apple Health or Health Connect when asked in Settings."""
+    return await cooked_figures(session, Kitchen.of(current_user).household_id, ref)
 
 
 # GET /api/plan/calendar — scheduled plans overlapping a date window.

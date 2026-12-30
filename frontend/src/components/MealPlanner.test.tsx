@@ -10,7 +10,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { CookTimerProvider, useOptionalCookTimerActions } from '../contexts/CookTimerContext';
 import { usePreferencesStore, DEFAULT_PREFERENCES } from '../store/usePreferencesStore';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
-import { dayTitleLabel, todayISO, addDaysISO } from '../utils/planDates';
+import { dayTitleLabel, todayISO, toISODate, addDaysISO } from '../utils/planDates';
 import { setMobileViewport } from '../test/media';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { readFileSync } from 'node:fs';
@@ -43,7 +43,8 @@ vi.mock('../api', () => ({
 }));
 
 // The iPhone shell's Apple Health write; in jsdom there is no shell to reach.
-vi.mock('../health/appleHealth', () => ({
+vi.mock('../health/appleHealth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../health/appleHealth')>()),
   canSaveMeals: vi.fn().mockReturnValue(false),
   firstMealSaved: vi.fn().mockReturnValue(true),
   saveCookedMeal: vi.fn().mockResolvedValue(false),
@@ -3685,14 +3686,18 @@ describe('MealPlanner nutrition (opt-in)', () => {
       return Promise.resolve(okEmpty());
     });
     const user = userEvent.setup();
-    render(<MealPlanner show="plan" initialPlan={plan} />, { wrapper: createWrapper() });
+    // Marked only the day after: it goes to its own day.
+    const eaten = new Date();
+    eaten.setDate(eaten.getDate() - 1);
+    eaten.setHours(12, 0, 0, 0);
+    render(<MealPlanner show="plan" initialPlan={{ ...plan, start_date: toISODate(eaten) }} />, { wrapper: createWrapper() });
 
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalled());
     if (shown) await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
     expect(mockedSaveCookedMeal).not.toHaveBeenCalled();
     await user.click(await screen.findByRole('button', { name: 'Cooked', pressed: false }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0], eaten);
     expect(screen.queryAllByRole('button', { name: /kcal/ }).length > 0).toBe(shown);
     vi.mocked(canSaveMeals).mockReturnValue(false);
   });
@@ -3889,7 +3894,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     // One step, so cook mode opens on its last step, where it finishes.
     await user.click(await screen.findByRole('button', { name: 'Mark as cooked' }));
     await waitFor(() => expect(mockedSaveCookedMeal).toHaveBeenCalledTimes(1));
-    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0]);
+    expect(mockedSaveCookedMeal).toHaveBeenCalledWith(5, 'Opened Meal', figure(540).days[0].meals[0], expect.any(Date));
   });
 
   // Day totals (design decision 10): one serving of each meal, added up.

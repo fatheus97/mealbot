@@ -19,7 +19,8 @@ vi.mock("../api", () => ({
   authFetch: vi.fn(), fetchUserProfile: vi.fn(), updateUserProfile: vi.fn(), recordWaste: vi.fn(),
   updateMeal: vi.fn(), missingFromMeal: vi.fn(), fetchHousehold: vi.fn(), fetchPlanNutrition: vi.fn(),
 }));
-vi.mock("../health/appleHealth", () => ({
+vi.mock("../health/appleHealth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../health/appleHealth")>()),
   canSaveMeals: vi.fn(() => false), firstMealSaved: vi.fn(() => false),
   saveCookedMeal: vi.fn(() => Promise.resolve(false)), removeCookedMeal: vi.fn(() => Promise.resolve()),
 }));
@@ -275,7 +276,7 @@ describe("a meal that moves to another place in the plan", () => {
     await partnerMovesStew();
     await waitFor(() => expect(vi.mocked(fetchPlanNutrition).mock.calls.length).toBeGreaterThan(reads));
     await userEvent.click(screen.getByRole("button", { name: "Mark as cooked" }));
-    await waitFor(() => expect(saveCookedMeal).toHaveBeenCalledWith(12, "Soup", figure(200)));
+    await waitFor(() => expect(saveCookedMeal).toHaveBeenCalledWith(12, "Soup", figure(200), expect.any(Date)));
   });
 
   it("cooks what they feel like instead, also when the meal moved meanwhile, and remembers it", async () => {
