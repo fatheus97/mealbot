@@ -1,7 +1,8 @@
-"""The admin's Usage and Costs tabs: what the AI is used for, what everything
-costs, what comes in, and how far it is to profit (owner, 2026-12-30)."""
+"""The admin's Usage, Costs and "How it works" tabs: what the AI is used for, what
+everything costs, what comes in, how far it is to profit, and every workflow of the
+app with its numbers (owner, 2026-12-30)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,9 +19,11 @@ from app.models.cost_schemas import (
     UsageStatsResponse,
 )
 from app.models.db_models import CostItem, MoneyGoal, ProviderBill, User
+from app.models.workflow_schemas import WorkflowsResponse
 from app.services.admin_audit import record_admin_action
 from app.services.costs import cost_stats, month_of
 from app.services.usage_stats import usage_stats
+from app.services.workflow_numbers import workflows
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
@@ -42,6 +45,14 @@ async def stats_usage(
 async def stats_costs(session: AsyncSession = Depends(get_session)) -> CostStatsResponse:
     """Income statement by month, what we pay for, the AI bills and the break-even."""
     return await cost_stats(session, datetime.now(UTC))
+
+
+@router.get("/stats/workflows", response_model=WorkflowsResponse)
+async def stats_workflows(
+    days: int = Query(30, ge=1, le=3650), session: AsyncSession = Depends(get_session),
+) -> WorkflowsResponse:
+    """How the whole app works, step by step, with what each did in the last ``days``."""
+    return await workflows(session, datetime.now(UTC).date() - timedelta(days=days - 1))
 
 
 async def _item(session: AsyncSession, item_id: int) -> CostItem:
