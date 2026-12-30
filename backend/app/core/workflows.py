@@ -359,7 +359,7 @@ _RELEASE: Final = Flow(
     (
         (Step("release.change", "A change", "On a branch of its own.", AI, "CLAUDE.md"),),
         (
-            Step("release.tests", "Tests", "Of the server and of the web.", RULE, ".github/workflows/ci.yml"),
+            Step("release.tests", "Tests", "Of the server and of the web, and of our rules on answers the AI gave once.", RULE, ".github/workflows/ci.yml"),
             Step("release.walk", "A walk through the app", "A real Chrome and a real Safari engine: "
                  "sign-up to the first plan, and a check of every main screen for people who see badly.",
                  RULE, "e2e/signup.mjs"),

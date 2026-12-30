@@ -1,0 +1,9 @@
+plan.allergens   days sent back for an allergen                                        1 of 72     1 %
+plan.infants     days sent back for what a small child must not get                    0 of 6      0 %
+plan.diets       days sent back for food off the diet                                  0 of 27     0 %
+plan.wording     recipes whose steps our rules put right                             564 of 657   86 %
+plan.title       dishes whose name our rules put right                                25 of 1182   2 %
+plan.nutrition   Czech meals with every figure                                       416 of 458   91 %
+plan.nutrition   Czech meals with no figure at all                                    17 of 458    4 %
+plan.nutrition   English meals with every figure                                     525 of 652   81 %
+plan.nutrition   English meals with no figure at all                                  60 of 652    9 %
