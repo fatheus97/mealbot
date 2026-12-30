@@ -1925,6 +1925,28 @@ class ProviderBill(SQLModel, table=True):
     read_on: date = Field(nullable=False)
 
 
+class CostItem(SQLModel, table=True):
+    """Something we pay for, as it leaves the account: once, every month or every
+    year (app.services.costs). The AI is not here, it is counted from LlmUsage and
+    ProviderBill, nor are the fees on payments: costs works those out."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    name: str = Field(max_length=80, nullable=False)
+    category: str = Field(max_length=20, nullable=False)  # costs.CostCategory
+    every: str = Field(max_length=10, nullable=False)  # costs.Every
+    czk: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
+    starts: date = Field(nullable=False)  # the first payment
+    ends: date | None = Field(default=None)  # the last month it may be paid in
+    note: str = Field(default="", max_length=200, nullable=False)
+
+
+class MoneyGoal(SQLModel, table=True):
+    """The month the owner wants to be in profit by. One row, id 1, or none."""
+
+    id: int = Field(default=1, primary_key=True, sa_column_kwargs={"autoincrement": False})
+    in_profit_by: date = Field(nullable=False)  # its first day
+
+
 class LearnedFood(SQLModel, table=True):
     """An ingredient name the reviewed nutrition table lacks, and the row of
     Ciqual a nightly job matched it to (services/learned_foods.py,

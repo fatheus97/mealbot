@@ -13,9 +13,6 @@ from app.core.config import settings
 from app.models.db_models import LlmUsage, ProviderBill
 from app.services.llm_cost import cost_of
 
-#: The current month and the eleven before it.
-MONTHS = 12
-
 
 @dataclass
 class MonthCost:
@@ -26,12 +23,11 @@ class MonthCost:
     billed_on: date | None = None
 
 
-async def cost_by_month(session: AsyncSession, today: date) -> list[MonthCost]:
-    """Newest month first, the dearest provider of a month first. What the app
-    used is worked out from its recorded calls, so it is a little under the bill
+async def cost_by_month(session: AsyncSession, first: date) -> list[MonthCost]:
+    """From the month that starts on ``first``, newest first, the dearest provider of
+    a month first. What the app used is worked out from its recorded calls, so it is a little under the bill
     (LlmUsage says what is missing)."""
-    index = today.year * 12 + today.month - MONTHS
-    since = datetime(index // 12, index % 12 + 1, 1, tzinfo=UTC)
+    since = datetime(first.year, first.month, 1, tzinfo=UTC)
     month = func.date_trunc("month", col(LlmUsage.created_at), "UTC")
     used = await session.execute(
         select(

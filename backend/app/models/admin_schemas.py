@@ -34,49 +34,6 @@ class OverviewStats(BaseModel):
     generations_by_surface: list[SurfaceCount]
 
 
-class UsageBucket(BaseModel):
-    period: date
-    calls: int
-    prompt_tokens: int
-    completion_tokens: int
-    total_tokens: int
-
-
-class SurfaceUsageAgg(BaseModel):
-    surface: str
-    calls: int
-    total_tokens: int
-
-
-class ProviderUsageAgg(BaseModel):
-    provider: str
-    calls: int
-    total_tokens: int
-
-
-class UsageStatsResponse(BaseModel):
-    from_date: date
-    to_date: date
-    granularity: str
-    series: list[UsageBucket]
-    by_surface: list[SurfaceUsageAgg]
-    by_provider: list[ProviderUsageAgg]
-
-
-class UserUsageAgg(BaseModel):
-    user_id: int
-    email: str
-    calls: int
-    total_tokens: int
-    avg_tokens_per_call: float
-
-
-class UsageByUserResponse(BaseModel):
-    users_with_usage: int
-    avg_tokens_per_user: float
-    top_users: list[UserUsageAgg]
-
-
 class ActivityBucket(BaseModel):
     period: date
     generations: int
@@ -148,21 +105,6 @@ class AdMoneyRow(BaseModel):
 class AdMoneyResponse(BaseModel):
     window_days: int
     ads: list[AdMoneyRow]
-
-
-class AiCostRow(BaseModel):
-    """One month at one AI provider, in crowns. ``billed_czk`` is what the
-    provider says, null until somebody typed it in (scripts/provider_bill.py)."""
-
-    month: date
-    provider: str
-    app_czk: float
-    billed_czk: float | None
-    billed_on: date | None
-
-
-class AiCostResponse(BaseModel):
-    rows: list[AiCostRow]
 
 
 class PageStepRow(BaseModel):
