@@ -34,7 +34,7 @@ export function RememberDish({ name, field, tastes, onClose }: {
       onCancel={onClose}
       onConfirm={() => save.mutate({ tastes: { ...tastes, [field]: next } }, { onSuccess: onClose })}
     >
-      <div className={newForm.block}>
+      <div className={`${newForm.block} ${newForm.asked}`}>
         <label htmlFor={id} className={newForm.label}>{t(`remember.${field}` as const)}</label>
         <input
           id={id}

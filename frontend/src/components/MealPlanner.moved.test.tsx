@@ -301,7 +301,7 @@ describe("a meal that moves to another place in the plan", () => {
     await partnerMovesStew();
     expect(screen.getByText(/in place of "Stew"/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));
-    expect(await screen.findByText("In your plan instead: Fried eggs, sausages on the side")).toBeInTheDocument();
+    expect(await screen.findByText(/^In your plan now: Fried eggs, sausages on the side\./)).toBeInTheDocument();
     expect(put).toHaveBeenCalledExactlyOnceWith(`/plan/${ID}/days/1/meals`, {
       meal_type: "dinner", content_version: "v2", instead_of: 0, wish: "fried eggs, sausages on the side",
     });

@@ -68,7 +68,7 @@ describe("a meal added to a day", () => {
     );
     expect(screen.getByText(/in place of "Soup"/)).toBeInTheDocument();
     // Somebody who doesn't want it tonight may forget that tomorrow counts on it.
-    expect(screen.getByText(/^It also covers a later day \(Day 2\)/)).toBeInTheDocument();
+    expect(screen.getByText(/left for Day 2/)).toBeInTheDocument();
     // It keeps its kind.
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Create the meal" }));

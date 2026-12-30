@@ -53,7 +53,7 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
         onAdded(Math.max(0, (now.entry_ids?.[day] ?? []).findIndex((id) => !had.has(id))), now, !!asked);
       }, () => undefined)}
     >
-      {old && <div className={newForm.block}>
+      {old && <div className={`${newForm.block} ${newForm.asked}`}>
         <label htmlFor={wishId} className={newForm.label}>{t("addMeal.wish")}</label>
         <textarea
           id={wishId}
