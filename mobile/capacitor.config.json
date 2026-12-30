@@ -1,11 +1,7 @@
 {
-  "appId": "com.trymealbot.app",
-  "appName": "Mealbot",
+  "appId": "com.trymealbot.timertest",
+  "appName": "Timer test",
   "webDir": "www",
-  "server": {
-    "url": "https://trymealbot.com/app",
-    "errorPath": "offline.html"
-  },
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_notification",

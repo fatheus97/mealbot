@@ -4,7 +4,7 @@ android {
     namespace = "com.trymealbot.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.trymealbot.app"
+        applicationId "com.trymealbot.timertest"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((findProperty('appVersionCode') ?: 1) as int)

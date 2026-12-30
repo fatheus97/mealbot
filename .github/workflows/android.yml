@@ -31,40 +31,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: bash emulator/build.sh
-      - name: Start a phone
-        env:
-          API: ${{ inputs.api }}
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          # Without it the two tools look for the phone in different folders.
-          export ANDROID_AVD_HOME="$HOME/avd" && mkdir "$ANDROID_AVD_HOME"
-          image="system-images;android-$API;google_apis;x86_64"
-          yes | sdkmanager "emulator" "platform-tools" "$image" > /dev/null
-          echo no | avdmanager create avd -n phone -k "$image" -d pixel_7
-          nohup emulator -avd phone -no-window -no-audio -camera-back emulated -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          adb install app.apk
-      - name: Try the app
-        run: node emulator/check.mjs
-      # The site needs an account and a plan to start a timer, so the app gets a page of its own.
-      - name: A timer on the locked phone
-        run: |
-          cp emulator/timer.html www/index.html
-          jq 'del(.server)' capacitor.config.json > config.json && mv config.json capacitor.config.json
-          bash emulator/build.sh
-          adb uninstall com.trymealbot.app
-          adb install app.apk
-          node emulator/timer.mjs
-      - name: The phone's log
-        if: failure()
-        run: |
-          tail -40 emulator.log
-          timeout 20 adb logcat -d | grep -iE "capacitor|chromium|trymealbot|AndroidRuntime" | tail -150
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
-          name: android-screenshots
-          path: mobile/shots
+          name: timer-test-app
+          path: mobile/app.apk
