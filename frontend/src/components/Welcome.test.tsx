@@ -10,6 +10,7 @@ import { usePreferencesStore } from '../store/usePreferencesStore';
 import { cameFrom } from '../navigation/view';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import type { UserProfile } from '../types';
+import { QUESTIONS_VERSION, USUAL_QUICK } from '../utils/tastes';
 
 vi.mock('../api', () => ({
   authFetch: vi.fn(),
@@ -48,7 +49,7 @@ const freshProfile: UserProfile = {
 // Somebody the questions about taste are behind.
 const asked: UserProfile = {
   ...freshProfile,
-  questions_seen: 1,
+  questions_seen: QUESTIONS_VERSION,
 };
 
 /** GET /fridge as the server answers it: the list and its version token. */
@@ -197,14 +198,14 @@ describe('Welcome, the questions about taste', () => {
   const answer = (name: string) => screen.getByRole('button', { name });
   const title = (name: string) => screen.getByRole('heading', { name });
 
-  it('asks four, saves the answers once and goes on to the three ways in', async () => {
+  it('asks five, saves the answers once and goes on to the three ways in', async () => {
     signIn({ verified: true });
     renderWelcome(freshProfile);
     const user = userEvent.setup();
 
     // Cuisines first: many stop after one question.
     expect(title('Which cuisines do you like?')).toBeInTheDocument();
-    expect(screen.getByText('Your taste, 1 of 4')).toBeInTheDocument();
+    expect(screen.getByText('Your taste, 1 of 5')).toBeInTheDocument();
     expect(screen.getByText(/^Diets and allergies don't belong here/)).toBeInTheDocument();
     await user.click(answer('Italian'));
     await user.click(answer('Next'));
@@ -226,13 +227,15 @@ describe('Welcome, the questions about taste', () => {
     expect(answer('big salads')).toHaveAttribute('aria-pressed', 'true');
     await user.click(answer('Next'));
     await user.type(screen.getByLabelText('Something else'), 'goulash');
+    await user.click(answer('Next'));
+    expect(screen.getByRole('heading', { name: 'When should a meal be quick?' })).toHaveFocus();
     expect(mockedUpdateProfile).not.toHaveBeenCalled();
     await user.click(answer('Done'));
 
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toHaveFocus();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
-      tastes: { breakfasts: ['porridge', 'shakshuka'], lunches: ['big salads'], dinners: ['goulash'], likes: ['Italian'] },
-      questions_seen: 1,
+      tastes: { breakfasts: ['porridge', 'shakshuka'], lunches: ['big salads'], dinners: ['goulash'], likes: ['Italian'], quick: USUAL_QUICK },
+      questions_seen: QUESTIONS_VERSION,
     });
   });
 
@@ -241,7 +244,7 @@ describe('Welcome, the questions about taste', () => {
     renderWelcome(freshProfile);
     await userEvent.setup().click(answer('Skip the questions'));
     expect(title('Where shall we start?')).toHaveFocus();
-    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({ questions_seen: 1 });
+    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({ questions_seen: QUESTIONS_VERSION });
   });
 
   it('skipped halfway, keeps what was answered', async () => {
@@ -253,7 +256,7 @@ describe('Welcome, the questions about taste', () => {
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({
       tastes: { breakfasts: [], lunches: [], dinners: [], likes: ['Italian'] },
-      questions_seen: 1,
+      questions_seen: QUESTIONS_VERSION,
     });
   });
 

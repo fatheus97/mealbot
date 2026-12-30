@@ -3,8 +3,9 @@ import type { MeasurementSystem, Tastes, Variability } from "../types";
 import type { MealType } from "../constants/mealTypes";
 import { useCountries, type Country } from "../hooks/useServerState";
 import { DayLayoutEditor } from "./DayLayoutEditor";
-import { TastePicker } from "./Tastes";
-import { TASTE_FIELDS } from "../utils/tastes";
+import { QuickPicker, TastePicker } from "./Tastes";
+import { weekdayLabels } from "../utils/planDates";
+import { NO_QUICK, QUICK_MEALS, TASTE_FIELDS } from "../utils/tastes";
 import { useI18n, type TranslationKey } from "../i18n";
 import { countryNamer } from "../i18n/localeFormat";
 import type { Locale } from "../store/useLocaleStore";
@@ -122,6 +123,8 @@ export function PreferencesForm({
 }: PreferencesFormProps) {
   const { t, locale } = useI18n();
   const [values, setValues] = useState(initialValues);
+  const quick = values.tastes.quick ?? NO_QUICK;
+  const weekdays = weekdayLabels(locale, "short", 1);
   const update = (change: Partial<PreferencesFormValues>) => {
     const next = { ...values, ...change };
     setValues(next);
@@ -236,6 +239,18 @@ export function PreferencesForm({
               />
             </details>
           ))}
+          <details className={styles.tastes}>
+            <summary>
+              <span className={styles.strong}>{t("tastes.quick.title")}</span>{" "}
+              <span className={styles.note}>
+                {QUICK_MEALS.filter((meal) => quick[meal].length).map((meal) => (
+                  `${t(`tastes.quick.${meal}`)}: ${quick[meal].map((day) => weekdays[day - 1]).join(", ")}`
+                )).join("; ") || t("tastes.none")}
+              </span>
+            </summary>
+            <p className={styles.note}>{t("tastes.quick.lead")}</p>
+            <QuickPicker value={quick} onChange={(next) => update({ tastes: { ...values.tastes, quick: next } })} />
+          </details>
         </div>
         <p className={styles.note}>{t("tastes.dietsElsewhere")}</p>
       </fieldset>

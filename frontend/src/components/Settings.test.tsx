@@ -240,8 +240,12 @@ describe('Settings on a desktop', () => {
     await user.click(screen.getByText('What do you like for dinner?'));
     await user.click(screen.getByRole('button', { name: 'pizza' }));
     await user.click(screen.getByRole('button', { name: 'porridge' }));
+    // Nothing is suggested here: a day is quick once somebody marks it.
+    await user.click(screen.getByText('When should a meal be quick?'));
+    await user.click(within(screen.getByRole('group', { name: 'Lunch in 30 minutes' })).getByRole('button', { name: 'Tuesday' }));
+    expect(screen.getByText('Lunch in 30 minutes: Tue')).toBeInTheDocument();
 
-    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(13));
+    await waitFor(() => expect(mockedUpdateProfile).toHaveBeenCalledTimes(14));
     expect(patches()).toEqual([
       { country: 'France' },
       // Blank is "no country", stored NULL.
@@ -257,6 +261,7 @@ describe('Settings on a desktop', () => {
       { tastes: { breakfasts: ['porridge'], lunches: [], dinners: [], likes: [] } },
       { tastes: { breakfasts: ['porridge'], lunches: [], dinners: ['pizza'], likes: [] } },
       { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [] } },
+      { tastes: { breakfasts: [], lunches: [], dinners: ['pizza'], likes: [], quick: { breakfasts: [], lunches: [2], dinners: [] } } },
     ]);
   });
 

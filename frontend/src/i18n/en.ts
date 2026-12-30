@@ -638,6 +638,11 @@ export const en = {
   "tastes.likes.title": "Which cuisines do you like?",
   "tastes.likes.examples":
     "home classics, Italian, Asian, Indian, Mexican, Mediterranean, French, Greek, restaurant-style dishes, hearty home-style food, lighter meals, spicy food, plenty of vegetables, plenty of meat, meals without meat, quick meals, meals kids like",
+  "tastes.quick.title": "When should a meal be quick?",
+  "tastes.quick.lead": "On the days you mark, Mealbot plans a breakfast of up to 15 minutes and a lunch or dinner of up to 30. On the other days breakfast can take more work, pancakes for example.",
+  "tastes.quick.breakfasts": "Breakfast in 15 minutes",
+  "tastes.quick.lunches": "Lunch in 30 minutes",
+  "tastes.quick.dinners": "Dinner in 30 minutes",
   "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",
