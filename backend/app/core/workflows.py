@@ -206,7 +206,7 @@ _SCAN: Final = Flow(
             Step("scan.question", "“Did we get this right?”", "At most one question a scan: about a name our table lacks, else one it changed.",
                  PERSON, "app/services/food_names.py:question_for"),
         ),
-        (Step("scan.check", "Looks it over", "Corrects what was read badly.", PERSON,
+        (Step("scan.check", "Looks it over", "Corrects what was read badly, copies dates from the packs, and unticks what does not go in.", PERSON,
               "frontend/src/components/ReceiptScanner.tsx"),),
         (Step("scan.saved", "Into the fridge", "Joined with the same food that is there already, when the date is the same.",
               RULE, "app/services/fridge_service.py:merge_into_fridge_buckets"),),

@@ -25,7 +25,7 @@ from app.models.db_models import (
     User,
 )
 from app.models.workflow_schemas import WorkflowsResponse
-from app.services.workflow_numbers import AI_STEPS, workflow_numbers
+from app.services.workflow_numbers import AI_STEPS, _Saved, _scan_changes, workflow_numbers
 
 BACKEND = Path(__file__).resolve().parents[1]
 STEPS = {step.id: step for step in steps()}
@@ -191,7 +191,7 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["nutrition.choose", "Calls to the AI"] == (1, None)
     assert ("nutrition.choose", "Answered by today's first model") not in week
     # milk stayed, flakes became oat flakes, bread was left out, butter got its weight; the eggs of the third scan are only read.
-    assert {label.removeprefix("Foods ").removesuffix(" before saving"): n for (step, label), n in week.items() if step == "scan.check"} == {
+    assert {label.removeprefix("Foods ").removesuffix(", of all read"): n for (step, label), n in week.items() if step == "scan.check"} == {
         "renamed": (1, 5), "left out": (1, 5), "given another amount": (1, 5), "given another date": (0, 5),
     }
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
@@ -200,6 +200,20 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["feedback.owner", "Taken"] == (1, 2)
     caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
     assert caught == {"plan.allergens": (2, 10), "plan.infants": (0, 10), "plan.diets": (0, 10)}
+
+
+def test_what_was_changed_on_scans() -> None:
+    def of(*saved: _Saved) -> list[float]:
+        return [n.value for n in _scan_changes([], saved)]
+
+    milk, bread = json.dumps([_food("milk", 1000)]), json.dumps([_food("bread", 400)])
+    both, two = json.dumps([_food("milk", 1000), _food("bread", 400)]), json.dumps([_food("milk", 1000), _food("milk", 1000)])
+    # Two people who each left out their milk are two milks, and so are two rows of one name.
+    assert of(_Saved(1, 1, milk, "[]"), _Saved(2, 2, milk, "[]")) == of(_Saved(1, 1, two, "[]")) == [0, 2, 0, 0]
+    # Saved together, then one of them again alone: its bread is no new name of the milk.
+    assert of(_Saved(1, 1, milk, bread), _Saved(1, 2, bread, bread), _Saved(1, 2, bread, "[]")) == [0, 1, 0, 0]
+    # One that cannot be read costs only itself.
+    assert of(_Saved(1, 1, "{", "[]"), _Saved(1, 2, both, milk)) == [0, 1, 0, 0]
 
 
 @pytest.mark.usefixtures("busy_day")
