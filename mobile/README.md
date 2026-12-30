@@ -13,6 +13,8 @@ the iPhone; what differs on Android is in its own part at the end.
 - `meal-health/` is a local Capacitor plugin in Swift, `MealHealth.saveMeal`. It asks Health for
   write access to energy, protein, fat and carbohydrate, then saves one food entry (an
   `HKCorrelation` of type food) named after the meal. It reads nothing from Health.
+  `saveMeals` does the same for many at once, each at its own time: Settings, Nutrition, "Add meals
+  cooked before". The site offers that only to an app that has the method (build 2, Android 4).
 - `frontend/src/health/appleHealth.ts` calls it after a meal is marked cooked, from the Cook
   button or from the end of cook mode. In a browser the plugin is missing and the call does
   nothing.

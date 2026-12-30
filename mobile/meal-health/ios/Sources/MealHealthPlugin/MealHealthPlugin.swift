@@ -2,7 +2,7 @@ import Capacitor
 import Foundation
 import HealthKit
 
-/// Writes one serving of a cooked meal to Apple Health as a food entry: a
+/// Writes one serving of each cooked meal to Apple Health as a food entry: a
 /// `.food` correlation holding energy, protein, fat and carbohydrate, named
 /// by `HKMetadataKeyFoodType`. Takes the entry back when the meal is no longer
 /// cooked. Write-only: it asks for no read access and reads nothing back.
@@ -13,6 +13,7 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "MealHealth"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "saveMeal", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveMeals", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeMeal", returnType: CAPPluginReturnPromise)
     ]
 
@@ -27,32 +28,77 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         ("carbohydrate", .dietaryCarbohydrates, .gram(), 2_000)
     ]
 
+    /// A meal just cooked.
     @objc func saveMeal(_ call: CAPPluginCall) {
+        save([call.jsObjectRepresentation], call)
+    }
+
+    /// Many at once, for the ones cooked before (Settings): all of them are written or none.
+    /// What they replace goes first, so after a failure the import has to run again.
+    @objc func saveMeals(_ call: CAPPluginCall) {
+        guard let meals = call.getArray("meals", JSObject.self), !meals.isEmpty, meals.count <= 1_000 else {
+            call.reject("meals must be a list of 1 to 1000", "BAD_INPUT")
+            return
+        }
+        save(meals, call)
+    }
+
+    private struct BadInput: Error {
+        let message: String
+    }
+
+    /// `at`, the time it was eaten in milliseconds, may be left out: now. Never in the future.
+    private static func food(_ meal: JSObject) throws -> (id: String, food: HKCorrelation) {
+        let name = (meal["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 200 else {
+            throw BadInput(message: "name must be 1 to 200 characters")
+        }
+        guard let id = meal["id"] as? String, !id.isEmpty else {
+            throw BadInput(message: "id is missing")
+        }
+        var at = Date()
+        if let given = meal["at"] {
+            guard let ms = (given as? NSNumber)?.doubleValue, ms.isFinite, ms > 0 else {
+                throw BadInput(message: "at must be a time in milliseconds")
+            }
+            at = min(at, Date(timeIntervalSince1970: ms / 1_000))
+        }
+        // The id goes on each quantity too, so that remove() finds every part.
+        let samples = try nutrients.map { nutrient -> HKSample in
+            guard let value = (meal[nutrient.key] as? NSNumber)?.doubleValue,
+                value.isFinite, value >= 0, value <= nutrient.max
+            else {
+                throw BadInput(message: "\(nutrient.key) must be a number from 0 to \(Int(nutrient.max))")
+            }
+            return HKQuantitySample(
+                type: HKQuantityType(nutrient.type), quantity: HKQuantity(unit: nutrient.unit, doubleValue: value),
+                start: at, end: at, metadata: [HKMetadataKeyExternalUUID: id])
+        }
+        let food = HKCorrelation(
+            type: HKCorrelationType(.food),
+            start: at,
+            end: at,
+            objects: Set(samples),
+            metadata: [HKMetadataKeyFoodType: name, HKMetadataKeyExternalUUID: id])
+        return (id, food)
+    }
+
+    private func save(_ meals: [JSObject], _ call: CAPPluginCall) {
         guard HKHealthStore.isHealthDataAvailable() else {
             call.reject("Apple Health is not available on this device", "UNAVAILABLE")
             return
         }
-        let name = (call.getString("name") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 200 else {
-            call.reject("name must be 1 to 200 characters", "BAD_INPUT")
+        let foods: [(id: String, food: HKCorrelation)]
+        do {
+            foods = try meals.map(Self.food)
+        } catch {
+            call.reject((error as? BadInput)?.message ?? "bad input", "BAD_INPUT")
             return
-        }
-        guard let id = call.getString("id"), !id.isEmpty else {
-            call.reject("id is missing", "BAD_INPUT")
-            return
-        }
-        var quantities: [(HKQuantityType, HKQuantity)] = []
-        for nutrient in Self.nutrients {
-            guard let value = call.getDouble(nutrient.key), value.isFinite, value >= 0, value <= nutrient.max else {
-                call.reject("\(nutrient.key) must be a number from 0 to \(Int(nutrient.max))", "BAD_INPUT")
-                return
-            }
-            quantities.append((HKQuantityType(nutrient.type), HKQuantity(unit: nutrient.unit, doubleValue: value)))
         }
 
         // Permission is asked per quantity type: HealthKit refuses a request
         // for the food correlation type itself.
-        let types = Set(quantities.map { $0.0 as HKSampleType })
+        let types = Set(Self.nutrients.map { HKQuantityType($0.type) as HKSampleType })
         store.requestAuthorization(toShare: types, read: nil) { [weak self] _, error in
             guard let self else { return }
             if let error {
@@ -65,21 +111,9 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Mealbot may not write meals to Apple Health", "DENIED")
                 return
             }
-            let now = Date()
-            // The id goes on each quantity too, so that remove() finds every part.
-            let samples = quantities.map {
-                HKQuantitySample(
-                    type: $0.0, quantity: $0.1, start: now, end: now, metadata: [HKMetadataKeyExternalUUID: id])
-            }
-            let food = HKCorrelation(
-                type: HKCorrelationType(.food),
-                start: now,
-                end: now,
-                objects: Set(samples),
-                metadata: [HKMetadataKeyFoodType: name, HKMetadataKeyExternalUUID: id])
-            // An entry left over from an earlier time the meal was cooked goes first.
-            self.remove(id) { _ in
-                self.store.save(food) { saved, error in
+            // What the app wrote for the same meals before goes first.
+            self.remove(foods.map(\.id)) { _ in
+                self.store.save(foods.map(\.food)) { saved, error in
                     if let error {
                         call.reject("Saving to Apple Health failed", "SAVE_FAILED", error)
                         return
@@ -100,7 +134,7 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("id is missing", "BAD_INPUT")
             return
         }
-        remove(id) { error in
+        remove([id]) { error in
             if let error {
                 call.reject("Removing from Apple Health failed", "REMOVE_FAILED", error)
             } else {
@@ -109,11 +143,11 @@ public class MealHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Deletes the meal's food entry and its quantities, type by type, and reports
+    /// Deletes the meals' food entries and their quantities, type by type, and reports
     /// the first error after it has tried them all. HealthKit lets an app delete only
     /// what it saved itself.
-    private func remove(_ id: String, then done: @escaping (Error?) -> Void) {
-        let mine = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: [id])
+    private func remove(_ ids: [String], then done: @escaping (Error?) -> Void) {
+        let mine = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeyExternalUUID, allowedValues: ids)
         let types: [HKObjectType] = [HKCorrelationType(.food)] + Self.nutrients.map { HKQuantityType($0.type) }
         func next(_ index: Int, _ failed: Error?) {
             guard index < types.count else {

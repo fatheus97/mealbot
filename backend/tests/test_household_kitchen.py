@@ -154,6 +154,7 @@ _BODIES: dict[tuple[str, str], dict[str, object] | None] = {
 _LISTS = (
     "/api/plan",
     "/api/plan/rests",
+    "/api/plan/cooked-figures",
     "/api/meals",
     "/api/cookbook",
     "/api/cookbook/count",
