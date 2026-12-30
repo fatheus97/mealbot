@@ -93,6 +93,10 @@ async def test_an_empty_database_gives_zeros_for_steps_that_exist(client: AsyncC
     assert (await client.get("/api/admin/stats/workflows?days=0")).status_code == 422
 
 
+def _food(name: str, grams: float, until: str | None = None) -> dict[str, object]:
+    return {"name": name, "quantity_grams": grams, "expiration_date": until}
+
+
 @pytest.fixture
 async def busy_day(db_session: AsyncSession, test_user: User) -> None:
     """One plan, two scans, one of them corrected, and a day long ago."""
@@ -107,9 +111,9 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
             model=model, prompt_tokens=1000, completion_tokens=500, total_tokens=1500, created_at=at,
         )
 
-    def made(surface: str, at: datetime = now, of: MealPlan | None = None) -> MachineGeneration:
+    def made(surface: str, at: datetime = now, of: MealPlan | None = None, foods: list[dict[str, object]] | None = None) -> MachineGeneration:
         return MachineGeneration(
-            user_id=user_id, surface=surface, output_json="{}", created_at=at, meal_plan_id=of.id if of else None,
+            user_id=user_id, surface=surface, output_json=json.dumps(foods or {}), created_at=at, meal_plan_id=of.id if of else None,
         )
 
     def food(name: str, grams: float, name_en: str | None = None) -> dict[str, object]:
@@ -136,7 +140,9 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
     )
     db_session.add_all([plan, broken])
     await db_session.flush()
-    scans = [made("receipt_scan"), made("receipt_scan")]
+    scans = [made("receipt_scan", foods=foods) for foods in (
+        [_food("milk", 1000), _food("flakes", 500, "2027-03-01")], [_food("bread", 400), _food("butter", 250)], [_food("eggs", 500)],
+    )]
     db_session.add_all([
         # Of the two plans of today one was a draft, gone when the next one was made.
         *scans, made("meal_plan", of=plan), made("meal_plan"), made("regenerate"), made("meal_plan", long_ago),
@@ -151,9 +157,16 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         )),
     ])
     await db_session.flush()
-    # Joined with an earlier scan's food, and then with another one's: still one scan.
+    # Two scans saved together, a first try that was saved again, and a whole fridge with a scan in it.
+    first_try, together = json.dumps([_food("milk", 1)]), json.dumps([
+        _food("milk", 1000), _food("oat flakes", 500, "2027-03-01"), _food("butter", 200),
+    ])
     db_session.add_all([
-        MachineCorrection(user_id=user_id, surface="receipt_merge", after_json="[]", generation_id=scans[0].id) for _ in range(2)
+        MachineCorrection(
+            user_id=user_id, surface="receipt_merge", generation_id=scan.id, before_json=scan.output_json, after_json=after, context_json={"via": via},
+        ) for scan, after, via in (
+            (scans[0], first_try, "merge"), (scans[0], together, "merge"), (scans[1], together, "merge"), (scans[2], together, "replace"),
+        )
     ])
     await db_session.flush()
 
@@ -177,7 +190,10 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     # The nightly job asks two models on purpose.
     assert week["nutrition.choose", "Calls to the AI"] == (1, None)
     assert ("nutrition.choose", "Answered by today's first model") not in week
-    assert week["scan.check", "Scans somebody corrected"] == (1, 2)
+    # milk stayed, flakes became oat flakes, bread was left out, butter got its weight; the eggs of the third scan are only read.
+    assert {label.removeprefix("Foods ").removesuffix(" before saving"): n for (step, label), n in week.items() if step == "scan.check"} == {
+        "renamed": (1, 5), "left out": (1, 5), "given another amount": (1, 5), "given another date": (0, 5),
+    }
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
