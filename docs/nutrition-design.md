@@ -190,11 +190,11 @@ The computation is pure functions in `backend/app/services/nutrition.py`, run on
 
 Each ingredient gets one of these results:
 - Counted: the contribution is the per-100 g value x quantity_grams / 100.
-- Seasoning placeholder: is_spice is true, the weight is exactly 1 g and the row is seasoning-flagged. It counts as covered at 0. A placeholder stands for a teaspoon or two, and rows within the seasoning bounds hide a few kcal per serving at most, which is below the 10 kcal display rounding.
+- Seasoning placeholder: is_spice is true, the weight is exactly 1 g, and the row is seasoning-flagged, has at most 110 kcal per 100 g (garlic, lemon juice, soy sauce, fresh herbs), or is one of the richer dried herbs and spices listed in `BY_THE_PINCH`. It counts as covered at 0. A placeholder stands for a teaspoon or two, and these rows hide a few kcal per serving at most, which is below the 10 kcal display rounding.
 - Not counted, with a reason:
   - not recognised: no usable key for the plan language;
   - not in the table;
-  - amount not given: a 1 g is_spice placeholder for a food without the seasoning flag, such as honey, sesame oil or soy sauce without the flag;
+  - amount not given: a 1 g is_spice placeholder for a food without the seasoning flag, such as honey, maple syrup or sesame oil;
   - frying fat, amount eaten unknown: a row with at least 80 g fat per 100 g whose grams in the dish, divided by the meal's servings (defined below), exceed 50 g. The per-serving amount is computed first, from the same servings denominator as the figure, and the rule is applied to the ingredient before it is summed, so a fat that fails it adds nothing to dish_total. Shallow-frying oil at or below the limit is counted in full, which errs high.
 
 Raw versus cooked:
