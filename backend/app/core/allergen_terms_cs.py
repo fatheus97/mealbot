@@ -92,6 +92,8 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"raviol", r"tortel(?:l?in|l?on)",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
+        # Sauces thickened with wheat or made with malt.
+        r"hoisin", r"worcest", r"worchest",
         # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance. A Slovak
         # names food in the Czech app too, and a missed word here is a missed allergy.
         r"chlieb", r"rozok", r"rozk", r"muk(?:a|y|u|ou)\b", r"mucn", r"cestovin", r"rezanc", r"pecivo\b",
@@ -111,6 +113,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
+        r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr", r"medov\w*\W+horcicn\w* dres",
         r"smakoun", r"laskonk", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
@@ -135,7 +138,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (
         r"soj", r"tofu", r"tempeh", r"miso\b", r"edamam", r"natt(?:o|a)", r"tamari(?!n)",
-        r"kecap manis", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
+        r"kecap manis", r"hoisin", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
     ),
     Allergen.MILK: (
         r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"mliek", r"mliec", r"smotan", r"slahack", r"cmar\b", r"bezlaktoz", r"laktoz",
@@ -236,7 +239,7 @@ CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
         # Czech adjectives clear it.
         (
             r"arasidov|burakov|sezamov|mandlov|orechov|liskooriskov|pistaciov|rajcatov"
-            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari",
+            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari|wasabi",
             r"past(?:a|y|e|u|ou)\b",
         ),
     ),

@@ -720,7 +720,7 @@ export const en = {
     "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
-    "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
+    "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table, for foods it does not have from the American table of the USDA and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
   "prefs.trackSnacks": "Track snacks from receipts",
   "prefs.trackSnacksHint":
     "If off, ready-to-eat items (desserts, snacks, drinks) are left out when you scan receipts or food photos",
@@ -1320,6 +1320,8 @@ export const en = {
   "nutrition.offNotice": "Contains information from {off}, which is made available here under the {odbl}.",
   "nutrition.offRows": "We publish the label values we use, under the same licence, {folder}.",
   "nutrition.offRows.folderLink": "in our public repository",
+  // {usda} is the link "FoodData Central (USDA)". Shown wherever one of its rows is.
+  "nutrition.usdaNotice": "Foods that Ciqual does not have come from {usda}, the American food table. We recalculate its figures the European way.",
   "nutrition.unavailable": "Nutrition figures are not shown for this plan.",
   "nutrition.unavailableHintLabel": "Why this plan has none",
   "nutrition.unavailableInfantHint":

@@ -355,7 +355,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "cordon bleu", "battered", "goujon", "scotch egg", "yorkshire pudding", "pasty", "pasties", "fishcake",
         "pitta", "bap", "crumpet", "pumpernickel", "ryvita", "digestive", "oreo", "savoiardi", "biscotti",
         "cannoli", "eclair", "éclair", "profiterole", "pain au chocolat", "semola", "kecap manis",
-        "pilsner", "guinness", "crabstick",
+        "pilsner", "guinness", "crabstick", "worcester sauce", "bran flake",
     ),
     Allergen.CRUSTACEANS: (
         "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
@@ -368,7 +368,9 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "eggnog", "brioche", "ladyfinger", "caesar dressing", "surimi", "crab stick",
         "imitation crab", "fresh pasta", "fresh tagliatelle", "crabstick", "savoiardi", "scotch egg",
         # Filled pasta is made of egg dough.
-        "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti",
+        "ravioli", "tortellini", "tortelloni", "cappelletti", "agnolotti", "wonton wrapper",
+        # Bottled dressings of mayonnaise.
+        "ranch dressing", "thousand island", "blue cheese dressing", "honey mustard dressing",
     ),
     Allergen.FISH: (
         "carp", "zander", "pike", "perch", "eel", "bream", "turbot", "pangasius",
@@ -376,7 +378,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "sturgeon", "sprat", "pilchard", "kipper", "whitebait", "arctic char", "bonito",
         "dashi", "furikake", "gravlax", "crab stick", "imitation crab", "kimchi",
         "taramasalata", "tapenade", "puttanesca", "coley", "saithe", "rollmop",
-        "lox", "nuoc mam", "nam pla", "fishcake", "crabstick",
+        "lox", "nuoc mam", "nam pla", "fishcake", "crabstick", "worcester sauce",
     ),
     Allergen.PEANUTS: (
         "monkey nut", "mixed nut", "trail mix",
@@ -438,11 +440,13 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
     # Mustard seed is in the brine of most Czech pickled cucumbers.
     Allergen.MUSTARD: (
         "mayonnaise|mayo|pickled (?:cucumber|gherkin|onion|vegetable)|pickle|gherkin|"
-        f"coleslaw|(?:salad|caesar|ranch) dressing|barbecue sauce|{_MIXES}|{_SAUSAGES}"
+        "coleslaw|(?:salad|caesar|ranch|thousand island|blue cheese) dressing|barbecue sauce|"
+        # Most of what is sold as wasabi is horseradish and mustard.
+        f"wasabi|{_MIXES}|{_SAUSAGES}"
     ),
     Allergen.CEREALS_WITH_GLUTEN: (
         f"{_STOCK}|{_MIXES}|{_SAUSAGES}|meatball|burger patt(?:y|ie)|veggie burger|falafel|"
-        "gravy|schnitzel|(?:instant|cream) soup|soup mix"
+        "enchilada sauce|gravy|schnitzel|(?:instant|cream) soup|soup mix"
     ),
     Allergen.MILK: (
         f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|(?<!black )(?<!white )pudding(?! rice)|"

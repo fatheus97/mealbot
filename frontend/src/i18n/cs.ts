@@ -669,7 +669,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
-    "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025 a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
+    "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025, u potravin, které v ní nejsou, z americké tabulky USDA a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
   "prefs.trackSnacks": "Sledovat sladkosti a snacky z účtenek",
   "prefs.trackSnacksHint":
     "Když je volba vypnutá, hotové výrobky (dezerty, snacky, nápoje) se při skenování účtenek a fotek jídla přeskočí",
@@ -1214,6 +1214,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.offNotice": "Obsahuje informace z databáze {off}, která je zde k dispozici pod licencí {odbl}.",
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
   "nutrition.offRows.folderLink": "v našem veřejném repozitáři",
+  "nutrition.usdaNotice": "Potraviny, které v\u00a0tabulce Ciqual nejsou, jsou z\u00a0americké tabulky {usda}. Její údaje přepočítáváme evropským způsobem.",
   "nutrition.unavailable": "U tohoto jídelníčku se výživové hodnoty nezobrazují.",
   "nutrition.unavailableHintLabel": "Proč tu hodnoty nejsou",
   "nutrition.unavailableInfantHint":

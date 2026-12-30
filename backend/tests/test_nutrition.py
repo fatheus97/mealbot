@@ -394,11 +394,23 @@ class TestSources:
     def test_a_meal_with_nothing_matched_has_no_source(self) -> None:
         assert _first(_days([_meal({"name": "kohlrabi", "quantity_grams": 100})])).sources == []
 
-    def test_the_api_and_the_loader_name_the_same_two_sources(self) -> None:
+    def test_the_api_and_the_loader_name_the_same_sources(self) -> None:
         # plan_models keeps its own copy (it may not import the loader), and
-        # services/nutrition.py reads a row with no off_id as Ciqual. A third
-        # source must fail here first, so that reading is changed with it.
-        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off")
+        # services/nutrition.py reads a row with neither off_id nor usda_id as
+        # Ciqual. A fourth source must fail here first, so that reading is
+        # changed with it.
+        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off", "usda")
+
+    def test_a_row_of_the_american_table_names_its_source(self) -> None:
+        ref = load_reference()
+        capers = {"name": "capers", "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(capers)]), language="English", people_count=2, ref=ref)
+        meal, row = day.meals[0], day.meals[0].ingredients[0]
+        assert (row.status, row.alim_code, row.off_id, row.usda_id, row.label_products, row.confidence) == (
+            "counted", None, None, "usda:172238", None, None,
+        )
+        assert meal.sources == ["usda"] and meal.per_serving is not None
+        assert meal.per_serving.kcal == pytest.approx(ref.foods["usda:172238"].kcal)
 
 
 class TestPlanAvailability:
@@ -510,6 +522,9 @@ class TestLoader:
         pytest.param("off:tvaroh-jemny", "A", 13, "an Open Food Facts food needs", id="off with a Ciqual letter"),
         pytest.param("off:tvaroh-jemny", None, None, "an Open Food Facts food needs", id="off without its count"),
         pytest.param("off:tvaroh-jemny", None, 0, "an Open Food Facts food needs", id="off with count 0"),
+        pytest.param("usda:172238", "A", None, "a USDA food has no", id="usda with a Ciqual letter"),
+        pytest.param("usda:172238", None, 13, "a USDA food has no", id="usda with a product count"),
+        pytest.param("usda:capers", None, None, NO_SHAPE, id="usda:capers"),
         pytest.param("off:Knedlík", None, 13, NO_SHAPE, id="off:Knedlík"),
         pytest.param("off_houskovy", None, 13, NO_SHAPE, id="off_houskovy"),
         pytest.param("x123", "A", None, NO_SHAPE, id="x123"),

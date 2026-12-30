@@ -128,6 +128,7 @@ export function DayNutritionPlaceholder({ isMobile, block = false }: { isMobile:
 // rows themselves: the public folder.
 const OFF_DATABASE_URL = "https://world.openfoodfacts.org";
 const ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/";
+const USDA_URL = "https://fdc.nal.usda.gov";
 const OFF_ROWS_URL = "https://github.com/fatheus97/mealbot/tree/main/backend/data/nutrition/off";
 
 function PerServing({ values, complete }: { values: NutrientValues; complete: boolean }) {
@@ -169,7 +170,7 @@ function Provenance({ figure }: { figure: MealNutrition }) {
   const { t, tn, locale } = useI18n();
   const rows = figure.ingredients.filter(
     (ing) =>
-      (ing.status === "counted" || ing.status === "seasoning") && (ing.alim_code !== null || ing.off_id !== null),
+      (ing.status === "counted" || ing.status === "seasoning") && (ing.alim_code !== null || ing.off_id !== null || ing.usda_id),
   );
   if (rows.length === 0) return null;
   // Closed at first: people come for the serving, and the sum behind it is six
@@ -215,7 +216,7 @@ function Provenance({ figure }: { figure: MealNutrition }) {
                     : `${roundedGrams(ing.grams, locale, false)} ${t("editor.grams")}`}
                 </td>
                 <td className={styles.td}>
-                  {ing.source_name} ({ing.alim_code ?? ing.off_id}){ing.matched_by_ai && "*"}
+                  {ing.source_name} ({ing.alim_code ?? ing.off_id ?? ing.usda_id?.replace("usda:", "USDA ")}){ing.matched_by_ai && "*"}
                 </td>
                 <td className={styles.num}>{ing.per_100g ? formatNumber(ing.per_100g.kcal, locale) : ""}</td>
                 <td className={styles.num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
@@ -268,6 +269,15 @@ function OffNotice() {
   );
 }
 
+/** The USDA asks to be named as the source; its name stays untranslated. */
+function UsdaNotice() {
+  return (
+    <p className={`${styles.muted} ${styles.last}`}>
+      <Trans k="nutrition.usdaNotice" nodes={{ usda: externalLink(USDA_URL, "FoodData Central (USDA)") }} />
+    </p>
+  );
+}
+
 export function NutritionPanel({
   id,
   figure,
@@ -310,6 +320,7 @@ export function NutritionPanel({
           copies its source dish's. */}
       <SourceLine source={source} />
       {usesOff && <OffNotice />}
+      {figure.sources.includes("usda") && <UsdaNotice />}
     </div>
   );
 }
@@ -337,7 +348,8 @@ function SourceLine({ source }: { source: SourceAttribution }) {
  *  label rows", OFF 1). A chip and a day total show figures with no room for
  *  an attribution, and a panel carries it only while open, so the end of the
  *  plan carries it once while any meal has a figure, with the Open Food Facts
- *  notice when any meal used a label median (OFF 3). It sets the panel's own
+ *  notice when any meal used a label median (OFF 3), and the USDA one the same
+ *  way. It sets the panel's own
  *  surface and colour, like the panel, so it does not depend on the plan
  *  block it lands in. */
 export function NutritionSources({ days, source }: { days: DayNutrition[]; source: SourceAttribution }) {
@@ -349,6 +361,7 @@ export function NutritionSources({ days, source }: { days: DayNutrition[]; sourc
       <p className={`${styles.muted} ${styles.first}`}>{t("nutrition.captionNotAdvice")}</p>
       <SourceLine source={source} />
       {meals.some((meal) => meal.sources.includes("off")) && <OffNotice />}
+      {meals.some((meal) => meal.sources.includes("usda")) && <UsdaNotice />}
     </div>
   );
 }
