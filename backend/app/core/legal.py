@@ -26,7 +26,7 @@ from app.core.i18n import Locale
 
 #: Keep in sync with the "Last updated" line in frontend/terms.html and
 #: frontend/privacy.html — pinned by tests/test_legal_version.py.
-TERMS_VERSION = "2026-12-29"
+TERMS_VERSION = "2026-12-30"
 
 #: The version of the explicit consent (GDPR Art. 9(2)(a)) to process diets,
 #: allergens and ingredients to avoid: the sentence the SPA shows next to the
@@ -36,7 +36,7 @@ TERMS_VERSION = "2026-12-29"
 #: new recipient or purpose the sentence has to name) asks everyone again.
 #: The SPA sends the version it displayed; the CI "legal version" job pins the
 #: frontend copy (frontend/src/legal.ts) to this one.
-HEALTH_CONSENT_VERSION: Final = "2026-11-08"
+HEALTH_CONSENT_VERSION: Final = "2026-12-30"
 
 #: The first HEALTH_CONSENT_VERSION whose text says that household members see
 #: each other's saved profiles and that plans are generated with them. Set by
@@ -47,8 +47,8 @@ HOUSEHOLD_CONSENT_VERSION: Final[str | None] = "2026-11-08"
 
 #: The first HEALTH_CONSENT_VERSION whose text covers the diets of people without
 #: an account ("for me and for the people I cook for", docs/who-we-cook-for.md).
-#: None until that text is there: nobody can save such a diet before.
-PEOPLE_CONSENT_VERSION: Final[str | None] = None
+#: Nobody can save such a diet under an older one (people_consent_ready).
+PEOPLE_CONSENT_VERSION: Final[str | None] = "2026-12-30"
 
 
 def _consent_covers(version: str | None) -> bool:
@@ -76,7 +76,7 @@ def people_consent_ready() -> bool:
 #: TERMS_VERSION (the CI job pins it to the printed date), so tying the notice
 #: to it would make every user re-agree after a typo fix. Move THIS one only for
 #: a change that matters to users, and rewrite CHANGE_SUMMARY in the same commit.
-MATERIAL_CHANGE_VERSION: Final = "2026-12-25"
+MATERIAL_CHANGE_VERSION: Final = "2026-12-30"
 
 #: What MATERIAL_CHANGE_VERSION changed, as plain text, per locale, with an empty
 #: line between paragraphs. Shown in the in-app banner and in the notice email,
@@ -85,18 +85,38 @@ MATERIAL_CHANGE_VERSION: Final = "2026-12-25"
 #: cs/privacy.html), so the summary cannot claim more than the policy does.
 CHANGE_SUMMARY: Final[dict[Locale, str]] = {
     "en": (
-        "Mealbot is now only for people aged 18 and over. Until now the limit was "
+        "You can now save the people you cook for who have no account, such as your "
+        "children or a guest: a name (a nickname is enough), for a child the month and "
+        "year of birth, and what they have to avoid. Everybody in your household sees "
+        "them. Google and OpenAI get the age group of the youngest child who eats and, in one "
+        "list, what everybody who eats has to avoid. They never get the names or the month of "
+        "birth. The consent to use diets and allergies "
+        "now covers these people too. If you use diets or allergies, Mealbot asks you for it "
+        "again and makes no new plans with them until you agree. You don't have to agree: you "
+        "can still make plans without them.\n\n"
+        "When you scan a receipt, food or copied text, we add the names of foods that our "
+        "own list does not know to that list, without saying who scanned them.\n\n"
+        "Since 26 December 2026, Mealbot is only for people aged 18 and over. Before that the limit was "
         "16. Google, whose AI writes most of the meal plans, does not allow it in "
-        "services that younger people are likely to use. This applies to new "
-        "accounts from 26 December 2026. If you opened yours earlier and are under 18, you can "
-        "use it until 9 January 2027. Until then you can save your recipes and delete "
+        "services that younger people are likely to use. If you opened your account "
+        "earlier and are under 18, you can use it until 9 January 2027. Until then you can save your recipes and delete "
         "your account in Settings."
     ),
     "cs": (
-        "Mealbot je nově jen pro lidi od 18 let, dosud to bylo od 16. Google, "
+        "Nově si můžete uložit lidi, pro které vaříte a kteří nemají účet, například "
+        "děti nebo hosty: jméno (stačí přezdívka), u dítěte měsíc a rok narození a to, "
+        "čemu se mají vyhnout. Vidí je všichni ve vaší domácnosti. Google a OpenAI "
+        "dostanou věkovou skupinu nejmladšího dítěte, které jí, a v jednom seznamu "
+        "všechno, čemu se má někdo ze strávníků vyhnout. Jména ani měsíc narození nedostanou nikdy. Souhlas s používáním typů stravy a alergií se teď vztahuje "
+        "i na tyto lidi. Pokud používáte typy stravy nebo alergie, Mealbot vás o něj požádá "
+        "znovu a do té doby s nimi žádný nový jídelníček nesestaví. Souhlasit nemusíte, "
+        "jídelníčky můžete tvořit i bez nich.\n\n"
+        "Když naskenujete účtenku, jídlo nebo zkopírovaný text, přidáme do svého seznamu "
+        "názvů potravin ty, které v něm ještě nejsou, bez údaje o tom, kdo je naskenoval.\n\n"
+        "Od 26. prosince 2026 je Mealbot jen pro lidi od 18 let, předtím to bylo od 16. Google, "
         "jehož umělá inteligence píše většinu jídelníčků, ji nedovoluje používat "
-        "ve službách, ke kterým se pravděpodobně dostanou i mladší. Pro nové účty "
-        "to platí od 26. prosince 2026. Pokud jste si účet založili dřív a ještě vám nebylo "
+        "ve službách, ke kterým se pravděpodobně dostanou i mladší. "
+        "Pokud jste si účet založili dřív a ještě vám nebylo "
         "18, můžete ho používat do 9. ledna 2027. Do té doby si můžete uložit recepty "
         "a účet smazat v Nastavení."
     ),

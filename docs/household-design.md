@@ -463,8 +463,9 @@ six members use it.
 5. A leaver keeps their profile and their export, nothing from the shared kitchen.
 6. Drafts are per member.
 7. Diet merge: union, shown before Generate. Cook Now eaters: all members by default.
-8. Children without accounts: one-off entries per plan under the generating member's consent. (The
-   owner wants them saved, with an age: [`who-we-cook-for.md`](who-we-cook-for.md).)
+8. Children without accounts: one-off entries per plan under the generating member's consent.
+   **Replaced:** they are saved with their age ([`who-we-cook-for.md`](who-we-cook-for.md)); an
+   entry for one plan alone is still possible.
 9. Preferences stay per person; whoever generates decides. Household settings come when it confuses.
 10. `WasteRecord` stays per person and joins the export.
 11. Global RAG examples across accounts (pre-existing): plan content from one account can shape
