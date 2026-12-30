@@ -62,6 +62,7 @@ en,basil (dried),11032,dried,1,
 en,basil pesto,11179,neutral,0,
 en,basmati rice,9119,raw,0,
 en,bay leaf,11053,dried,0,
+en,bay leaves,11053,dried,0,
 en,bbq sauce,11100,neutral,0,
 en,bean sprouts,20183,raw,0,
 en,beef bouillon cube,11001,powder,0,Bouillon is dehydrated stock.
@@ -451,6 +452,8 @@ en,dried apple ring,13111,dried,0,
 en,dried apple slice,13111,dried,0,
 en,dried apricot,13001,dried,0,
 en,dried basil,11032,dried,1,
+en,dried bay leaf,11053,dried,0,"Ciqual names no state; at 353 kcal per 100 g its bay leaves are dried."
+en,dried bay leaves,11053,dried,0,"Ciqual names no state; at 353 kcal per 100 g its bay leaves are dried."
 en,dried beans,20501,dried,0,
 en,dried black beans,20525,dried,0,
 en,dried chili,11088,dried,1,A whole dried chili is Ciqual's cayenne row before grinding.

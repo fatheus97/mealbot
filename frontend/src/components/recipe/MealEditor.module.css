@@ -87,6 +87,7 @@
 }
 
 .editor .stepNo {
+  flex-shrink: 0;
   padding-top: 0.4rem;
   font-size: 0.85rem;
   color: var(--fg-muted);

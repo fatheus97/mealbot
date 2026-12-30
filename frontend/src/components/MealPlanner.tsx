@@ -665,6 +665,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     if (!entry) return;
 
     if (entry.cooked_at) {
+      setHealthTold(false); // "is now in Health Connect" is not true any more
       uncookMutation.mutate(
         { planId, mealEntryId: entry.id },
         { onSuccess: () => void removeCookedMeal(entry.id) },
