@@ -161,6 +161,10 @@ Gates, enforced in backend/tests/test_nutrition_reference.py. A row that fails a
 Growth after launch:
 - `backend/app/scripts/nutrition_gaps.py` is a read-only ranking of unmapped keys by grams over stored response_json. It prints only keys, counts and grams, and only for keys seen in plans of at least 3 different households. Ingredient lists can reveal diets, and the mapping session runs on Claude, which privacy.html does not name as a processor. The threshold keeps one user's free text and diet hints on the server.
 - New alias rows arrive in data-only PRs through the same gates.
+- A note is only for a name a gate refuses, so a choice that passes them is explained here (2026-12-30):
+  - Minced beef and pork together is row 6256, minced beef with 20 % fat (249 kcal, 17.2 g protein, 20 g fat). Half of our beef row 6254 and half of our pork row 28476 make 254 kcal, 18.8 g and 19.8 g. "Minced meat" alone stays refused.
+  - Vegetable mixes for the wok are row 20265, plain cut vegetables. Row 20273, "Asian-style", is seasoned and has 5 g of oil in 100 g.
+  - Soft tofu is row 20906, silky tofu. It holds more water than the plain firm one.
 - The "not counted" lists the owner sees on his own plans are the other input.
 - Since 2026-12-27 a nightly job covers the names in between, see the next section.
 
