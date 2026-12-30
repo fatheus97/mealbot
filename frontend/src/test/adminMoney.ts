@@ -27,6 +27,10 @@ export const usageStats = (over: Partial<UsageStatsResponse> = {}): UsageStatsRe
     { user_id: 1, email: "alice@example.com", payer: "paying", ...used(3, 150_000, 190_000, 9.5) },
     { user_id: 2, email: "max@example.com", payer: "ours", ...used(2, 50_000, 60_000, 3) },
   ],
+  tests: [
+    { month: "2026-12-01", provider: "gemini", czk: 80, read_on: "2026-12-29" },
+    { month: "2026-12-01", provider: "openai", czk: 7.5, read_on: "2026-12-30" },
+  ],
   ...over,
 });
 

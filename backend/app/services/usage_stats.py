@@ -11,6 +11,7 @@ from sqlmodel import col
 from app.core.config import settings
 from app.models.cost_schemas import (
     Granularity,
+    OwnTestsCost,
     PersonUsage,
     UsageBucket,
     UsageShare,
@@ -18,6 +19,7 @@ from app.models.cost_schemas import (
     UsageTotals,
 )
 from app.models.db_models import LlmUsage, SaleRecord, SaleRefund, User
+from app.services.ai_costs import cost_by_month
 from app.services.llm_cost import cost_of
 from app.services.revenue_service import refund_counts
 
@@ -152,6 +154,10 @@ async def usage_stats(
         people=len(people), series=list(series.values()),
         by_surface=ranked("surface"), by_model=ranked("model"), by_payer=ranked("payer"),
         top_people=sorted(people.values(), key=lambda p: (-p.czk, p.email))[:_TOP],
+        tests=[
+            OwnTestsCost(month=m.month, provider=m.provider, czk=m.tests_czk or 0.0, read_on=m.billed_on)
+            for m in await cost_by_month(session, from_d) if m.billed_on is not None and m.month <= to_d
+        ],
     )
 
 

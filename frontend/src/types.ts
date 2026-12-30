@@ -968,6 +968,8 @@ export interface UsageStatsResponse {
   by_model: UsageShare[];
   by_payer: UsageShare[];
   top_people: PersonUsage[];
+  /** Our own tests: by the bills, so only whole months, of every month the window touches. */
+  tests: { month: string; provider: string; czk: number; read_on: string }[];
 }
 
 export interface ActivityBucket {

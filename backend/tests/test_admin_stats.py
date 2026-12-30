@@ -1,7 +1,8 @@
 """Tests for the admin stats API (Phase 3): the require_admin gate, SQL
 aggregation correctness, and range/granularity validation."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
@@ -10,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.email_normalize import normalize_email
 from app.core.security import get_password_hash
-from app.models.db_models import LlmUsage, MachineGeneration, User
+from app.models.db_models import LlmUsage, MachineGeneration, ProviderBill, User
 from app.services.llm_cost import cost_of
 
 _ENDPOINTS = [
@@ -155,6 +156,24 @@ class TestUsageStats:
             (test_user.email, "ours", 2), ("other@example.com", "trial", 1),
         ]
         assert body["people"] == 2
+
+    async def test_our_own_tests_are_the_rest_of_the_bills_of_the_months_it_touches(
+        self, client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
+    ) -> None:
+        uid = await _make_admin(db_session, test_user)
+        db_session.add(_usage(uid, "meal_plan", total=1_000_000, prompt=1_000_000, created_at=datetime(2026, 7, 5, tzinfo=UTC)))
+        db_session.add_all([
+            ProviderBill(month=date(2026, m, 1), provider=provider, czk=Decimal(czk), read_on=date(2026, m, 28))
+            for m, provider, czk in ((5, "gemini", 9), (6, "gemini", 40), (7, "gemini", 90), (7, "openai", 0), (8, "gemini", 9))
+        ])
+        await db_session.flush()
+        body = (await client.get("/api/admin/stats/usage?from=2026-06-30&to=2026-07-31", headers=auth_headers)).json()
+        by_app = body["totals"]["czk"]
+        assert 0 < by_app < 90
+        assert [(t["month"], t["provider"], t["read_on"]) for t in body["tests"]] == [
+            ("2026-07-01", "gemini", "2026-07-28"), ("2026-07-01", "openai", "2026-07-28"), ("2026-06-01", "gemini", "2026-06-28"),
+        ]
+        assert [t["czk"] for t in body["tests"]] == pytest.approx([90 - by_app, 0, 40])
 
     @pytest.mark.parametrize(("granularity", "first", "count"), [
         ("week", "2026-06-29", 5), ("month", "2026-07-01", 1),

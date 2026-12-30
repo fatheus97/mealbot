@@ -39,8 +39,8 @@ describe("UsagePanel", () => {
     expect(text(chart.querySelector('[data-bar="3 Dec"]'))).toContain("7,5");
     const what = () => within(inSection("What for")).getAllByRole("listitem").map(text);
     expect(what()).toEqual(["Plans10,00 Kč · 80 % · 1 call", "Scans of receipts and food2,50 Kč · 20 % · 4 calls"]);
-    const cards = () => text(document.body)!.match(/Spent12,50 Kč25 % more|Tokens250 000100 % more|200 000 in, 50 000 out/g);
-    expect(cards()).toEqual(["Spent12,50 Kč25 % more", "Tokens250 000100 % more", "200 000 in, 50 000 out"]);
+    const cards = () => text(document.body)!.match(/Spent by the app12,50 Kč25 % more|Tokens250 000100 % more|200 000 in, 50 000 out/g);
+    expect(cards()).toEqual(["Spent by the app12,50 Kč25 % more", "Tokens250 000100 % more", "200 000 in, 50 000 out"]);
     expect(screen.getByText(/^6,25.Kč each on average$/)).toBeInTheDocument();
     expect(screen.getByText(/2,50.Kč each$/)).toBeInTheDocument();
 
@@ -48,7 +48,38 @@ describe("UsagePanel", () => {
     expect(text(screen.getByRole("figure", { name: "Tokens" }).querySelector('[data-bar="3 Dec"]'))).toContain("150k");
     // The order follows what is shown.
     expect(what()).toEqual(["Scans of receipts and food200 000 · 80 % · 4 calls", "Plans50 000 · 20 % · 1 call"]);
-    expect(cards()).toEqual(["Tokens250 000100 % more", "200 000 in, 50 000 out", "Spent12,50 Kč25 % more"]);
+    expect(cards()).toEqual(["Tokens250 000100 % more", "200 000 in, 50 000 out", "Spent by the app12,50 Kč25 % more"]);
+  });
+
+  it("has our own tests as an item of their own, by whole months", async () => {
+    renderWithProviders(<UsagePanel />);
+    const user = userEvent.setup();
+    const whom = () => within(inSection("Whom for")).getAllByRole("listitem").map(text);
+    expect(await screen.findByText("all of Dec 2026, by the bill of 30 Dec. On top of what the app spent.")).toBeInTheDocument();
+    expect(whom()).toEqual(["Our tests87,50 Kč · 88 % · all of Dec 2026", "Paying customers12,50 Kč · 13 % · 5 calls"]);
+    expect(screen.getByText(/The app only\. Our tests are known by the month, “A year”/)).toBeInTheDocument();
+    // Nobody knows their tokens.
+    await user.click(screen.getByRole("button", { name: "Tokens" }));
+    expect(whom()).toEqual(["Paying customers250 000 · 100 % · 5 calls"]);
+    expect(screen.getByText(/known by the month, and in crowns/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crowns" }));
+
+    const { totals, tests } = usageStats();
+    vi.mocked(api.fetchAdminUsage).mockResolvedValue(usageStats({
+      series: [{ period: "2026-11-01", ...totals, czk: 2 }, { period: "2026-12-01", ...totals }],
+      tests: [...tests, { month: "2026-11-01", provider: "gemini", czk: 20, read_on: "2026-12-02" }],
+    }));
+    await user.click(screen.getByRole("button", { name: "A year" }));
+    expect(await screen.findByText(/^all of Nov 2026 to Dec 2026, by the bill of 30 Dec/)).toBeInTheDocument();
+    const rows = within(screen.getByRole("figure", { name: "Crowns" })).getAllByRole("row", { hidden: true }).map(text);
+    expect(rows.slice(1)).toEqual(["Nov 20262,00 Kč20,00 Kč22,00 Kč", "Dec 202612,50 Kč87,50 Kč100 Kč"]);
+  });
+
+  it("says so where no bill was typed in", async () => {
+    vi.mocked(api.fetchAdminUsage).mockResolvedValue(usageStats({ tests: [] }));
+    renderWithProviders(<UsagePanel />);
+    expect(await screen.findByText("no bill typed in for these months yet")).toBeInTheDocument();
+    expect(screen.queryByText(/The app only/)).not.toBeInTheDocument();
   });
 
   it("names people with both their crowns and tokens", async () => {
