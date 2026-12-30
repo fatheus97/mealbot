@@ -107,14 +107,15 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 9345,,,none,curated,
 9380,,,none,curated,
 9415,,,none,curated,
+9435,,,none,curated,
 9436,,,none,curated,
 9437,,,none,curated,
 9440,,,none,curated,
 9480,,,none,curated,
 9510,,,none,curated,
 9520,,,none,curated,
-9530,,,none,curated,
 9532,,,none,curated,
+9533,,,none,curated,
 9540,,,none,curated,
 9545,,,none,curated,
 9550,,,none,curated,
@@ -217,11 +218,9 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 11101,,,none,curated,
 11104,360,Refrigerate_After_Opening,none,curated,
 11105,,,none,curated,
-11112,,,none,curated,
 11128,,,none,curated,
 11132,,,none,curated,
 11160,,,none,curated,
-11163,,,none,curated,
 11168,350,Refrigerate_After_Opening,none,curated,
 11172,,,none,curated,"Stock powder or cube, already cooked."
 11174,,,none,curated,"Stock powder or cube, already cooked."
@@ -229,7 +228,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 11182,,,none,curated,
 11189,,,none,curated,
 11194,,,none,curated,"Fish sauce, a fermented condiment."
-11196,,,none,curated,
 11207,359,Refrigerate_After_Opening,none,curated,
 11210,,,none,curated,
 11214,,,none,curated,
@@ -246,7 +244,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 12066,7,DOP_Refrigerate,none,curated,
 12068,,,none,curated,
 12069,,,none,curated,
-12070,,,none,curated,
 12071,490,DOP_Refrigerate,none,curated,
 12072,,,none,curated,
 12100,3,DOP_Refrigerate,none,curated,
@@ -269,8 +266,8 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 12736,,,none,curated,
 12741,,,none,curated,
 12749,,,none,curated,
-12803,,,none,curated,
 12805,,,none,curated,
+12810,,,none,curated,
 12812,,,none,curated,
 12820,,,none,curated,
 13000,,,none,curated,
@@ -329,7 +326,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 13996,,,none,curated,
 14002,,,pork,curated,A wild pig: the pork line.
 14005,,,whole_cut,curated,
-14006,,,whole_cut,curated,
+14006,76,DOP_Refrigerate,whole_cut,curated,
 15000,,,none,curated,
 15001,,,none,curated,
 15002,,,none,curated,
@@ -407,7 +404,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 18904,428,Refrigerate_After_Opening,none,curated,
 18907,429,Refrigerate_After_Opening,none,curated,
 19016,27,Refrigerate,none,curated,
-19026,383,Refrigerate_After_Opening,none,curated,
 19027,,,none,curated,
 19033,27,Refrigerate,none,curated,
 19051,,,none,curated,
@@ -612,7 +608,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 26051,,,fish,curated,
 26053,,,fish,curated,
 26055,144,DOP_Refrigerate,fish,curated,
-26065,,,fish,curated,
+26065,146,DOP_Refrigerate,fish,curated,
 26082,,,fish,curated,
 26087,,,none,curated,"Smoked mackerel, sold ready to eat."
 26088,,,fish,curated,
@@ -620,12 +616,12 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 26119,372,Refrigerate_After_Opening,none,curated,"Canned salmon, heat-treated."
 26122,,,fish,curated,
 26134,,,fish,curated,
-26142,372,Refrigerate_After_Opening,none,curated,"Canned liver, heat-treated."
 26146,,,fish,curated,
-26161,146,DOP_Refrigerate,fish,curated,
+26154,146,DOP_Refrigerate,fish,curated,
 26177,,,none,curated,"Salted anchovies in oil, sold ready to eat."
 26180,372,Refrigerate_After_Opening,none,curated,"Canned tuna, heat-treated."
 26206,,,fish,curated,
+26223,146,DOP_Refrigerate,fish,curated,
 26264,,,none,curated,
 26275,147,DOP_Refrigerate,none,curated,"Salted roe, sold ready to eat."
 27003,,,fish,curated,
@@ -659,8 +655,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 30134,103,DOP_Refrigerate,none,curated,"Frankfurters (párky) are sold cooked. Often loose at the counter with no pack date, so FoodKeeper's cooked smoked links (1 week), not its sealed hot-dog pack (2 weeks)."
 30315,,,none,curated,"Dry-cured sausage, sold ready to eat."
 30350,,,none,curated,"Dry-cured salami, sold ready to eat."
-30746,103,DOP_Refrigerate,none,curated,"Small frankfurters, sold cooked."
-30764,,,none,curated,"Ham sausage, a cooked cold cut sold ready to eat."
 30780,,,minced,curated,"Average sausage, also every klobása: some are sold raw, so the stricter minced line."
 30789,,,none,curated,
 30797,,,none,curated,"Mortadella, sold ready to eat."
@@ -719,14 +713,14 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 39515,,,none,curated,
 39517,,,none,curated,
 39524,,,none,curated,
-40054,,,poultry,curated,
+40054,130,DOP_Refrigerate,poultry,curated,
 40104,,,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked thoroughly."
-40106,,,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
+40106,77,DOP_Refrigerate,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
 40111,,,poultry,curated,
 40119,,,pork,curated,
-40404,,,pork,curated,
-40502,,,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
-40700,,,poultry,curated,
+40404,77,DOP_Refrigerate,pork,curated,
+40502,77,DOP_Refrigerate,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
+40700,130,DOP_Refrigerate,poultry,curated,
 51550,,,none,curated,
 58100,,,none,curated,
 off:cottage,9,DOP_Refrigerate,none,curated,

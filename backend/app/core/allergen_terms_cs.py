@@ -196,7 +196,7 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
-        r"potatoes for gnocchi", r"koren\w* na (?:testovin|spaget|pizz)\w*",
+        r"potatoes for gnocchi", r"koreni\w? na (?:testovin|spaget|pizz)\w*",
         r"bezlepkov\w* plat\w* (?:na )?lasagn\w*",
         r"vepr\w* kolink\w*", r"kolink\w* vepr\w*",
     ),
@@ -211,9 +211,9 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"vodn\w* kastan\w*", r"kastanov\w* (?:zampion|hub)\w*",
         r"(?:zampion|hub)\w* kastanov\w*",
     ),
-    Allergen.FISH: (r"koren\w* na ryb\w*", r"rybi\w* koren\w*"),
+    Allergen.FISH: (r"koreni\w? na ryb\w*", r"rybi koreni\b"),  # not "rybí kořeněné filé"
     Allergen.MOLLUSCS: (
-        r"testovin\w* musl\w*", r"musl\w* testovin\w*",
+        r"testovin\w* musl\w*",
         r"hliv\w* ustric\w*", r"ustric\w* hliv\w*", r"skoricov\w* sne(?:k|c)\w*",
     ),
 }

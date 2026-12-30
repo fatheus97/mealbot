@@ -29,7 +29,6 @@ food,fk_id,note
 11128,,FoodKeeper gives it no time once opened.
 11132,,FoodKeeper gives it no time once opened.
 11160,,FoodKeeper gives it no time once opened.
-11163,,FoodKeeper gives it no time once opened.
 11179,354,
 11182,,FoodKeeper gives it no time once opened.
 11189,,FoodKeeper gives it no time once opened.
@@ -43,7 +42,6 @@ food,fk_id,note
 12066,,FoodKeeper gives it no time once opened.
 12068,,FoodKeeper gives it no time once opened.
 12069,,FoodKeeper gives it no time once opened.
-12070,,FoodKeeper gives it no time once opened.
 12071,490,
 12072,,FoodKeeper gives it no time once opened.
 12100,3,
@@ -62,8 +60,8 @@ food,fk_id,note
 12736,3,
 12741,3,
 12749,3,
-12803,,FoodKeeper gives it no time once opened.
 12805,,FoodKeeper gives it no time once opened.
+12810,,FoodKeeper gives it no time once opened.
 12812,,FoodKeeper gives it no time once opened.
 12820,,FoodKeeper gives it no time once opened.
 13032,352,
@@ -90,7 +88,6 @@ food,fk_id,note
 18904,428,
 18907,429,
 19016,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
-19026,383,
 19027,383,
 19033,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
 19051,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
@@ -172,7 +169,6 @@ food,fk_id,note
 26040,372,
 26046,,FoodKeeper gives it no time once opened.
 26119,372,
-26142,372,
 26180,372,
 26275,147,
 28502,79,
@@ -187,8 +183,6 @@ food,fk_id,note
 30131,98,
 30134,98,
 30350,,"FoodKeeper's 3 days are for soft sliced salami, not for the dried kind."
-30746,98,
-30764,192,
 30789,192,
 30797,192,
 37001,,FoodKeeper gives it no time once opened.

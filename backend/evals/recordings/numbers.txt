@@ -8,5 +8,5 @@ plan.nutrition   Czech meals with every figure                                  
 plan.nutrition   Czech meals with no figure at all                                    15 of 458    3 %
 plan.nutrition   English meals with every figure                                     587 of 652   90 %
 plan.nutrition   English meals with no figure at all                                  32 of 652    5 %
-nutrition.table  Czech names of our fridge without figures                           640 of 1736  37 %
-nutrition.table  English names of our fridge without figures                         248 of 1051  24 %
+nutrition.table  Czech names of our fridge without figures                           650 of 1736  37 %
+nutrition.table  English names of our fridge without figures                         252 of 1051  24 %

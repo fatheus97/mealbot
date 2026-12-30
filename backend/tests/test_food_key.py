@@ -214,9 +214,10 @@ class TestOneFood:
 
     def test_merged_names_are_one_food_of_the_table(self) -> None:
         """Over every name the nutrition table holds, Czech and English, before
-        the table of food names joins more (test_shelf_names.py). Four groups
+        the table of food names joins more (test_shelf_names.py). Five groups
         cross two of its foods: a raw beef roast and cooked roast beef, the
-        same words; tinned diced tomatoes, filed under two; and "paprika", one
+        same words; tinned diced tomatoes, filed under two; "halibut", in Czech
+        shops the fatter Greenland one; and "paprika", one
         string for the Czech vegetable and the English spice."""
         groups: dict[str, list[Alias]] = defaultdict(list)
         for alias in load_reference().aliases.values():
@@ -225,6 +226,7 @@ class TestOneFood:
         assert sorted(crossing) == [
             ["beef roast", "roast beef"],
             ["canned diced tomatoes", "diced tomatoes canned"],
+            ["halibut"],
             ["konzervovaná krájená rajčata", "krájená rajčata v konzervě", "krájená rajčata v plechovce",
              "krájená rajčata z konzervy", "krájená rajčata z plechovky"],
             ["paprika", "papriky"],

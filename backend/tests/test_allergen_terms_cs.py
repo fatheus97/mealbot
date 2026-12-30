@@ -252,6 +252,8 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("omáčka carbonara", "eggs milk"),
         ("hamburgerová omáčka", "eggs"),
         ("zmrzlinový kornout", "cereals_with_gluten milk"),
+        ("rybí kořeněné filé", "fish"),
+        ("mušle, těstoviny", "cereals_with_gluten molluscs"),
         # an accent sent as a character of its own, as some keyboards do
         (unicodedata.normalize("NFD", "máslo"), "milk"),
     ],
