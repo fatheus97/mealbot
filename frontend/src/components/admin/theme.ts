@@ -55,18 +55,13 @@ export const colors = {
 } as const;
 
 /**
- * Named bar-chart hues. These are the existing per-chart colours, centralised so
- * the charts stay visually distinct but are assigned in one place rather than
- * hardcoded at each call site.
+ * The parts of a stacked chart, in this order. Told apart by colour-blind readers too
+ * (dataviz validator, on white). A chart of one thing uses `colors.accent`.
  */
 export const chart = {
-  generations: "#8b5cf6",
-  usage: "#4f46e5",
-  usageBySurface: "#0ea5e9",
-  usageByProvider: "#10b981",
-  activity: "#f59e0b",
-  activityBySurface: "#ef4444",
-  funnel: "#0d9488",
+  fixed: "#4f46e5",
+  ai: "#f59e0b",
+  selling: "#0d9488",
 } as const;
 
 export const radius = 8;
