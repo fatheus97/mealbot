@@ -1,95 +1,174 @@
-// A dependency-free bar chart (CSS flex bars). Responsive by construction —
-// bars flex to the container width. Values on hover (title); x-labels are shown
-// sparsely so a 30-day series doesn't turn into unreadable mush.
-
+import { useState } from "react";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { count, niceTop, short } from "./numbers";
 import { colors } from "./theme";
+
+export interface BarPart {
+  name: string;
+  value: number;
+  color: string;
+}
 
 export interface Bar {
   label: string;
   value: number;
+  /** The bar split into parts that add up to `value`, the same ones in every bar. */
+  parts?: BarPart[];
+  /** More to say about it when it is pointed at. */
+  note?: string;
 }
 
 interface BarChartProps {
   data: Bar[];
+  /** What the bars measure: names the chart and stands over its axis. */
+  title: string;
   color?: string;
   height?: number;
   formatValue?: (v: number) => string;
-  /** Max number of x-axis labels to render (evenly spaced). */
-  maxLabels?: number;
 }
 
-export function BarChart({
-  data,
-  color = colors.accent,
-  height = 160,
-  formatValue = (v) => v.toLocaleString(),
-  maxLabels = 8,
-}: BarChartProps) {
-  if (data.length === 0) {
+/** How many bars still leave room for a number on each. */
+const ALL_NUMBERED = { mobile: 8, desktop: 31 };
+const AXIS = 44;
+
+/**
+ * Columns with their numbers written down: an axis, the value on top of each bar
+ * (where bars are too thin for that, on the highest one), and the exact figures in a
+ * table under the chart. Pointing at or tapping a bar only repeats them.
+ */
+export function BarChart({ data, title, color = colors.accent, height = 160, formatValue = count }: BarChartProps) {
+  const isMobile = useIsMobile();
+  const [at, setAt] = useState<number | null>(null);
+  if (data.every((d) => d.value === 0)) {
     return (
       <div
         style={{
-          height,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: colors.textMuted,
-          fontSize: 13,
-          border: `1px dashed ${colors.border}`,
-          borderRadius: 6,
+          height: height / 2, display: "flex", alignItems: "center", justifyContent: "center",
+          color: colors.textMuted, fontSize: 13, border: `1px dashed ${colors.border}`, borderRadius: 6,
         }}
       >
-        No data in range
+        Nothing in this period
       </div>
     );
   }
-
-  const max = Math.max(...data.map((d) => d.value), 1);
-  const labelStep = Math.max(1, Math.ceil(data.length / maxLabels));
+  const top = niceTop(Math.max(...data.map((d) => d.value)));
+  const numbered = data.length <= (isMobile ? ALL_NUMBERED.mobile : ALL_NUMBERED.desktop);
+  const highest = data.reduce((best, d, i) => (d.value > data[best].value ? i : best), 0);
+  const labelEvery = Math.ceil(data.length / (isMobile ? 5 : 12));
+  const parts = data[0].parts;
+  const shown = at === null ? undefined : data[at];
 
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height }}>
-      {data.map((d, i) => {
-        const showLabel = i % labelStep === 0 || i === data.length - 1;
-        return (
+    <figure style={{ margin: 0 }} aria-label={title}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.25rem 1rem", fontSize: 12, color: colors.textBody }}>
+        <span>{title}</span>
+        {parts?.map((p) => (
+          <span key={p.name} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span aria-hidden style={{ width: 10, height: 10, borderRadius: 2, background: p.color }} />
+            {p.name}
+          </span>
+        ))}
+      </div>
+
+      <div aria-hidden style={{ position: "relative", height, marginTop: 22, marginLeft: AXIS }}>
+        {[1, 0.5, 0].map((share) => (
           <div
-            key={`${d.label}-${i}`}
-            title={`${d.label}: ${formatValue(d.value)}`}
+            key={share}
             style={{
-              flex: 1,
-              minWidth: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "flex-end",
-              height: "100%",
+              position: "absolute", left: 0, right: 0, bottom: `${share * 100}%`,
+              borderBottom: `1px solid ${share === 0 ? colors.borderStrong : colors.border}`,
             }}
           >
-            <div
-              style={{
-                width: "100%",
-                height: `${(d.value / max) * 100}%`,
-                minHeight: d.value > 0 ? 2 : 0,
-                background: color,
-                borderRadius: "3px 3px 0 0",
-              }}
-            />
             <span
               style={{
-                fontSize: 9,
-                lineHeight: "12px",
-                marginTop: 4,
-                color: colors.textMuted,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                height: 12,
+                position: "absolute", right: "100%", bottom: -7, width: AXIS - 6, marginRight: 6, textAlign: "right",
+                fontSize: 11, lineHeight: "14px", color: colors.textMuted, fontVariantNumeric: "tabular-nums",
               }}
             >
-              {showLabel ? d.label : ""}
+              {short(top * share)}
             </span>
           </div>
-        );
-      })}
-    </div>
+        ))}
+
+        <div style={{ position: "absolute", inset: 0, display: "flex" }} onPointerLeave={() => setAt(null)}>
+          {data.map((d, i) => (
+            <div
+              key={`${d.label} ${i}`}
+              data-bar={d.label}
+              onPointerEnter={() => setAt(i)}
+              onClick={() => setAt(i)}
+              style={{ flex: 1, minWidth: 0, position: "relative", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end" }}
+            >
+              {d.value > 0 && (numbered || i === highest) && (
+                <span style={{ fontSize: 11, lineHeight: "14px", color: colors.text, whiteSpace: "nowrap" }}>{short(d.value)}</span>
+              )}
+              <div
+                style={{
+                  width: "70%", maxWidth: 28, height: `${(d.value / top) * 100}%`, minHeight: d.value > 0 ? 2 : 0, flexShrink: 0,
+                  borderRadius: "4px 4px 0 0", overflow: "hidden", display: "flex", flexDirection: "column-reverse", gap: d.parts && 2,
+                  background: d.parts ? undefined : color, opacity: at === null || at === i ? 1 : 0.55,
+                }}
+              >
+                {d.parts?.filter((p) => p.value > 0).map((p) => (
+                  <div key={p.name} style={{ flex: `${p.value} 1 0`, background: p.color }} />
+                ))}
+              </div>
+              {i % labelEvery === 0 && (
+                <span style={{ position: "absolute", top: "100%", marginTop: 6, fontSize: 11, lineHeight: "14px", color: colors.textMuted, whiteSpace: "nowrap" }}>
+                  {d.label}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {shown && at !== null && (
+          <div
+            data-testid="bar-tip"
+            style={{
+              position: "absolute", bottom: "100%", marginBottom: -8, zIndex: 1, pointerEvents: "none",
+              // Pinned to the nearer side, so it never leaves the screen.
+              ...(at < data.length / 2
+                ? { left: `${(at / data.length) * 100}%` }
+                : { right: `${((data.length - 1 - at) / data.length) * 100}%` }),
+              background: colors.text, color: colors.card, borderRadius: 6, padding: "6px 10px", fontSize: 12, lineHeight: 1.5, whiteSpace: "nowrap",
+            }}
+          >
+            <strong style={{ fontSize: 14 }}>{formatValue(shown.value)}</strong> {shown.label}
+            {shown.parts?.map((p) => <div key={p.name}>{formatValue(p.value)} {p.name}</div>)}
+            {shown.note && <div>{shown.note}</div>}
+          </div>
+        )}
+      </div>
+
+      <details style={{ marginTop: 30, fontSize: 13, color: colors.textBody }}>
+        <summary style={{ cursor: "pointer", width: "fit-content" }}>All numbers</summary>
+        <div style={{ overflowX: "auto", maxHeight: 260, marginTop: 6 }}>
+          <table style={{ borderCollapse: "collapse", fontVariantNumeric: "tabular-nums" }}>
+            <thead>
+              <tr>
+                <th style={{ ...cell, textAlign: "left" }}>When</th>
+                {parts?.map((p) => <th key={p.name} style={cell}>{p.name}</th>)}
+                <th style={cell}>{parts ? "Together" : title}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.map((d, i) => (
+                <tr key={`${d.label} ${i}`}>
+                  <td style={{ ...cell, textAlign: "left" }}>{d.label}</td>
+                  {d.parts?.map((p) => <td key={p.name} style={cell}>{formatValue(p.value)}</td>)}
+                  <td style={cell}>{formatValue(d.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
   );
 }
+
+const cell: React.CSSProperties = {
+  padding: "3px 12px 3px 0", textAlign: "right", whiteSpace: "nowrap", fontWeight: 400,
+  borderBottom: `1px solid ${colors.border}`,
+};

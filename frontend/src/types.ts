@@ -934,47 +934,40 @@ export interface OverviewStats {
   generations_by_surface: SurfaceCount[];
 }
 
-export interface UsageBucket {
-  period: string; // ISO date
+// GET /admin/stats/usage (backend cost_schemas.UsageStatsResponse).
+export interface UsageTotals {
   calls: number;
   prompt_tokens: number;
-  completion_tokens: number;
   total_tokens: number;
+  czk: number;
 }
 
-export interface SurfaceUsageAgg {
-  surface: string;
-  calls: number;
-  total_tokens: number;
+export interface UsageBucket extends UsageTotals {
+  period: string; // ISO date
 }
 
-export interface ProviderUsageAgg {
-  provider: string;
-  calls: number;
-  total_tokens: number;
+export interface UsageShare extends UsageTotals {
+  key: string;
+}
+
+export interface PersonUsage extends UsageTotals {
+  user_id: number;
+  email: string;
+  payer: string;
 }
 
 export interface UsageStatsResponse {
   from_date: string;
   to_date: string;
-  granularity: string;
+  granularity: StatGranularity;
+  totals: UsageTotals;
+  previous: UsageTotals;
+  people: number;
   series: UsageBucket[];
-  by_surface: SurfaceUsageAgg[];
-  by_provider: ProviderUsageAgg[];
-}
-
-export interface UserUsageAgg {
-  user_id: number;
-  email: string;
-  calls: number;
-  total_tokens: number;
-  avg_tokens_per_call: number;
-}
-
-export interface UsageByUserResponse {
-  users_with_usage: number;
-  avg_tokens_per_user: number;
-  top_users: UserUsageAgg[];
+  by_surface: UsageShare[];
+  by_model: UsageShare[];
+  by_payer: UsageShare[];
+  top_people: PersonUsage[];
 }
 
 export interface ActivityBucket {
@@ -1052,7 +1045,7 @@ export interface FoodNamesResponse {
   total: number;
 }
 
-// GET /admin/stats/ai-cost (backend AiCostRow): a month at one AI provider, in crowns.
+// A month at one AI provider, in crowns (backend cost_schemas.AiCostRow).
 export interface AiCostRow {
   month: string; // its first day, YYYY-MM-DD
   provider: string;
@@ -1061,8 +1054,57 @@ export interface AiCostRow {
   billed_on: string | null;
 }
 
-export interface AiCostResponse {
-  rows: AiCostRow[];
+// GET /admin/stats/costs (backend cost_schemas.CostStatsResponse), all in crowns.
+export type CostCategory = "servers" | "tools" | "accounts" | "other" | "ads";
+export type CostEvery = "once" | "month" | "year";
+
+export interface CostItemBody {
+  name: string;
+  category: CostCategory;
+  every: CostEvery;
+  czk: number;
+  starts: string;
+  ends: string | null;
+  note: string;
+}
+
+export interface CostItem extends CostItemBody {
+  id: number;
+}
+
+export interface CostMonth {
+  month: string;
+  revenue: number;
+  ai_app: number;
+  fees: number;
+  ads: number;
+  ai_tests: number;
+  servers: number;
+  tools: number;
+  accounts: number;
+  other: number;
+  variable: number;
+  fixed: number;
+  result: number;
+  unbilled: string[];
+}
+
+export interface PlanMargin {
+  plan: "monthly" | "yearly";
+  price_czk: number;
+  fee_czk: number;
+  ai_czk: number;
+  left_czk: number;
+  needed: number | null;
+}
+
+export interface CostStatsResponse {
+  months: CostMonth[];
+  items: CostItem[];
+  bills: AiCostRow[];
+  break_even: { fixed_czk: number; plans: PlanMargin[]; paying: number; in_profit_by: string | null };
+  eur_czk_rate: number;
+  other_currency_sales: number;
 }
 
 // GET /admin/stats/steps (backend PageStepRow): anonymous daily totals.

@@ -1,9 +1,8 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../contexts/AuthContext";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { InfoHint } from "../InfoHint";
-import { BarChart, type Bar } from "./BarChart";
 import { RevenuePanel } from "./RevenuePanel";
 import { UserManagementPanel } from "./UserManagementPanel";
 import { InvitePanel } from "./InvitePanel";
@@ -12,44 +11,30 @@ import { FoodNamesPanel } from "./FoodNamesPanel";
 import { NoticePanel } from "./NoticePanel";
 import { FunnelPanel } from "./FunnelPanel";
 import { AdMoneyPanel } from "./AdMoneyPanel";
-import { AiCostPanel } from "./AiCostPanel";
+import { CostsPanel } from "./CostsPanel";
+import { UsagePanel } from "./UsagePanel";
 import { PageStepsPanel } from "./PageStepsPanel";
+import { QueryState, Section, StatCard } from "./parts";
+import { ShareBars } from "./ShareBars";
 import { Tabs } from "./Tabs";
+import { FEATURES } from "./usageNames";
 import { tabButtonId, tabPanelId, type TabDef } from "./tabIds";
+import { captionStyle, colors } from "./theme";
 import {
-  captionStyle,
-  cardStyle,
-  chart,
-  colors,
-  sectionTitleStyle,
-} from "./theme";
-import {
-  fetchAdminActivity,
   fetchAdminFunnel,
   fetchAdminAds,
-  fetchAdminAiCost,
   fetchAdminSteps,
   fetchAdminOverview,
   fetchAdminRevenue,
-  fetchAdminUsage,
-  fetchAdminUsageByUser,
 } from "../../api";
 
-const MONTHS = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-function fmtDay(iso: string): string {
-  // "2026-07-12" -> "Jul 12"
-  const parts = iso.split("-");
-  if (parts.length < 3) return iso;
-  return `${MONTHS[Number(parts[1])] ?? parts[1]} ${Number(parts[2])}`;
-}
-
-type TabId = "overview" | "revenue" | "generation" | "users" | "invites" | "feedback" | "names" | "notices";
+type TabId = "overview" | "revenue" | "costs" | "usage" | "users" | "invites" | "feedback" | "names" | "notices";
 
 const ADMIN_TABS: TabDef[] = [
   { id: "overview", label: "Overview" },
   { id: "revenue", label: "Revenue" },
-  { id: "generation", label: "Generation" },
+  { id: "costs", label: "Costs" },
+  { id: "usage", label: "Usage" },
   { id: "users", label: "User Management" },
   { id: "invites", label: "Invites" },
   { id: "feedback", label: "Feedback" },
@@ -58,70 +43,6 @@ const ADMIN_TABS: TabDef[] = [
 ];
 
 const ID_BASE = "admin";
-
-// The hint sits BESIDE the title/label, never inside it: inside the uppercase
-// label the bubble would inherit textTransform, and inside the <h3> its button
-// label would join the heading's accessible name.
-const hintedTitleRow: CSSProperties = { display: "flex", alignItems: "center", gap: 6 };
-
-function StatCard({
-  label,
-  value,
-  sub,
-  hint,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  hint?: ReactNode;
-}) {
-  return (
-    <div style={cardStyle}>
-      {/* Height pinned to the label's own line box (12px at line-height 18px) so a
-          taller hint icon (24px on touch) overflows into the padding instead of
-          growing the row and pushing this card's value below its neighbours'. */}
-      <div style={{ ...hintedTitleRow, height: 18, lineHeight: "18px" }}>
-        <div style={{ fontSize: 12, color: colors.textMuted, textTransform: "uppercase", letterSpacing: 0.4 }}>
-          {label}
-        </div>
-        {hint}
-      </div>
-      <div style={{ fontSize: 26, fontWeight: 700, color: colors.text, marginTop: 4 }}>{value}</div>
-      {sub && <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>{sub}</div>}
-    </div>
-  );
-}
-
-function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <section style={{ marginTop: "1.75rem" }}>
-      <div style={{ ...hintedTitleRow, marginBottom: "0.75rem" }}>
-        <h3 style={{ ...sectionTitleStyle, margin: 0 }}>{title}</h3>
-        {hint}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function QueryState({
-  isLoading,
-  error,
-  children,
-}: {
-  isLoading: boolean;
-  error: unknown;
-  children: ReactNode;
-}) {
-  if (isLoading) return <div style={{ color: colors.textMuted, fontSize: 13 }}>Loading…</div>;
-  if (error)
-    return (
-      <div style={{ color: colors.danger, fontSize: 13 }}>
-        Failed to load. {error instanceof Error ? error.message : ""}
-      </div>
-    );
-  return <>{children}</>;
-}
 
 /**
  * One tab's panel. All three panels always render (each with a stable id) so
@@ -153,21 +74,6 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
     queryFn: fetchAdminOverview,
     enabled: isAdmin,
   });
-  const usage = useQuery({
-    queryKey: ["admin", "usage", "day"],
-    queryFn: () => fetchAdminUsage(undefined, undefined, "day"),
-    enabled: isAdmin,
-  });
-  const byUser = useQuery({
-    queryKey: ["admin", "byUser", 20],
-    queryFn: () => fetchAdminUsageByUser(20),
-    enabled: isAdmin,
-  });
-  const activity = useQuery({
-    queryKey: ["admin", "activity", "day"],
-    queryFn: () => fetchAdminActivity(undefined, undefined, "day"),
-    enabled: isAdmin,
-  });
   const revenue = useQuery({
     queryKey: ["admin", "revenue"],
     queryFn: fetchAdminRevenue,
@@ -186,12 +92,6 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
   const ads = useQuery({
     queryKey: ["admin", "ads"],
     queryFn: fetchAdminAds,
-    enabled: isAdmin,
-  });
-
-  const aiCost = useQuery({
-    queryKey: ["admin", "aiCost"],
-    queryFn: fetchAdminAiCost,
     enabled: isAdmin,
   });
 
@@ -220,20 +120,6 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
       </div>
     );
   }
-
-  const usageSeries: Bar[] =
-    usage.data?.series.map((b) => ({ label: fmtDay(b.period), value: b.total_tokens })) ?? [];
-  const activitySeries: Bar[] =
-    activity.data?.series.map((b) => ({ label: fmtDay(b.period), value: b.generations })) ?? [];
-  const surfaceBars: Bar[] =
-    usage.data?.by_surface.map((s) => ({ label: s.surface, value: s.total_tokens })) ?? [];
-  const providerBars: Bar[] =
-    usage.data?.by_provider.map((p) => ({ label: p.provider, value: p.total_tokens })) ?? [];
-  const genSurfaceBars: Bar[] =
-    overview.data?.generations_by_surface.map((s) => ({ label: s.surface, value: s.count })) ??
-    [];
-  const activitySurfaceBars: Bar[] =
-    activity.data?.by_surface.map((s) => ({ label: s.surface, value: s.count })) ?? [];
 
   return (
     // Self-contained light surface + explicit dark base text color, so the
@@ -310,26 +196,17 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
                       />
                     </div>
                     <div style={{ marginTop: "1.25rem" }}>
-                      <div style={captionStyle}>Generations by feature (all-time)</div>
-                      <BarChart data={genSurfaceBars} color={chart.generations} height={120} maxLabels={6} />
+                      <div style={captionStyle}>What people had made, since the start</div>
+                      <ShareBars
+                        rows={overview.data.generations_by_surface.map((s) => ({
+                          label: FEATURES[s.surface] ?? s.surface,
+                          value: s.count,
+                        }))}
+                      />
                     </div>
                   </>
                 )}
               </QueryState>
-
-              <Section
-                title="AI costs"
-                hint={
-                  <InfoHint
-                    label="About AI costs"
-                    text="In crowns, months in UTC. The app is worked out from its own calls at list prices, so it is a little under the bill. Billed is what the provider's page says for all our keys, typed in by hand on the day under it. Our tests are the difference; a question mark means that nobody has typed the bill in yet."
-                  />
-                }
-              >
-                <QueryState isLoading={aiCost.isLoading} error={aiCost.error}>
-                  {aiCost.data && <AiCostPanel rows={aiCost.data.rows} />}
-                </QueryState>
-              </Section>
 
               <Section
                 title="Before sign-up, last 30 days"
@@ -383,89 +260,12 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
             </Section>
         </TabPanel>
 
-        <TabPanel id="generation" active={tab === "generation"}>
-          <>
-              <Section title="Token usage — last 30 days">
-                <QueryState isLoading={usage.isLoading} error={usage.error}>
-                  <BarChart data={usageSeries} color={chart.usage} />
-                  <div
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
-                      gap: "1.25rem",
-                      marginTop: "1.25rem",
-                    }}
-                  >
-                    <div>
-                      <div style={captionStyle}>By feature</div>
-                      <BarChart data={surfaceBars} color={chart.usageBySurface} height={120} maxLabels={6} />
-                    </div>
-                    <div>
-                      <div style={captionStyle}>By provider</div>
-                      <BarChart data={providerBars} color={chart.usageByProvider} height={120} maxLabels={6} />
-                    </div>
-                  </div>
-                </QueryState>
-              </Section>
+        <TabPanel id="costs" active={tab === "costs"}>
+          <CostsPanel />
+        </TabPanel>
 
-              <Section title="Generation activity — last 30 days">
-                <QueryState isLoading={activity.isLoading} error={activity.error}>
-                  <BarChart data={activitySeries} color={chart.activity} />
-                  <div style={{ marginTop: "1.25rem" }}>
-                    <div style={captionStyle}>By feature</div>
-                    <BarChart data={activitySurfaceBars} color={chart.activityBySurface} height={120} maxLabels={6} />
-                  </div>
-                </QueryState>
-              </Section>
-
-              <Section title="Top users by tokens">
-                <QueryState isLoading={byUser.isLoading} error={byUser.error}>
-                  {byUser.data && (
-                    <>
-                      <div style={{ fontSize: 13, color: colors.textMuted, marginBottom: 8 }}>
-                        {byUser.data.users_with_usage} users ·{" "}
-                        {Math.round(byUser.data.avg_tokens_per_user).toLocaleString()} avg tokens/user
-                      </div>
-                      <div style={{ overflowX: "auto" }}>
-                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-                          <thead>
-                            <tr style={{ textAlign: "left", color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>
-                              <th style={{ padding: "6px 8px" }}>User</th>
-                              <th style={{ padding: "6px 8px", textAlign: "right" }}>Calls</th>
-                              <th style={{ padding: "6px 8px", textAlign: "right" }}>Total tokens</th>
-                              <th style={{ padding: "6px 8px", textAlign: "right" }}>Avg/call</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {byUser.data.top_users.map((u) => (
-                              <tr key={u.user_id} style={{ borderBottom: `1px solid ${colors.borderSubtle}` }}>
-                                <td style={{ padding: "6px 8px" }}>{u.email}</td>
-                                <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                                  {u.calls.toLocaleString()}
-                                </td>
-                                <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                                  {u.total_tokens.toLocaleString()}
-                                </td>
-                                <td style={{ padding: "6px 8px", textAlign: "right" }}>
-                                  {Math.round(u.avg_tokens_per_call).toLocaleString()}
-                                </td>
-                              </tr>
-                            ))}
-                            {byUser.data.top_users.length === 0 && (
-                              <tr>
-                                <td colSpan={4} style={{ padding: "12px 8px", color: colors.textMuted }}>
-                                  No usage recorded yet.
-                                </td>
-                              </tr>
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-                </QueryState>
-              </Section>
-            </>
+        <TabPanel id="usage" active={tab === "usage"}>
+          <UsagePanel />
         </TabPanel>
 
         <TabPanel id="users" active={tab === "users"}>

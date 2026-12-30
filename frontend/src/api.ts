@@ -27,7 +27,6 @@ import type {
   FeedbackSubmitResponse,
   FunnelStatsResponse,
   AdMoneyResponse,
-  AiCostResponse,
   FoodNamesResponse,
   PageStepsResponse,
   FavoriteRecipeRequest,
@@ -50,7 +49,8 @@ import type {
   SingleRecipeResponse,
   StatGranularity,
   StockItem,
-  UsageByUserResponse,
+  CostItemBody,
+  CostStatsResponse,
   UsageStatsResponse,
   UserProfile,
   WasteEntry,
@@ -585,12 +585,6 @@ export async function fetchAdminUsage(
   return res.json();
 }
 
-export async function fetchAdminUsageByUser(limit = 20): Promise<UsageByUserResponse> {
-  const res = await authFetch(`/admin/stats/usage/by-user?limit=${limit}`);
-  if (!res.ok) throw new Error(`Admin usage-by-user failed: ${res.status}`);
-  return res.json();
-}
-
 export async function fetchAdminActivity(
   from?: string,
   to?: string,
@@ -619,10 +613,24 @@ export async function fetchAdminSteps(): Promise<PageStepsResponse> {
   return res.json();
 }
 
-export async function fetchAdminAiCost(): Promise<AiCostResponse> {
-  const res = await authFetch("/admin/stats/ai-cost");
-  if (!res.ok) throw new Error(`Admin AI cost failed: ${res.status}`);
+export async function fetchAdminCosts(): Promise<CostStatsResponse> {
+  const res = await authFetch("/admin/stats/costs");
+  if (!res.ok) throw new Error(`Admin costs failed: ${res.status}`);
   return res.json();
+}
+
+/** What the Costs tab writes down. `path` is one of /admin/costs/…: an item, a
+ *  provider's bill or the goal. */
+export async function writeAdminCosts(
+  method: "POST" | "PUT" | "DELETE",
+  path: `/admin/costs/${string}`,
+  body?: CostItemBody | { month: string; provider: string; czk: number } | { in_profit_by: string | null },
+): Promise<void> {
+  const res = await authFetch(path, {
+    method,
+    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  if (!res.ok) throw new Error(await extractErrorDetail(res, `Not saved: ${res.status}`));
 }
 
 export async function fetchAdminAds(): Promise<AdMoneyResponse> {
