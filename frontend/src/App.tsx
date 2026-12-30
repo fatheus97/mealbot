@@ -12,6 +12,7 @@ import { PlanCatalog } from "./components/PlanCatalog";
 import { MealPlanner } from "./components/MealPlanner";
 import { NewQuestions } from "./components/NewQuestions";
 import { Welcome } from "./components/Welcome";
+import { Rests } from "./components/Rests";
 import { RestockDialog } from "./components/RestockDialog";
 import { InstallApp } from "./components/InstallApp";
 import { RestockPrompt } from "./components/RestockPrompt";
@@ -204,6 +205,7 @@ function MainLayout({ onOpenAdmin }: { onOpenAdmin?: () => void }) {
     <>
       {banners}
       <div hidden={!PLANNER_VIEWS.includes(mainView)}>
+        {mainView === "today" && <Rests kept="fridge" />}
         <MealPlanner
           key={openedPlan ? `open-${openedPlan.seq}` : "new"}
           initialPlan={openedPlan?.plan ?? null}

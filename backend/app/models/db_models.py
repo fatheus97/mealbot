@@ -1112,6 +1112,11 @@ class MealEntry(SQLModel, table=True):
     # never goes out of bounds, so a bounds check alone would not catch it.
     leftover_source_name: str | None = Field(default=None)
 
+    # What was left once the meal was cooked (app/services/rests.py): portions,
+    # and the last day to eat them from the fridge, None in the freezer.
+    rest_portions: int | None = Field(default=None)
+    rest_until: date | None = Field(default=None)
+
     # RAG embedding — 384d from all-MiniLM-L6-v2, generated when is_favorite=True
     embedding: list[float] | None = Field(
         default=None, sa_column=Column(Vector(384), nullable=True)

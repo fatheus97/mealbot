@@ -2137,6 +2137,25 @@ class MealEntrySummary(BaseModel):
         )
 
 
+class Rest(BaseModel):
+    """Portions left of a cooked meal. ``until``: the last day to eat them, None
+    in the freezer."""
+
+    meal_entry_id: int
+    name: str
+    portions: int
+    until: date | None
+
+
+class SetRestRequest(BaseModel):
+    """How much of a cooked meal is left. 0: eaten or thrown away."""
+
+    portions: int = Field(..., ge=0, le=20)
+    frozen: bool = False
+    #: The plan had it on an earlier day, but it was cooked only today.
+    cooked_today: bool = False
+
+
 class PlanMealEntry(MealEntrySummary):
     """A plan's meal with what it holds of the allergies saved AFTER the plan
     was made. A class of its own: the answers to cook and favourite check

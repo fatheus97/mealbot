@@ -51,6 +51,8 @@ class ExportedMeal(BaseModel):
     created_at: datetime
     cooked_at: datetime | None
     is_favorite: bool
+    rest_portions: int | None
+    rest_until: date | None
     detail: JsonValue
 
 
