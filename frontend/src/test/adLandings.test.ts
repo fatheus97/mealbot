@@ -94,6 +94,8 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     const imgs = [...html.matchAll(/<img ([^>]*)\/>/g)].map((m) => m[1]);
     expect(imgs.length).toBeGreaterThanOrEqual(3);
     expect(imgs.length).toBeLessThanOrEqual(5);
+    // Three seconds is all many give it: the first frame shows food, not a form or a wait.
+    expect(imgs[0]).toMatch(/shots\/(plan-day|recipe|fridge-use-soon)\.webp/);
     let bytes = 0;
     for (const attrs of imgs) {
       const src = /src="\/(src\/landing\/shots\/[a-z-]+\.webp)"/.exec(attrs)?.[1];

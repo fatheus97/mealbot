@@ -599,34 +599,28 @@
         width: 100%;
         height: 100%;
         opacity: 0;
-        animation: frame 15s linear infinite;
+        animation: frame 9s linear infinite;
       }
       .frames img:nth-child(1) {
-        animation-delay: -15s;
-      }
-      .frames img:nth-child(2) {
-        animation-delay: -12s;
-      }
-      .frames img:nth-child(3) {
         animation-delay: -9s;
       }
-      .frames img:nth-child(4) {
+      .frames img:nth-child(2) {
         animation-delay: -6s;
       }
-      .frames img:nth-child(5) {
+      .frames img:nth-child(3) {
         animation-delay: -3s;
       }
       @keyframes frame {
         0% {
           opacity: 1;
         }
-        16% {
+        26.7% {
           opacity: 1;
         }
-        20% {
+        33.3% {
           opacity: 0;
         }
-        96% {
+        93.3% {
           opacity: 0;
         }
         100% {
@@ -688,11 +682,10 @@
         </div>
         <figure class="demo">
           <div class="frames">
-            <img src="/src/landing/shots/scan.webp" width="600" height="1169" alt="Obrazovka Naskenovat do lednice: zvolená Fotka jídla a tlačítko Vyfotit" />
-            <img src="/src/landing/shots/scan-review.webp" width="600" height="1169" alt="Potraviny rozpoznané na fotce, s odhadem množství a data, ke kontrole před uložením do lednice" />
-            <img src="/src/landing/shots/generating.webp" width="600" height="1169" alt="Mealbot vytváří jídelníček na 7 dní pro 2 osoby, tři jídla denně" />
+            <!-- What the visitor gets comes first: the opening frame is the one everybody sees. -->
             <img src="/src/landing/shots/plan-day.webp" width="600" height="1169" alt="První den ze sedmi: snídaně, oběd a večeře" />
             <img class="still" src="/src/landing/shots/recipe.webp" width="600" height="1169" alt="Recept na večeři s kuřecím masem, žampiony a špenátem: suroviny a tlačítko Začít vařit" />
+            <img src="/src/landing/shots/fridge-use-soon.webp" width="600" height="1169" alt="Lednice, ze které jídla jsou: smetana, baby špenát a žampiony nahoře, označené spotřebovat brzy" />
           </div>
           <figcaption>Ukázka z aplikace s vymyšlenými daty</figcaption>
         </figure>
