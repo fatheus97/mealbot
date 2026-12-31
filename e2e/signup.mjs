@@ -68,7 +68,9 @@ asyncio.run(main())
 `;
 
 const iphone = process.env.ENGINE === "webkit";
-const browser = await (iphone ? webkit.launch() : chromium.launch({ channel: "chrome" }));
+// BROWSER_AT: a browser in a container, started with `playwright-core run-server`.
+const engine = iphone ? webkit : chromium;
+const browser = await (process.env.BROWSER_AT ? engine.connect(process.env.BROWSER_AT) : engine.launch(iphone ? {} : { channel: "chrome" }));
 const errors = [];
 const context = await browser.newContext({
   ...(iphone ? devices["iPhone 15"] : { viewport: { width: 390, height: 844 } }),

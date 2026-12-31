@@ -432,18 +432,18 @@ jobs:
           STRIPE_PRICE_ID_ANNUAL=price_not_real
           EOF
           npm install --no-save --no-package-lock playwright-core@1.66.1 axe-core@4.14.1
-          # Safari's engine comes down while the images build. The download can
-          # stand still for good (twice on 2026-12-28, until the job's limit).
-          # Its apt-get runs as root and outlives the timeout, so the next try waits for its lock.
-          echo 'DPkg::Lock::Timeout "170";' | sudo tee /etc/apt/apt.conf.d/99-lock > /dev/null
-          engine() { timeout -k 10 180 npx playwright-core install --with-deps webkit; }
-          { engine || engine || engine; } > webkit.log 2>&1 & webkit=$!
+          # Safari's engine runs in Microsoft's image, pulled while ours build. Installed here it
+          # needs dozens of packages from Ubuntu's mirror, and that stood still for minutes several times.
+          engine=mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+          docker pull -q "$engine" > webkit.log 2>&1 & webkit=$!
           docker compose -f docker-compose.yml up -d --build --wait frontend
           wait "$webkit" || { cat webkit.log; exit 1; }
+          docker run -d --init --name webkit --network host --ipc host --user pwuser -v "$PWD/node_modules:/pw/node_modules:ro" \
+            "$engine" node /pw/node_modules/playwright-core/cli.js run-server --port 3001
           node e2e/signup.mjs
           # The walk ends by stopping the frontend and starting it again.
           curl -sf -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5173/
-          ENGINE=webkit node e2e/signup.mjs
+          ENGINE=webkit BROWSER_AT=ws://localhost:3001/ node e2e/signup.mjs
 
       - name: Dump the stack's logs on failure
         if: failure()
