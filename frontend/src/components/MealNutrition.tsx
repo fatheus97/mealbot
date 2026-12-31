@@ -216,7 +216,8 @@ function Provenance({ figure }: { figure: MealNutrition }) {
                   {ing.status === "seasoning"
                     ? t("nutrition.toTaste")
                     : `${roundedGrams(ing.grams, locale, false)} ${t("editor.grams")}`}
-                  {ing.eaten_grams ? ` ${t("nutrition.withoutBone", { grams: roundedGrams(ing.eaten_grams, locale, false) })}` : null}
+                  {/* On a line of its own: the column does not wrap. */}
+                  {ing.eaten_grams ? <>{" "}<br />{t("nutrition.withoutBone", { grams: roundedGrams(ing.eaten_grams, locale, false) })}</> : null}
                 </td>
                 <td className={styles.td}>
                   {ing.source_name} ({ing.alim_code ?? ing.off_id ?? (ing.usda_id ?? ing.mvt_id)?.replace("usda:", "USDA ").replace("mvt:", "Matvaretabellen ")}){ing.matched_by_ai && "*"}

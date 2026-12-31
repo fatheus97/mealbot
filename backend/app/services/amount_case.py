@@ -24,7 +24,7 @@ _MASCULINE: Final = {
     "tymián": "tymiánu", "rozmarýn": "rozmarýnu", "oříšek": "oříšku", "křen": "křenu", "chřest": "chřestu",
     "salát": "salátu", "pór": "póru", "knedlík": "knedlíku", "rohlík": "rohlíku", "nápoj": "nápoje",
 }
-_FEMININE: Final = {
+FEMININE: Final = {
     "sůl": "soli", "mouka": "mouky", "strouhanka": "strouhanky", "voda": "vody", "smetana": "smetany",
     "omáčka": "omáčky", "šťáva": "šťávy", "kurkuma": "kurkumy", "majoránka": "majoránky", "petržel": "petržele",
     "petrželka": "petrželky", "pažitka": "pažitky", "mrkev": "mrkve", "cuketa": "cukety", "paprika": "papriky",
@@ -49,13 +49,13 @@ _PLURAL: Final = {
     "prsa": "prsou", "stehna": "stehen", "brambory": "brambor", "rajčata": "rajčat", "těstoviny": "těstovin",
     "špagety": "špaget", "vločky": "vloček", "nudle": "nudlí", "fazole": "fazolí", "žampiony": "žampionů",
     "párky": "párků", "batáty": "batátů", "ořechy": "ořechů", "arašídy": "arašídů", "krevety": "krevet",
-    "povidla": "povidel", "játra": "jater", "kroupy": "krup",
+    "povidla": "povidel", "játra": "jater", "kroupy": "krup", "houby": "hub", "kosti": "kostí",
 }
 # Noun, its genitive, and what the endings of its adjectives turn into.
 _NOUNS: Final = {
     noun: (genitive, endings)
     for nouns, endings in (
-        (_MASCULINE, {"ý": "ého", "í": "ího"}), (_FEMININE, {"á": "é"}),
+        (_MASCULINE, {"ý": "ého", "í": "ího"}), (FEMININE, {"á": "é"}),
         (_NEUTER, {"é": "ého", "í": "ího"}), (_PLURAL, {"á": "ých", "é": "ých", "í": "ích"}),
     )
     for noun, genitive in nouns.items()
@@ -65,6 +65,10 @@ _AFTER_AMOUNT: Final = re.compile(
     rf"(?P<adjectives>(?:(?:extra|\w+[ěýáéí]) ){{0,3}})(?P<noun>{'|'.join(_NOUNS)})\b"
     r"(?!-| \w+[ýáé]\b)"  # "100 g sýr nastrouhaný": half of it put right reads no better
 )
+
+
+def plural_genitives() -> frozenset[str]:
+    return frozenset(_PLURAL.values())
 
 
 def _declined(match: re.Match[str]) -> str:
@@ -81,7 +85,7 @@ def decline_amounts(step: str) -> str:
 _NO_FOOD: Final = frozenset({
     "voda", "maso", "sůl", "pepř", "koření", "prášek", "nápoj", "šťáva", "omáčka", "filet", "filé", "nať", "plec", "kýta", "panenka",
     "koteleta", "stehno", "stehna", "prso", "prsa", "salát", "zelenina", "pečivo", "oříšek", "ořechy", "mléko", "sýr",
-    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony",
+    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony", "houby", "kosti",
 })
 
 
@@ -91,7 +95,7 @@ def genitives() -> list[tuple[str, str, str]]:
     out = []
     for noun, (genitive, _) in _NOUNS.items():
         if noun not in _NO_FOOD:
-            accusative = noun[:-1] + {"a": "u", "e": "i"}[noun[-1]] if noun in _FEMININE and noun[-1] in "ae" else noun
+            accusative = noun[:-1] + {"a": "u", "e": "i"}[noun[-1]] if noun in FEMININE and noun[-1] in "ae" else noun
             gone, wanted = ("".join(c for c in unicodedata.normalize("NFKD", w) if not unicodedata.combining(c)) for w in (genitive, accusative))
             out.append((noun, gone, wanted))
     return out

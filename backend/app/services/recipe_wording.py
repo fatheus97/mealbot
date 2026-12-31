@@ -45,6 +45,7 @@ from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
+from app.services.czech_phrases import phrases, sayings, verbs
 from app.services.dish_title import honest_title
 from app.services.english_phrases import plurals, units
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
@@ -105,7 +106,9 @@ _SPELLING: Final = {
     "sůli": "soli", "vaječ": "vajec", "repkového": "řepkového", "papryky": "papriky", "čočki": "čočky", "šunki": "šunky", "cibulki": "cibulky",
     "cizranu": "cizrnu", "cizrnè": "cizrně", "jasminové": "jasmínové", "jahly": "jáhly", "quinoau": "quinou", "okurkek": "okurek",
     "stehien": "stehen", "gouláš": "guláš", "jížku": "jíšku", "omlety": "omelety", "guda": "gouda", "chute": "chutě",
-    "rozpustěného": "rozpuštěného", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "konstantního",
+    "rozpustěného": "rozpuštěného", "zapekací": "zapékací", "zapekacího": "zapékacího", "nezhustne": "nezhoustne", "nezhustnou": "nezhoustnou",
+    "zhustne": "zhoustne", "dorůstova": "dorůžova", "vmíkejte": "vmíchejte", "lidicí": "pokličkou", "oloupte": "oloupejte", "naklapněte": "naklepejte", "stehem": "stehen",
+    "opečádané": "opečené", "toastovém": "toustovém", "toastový": "toustový", "toastového": "toustového", "quinoi": "quinoy", "kracherů": "krekrů", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "stálého", "konstantního": "stálého",
     # In the names of dishes.
     **dict.fromkeys(("jahlová", "jehlová"), "jáhlová"), "talír": "talíř", "duřenou": "dušenou", "síčková": "svíčková",
 }
@@ -375,10 +378,20 @@ def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
     return step if _ENGLISH_STEP.search(step) else _TIME.sub(said, step)
 
 
+#: "Sced'te": the hook of ď, ť and ň typed as an apostrophe.
+_APOSTROPHE: Final = re.compile(r"([dtn])['’´](?=te\b)")
+#: "150.0 g", the number as the program has it.
+_POINT_ZERO: Final = re.compile(r"\b(\d+)\.0(?= ?[^\W\d_])")
+
+
+def _hooked(match: re.Match[str]) -> str:
+    return {"d": "ď", "t": "ť", "n": "ň"}[match[1]]
+
+
 def _czech(step: str) -> str:
-    step = _times(_dry_meat(_MISSPELT.sub(_spelt, step)), _CZECH_TIMES)
+    step = _times(_dry_meat(verbs(_MISSPELT.sub(_spelt, _APOSTROPHE.sub(_hooked, step)))), _CZECH_TIMES)
     # The case first: "2 g sůl" goes by the spoon only as "soli".
-    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step))))
+    return phrases(_WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step)))))
 
 
 def _english(step: str) -> str:
@@ -409,13 +422,15 @@ def with_tidy_steps(meal: PlannedMeal) -> PlannedMeal:
 
 
 def _tidy_steps(meal: PlannedMeal) -> None:
+    meal.steps = [_POINT_ZERO.sub(r"\1", step) for step in meal.steps]
     text = " ".join(meal.steps)
     # An English recipe may name a food of the fridge in Czech: "300 g kuřecích prsou".
     english = re.search(r"\b(?:the|until|with)\b", text) is not None
     if re.search(r"[dhjk]ejte\b" if english else r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
         said = [*(ing.name for ing in meal.ingredients), *meal.steps]
-        meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), said)
+        name = honest_title(sayings(_MISSPELT.sub(_spelt, meal.name)), said)
+        meal.name = name[:1].upper() + name[1:]
         _drain_tins(meal, _CZECH_TINS)
     elif english:
         meal.steps = [_english(step) for step in meal.steps]
