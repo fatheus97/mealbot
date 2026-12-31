@@ -105,6 +105,11 @@ def _declared_max_items(model: type[BaseModel], field_name: str | None) -> int:
     return _DEFAULT_SANITIZED_MAX_ITEMS
 
 
+#: What a sentence may be made of. No < > { } | ` $ \\: it goes into the prompt.
+_NOT_IN_A_SENTENCE = re.compile(r"[^\w\s\-,.!?()'\"/]")
+#: A wish is a sentence, as long as the note of Cook Now.
+_MAX_WISH = 200
+
 #: Not "M&Ms".
 _TWO_FOODS = re.compile(r"(?<=\w{3})\s*[,/&+]\s*(?=\w{3})")
 
@@ -128,6 +133,12 @@ def _sanitized_strings(
     cleaned: list[str] = []
     for item in v:
         if not isinstance(item, str):
+            continue
+        if field_name == "taste_preferences":
+            # Cut, not dropped: "please don't put any mushrooms in it, we can't stand them" was
+            # ignored without a word, and so was an allergy said as politely.
+            if clean := _NOT_IN_A_SENTENCE.sub("", item)[:_MAX_WISH].strip():
+                cleaned.append(clean)
             continue
         if len(item) > 50:
             continue
@@ -2013,8 +2024,7 @@ class SingleRecipeRequest(WhoEats):
     def sanitize_note(cls, v: object) -> str | None:
         if v is None or not isinstance(v, str):
             return None
-        clean = re.sub(r"[^\w\s\-,.!?()'\"/]", "", v, flags=re.UNICODE).strip()
-        return clean or None
+        return _NOT_IN_A_SENTENCE.sub("", v).strip() or None
 
     @model_validator(mode="after")
     def _reconcile_diet(self) -> SingleRecipeRequest:

@@ -264,6 +264,11 @@ def _names() -> _Names:
     return _Names()
 
 
+def known_names(lang: str) -> tuple[str, ...]:
+    """Every name of the nutrition table in that language, "cs" or "en"."""
+    return tuple(key for other, key in nutrition_reference().aliases if other == lang)
+
+
 @lru_cache(maxsize=16384)  # the table of food names alone fills half of it
 def own_key(name: str) -> str:
     """The key of the words alone, before the table of food names is asked."""

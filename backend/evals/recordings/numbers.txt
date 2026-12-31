@@ -27,5 +27,7 @@ cook.list        foods of two meals the shopping list would show on two lines   
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %
+plan.wish        foods refused among the tastes of a plan that only the AI keeps out   40 of 633    6 %
+plan.wish        wishes of a plan that hide a food nobody turned down                  0 of 900    0 %
 meal.wish        typed wishes that would refuse a food people did not turn down        9 of 1150   1 %
-meal.wish        typed refusals of a food that only the AI keeps to                  150 of 732   20 %
+meal.wish        typed refusals of a food that only the AI keeps to                  127 of 732   17 %

@@ -21,7 +21,7 @@ from app.models.plan_models import (
     TurnedDown,
 )
 from app.services.allergen_screen import screen_meals_for_allergens
-from app.services.left_out import leave_out
+from app.services.left_out import leave_out, leave_out_of_the_plan
 from app.services.meal_planner import generate_partial_day
 from app.services.week_outline import holds_avoided
 
@@ -166,6 +166,24 @@ def test_a_food_they_want_is_not_left_out(wish: str, wanted: str) -> None:
 def test_coeliac_means_gluten(wish: str) -> None:
     req = leave_out(MealPlanRequest(language="Czech"), [wish])
     assert req.allergens == [Allergen.CEREALS_WITH_GLUTEN] and not _holds(req, "kokosové mléko/coconut milk")
+
+
+@pytest.mark.parametrize(("tastes", "avoided", "allergens", "diets"), [
+    (["italská", "nemám rád olivy"], ["olivy"], [], []),
+    (["bez masa"], [], [], ["vegetarian"]), (["bez masa", "ryby"], [], [], ["pescatarian"]), (["jsme vegani"], [], [], ["vegan"]),
+    (["vegetariánské", "guláš"], [], [], []),
+    # A part of the plan, one dish of it, one of the family, how much of it.
+    (["večeře bez masa"], [], [], []), (["pizza bez hub"], [], [], []), (["syn nejí ryby"], [], [], []), (["ne moc česneku"], [], [], []),
+    (["bez masa se neobejdeme"], [], [], []), (["už nie som vegetarián"], [], [], []), (["je to bez sýra"], [], [], []),
+    # An allergy is about every dish, whoever has it.
+    (["syn má alergii na vejce"], ["vejce", "vajíčka", "vajcia"], [Allergen.EGGS], []),
+    # Foods that are in our tables only, whatever the order of the words.
+    (["kečup do jídla nedávat"], ["kečup"], [], []), (["medvědí česnek nechceme"], ["medvědí česnek"], [], []), (["kuře bez kosti"], [], [], []),
+    (["nechci suché kuře"], [], [], []), (["nejím nic bez soli"], [], [], []), (["nechci vynechat cibuli"], [], [], []),
+])
+def test_what_the_tastes_of_a_plan_leave_out(tastes: list[str], avoided: list[str], allergens: list[Allergen], diets: list[str]) -> None:
+    req = leave_out_of_the_plan(MealPlanRequest(language="Czech", taste_preferences=tastes))
+    assert (req.avoid_ingredients, req.allergens, [diet.value for diet in req.diet_types]) == (avoided, allergens, diets)
 
 
 _A = Allergen

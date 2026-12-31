@@ -140,24 +140,24 @@ class TestIngredientAmountValidation:
 class TestMealPlanRequestSanitization:
     def test_strips_special_characters_from_preferences(self) -> None:
         req = MealPlanRequest(
-            taste_preferences=["spicy!", "asian@food", "comfort<script>"],
+            taste_preferences=["don't fry it!", "asian@food", "comfort<script>"],
             meals_per_day=3,
             people_count=2,
         )
         for pref in req.taste_preferences:
             assert "<" not in pref
-            assert "!" not in pref
             assert "@" not in pref
+        assert req.taste_preferences[0] == "don't fry it!"
 
     def test_drops_overly_long_items(self) -> None:
-        long_item = "a" * 51  # Over 50 char limit
-        req = MealPlanRequest(
-            taste_preferences=[long_item, "valid"],
-            meals_per_day=3,
-            people_count=2,
-        )
-        assert len(req.taste_preferences) == 1
-        assert req.taste_preferences[0] == "valid"
+        req = MealPlanRequest(avoid_ingredients=["a" * 51, "valid"])
+        assert req.avoid_ingredients == ["valid"]
+
+    def test_a_wish_is_as_long_as_a_sentence(self) -> None:
+        """An allergy said in 60 characters was dropped without a word."""
+        said = "naše dcera má těžkou alergii na arašídy a na všechny ořechy"
+        req = MealPlanRequest(taste_preferences=[said, "a" * 300])
+        assert req.taste_preferences == [said, "a" * 200]
 
     def test_limits_total_items_to_20(self) -> None:
         many_items = [f"item{i}" for i in range(30)]
