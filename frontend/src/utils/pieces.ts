@@ -147,7 +147,8 @@ export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18
 // disagrees with the step. Flour, starch and powders are left out: a level
 // spoon holds 8 g and a heaped one twice that.
 const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
-  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|syrup|honey|mustard|mayonnaise|ketchup|extract)$/, 15],
+  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|mustard|mayonnaise|ketchup|extract)$/, 15],
+  [/(?:^| )(?:honey|syrup|molasses|treacle)$/, 21],
   [/(?:^| )sugar$/, 12.6],
 ];
 // The same sizes, and the same way to the nearest, as app/services/spoons.py.

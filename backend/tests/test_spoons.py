@@ -48,7 +48,7 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Rozehřejte 1 lžici oleje a přidejte půl lžički soli.", "Rozehřejte 1 lžíci oleje a přidejte půl lžičky soli."),
     ("Soli stačí půl lžički.", "Soli stačí půl lžičky."),
     # After a preposition, which grows an e before "dvě" and "tři".
-    ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh se 2 lžícemi medu a půl lžičkou skořice."),
+    ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh s 1,5 lžíce medu a půl lžičkou skořice."),
     ("Cibuli orestujte na 30 g oleje.", "Cibuli orestujte na 2 lžících oleje."),
     ("Z 30 g másla a 20 g hladké mouky připravte jíšku.", "Ze 2 lžic másla a 20 g hladké mouky připravte jíšku."),
     ("Vařte ve vodě s 1 g soli.", "Vařte ve vodě se špetkou soli."),
@@ -87,6 +87,7 @@ def test_czech_steps_left_as_written(step: str) -> None:
 @pytest.mark.parametrize(("written", "read"), [
     ("Melt 30 g butter in a pan.", "Melt 2 tablespoons of butter in a pan."),
     ("Add 2 g salt and 1 g of ground black pepper.", "Add half a teaspoon of salt and half a teaspoon of ground black pepper."),
+    ("Drizzle with 20 g honey and 40 g maple syrup.", "Drizzle with 1 tablespoon of honey and 2 tablespoons of maple syrup."),
     ("Drizzle with 5 ml olive oil, then serve.", "Drizzle with 1 teaspoon of olive oil, then serve."),
     ("Stir in the remaining 1 g salt.", "Stir in the remaining pinch of salt."),
     ("Season with the remaining 2 g salt.", "Season with the remaining half teaspoon of salt."),
