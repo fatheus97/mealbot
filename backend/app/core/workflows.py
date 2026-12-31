@@ -254,7 +254,8 @@ _NUTRITION: Final = Flow(
     "nutrition", KNOWLEDGE, "Energy of a food nobody has asked about yet",
     "The table of nutrients grows by itself, and an unsure answer waits for a person.",
     (
-        (Step("nutrition.table", "The reviewed table", "Czech and English names on the rows of the official French table of foods.",
+        (Step("nutrition.table", "The reviewed table", "Czech and English names on the rows of the official French table of foods, "
+              "read without the words that only say how a food is cut.",
               RULE, "app/core/nutrition_reference.py:nutrition_reference"),),
         (Step("nutrition.missing", "What is missing", "Names in the saved plans that the table lacks, at most 60 a night.",
               RULE, "app/services/nutrition.py:missing_key"),),

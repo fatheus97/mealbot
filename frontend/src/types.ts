@@ -155,6 +155,8 @@ export interface CookTemperatures {
 export interface IngredientNutrition {
   name: string;
   grams: number;
+  // Its weight without the bone. Null for food without one; a server from before a deploy sends none.
+  eaten_grams?: number | null;
   status: NutritionIngredientStatus;
   reason: NotCountedReason | null;
   // Which of the ids is set says the source. A server from before a deploy

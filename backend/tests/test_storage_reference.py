@@ -164,7 +164,7 @@ class TestShippedCookKeys:
 
     def test_every_key_is_one_the_waste_gate_bars(self) -> None:
         # Every row loaded, and the gate must not pass by seeing nothing.
-        assert len(COOK_KEYS) == len(STORAGE.cook_keys) >= 20
+        assert len(COOK_KEYS) == len(STORAGE.cook_keys) >= 12
         # The raw phrasing, as nutrition's gate reads its own keys.
         assert [key for _, key in COOK_KEYS if not WASTE.search(key)] == []
 
@@ -177,16 +177,15 @@ class TestShippedCookKeys:
         assert all(form for _, form in FOLDED)
 
     @pytest.mark.parametrize(("lang", "name", "category"), [
-        ("en", "Bone-in, skin-on chicken thighs", "poultry"),
-        ("en", "chicken thigh (skin-on, bone-in)", "poultry"),
-        ("en", "bone-in chicken thighs", "poultry"),
-        ("en", "Whole Chickens", "poultry"),
+        ("en", "Bone-in chicken breasts", "poultry"),
+        ("en", "chicken breast (bone-in)", "poultry"),
+        ("en", "Whole Ducks", "poultry"),
         ("en", "bone-in pork chop", "pork"),
-        ("cs", "Kuřecí stehna s kostí a kůží", "poultry"),
+        ("cs", "Vepřové kotlety (s kostí)", "pork"),
         ("cs", "celá ryba", "fish"),
-        ("en", "chicken thighs", None),  # no bone: nutrition's alias decides
-        ("en", "whole chicken stock", None),
-        ("cs", "whole chicken", None),  # one list per index
+        ("en", "bone-in chicken thighs", None),  # nutrition's alias decides
+        ("en", "whole duck stock", None),
+        ("cs", "whole duck", None),  # one list per index
     ])
     def test_word_order_and_punctuation_fold(self, lang: str, name: str, category: str | None) -> None:
         assert FOLDED.get((lang, sorted_form(lang, name))) == category
@@ -200,7 +199,7 @@ class TestShippedFridgeNames:
     map.csv row is read and a row here would never be."""
 
     def test_no_name_is_a_food_of_the_nutrition_table(self) -> None:
-        assert len(STORAGE.fridge_names) >= 45
+        assert len(STORAGE.fridge_names) >= 35
         assert [key for lang, key in STORAGE.fridge_names if NUTRITION.lookup("en" if lang == "en" else "cs", key)] == []
 
     def test_no_two_names_have_the_same_words(self) -> None:

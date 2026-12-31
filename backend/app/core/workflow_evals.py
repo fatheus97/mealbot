@@ -39,7 +39,7 @@ SAME_RULE: Final = {
 
 EVALS: Final[tuple[Measured, ...]] = (
     # --- A new plan -------------------------------------------------------------------
-    Measured("plan.day", _DEC31, "Lunches and dinners under 300 or over 1,300 kcal a person", None, "19 of 550", "test recipes of October to December, mostly baked pasta and salads"),
+    Measured("plan.day", _DEC31, "Lunches and dinners under 300 or over 1,300 kcal a person", None, "20 of 555", "test recipes of October to December, mostly baked pasta and salads"),
     Measured("plan.day", _OCT31, "First answers with nothing forbidden in them, the model we started with",
              None, "91 of 93, typically in 4.2 s", f"{_CASES}, gemini-flash-lite-latest"),
     Measured("plan.day", _OCT31, "The same, the last model of the chain", None, "85 of 93, typically in 19 s", f"{_CASES}, gemini-2.5-flash"),
@@ -178,9 +178,9 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
     Measured("nutrition.mvt", _DEC31, "Czech recipes with a food without figures", "332 of 3,495", "238 of 3,495",
              "all recorded test recipes, old ones too; most of it is parsley root"),
-    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "893 of 5,837",
-             "all recorded test recipes, old ones too"),
-    Measured("plan.nutrition", _DEC31, "Meals with no figure at all", "42 of 1,110", "32 of 1,110",
+    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "808 of 5,837",
+             "all recorded test recipes, old ones too; the work of several changes that day"),
+    Measured("plan.nutrition", _DEC31, "Meals with no figure at all", "42 of 1,110", "25 of 1,110",
              "recorded test recipes, Czech and English. The bones of a broth no longer hide the figure of the soup"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,

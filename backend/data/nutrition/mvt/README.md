@@ -8,9 +8,18 @@ Source: [Matvaretabellen 2026](https://www.matvaretabellen.no). Norwegian Food S
 |---|---|
 | 01.270 | https://www.matvaretabellen.no/en/cheese-halloumi/ |
 | 01.294 | https://www.matvaretabellen.no/en/cream-substitute-vegetable-fat-oat-13/ |
+| 03.006 | https://www.matvaretabellen.no/en/chicken-with-skin-raw/ |
 | 03.014 | https://www.matvaretabellen.no/en/lamb-leg-for-roast-raw/ |
+| 03.039 | https://www.matvaretabellen.no/en/veal-chops-raw/ |
 | 03.044 | https://www.matvaretabellen.no/en/rabbit-raw/ |
+| 03.083 | https://www.matvaretabellen.no/en/pork-neck-chops-raw/ |
 | 03.213 | https://www.matvaretabellen.no/en/lamb-tenderloin-raw/ |
+| 03.225 | https://www.matvaretabellen.no/en/chicken-leg-thigh-and-drumstick-with-skin-raw/ |
+| 03.266 | https://www.matvaretabellen.no/en/lamb-chops-raw/ |
+| 03.330 | https://www.matvaretabellen.no/en/chicken-thigh-leg-without-drumstick-with-skin-raw/ |
+| 03.331 | https://www.matvaretabellen.no/en/chicken-drumstick-with-skin-raw/ |
+| 03.333 | https://www.matvaretabellen.no/en/chicken-thigh-leg-without-drumstick-without-skin-raw/ |
+| 03.334 | https://www.matvaretabellen.no/en/chicken-drumstick-without-skin-raw/ |
 | 05.111 | https://www.matvaretabellen.no/en/cake-sponge-plain/ |
 | 05.385 | https://www.matvaretabellen.no/en/flatbread-soft-wheat/ |
 | 05.426 | https://www.matvaretabellen.no/en/flour-gluten-free-schar/ |
@@ -24,6 +33,8 @@ Source: [Matvaretabellen 2026](https://www.matvaretabellen.no). Norwegian Food S
 | 09.015 | https://www.matvaretabellen.no/en/syrup/ |
 | 09.179 | https://www.matvaretabellen.no/en/agave-syrup/ |
 | 10.177 | https://www.matvaretabellen.no/en/chili-sauce-sweet/ |
+
+Meat that is bought on the bone also has the table's "edible part" (`with_bone_percent`): recipes give its weight with the bone (300 g of bone-in chicken thighs a person against 250 g of "chicken thighs", the medians of our recorded recipes), so only that share of the weight is counted. The column is empty for everything else, also where the table takes off a peel: such foods are written as they go into the pan.
 
 Nothing is recalculated. The table counts the way a European packet does: carbohydrate is sugar and starch without fibre, protein is nitrogen times 6.25 for these foods (5.70 for the wheat of the flatbread), and energy follows Regulation 1169/2011 with 4, 4, 9, 2 and 7 kcal for a gram of protein, carbohydrate, fat, fibre and alcohol ([about the data](https://www.mattilsynet.no/en/food-and-beverages/matvaretabellen/about-the-data-in-the-norwegian-food-composition-table)). `backend/tests/test_nutrition_reference.py` works the energy out again from the other columns.
 

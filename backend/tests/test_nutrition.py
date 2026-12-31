@@ -215,17 +215,24 @@ class TestKeys:
         found = ref.lookup(*key)
         assert found is not None and found[1] == wanted[1]
 
-    @pytest.mark.parametrize("name", [
-        "fresh egg noodles",  # the row is dry
-        "half-and-half", "potato wedges, homestyle", "crushed red pepper for the oil", "raw honey", "dried tomatoes, chopped",
-        "peppers, chopped",  # not the spice
+    @pytest.mark.parametrize(("name", "row"), [
+        ("fresh egg noodles", None),  # the row is dry
+        ("half-and-half", None),
+        ("potato wedges, homestyle", None),
+        ("raw honey", None),
+        ("peppers, chopped", None),  # not the spice
+        ("cold brew coffee", None),
+        ("crushed red pepper for the oil", "crushed red pepper"),  # the flakes
+        ("dried tomatoes, chopped", "dried tomatoes"),
+        ("chicken stock cubes, crumbled", "chicken stock cube"),
+        ("frozen chopped spinach", "frozen spinach"),
     ])
-    def test_a_word_that_makes_another_food_is_not_dropped(self, name: str) -> None:
-        line = IngredientAmount(name=name, quantity_grams=100)
-        key, ref = recipe_key(line, "English", load_reference()), load_reference()
+    def test_a_word_that_makes_another_food_is_not_dropped(self, name: str, row: str | None) -> None:
+        ref = load_reference()
+        key = recipe_key(IngredientAmount(name=name, quantity_grams=100), "English", ref)
         assert key is not None
         found = ref.lookup(*key)
-        assert found is None or found[0].key not in {"egg noodles", "potato", "red pepper", "honey", "tomato", "tomatoes", "pepper"}
+        assert (found and found[0].key) == row
 
     def test_a_chopped_fridge_item_is_not_dated_as_the_whole_one(self) -> None:
         assert item_key("onion, chopped", None, "English", load_reference()) == ("en", "onion, chopped")
@@ -473,6 +480,26 @@ class TestSources:
         )
         assert meal.sources == ["usda"] and meal.per_serving is not None
         assert meal.per_serving.kcal == pytest.approx(ref.foods["usda:172238"].kcal)
+
+    @pytest.mark.parametrize(("name", "language", "food", "share"), [
+        ("kuřecí stehna s kostí", "Czech", "mvt:03.225", 0.78),
+        ("celé kuře", "Czech", "mvt:03.006", 0.71),
+        ("jehněčí kotlety", "Czech", "mvt:03.266", 0.73),
+        ("Chicken thighs (bone-in, skin-on)", "English", "mvt:03.330", 0.85),
+        ("chicken drumsticks", "English", "mvt:03.331", 0.69),
+    ])
+    def test_of_meat_on_the_bone_only_the_meat_counts(self, name: str, language: str, food: str, share: float) -> None:
+        ref = load_reference()
+        meat: dict[str, object] = {"name": name, "quantity_grams": 800}
+        [day] = day_nutrition(_days([_meal(meat)]), language=language, people_count=2, ref=ref)
+        meal, row = day.meals[0], day.meals[0].ingredients[0]
+        assert (row.mvt_id, row.grams) == (food, 800)
+        assert row.eaten_grams == pytest.approx(800 * share)
+        assert meal.complete and meal.per_serving is not None
+        assert meal.per_serving.kcal == pytest.approx(ref.foods[food].kcal * 4 * share)
+
+    def test_food_without_a_bone_says_nothing_of_it(self) -> None:
+        assert _first(_days([_meal(RICE)])).ingredients[0].eaten_grams is None
 
     @pytest.mark.parametrize(("name", "name_en"), [
         ("petržel", "parsley root"), ("petržel", "parsley"), ("petržel kořenová", None), ("petržel (kořen)", "parsley root"),

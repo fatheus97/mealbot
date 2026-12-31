@@ -154,7 +154,7 @@ Gates, enforced in backend/tests/test_nutrition_reference.py. A row that fails a
   - A Ciqual name that says cooked, boiled, roasted, baked, fried, grilled, steamed, braised, stewed, canned or drained needs a key that says the same.
   - A name that says dehydrated, powder or concentrate, without "reconstituted", needs a key that says powder, dried, dehydrated or cube.
   - An unmarked key maps to a raw, dried or state-neutral food (oil, flour, sugar, milk), so "rice" can never land on cooked rice and "vegetable broth" can never land on the powder.
-- Waste gate: keys that say bone-in, whole chicken, whole fish, in shell or unpeeled cannot be aliased in v1. That avoids refuse arithmetic.
+- Waste gate: keys that say bone-in, whole chicken, whole fish, in shell or unpeeled cannot be aliased in v1. That avoids refuse arithmetic. Since 2026-12-31 they can, onto a food whose row says how much of it is eaten ("Meat on the bone" below).
 - Energy identity: the EU kcal column must equal 4 x (carbohydrate minus polyols) + 2.4 x polyols + 4 x protein + 9 x fat + 2 x fibre + 7 x alcohol + 3 x organic acids, within 5% or 5 kcal, with missing optional components counted as 0. If the column assumptions are wrong, this fails loudly on fibre-rich rows.
 - Seasoning flag: a row may carry seasoning=1 only if it has at most 400 kcal, at most 25 g fat and at most 20 g sugars per 100 g, with sugars present. Negative controls that must fail: honey, sesame oil, maple syrup.
 - Negative controls the gates must reject: carp to "Beef carpaccio", carp to mascarpone, sesame seeds to a sesame dressing, vegetable broth to the dehydrated powder.
@@ -393,6 +393,10 @@ PR 3 as built (2026-11-14) differs from the earlier sections (the source table, 
   - Names that cover foods too far apart are now listed as refused: brusinky (28 kcal raw, 177 as jam, 332 dried), tuňák v konzervě (143 in brine, 206 in oil), kondenzované mléko (119 or 327), strouhaný sýr, udon, plain pork and lamb. Skyr waits for a source: the Norwegian ones are flavoured.
   - Frozen bread dumplings are left out, because the row of the fresh one has a time in the fridge and frozen food must not get one.
   - The names showed gaps in the allergy check once more: "shandy", "radler", "porter" and "IPA" had no gluten, "nut mix", "salted nuts" and the Czech "míchané ořechy" and "solené oříšky" no peanuts.
+- Meat on the bone (2026-12-31): whole chicken, chicken legs, thighs and drumsticks, lamb and veal chops and pork neck chops, nine foods under 65 names. The Norwegian table says how much of each is eaten (66 to 85 %), and that share of the weight is counted. The panel shows both weights.
+  - Names with the bone are weighed with it, although the prompt asks for the edible part: 300 g a person of "bone-in chicken thighs" and the like (91 recorded lines) against 250 g of "chicken thighs" (427 lines), medians. A thigh is 85 % meat and skin, so both are the same dinner.
+  - "Kuřecí čtvrtky", "kuřecí stehna s kůží" and "chicken legs" moved here from Ciqual's "leg, meat and skin": they are sold on the bone, and counting it as meat made the figure over a third too high. Bare "kuřecí stehna" and "chicken thighs" stay boneless and skinless.
+  - Still refused: wings, ribs, duck legs, a whole duck or goose, and pork chops on the bone. The table has no share for them.
 
 PR 6 as built (2026-11-12) differs from the slice below in five places:
 - MealPlanner owns the query and hands each MealCard its own entry, the way it already hands down leftoverSource. The plan is MealPlanner state rather than a cached query, so there was nothing for a card to select from, and the card stays free of data hooks.

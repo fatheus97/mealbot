@@ -70,9 +70,10 @@ USDA_FOOD_COLUMNS: Final = (
     "usda_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "alcohol",
     "usda_kcal", "usda_protein", "usda_carbohydrate", "protein_factor",
 )
-# mvt/foods.csv: the figures of the Norwegian table, which counts the European way.
+# mvt/foods.csv: the figures of the Norwegian table, which counts the European way. The last
+# column is for meat bought on the bone: how much of its weight is eaten.
 MVT_FOOD_COLUMNS: Final = (
-    "mvt_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "alcohol",
+    "mvt_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "alcohol", "with_bone_percent",
 )
 ALIAS_COLUMNS: Final = ("lang", "key", "food", "state", "seasoning", "override_note")
 REFUSED_COLUMNS: Final = ("lang", "key", "reason")
@@ -149,8 +150,12 @@ class Food:
     confidence: str | None
     # Open Food Facts only: how many labels (distinct recipes) the medians are of.
     products: int | None = None
+    # How much of the bought weight the figures are of: less than 1 for meat on the bone.
+    eaten: float = 1.0
 
     def __post_init__(self) -> None:
+        if not 0 < self.eaten <= 1:
+            raise NutritionDataError(f"food {self.id}: {self.eaten} is no share of a weight")
         # The pairing: a Ciqual food has a letter and no product count, an
         # Open Food Facts food the reverse and a USDA or Norwegian food neither, so
         # none can pass for another.
@@ -409,6 +414,7 @@ def _other_table_food(row: dict[str, str], id_column: str) -> Food:
     """A row of usda/foods.csv or mvt/foods.csv."""
     food_id = row[id_column].strip()
     where = f"food {food_id}"
+    percent = _number(row, "with_bone_percent", where, optional=True) if "with_bone_percent" in row else None
     return Food(
         id=food_id,
         name=row["name"].strip(),
@@ -424,6 +430,7 @@ def _other_table_food(row: dict[str, str], id_column: str) -> Food:
         organic_acids=None,
         below_detection=False,
         confidence=None,
+        eaten=1.0 if percent is None else percent / 100,
     )
 
 
