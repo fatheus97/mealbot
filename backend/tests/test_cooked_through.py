@@ -23,7 +23,10 @@ def _after(food: str, step: str, *others: str) -> str:
     ("ground beef", "Cook the ground beef patties 3 minutes per side for medium-rare.", "Cook the ground beef patties 3 minutes per side until cooked through."),
     ("duck breast", "Roast for 8 minutes until pink in the middle, then rest.", "Roast for 8 minutes until cooked through, then rest."),
     ("pork chop", "Fry the pork so that it stays slightly pink.", "Fry the pork until cooked through."),
+    ("sausage", "Cook the sausages medium-rare.", "Cook the sausages until cooked through."),
+    ("pork chop", "The pork should be slightly pink.", "The pork should be cooked through."),
     # The step does not say when liver is done.
+    ("chicken liver", "Season the livers with pink pepper and fry for 6 minutes.", "Season the livers with pink pepper and fry for 6 minutes. No pink may be left inside."),
     ("kuřecí játra", "Přidejte kuřecí játra a zprudka opékejte 3 minuty, aby zůstala šťavnatá.",
      "Přidejte kuřecí játra a zprudka opékejte 3 minuty, aby zůstala šťavnatá. Uvnitř už nesmí být růžová."),
     ("chicken liver", "Fry the livers for 6 minutes.", "Fry the livers for 6 minutes. No pink may be left inside."),
@@ -40,6 +43,9 @@ def test_what_must_be_cooked_through_is(food: str, step: str, after: str) -> Non
     ("kuřecí prsa", "Opékejte kuřecí prsa dorůžova 8 minut."),
     ("chicken breast", "Cook the chicken for 8 minutes until no longer pink."),
     ("chicken breast", "Season the chicken with pink pepper."),
+    ("chicken breast", "Cook the chicken until it loses its pink."),
+    ("hovězí svíčková", "Hovězí panenku opečte, dokud je uvnitř růžová."),
+    ("hovädzia pečienka", "Pečienku opekajte 20 minút."),
     ("kuřecí játra", "Opékejte játra 6 minut, dokud nebudou propečená."),
     ("játrová paštika", "Namažte játrovou paštiku na opečený chléb."),
 ])

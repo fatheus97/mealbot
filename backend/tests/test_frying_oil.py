@@ -36,6 +36,9 @@ def test_what_is_heated_is_another_oil(oil: str, step: str, home: tuple[str, ...
     ("lněný olej", "Opečte chléb a pokapejte ho lněným olejem."),
     ("lněný olej", "Rozehřejte pánev, opečte chléb a pokapejte ho lněným olejem."),
     ("flaxseed oil", "Heat the soup, then drizzle it with flaxseed oil."),
+    ("flaxseed oil", "Cook the pasta, drain, then toss in flaxseed oil."),
+    ("flaxseed oil", "Cook the beans in water and dress with flaxseed oil."),
+    ("lněný olej", "Opečte chléb na pánvi a zakápněte lněným olejem."),
     ("olej z vlašských ořechů", "Rozehřejte olej z vlašských ořechů."),
     ("olivový olej", "Rozehřejte lžíci olivového oleje."),
 ])

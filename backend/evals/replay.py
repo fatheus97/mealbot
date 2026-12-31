@@ -53,6 +53,7 @@ from app.services.fridge_dates import shipped_dates
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out, leave_out_of_the_plan
 from app.services.nutrition import day_nutrition, missing_key
+from app.services.oven import bakes, heat_the_oven
 from app.services.recipe_wording import (
     cook_through,
     is_soaked,
@@ -166,6 +167,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     say_how_pulses_come([meal], home=[i.name for i in req.stock_items], tins=req.youngest is not AgeBand.BABY)
     thicken_batter([meal])
     cook_through([meal])
+    heat_the_oven([meal])
     tidy_wording([meal])
     return meal
 
@@ -224,6 +226,17 @@ def _cooked(recordings: Sequence[Recording]) -> list[Number]:
             cook_through([tidy])
             pink.count(tidy.steps != meal.steps, meal.name)
     return [pink]
+
+
+def _ovens(recordings: Sequence[Recording]) -> list[Number]:
+    cold = Number("plan.wording", "recipes that bake and never said to heat the oven, now they do")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = meal.model_copy(deep=True)
+            heat_the_oven([tidy])
+            if bakes(meal):
+                cold.count(len(tidy.steps) > len(meal.steps), meal.name)
+    return [cold]
 
 
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
@@ -461,7 +474,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache
