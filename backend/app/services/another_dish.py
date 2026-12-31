@@ -69,11 +69,18 @@ _ASKS: Final = re.compile(
     # "Ten guláš, co jsme měli v úterý", "the curry we had on Tuesday", "svíčkovou jako dělala máma".
     r"|^(?:ten|tu|ta|ty|to|the|that|those) (?!sam|stejn|ist|same)\w+(?: \w+){0,3}?,? (?:co|ktery|kterou|jak|we|you|i) |\b(?:jako|like) (?:delal|varil|robil|my|mom|mum)"
 )
+_REFUSES: Final = re.compile(
+    _HAD.pattern + r"|\b(?:ne|nie|nic|no|not|nothing|never|nah|nope|dost|enough|fuj|ugh|yuck|hates?|dislikes?|gross|uz|moc|leze|lezie|krome|okrem|nez|except|vcera\w*|predevc\w+|yesterday\w*)\b"
+    r"|\bne(?!co\b|jak\w*|jlep\w*|jrad\w*)\w{2,}|\b(?:don't|dont|doesn't|doesnt|won't|wont|can't|cant|isn't|wasn't)\b"
+)
+_SUCH_AS: Final = re.compile(r"\b(?:treba|napriklad|napr|trebars|maybe|perhaps|(?<!n't )(?<!dont )(?<!feel )(?<!i'd )(?<!would )like|such as|for example)\b")
+#: "Něco jiného, ale z mletého masa" says of what, not which dish.
+_OF_WHAT: Final = re.compile(r"^\W*(?:(?:ale|but|a|and) )?(?:s|se|so|z|ze|zo|with|from|use) ")
 _CLAUSE: Final = re.compile(r"[.,;:!?()]|\s-\s|\b(?:ale|tak|takze|but|so|radsi|radsej|rather)\b")
 #: A change of the very dish, how it is cooked included: then it may be made of the same food.
 _CHANGE: Final = re.compile(
     r"\b(?:bez|min|mene|menej|mensi\w*|vic|vice|viac|vetsi\w*|pridej\w*|pridaj\w*|misto|miesto|namisto|namiesto|nahrad\w*|vymen\w*|vynech\w*|vyhod\w*|uber|uberte|udelej (?:to|ho|ji)|sprav to|"
-    r"(?:to same|to samy|to iste|stejn\w*|same)(?: \w+)?,? (?:ale|jen|jenom|akorat|len|but|just|only|with)|to jako|pro|porci|porce|less|more|without|add|no (?!tak\b|thanks?\b|way\b)|leave (?:\w+ )?out|take (?:\w+ )?out|the rest|skip|instead|swap|replace|make it|extra|servings?|portions?|people"
+    r"(?:to same|to samy|to iste|stejn\w*|same)(?: \w+)?,? (?:ale|jen|jenom|akorat|len|but|just|only|with|s|so)|to jako|pro|porci|porce|less|more|without|add|no (?!tak\b|thanks?\b|way\b)|leave (?:\w+ )?out|take (?:\w+ )?out|the rest|skip|instead|swap|replace|make it|extra|servings?|portions?|people"
     r"|(?:by to|to by|to) (?:bylo|slo|jde|byla)|jde to|slo by|muze byt|moze byt|samou|priloh\w*|chybi|staci|hod|pre|jo|can i|could (?:you|i)|fine|love|keep|side|double|not (?:so|too)|use a"
     r"|rychlejsi|jednodussi|ostrejsi|jemnejsi|paliv\w*|spicy|spicier|quicker|simpler|minut\w*|min|mins|minutes|hodin\w*|skrat|zkrat"
     r"|troub\w*|hrnc\w*|panv\w*|gril\w*|zap[ei]\w+|upe\w+|upi\w+|pect|pect|peceny|smaz\w*|oven|cooker|air ?fryer|bak(?:e|ed|ing)|fry|fried|frying|roast\w*|grill\w*|tam|k tomu|jinak|osol\w*|longer|delsi|dele|celozrn\w*|wholegrain|vymen\w*|swap)\b"
@@ -92,7 +99,7 @@ _USE_UP: Final = re.compile(
 #: because they are tired of it: "kuskus jsme měli včera".
 _WITH: Final = re.compile(
     r"\b(?:s|se|so|z|ze|zo|na|with|from|using|of|out of|chci|chtel\w*|chcem|dej|daj|want|spotrebovat|spotrebuj|spotrebovali|zpracovat|zuzitkovat|vyuzit|use|use up)"
-    r" (?:(?:to|ten|tu|nejak\w*|trochu|otevren\w*|nacat\w*|the|some|my|open|opened|that) )*$"
+    r" (?:(?:to|ten|tu|nejak\w*|trochu|otevren\w*|nacat\w*|the|some|my|open|opened|that) )*(?:\w+ (?:\w+ )?(?:a|i|nebo|alebo|and|or) )*$"
 )
 _NO: Final = re.compile(r"\b(?:nic|ne|bez|nechc\w*|nez|krome|okrem|zase|zas|porad|furt|no|not|nothing|without|than|except|don't|tired|sick|enough|nemam\w*|nejim\w*|nejedi)\b")
 _FINE: Final = re.compile(r"^\W*(?:\w+ )?(?:klidne|jo|ano|muze byt|is fine|is ok)\b")
@@ -126,11 +133,28 @@ def _named(food: str, said: str) -> int | None:
     return said_at(food, said, listed=True)
 
 
-def _is_complaint(clause: str, dishes: Sequence[TriedDish]) -> bool:
-    if _LESS.search(clause):
+def _is_complaint(text: str, dishes: Sequence[TriedDish]) -> bool:
+    if _LESS.search(text):
         return False
-    known = {word[:4] for dish in dishes for text in (dish.name, *dish.foods) for word in _words(_plain(text)) if len(word) > 3}
-    return all(word in _KNOWN or word[:5] in _KNOWN or len(word) > 3 and word[:4] in known for word in _words(clause))
+    # The food of the dish is a wish too ("kuře, prosím"), unless something here says no to it.
+    of_it = {word for dish in dishes for name in (dish.name, *dish.foods) for word in _words(_plain(name)) if len(word) > 3} if _REFUSES.search(text) else ()
+    return all(word in _KNOWN or word[:5] in _KNOWN or any(_one_word(word, name, 2) for name in of_it) for word in _words(text))
+
+
+def _one_word(one: str, other: str, ending: int) -> bool:
+    """In two forms, with at most so many letters of an ending: "kuskus", "kuskusem"."""
+    same = len(commonprefix([one, other]))
+    return same >= max(3, min(len(one), len(other)) - 1) and max(len(one), len(other)) - same <= ending
+
+
+def _names_a_dish(text: str, dishes: Sequence[TriedDish]) -> bool:
+    """Whether "something else" goes on to say what: "třeba kuře na paprice", "něco sladkého, palačinky"."""
+    clauses = [clause for clause in re.split(r"[.,;:!?()]", text) if clause.strip()]
+    asks = next((n for n, clause in enumerate(clauses) if _ELSE.search(clause) or _SOME.search(clause)), len(clauses))
+    return _SUCH_AS.search(text) is not None or any(
+        not (_ELSE.search(clause) or _SOME.search(clause) or _REFUSES.search(clause) or _OF_WHAT.search(clause) or wants_it_used_up(clause) or _is_complaint(clause, dishes))
+        for clause in clauses[asks + 1:]
+    )
 
 
 def _says(kind: re.Pattern[str], said: str) -> bool:
@@ -144,6 +168,9 @@ def wants_another(said: str | None, dish: TriedDish | None = None, earlier: Sequ
     is a plain no. After a wish ("rizoto", "kuře") a no is about how that turned out, unless it
     says "something else". False is also the answer to a reply not understood: the model reads it."""
     text = _plain(said or "")
+    dishes = [dish] if dish else []
+    if (_says(_ELSE, text) or _says(_SOME, text)) and _names_a_dish(text, dishes):
+        return False
     if _says(_ELSE, text) and not _wants_it_again(text):
         return True
     if any(
@@ -155,7 +182,7 @@ def wants_another(said: str | None, dish: TriedDish | None = None, earlier: Sequ
         return True
     if _wants_it_again(text):
         return False
-    return _says(_SOME, text) or _is_complaint(text, [dish] if dish else []) or (
+    return _says(_SOME, text) or _is_complaint(text, dishes) or (
         _HAD.search(text) is not None and not _ASKS.search(text) and not _CHANGE.search(text.replace("jako", "").replace("as ", ""))
     )
 
@@ -206,10 +233,7 @@ def _one_food(one: str, other: str) -> bool:
     mine, theirs = ([w.removesuffix("s") for w in _words(_MINCED.sub(" ", _NO_FOOD.sub(" ", food))) if len(w) > 2] for food in (a, b))
     if not mine or not theirs:
         return bool(_MINCED.search(a) and _MINCED.search(b))
-    return any(
-        (same := len(commonprefix([x, y]))) >= max(3, min(len(x), len(y)) - 1) and max(len(x), len(y)) - same <= (3 if same > 4 else 2)
-        for x in mine for y in theirs
-    )
+    return any(_one_word(x, y, 3 if len(commonprefix([x, y])) > 4 else 2) for x in mine for y in theirs)
 
 
 def same_dish(one: TriedDish, other: TriedDish) -> bool:

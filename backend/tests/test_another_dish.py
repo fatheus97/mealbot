@@ -195,14 +195,17 @@ def test_two_animals_are_two_dishes() -> None:
 @pytest.mark.parametrize("said", [
     # Named by its food, or changed in one thing: the reader of 31 December had 36 of 50 changes and
     # 15 of 25 named dishes sent back, and "něco rychlejšího" is what our own box suggests.
-    "kuře s rýží", "guláš", "ten guláš, co jsme měli minulý týden", "the chicken and rice we had on Tuesday", "svíčkovou jako dělala máma", "vyměň mrkev za něco jiného", "dej tam něco křupavého",
+    "kuře s rýží", "guláš", "ten guláš, co jsme měli minulý týden", "the chicken and rice we had on Tuesday", "svíčkovou jako dělala máma",
+    # Named by a food the refused dish also has.
+    "kuskus", "zkus mleté maso", "to samé s nudlema", "něco jiného, třeba špagety", "něco sladkého, palačinky", "bramboračka", "vyměň mrkev za něco jiného", "dej tam něco křupavého",
     "přidej něco zeleného", "swap the carrots for something else", "I don't have spinach, use something else",
 ])
 def test_a_named_dish_and_a_change_are_no_plain_no(said: str) -> None:
     assert not wants_another(said, DISH)
 
 
-@pytest.mark.parametrize("said", ["I don't want this again", "please don't make this again", "nemám chuť dej něco jiného"])
+@pytest.mark.parametrize("said", ["I don't want this again", "please don't make this again", "nemám chuť dej něco jiného", "zase kuskus", "kuskus nejím",
+                                  "je mi blbě, dej něco jiného"])
 def test_not_again_is_a_no(said: str) -> None:
     assert wants_another(said, DISH)
 

@@ -244,7 +244,7 @@ def _names(_: Sequence[Recording]) -> list[Number]:
 def _another(_: Sequence[Recording]) -> list[Number]:
     """What people answer to a dish they are shown, made up by an AI that did not know the rule."""
     missed = Number("meal.again", "replies wanting another dish and not read so, left to the AI")
-    wrong = Number("meal.again", "replies wanting this dish changed but read as another one")
+    wrong = Number("meal.again", "replies naming a dish or a change, but read as a plain no")
     kept = Number("meal.again", "replies about food to use up and not read so")
     czech = TriedDish(name="Mleté maso s passatou a kuskusem", foods=["mleté hovězí maso", "passata", "kuskus", "mrkev"])
     english = TriedDish(name="Chicken curry with rice", foods=["chicken breast", "coconut milk", "rice", "spinach"])
@@ -254,7 +254,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
             again = not wants_another(said, dish)
             if row["label"] == "another":
                 missed.count(again, said)
-            elif row["label"] == "change":
+            elif row["label"] in ("change", "dish"):
                 wrong.count(not again, said)
             elif row["label"] == "useup":
                 kept.count(not wants_it_used_up(said), said)
