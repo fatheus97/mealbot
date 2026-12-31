@@ -61,6 +61,13 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Prolisujte 10 g česneku.", "Prolisujte 2 stroužky česneku."),
     ("Ochuťte 5 g prolisovaného česneku.", "Ochuťte 1 stroužkem prolisovaného česneku."),
     ("Rozehřejte 30 g oleje (2 lžíce).", "Rozehřejte 2 lžíce oleje."),
+    # Fresh herbs by the handful, a few leaves of them by the spoon.
+    ("Nasekejte 10 g čerstvé bazalky.", "Nasekejte hrst čerstvé bazalky."),
+    ("Posypte 15 g nasekané petržele a podávejte.", "Posypte hrstí nasekané petržele a podávejte."),
+    ("Smíchejte tvaroh s 10 g pažitky.", "Smíchejte tvaroh s hrstí pažitky."),
+    ("Přidejte 5 g pažitky.", "Přidejte 1 lžíci pažitky."),
+    ("Vmíchejte zbylých 10 g čerstvého kopru.", "Vmíchejte zbývající hrst čerstvého kopru."),
+    ("Přidejte 2 g sušené pažitky a 2 g sušené máty.", "Přidejte 2 g sušené pažitky a 2 lžičky sušené máty."),
 ])
 def test_czech_steps(written: str, read: str) -> None:
     assert czech_spoons(written) == read
@@ -71,7 +78,7 @@ def test_czech_steps(written: str, read: str) -> None:
     "Ze 100 g mouky odeberte 5 lžic.", "Přidejte sůl z 1 lžíce mořské soli.",
     "Stačí 1 lžíce oleje.", "Přidejte olej (1 lžíce).", "Přidejte 1-1 lžíce oleje.",  # no verb that asks for a case, or no whole number
     "Přidejte 60 g másla.", "Přilijte 500 ml vody.",  # for the scale and the jug
-    "Nakrájejte 40 g červené papriky.", "Nasekejte 10 g čerstvé bazalky.", "Nastrouhejte 40 g čerstvého zázvoru.",
+    "Nakrájejte 40 g červené papriky.", "Nakrájejte 20 g petržele.", "Přidejte 10 g bazalky.", "Nasekejte 30 g čerstvé petržele.", "Nastrouhejte 40 g čerstvého zázvoru.",
     "Přidejte 7 g sušeného droždí a 40 g strouhanky.", "Přidejte 5 g čerstvého tymiánu.", "Obalte maso v 40 g hladké mouky.",
     "Přidejte 30 g máslových sušenek.",
     # Only the end of a range.
@@ -98,6 +105,9 @@ def test_czech_steps_left_as_written(step: str) -> None:
     ("Stir in 5 g vanilla extract and 1 g thyme.", "Stir in 1 teaspoon of vanilla extract and 1 teaspoon of thyme."),
     ("Grate 10 g fresh ginger and add the remaining 5 g ginger.",
      "Grate a 2 cm piece of fresh ginger and add the remaining 1 cm piece of ginger."),
+    ("Tear 10 g fresh basil leaves over the top.", "Tear a handful of fresh basil leaves over the top."),
+    ("Stir in the remaining 15 g chopped parsley.", "Stir in the remaining handful of chopped parsley."),
+    ("Chop 5 g of fresh chives.", "Chop 1 tablespoon of fresh chives."),
     ("Add 4 g ground ginger.", "Add 2 teaspoons of ground ginger."),
     ("Whisk in 12 g sugar and 8 g cocoa powder.", "Whisk in 1 tablespoon of sugar and 1 tablespoon of cocoa powder."),
 ])
@@ -106,7 +116,7 @@ def test_english_steps(written: str, read: str) -> None:
 
 
 @pytest.mark.parametrize("step", [
-    "Add 40 g butter beans.", "Slice 40 g red pepper.", "Add 40 g butter lettuce leaves.", "Chop 5 g of fresh chives.",
+    "Add 40 g butter beans.", "Slice 40 g red pepper.", "Add 40 g butter lettuce leaves.", "Add 10 g basil.", "Add 2 g dried chives.", "Add 10 g mint chocolate.", "Add 30 g fresh mint.",
     "Add 60 g butter.", "Add 2 tbsp olive oil.", "Pour in 200 ml milk.", "Toast 40 g salted peanuts.",
     "Add 5 g fresh thyme.", "Pour in 10 g ginger ale.", "Add 7 g dried yeast.", "Add 5 to 10 g of salt.", "Add 10–15 g oil.", "Add 5 – 10 g salt.", "Mince 5 or 10 g garlic.",
 ])

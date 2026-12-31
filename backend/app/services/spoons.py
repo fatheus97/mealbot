@@ -38,18 +38,24 @@ _POWDER: Final = _Kind(2.7, 8, most=24)
 _BAKING: Final = _Kind(4, 12, most=24)
 _SEEDS: Final = _Kind(3.3, 10, most=30)
 _SAFFRON: Final = _Kind(0.7, 2, most=1, pinch=1)
+#: Leaves, chopped: half an ounce of parsley fills three tablespoons (America's Test Kitchen).
+_HERB: Final = _Kind(1.6, 4.7, most=20)
+#: And from here up to ``most`` a handful. A bunch from the shop has about 30 g with its stems (Nigella Lawson's site).
+_HANDFUL: Final = 8
 _CLOVE_GRAMS: Final = 5
 _MOST_CLOVES: Final = 6
 _GINGER_GRAMS: Final = 5  # one centimetre of the root
 _MOST_GINGER: Final = 6
 
 # What the noun and its adjectives have to look like. The first that fits counts.
-# Fresh herbs and a red pepper go by the piece or the handful. A spoon of thyme or
+# A red pepper goes by the piece. A spoon of thyme or
 # rosemary leaves weighs the same dried and fresh, so their bare name is enough.
+# "Petržel" is the root as well and bare "bazalka" may be a dried one, so those have to be called fresh or chopped.
 # Dried yeast stays in grams: 7 g is what a sachet says.
 _CZECH_FOODS: Final = (
     (re.compile(r"(?!.*čerstv)(?:.*sušen\w+ )(?:majoránky|oregana|tymiánu|bazalky|rozmarýnu|petržele|petrželky|kopru|máty|libečku)|majoránky|oregana|tymiánu|rozmarýnu"), _DRIED),
     (re.compile(r".*(?:mlet|uzen|drcen|pálivé|sušen)\w* (?:\w+ )*(?:papriky|koriandru|zázvoru|česneku|chilli|hřebíčku|anýzu)|(?:.* )?(?:pepře|kmínu|cuminu|skořice|kurkumy|kari|koření|muškátového oříšku)|(?:.* )?(?:citronové|citrónové|limetkové|pomerančové) kůry|(?:rozpustné|instantní) kávy|(?:strouhaného|nastrouhaného) (?:\w+ )?zázvoru"), _SPICE),
+    (re.compile(r"(?!.*sušen)(?:(?:.* )?(?:pažitky|petrželky|máty|kopru|petrželové natě)|(?=.*(?:čerstv|sekan|trhan)).* (?:petržele|bazalky|koriandru))"), _HERB),
     (re.compile(r"šafránu"), _SAFFRON),
     (re.compile(r"(?:.* )?(?:chia|sezamových|sezamového|lněných|slunečnicových|dýňových|makových) (?:semínek|semínka|semen)|(?:.* )?sezamu"), _SEEDS),
     (re.compile(r"(?:.* )?soli"), _SALT),
@@ -62,6 +68,7 @@ _CZECH_FOODS: Final = (
 _ENGLISH_FOODS: Final = (
     (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano|(?:(?:finely )?chopped )?(?:thyme|rosemary)(?: leaves)?"), _DRIED),
     (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes|pepper flakes|garam masala|(?:five spice|pepper|turmeric) powder|(?:cajun|italian|taco) (?:seasoning|spice)|(?:lemon|lime|orange) zest|(?:grated|minced) (?:fresh )?ginger|caraway seeds?|cumin seeds?)"), _SPICE),
+    (re.compile(r"(?!.*dried)(?:(?:.* )?(?:parsley|cilantro|chives|mint)|(?=.*(?:fresh|chopped|torn)).* (?:basil|coriander|dill))(?: leaves)?"), _HERB),
     (re.compile(r"saffron(?: threads?)?"), _SAFFRON),
     (re.compile(r"(?:.* )?(?:sesame|chia|poppy|flax|sunflower|pumpkin) seeds?"), _SEEDS),
     (re.compile(r"(?:.* )?salt"), _SALT),
@@ -111,6 +118,7 @@ _CZECH_GINGER: Final = re.compile(r"(?:(?:čerstvého|oloupaného|kořene|kořen
 _ENGLISH_GINGER: Final = re.compile(r"(?:(?:fresh|peeled) ){0,2}ginger(?: root)?")
 _CZECH_GARLIC: Final = re.compile(r"(?!.*(?:sušen|mlet))(?:.* )?česneku")
 _ENGLISH_GARLIC: Final = re.compile(r"((?:(?:finely|roughly|minced|crushed|chopped|sliced|grated|peeled|fresh) )*)garlic(?: cloves?)?")
+_HRST: Final = ("hrst", "hrsti", "hrsti", "hrsti", "hrstí")
 _SPETKA: Final = ("špetku", "špetky", "špetce", "špetce", "špetkou")
 # What the model writes where it forgets the case.
 _AS_SAID: Final = {
@@ -141,13 +149,15 @@ _CLAUSE: Final = re.compile(r", | a (?=(?:pak |poté |potom )?\w+te\b)")
 
 
 def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: float) -> tuple[str, float] | None:
-    """("tea" | "table" | "pinch", how many) for ``grams`` of the food, or None
+    """("tea" | "table" | "pinch" | "hand", how many) for ``grams`` of the food, or None
     when it does not go by the spoon or no spoon comes within a fifth of it."""
     kind = next((kind for name, kind in foods if name.fullmatch(food)), None)
     if kind is None or not 0 < grams <= kind.most:
         return None
     if grams <= kind.pinch:
         return "pinch", 1
+    if kind is _HERB and grams >= _HANDFUL:
+        return "hand", 1
     sizes = [("tea", n, n * kind.teaspoon) for n in _LZICKA] + [("table", n, n * kind.tablespoon) for n in _LZICE]
     # The nearest for its own size: 10 g is as far from 8 as from 12, and only the 12 is within a fifth.
     spoon, count, weight = min(sizes, key=lambda size: abs(size[2] - grams) / size[2])
@@ -214,7 +224,7 @@ def _czech_sentence(sentence: str) -> str:
             count, text = float(length), f"{length} cm"
         elif spoons := _spoons(food, _CZECH_FOODS, grams):
             spoon, count = spoons
-            text = (_SPETKA if spoon == "pinch" else _LZICKA[count] if spoon == "tea" else _LZICE[count])[case]
+            text = (_SPETKA if spoon == "pinch" else _HRST if spoon == "hand" else _LZICKA[count] if spoon == "tea" else _LZICE[count])[case]
         else:
             continue
         lead = sentence[done : amount.start()]
@@ -251,6 +261,8 @@ def _english(match: re.Match[str]) -> str:
     spoon, count = spoons
     if spoon == "pinch":
         text = f"{article}pinch"
+    elif spoon == "hand":
+        text = f"{article}handful"
     elif count == 0.5:
         text = f"half {article}teaspoon"
     else:
