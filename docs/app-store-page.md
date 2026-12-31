@@ -224,9 +224,11 @@ Read in App Store Connect help on 2026-12-24.
   app can be sent for review.
   https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-information-for-directive-on-administrative-cooperation-7th-amendment/
 - **Content Rights** (App Information): yes, the app has third-party content, and we may use it. It is
-  the nutrition figures from Ciqual (Etalab 2.0) and Open Food Facts (ODbL), and food safety facts from
-  public bodies, which the app cites and does not copy. The licences are in
-  `backend/data/nutrition/off/README.md` and `backend/data/storage/README.md`.
+  the nutrition figures from Ciqual (Etalab 2.0), the USDA (public domain), the Norwegian food table
+  (CC BY 4.0) and Open Food Facts (ODbL), a child's share of a portion from Public Health England (Open
+  Government Licence 3.0), storage times from the USDA's FoodKeeper (public domain), and food safety
+  facts from public bodies, which the app cites and does not copy. Each source and its licence is named
+  in `LICENSE`.
 - **Price of the app itself** (Pricing and Availability): 0, set on 2026-12-27. What costs money is the
   subscription, which has its own prices.
 - **Mac with Apple silicon and Apple Vision Pro** (Pricing and Availability): both off, set on

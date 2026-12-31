@@ -42,3 +42,11 @@ cover the data below, which is made available under its own licence:
   Matvaretabellen 2026 (Norwegian Food Safety Authority,
   https://www.matvaretabellen.no) and are reused, unchanged, under the Creative
   Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0).
+- backend/data/storage/foodkeeper_en_v128.json is the FoodKeeper table of the
+  USDA (Food Safety and Inspection Service), in the public domain (CC0 1.0).
+- The shares of a portion by age in backend/app/core/ages.py are worked out from
+  Public Health England, "Government Dietary Recommendations" (August 2016), and
+  the quotes in backend/data/storage/ that its README marks "fsa" come from the
+  UK Food Standards Agency. Contains public sector information licensed under
+  the Open Government Licence v3.0
+  (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
