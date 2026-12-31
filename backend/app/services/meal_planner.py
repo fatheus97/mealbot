@@ -61,6 +61,7 @@ from app.services.diet_screen import (
     read_by_name,
     takes_a_diet_back,
 )
+from app.services.frying_oil import fry_in_another_oil
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -425,6 +426,7 @@ async def ask_and_screen[A: _DayAnswer](
         say_how_pulses_come(day.meals, home=owned, tins=youngest is not AgeBand.BABY)
         thicken_batter(day.meals)  # first, while the steps say it in ml
         tidy_wording(day.meals)
+        fry_in_another_oil(day.meals, home=owned)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day
 
