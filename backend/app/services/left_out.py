@@ -411,7 +411,8 @@ _TOO_WIDE: Final = re.compile(
 def _known_by_start(lang: str) -> dict[str, tuple[str, ...]]:
     """The names of food we know, by the first letters of each of their words."""
     starts: dict[str, dict[str, None]] = {}
-    for name in dict.fromkeys([*(name for other, *names in shelf_rows() if other == lang for name in names), *known_names(lang)]):
+    on_the_shelf = [name for other, *names in shelf_rows() if other == lang for name in names]
+    for name in dict.fromkeys([*on_the_shelf, *known_names(lang)]):
         for word in _plain(name).split():
             starts.setdefault(word[:3], {})[name] = None
     return {start: tuple(names) for start, names in starts.items()}
