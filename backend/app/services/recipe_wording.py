@@ -93,7 +93,20 @@ _SPELLING: Final = {
     **dict.fromkeys(("scedte", "scedťe"), "sceďte"),
     **dict.fromkeys(("hrci", "hrinci", "hroci"), "hrnci"),
     "stlumte": "ztlumte", "dušte": "duste", "sitku": "sítku", "lžički": "lžičky", "plechovki": "plechovky",
-    "porcje": "porce", "stáleho": "stálého", "celzia": "Celsia", "celszia": "Celsia",
+    "porcje": "porce", **dict.fromkeys(("stáleho", "stalého"), "stálého"), "celzia": "Celsia", "celszia": "Celsia",
+    # Once to six times each in 3,483 recorded recipes, one letter away from a common word.
+    **dict.fromkeys(("rozděřte", "rozděte", "rozděelte"), "rozdělte"), **dict.fromkeys(("zceďte", "oceďte", "sceďťe"), "sceďte"),
+    **dict.fromkeys(("majeránky", "majoránki", "marjoránky", "majránky"), "majoránky"), "majeránka": "majoránka",
+    **dict.fromkeys(("knédlíky", "knendlíky"), "knedlíky"), **dict.fromkeys(("dusťte", "dusete"), "duste"),
+    "apečte": "a pečte", "anasekejte": "a nasekejte", "peřte": "pečte", "opeřte": "opepřete", "dechte": "dejte", "podušte": "poduste",
+    "rozpálte": "rozpalte", "očištěte": "očistěte", "připavte": "připravte", "potrřete": "potřete", "namžte": "namažte", "naplnte": "naplňte",
+    "dochutťe": "dochuťte", "mísě": "míse", "mistek": "misek", "lžici": "lžíci", "pokrličkou": "pokličkou", "kastrůlu": "kastrolu",
+    "sůli": "soli", "vaječ": "vajec", "repkového": "řepkového", "papryky": "papriky", "čočki": "čočky", "šunki": "šunky", "cibulki": "cibulky",
+    "cizranu": "cizrnu", "cizrnè": "cizrně", "jasminové": "jasmínové", "jahly": "jáhly", "quinoau": "quinou", "okurkek": "okurek",
+    "stehien": "stehen", "gouláš": "guláš", "jížku": "jíšku", "omlety": "omelety", "guda": "gouda", "chute": "chutě",
+    "rozpustěného": "rozpuštěného", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "konstantního",
+    # In the names of dishes.
+    **dict.fromkeys(("jahlová", "jehlová"), "jáhlová"), "talír": "talíř", "duřenou": "dušenou", "síčková": "svíčková",
 }
 _MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
 
@@ -339,8 +352,8 @@ _TIME: Final = re.compile(
     r"(?P<unit>min(?:utes?|ut[uy]?|út[uy]?|s)|h(?:ours?|odin[uy]?|odín)|s(?:econds?|ekund[uy]?|ekúnd))\b", re.IGNORECASE,
 )
 _ENGLISH_STEP: Final = re.compile(r"\b(?:the|until|for|and|with)\b", re.IGNORECASE)
-#: What Slovak has and neither Czech nor another language does.
-_SLOVAK: Final = re.compile(r"[ľĺŕ]|[aeiu]jte\b|\bpodávajte\b")
+#: What Slovak has and Czech has not: "restujte" and "nalijte" are said in both.
+_SLOVAK: Final = re.compile(r"[ľĺŕô]|ajte\b")
 
 
 def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
@@ -354,7 +367,8 @@ def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
         else:
             unit = one if last == 1 else few if last < 5 or last % 1 else many
         if which and not of and unit == few:
-            which = _A_FEW[which.lower()]
+            few_of = _A_FEW[which.lower()]
+            which = few_of.capitalize() if which[0].isupper() else few_of
         return f"{of}{which + ' ' if which else ''}{match['n']} {unit}"
 
     return step if _ENGLISH_STEP.search(step) else _TIME.sub(said, step)
