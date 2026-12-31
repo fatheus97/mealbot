@@ -181,7 +181,7 @@ _GROUND = re.compile(r"\b(?:(?:na|u|po)?mlet|drcen|mouk|ground|flour)\w*", re.IG
 
 @lru_cache(maxsize=4096)
 def _is_dairy(food: str) -> bool:
-    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
+    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech", dish_name=True))
 
 
 def is_avoided(food: str, req: MealPlanRequest, *, dish_name: bool = False) -> bool:

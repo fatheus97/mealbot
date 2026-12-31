@@ -11,12 +11,12 @@ plan.nutrition   Czech meals with every figure                                  
 plan.nutrition   Czech meals with no figure at all                                    15 of 458    3 %
 plan.nutrition   English meals with every figure                                     589 of 652   90 %
 plan.nutrition   English meals with no figure at all                                  29 of 652    4 %
-nutrition.table  Czech names of our fridge without figures                           651 of 1737  37 %
+nutrition.table  Czech names of our fridge without figures                           650 of 1737  37 %
 nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
 plan.fridge      fridge names of a food they do not eat that stay in sight            11 of 1420   1 %
 plan.fridge      fridge names hidden for a food they are not                           3 of 1746   0 %
-safe.allergens   allergens in a food by its name that the lists do not see             9 of 1746   1 %
-safe.allergens   allergens the lists see in a food that has none of them              13 of 1862   1 %
+safe.allergens   allergens in a food by its name that the lists do not see            49 of 2189   2 %
+safe.allergens   allergens the lists see in a food that has none of them              21 of 2319   1 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %

@@ -1,9 +1,9 @@
 """Foods bought ready whose name does not say the allergen (core/bought_ready.py). How often
-the words are right over 1,595 names is in ``evals/recordings/products.tsv``."""
+the words are right over 2,330 names is in ``evals/recordings/products.tsv``."""
 
 import pytest
 
-from app.core.dietary import Allergen
+from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMeal
 from app.services.allergen_screen import (
@@ -12,6 +12,7 @@ from app.services.allergen_screen import (
     promised_by_name,
     screen_meals_for_allergens,
 )
+from app.services.diet_screen import foods_off_the_diet
 from app.services.week_outline import _names_excluded_food, is_avoided, may_be_eaten
 
 GLUTEN, EGGS, MILK = Allergen.CEREALS_WITH_GLUTEN, Allergen.EGGS, Allergen.MILK
@@ -31,26 +32,33 @@ def _dish(name: str, english: str | None = None, *, title: str = "Večeře", ste
 
 HOLDS = [
     (EGGS, """muffin | čokoládové muffiny | palačinky | lívance | koblihy | mražená pizza kobliha | vlašský salát | větrník | Quorn mince | pancakes |
-        yorkshire puddings | brownies | coleslaw | anglický muffin s majonézou | houskový knedlík"""),
+        yorkshire puddings | brownies | coleslaw | anglický muffin s majonézou | houskový knedlík | slaný koláč | bublanina | jahodová roláda | cheesecake | Snickers"""),
     (MILK, """muffin | palačinky | mražená pizza | pizza margherita | loupák | houbová omáčka | svíčková na smetaně | cappuccino 3v1 | kapučíno | lentilky |
         mražené lasagne | korma omáčka | scones | garlic bread | rice pudding | mushroom sauce | anglický muffin s máslem | veganské pesto se sýrem |
-        smetanová pizza omáčka | čokoládová pěna"""),
+        smetanová pizza omáčka | čokoládová pěna | pizza šunka | pizza šunka a žampiony | pizza salám | pizza ham and pineapple | smažák | Twix |
+        instantní pudinkový prášek | pudink v prášku bez vaření | ne-veganská mozzarella | non-vegan cheddar"""),
     (GLUTEN, """pizza | perník | krokety | kvásek | karbanátky | sekaná | pečená sekaná | houbová polévka v prášku | pizza base | ale | brown sauce |
-        boloňská omáčka na špagetách | sójová omáčka na těstoviny | bezlepková tortilla a houska"""),
+        boloňská omáčka na špagetách | sójová omáčka na těstoviny | bezlepková tortilla a houska | pizza šunka sýr | pizza ham & cheese | kari pasta a pizza |
+        omáčka a pizza | omáčka na těstoviny carbonara | omáčka na těstoviny Knorr |
+        domácí sekaná s bramborem | chicken sandwich | burrito"""),
     (MUSTARD, "tatarka | tatarská omáčka | french dressing"),
     (CELERY, "vegeta | podravka | svíčková omáčka"),
     (SOY, "gyoza"),
     (FISH, "sushi | sushi losos"),
-    (NUTS, "medovník | marlenka"),
+    (NUTS, "medovník | marlenka | Ferrero Rocher"),
+    (Allergen.PEANUTS, "Snickers | Studentská pečeť | studentska pecet | pad thai"),
 ]
 FREE = [
     (EGGS, """mouka na palačinky a lívance | sirup na lívance | košíčky na muffiny | džem do koblih | anglický muffin | perníkové koření | dortové želé |
-        pancake syrup | muffin cases | potato waffles | veganské muffiny | egg-free pancakes"""),
+        pancake syrup | muffin cases | potato waffles | veganské muffiny | egg-free pancakes | coleslaw mix | donut peaches | masová roláda"""),
     (MILK, """koření na pizzu | mouka pro pizzu | rajčata na neapolskou pizzu | pizza koření | omáčka na pizzu | sugo pizza | pizza base | pizza passata |
         tikka masala koření | korma kari koření | tikka curry paste | vodový nanuk | pudinkový prášek | ztužovač šlehačky | kapucínka | čokoládové penízky |
-        budapešťské koření | veganská pizza | English muffins | rice pudding rice"""),
+        budapešťské koření | veganská pizza | English muffins | rice pudding rice | pizzová omáčka | pizzové těsto | pizza základ | fish pie mix | vanilkový pudink v prášku"""),
     (GLUTEN, """kuřecí korpus | sekaná petrželka | rýžový kvásek | kvásek z rýžové mouky | ginger ale | špagetová dýně | vločková sůl | dortové želé | bezlepková pizza |
-        omáčka na těstoviny | rajčatová omáčka na těstoviny | koření na karbanátky | hovězí hamburger | sendvičová šunka | rice porridge"""),
+        omáčka na těstoviny | rajčatová omáčka na těstoviny | koření na karbanátky | hovězí hamburger | sendvičová šunka | rice porridge |
+        petržel sekaná | rajčata sekaná | cibule jemně sekaná | red onion rings | sandwich ham | koření na burrito | bezlepková kukuřičná tortilla | chlebovník"""),
+    (Allergen.PEANUTS, "nudle na pad thai | pad thai rice noodles"),
+    (NUTS, "tygří ořech"),
     (FISH, "sushi rýže | rýže na sushi | řasy nori sushi | sushi zázvor | sushi wasabi"),
 ]
 
@@ -77,6 +85,14 @@ def test_the_english_name_clears_nothing_it_does_not_say(name: str, english: str
     assert screen_meals_for_allergens([_dish(name, english)], [allergen], language="Czech")
 
 
+@pytest.mark.parametrize("name,english,allergen", [
+    ("houbová omáčka (bez mléka)", "mushroom sauce", MILK), ("palačinky (bez vajec)", "pancakes", EGGS), ("bezvaječné palačinky", "eggless pancakes", EGGS),
+])
+def test_a_label_in_the_food_s_own_name_holds(name: str, english: str, allergen: Allergen) -> None:
+    """We write it there ourselves, and the English name goes without."""
+    assert not screen_meals_for_allergens([_dish(name, english)], [allergen], language="Czech")
+
+
 @pytest.mark.parametrize("title,english,allergen", [
     ("Banánové palačinky", "banana pancakes", EGGS), ("Banánové palačinky", "banana pancakes", MILK), ("Kukuřičné vafle", "corn waffles", EGGS),
     ("Avokádové sushi", "avocado sushi", FISH), ("Pizza s rajčaty", "tomato pizza", MILK),
@@ -90,7 +106,9 @@ def test_a_dish_of_that_name_can_be_cooked_without(title: str, english: str, all
 
 def test_a_corn_tortilla_is_hidden_and_in_a_recipe_labelled() -> None:
     """The soft ones are mostly wheat with some maize."""
-    assert not may_be_eaten("kukuřičná tortilla", MealPlanRequest(language="Czech", allergens=[GLUTEN]))
+    req = MealPlanRequest(language="Czech", allergens=[GLUTEN])
+    at_home = "kukuřičná tortilla | kukuricna tortilla | tortilla kukuricna | kukuřičné tortilly | lněná tortilla | dýňová tortilla | rýžová tortilla"
+    assert [name for name in _names(at_home) if may_be_eaten(name, req)] == []
     dish = _dish("kukuřičná tortilla", "corn tortilla")
     assert not screen_meals_for_allergens([dish], [GLUTEN], language="Czech")
     label_free_from_products([dish], [GLUTEN], language="Czech", owned=())
@@ -100,6 +118,8 @@ def test_a_corn_tortilla_is_hidden_and_in_a_recipe_labelled() -> None:
 def test_the_same_for_a_food_somebody_does_not_eat() -> None:
     req = MealPlanRequest(language="Czech", avoid_ingredients=["mléčné výrobky"])
     assert is_avoided("palačinky", req) and not is_avoided("Banánové palačinky", req, dish_name=True)
+    for avoided, title in (("mléko", "Palačinky s kokosovým mlékem"), ("máslo", "Palačinky s arašídovým máslem")):
+        assert not _names_excluded_food(title, title, "", MealPlanRequest(language="Czech", avoid_ingredients=[avoided]))
 
 
 def test_a_sentence_speaks_of_the_dish() -> None:
@@ -108,6 +128,9 @@ def test_a_sentence_speaks_of_the_dish() -> None:
     assert edit_warnings(_dish(note), [EGGS])
     assert not edit_warnings(_dish(note), [EGGS], prose=True)
     assert not edit_warnings(_dish("Místo mouky dejte rýži, ale méně."), [Allergen.SESAME])
+    said = _dish("The pancakes will be a little thinner.")
+    assert foods_off_the_diet([said], [DietType.VEGAN], language="English")
+    assert not foods_off_the_diet([said], [DietType.VEGAN], language="English", prose=True)
 
 
 def test_pasta_sauce_is_not_the_pasta_of_a_step() -> None:

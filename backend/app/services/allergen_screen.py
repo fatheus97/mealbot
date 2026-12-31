@@ -207,6 +207,7 @@ _FREE_QUALIFIERS: dict[str, frozenset[Allergen]] = {
     "dairy free": frozenset({Allergen.MILK}),
     "egg-free": frozenset({Allergen.EGGS}),
     "egg free": frozenset({Allergen.EGGS}),
+    "eggless": frozenset({Allergen.EGGS}),
     # Needed now that "bread"/"flour"/"pasta" are gluten terms: the plain
     # ``-free`` negation only cancels the exact matched word, so "gluten-free
     # bread" would otherwise trip on "bread".
@@ -502,7 +503,7 @@ def _czech_rules(allergen: Allergen, ready: bool = False) -> tuple[re.Pattern[st
             # end like the adjective, or "veganský chléb máslem" would pass. Not for
             # "-ou", which nouns have too ("mandlovou moukou smetanu"). And "ne
             # veganský sýr" is not vegan.
-            rf"(?<!\bne )(?:{adjectives})"
+            rf"(?<!\bne )(?<!\bne-)(?<!\bnon )(?<!\bnon-)(?<!\bnot )(?:{adjectives})"
             rf"(?:(?!ou )(\w+) (?:\w+\1 ){{1,2}}|\w* ){noun}",
             # "mléko (kokosové)", but not the butter of "máslem veganský chléb".
             rf"{noun} \(?(?:{adjectives})\w*\b(?! \w{{3}})",
@@ -516,6 +517,7 @@ def _czech_rules(allergen: Allergen, ready: bool = False) -> tuple[re.Pattern[st
 _CZECH_RULES = {allergen: _czech_rules(allergen) for allergen in CZECH_TERMS}
 _CZECH_READY = {allergen: _czech_rules(allergen, ready=True) for allergen in READY_TERMS_CS}
 _NOT_THE_FOOD = re.compile(NOT_THE_FOOD)
+_NOT_THE_FOOD_CS = [_czech_pattern(entry) for entry in NOT_THE_FOOD_CS]
 
 
 def _ready_hit(names: Sequence[str], allergen: Allergen, *, czech: bool) -> str | None:
@@ -524,14 +526,20 @@ def _ready_hit(names: Sequence[str], allergen: Allergen, *, czech: bool) -> str 
         return None
     for name in names:
         said = _NOT_THE_FOOD.sub(";", " ".join(unicodedata.normalize("NFC", name).lower().split()))
+        for phrase in _NOT_THE_FOOD_CS:
+            said = phrase.sub(";", said)
+        free = False
         if czech and allergen in _CZECH_READY:
             terms, others = _CZECH_READY[allergen]
-            for phrase in others:
-                said = phrase.sub(";", said)
+            for phrase in others[len(NOT_THE_FOOD_CS):]:
+                said, n = phrase.subn(";", said)
+                free = free or n > 0
             if found := terms.search(said):
                 return found.group()
         if found_en := _find_violation_term(said, READY_TERMS.get(allergen, ()), frozenset()):
             return found_en
+        if free:
+            return None  # "palačinky (bez vajec)", in English only "pancakes"
     return None
 
 
@@ -560,7 +568,7 @@ _CZECH_FOR_SURE: dict[Allergen, re.Pattern[str]] = {
 }
 
 
-_CORN_TORTILLA = re.compile(r"kukuřičn\w* tortill|tortill\w* \(?kukuřičn", re.IGNORECASE)
+_SOFT_TORTILLA = re.compile(r"(?s)^(?!.*(?:bezlepk|bez lepk|gluten)).*\btortill(?:a|y|e|u|ou|ám|ami|ách)\b(?! chip)", re.IGNORECASE)
 
 
 def _cleared_in_english(name_en: str, terms: Sequence[str], allergen: Allergen) -> bool:
@@ -673,7 +681,9 @@ def screen_meals_for_allergens(
                 word, rest = _czech_hit(ing.name, allergen) if czech else (None, ing.name)
                 # The fridge gives its one name twice. A soft corn tortilla is mostly wheat, so
                 # there it stays hidden; in a recipe it gets the label.
-                again = czech and ing.name_en == ing.name and _CORN_TORTILLA.search(ing.name) is None
+                again = czech and ing.name_en == ing.name
+                if again and allergen == Allergen.CEREALS_WITH_GLUTEN and _SOFT_TORTILLA.search(ing.name):
+                    rest += "; tortilla"
                 english_name = rest if again else ing.name_en or ""
                 texts = [rest, *([english_name] if again else candidates[1:])] if czech else candidates
                 for candidate, text in zip(candidates, texts, strict=True):

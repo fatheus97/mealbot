@@ -199,17 +199,17 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"potatoes for gnocchi", r"koreni\w? na (?:testovin|spaget|pizz)\w*",
         r"bezlepkov\w* plat\w* (?:na )?lasagn\w*",
         r"vepr\w* kolink\w*", r"kolink\w* vepr\w*", r"spagetov\w* dyn\w*", r"dyn\w* spagetov\w*", r"vlockov\w* sul\w*", r"sul\w* (?:ve )?vlock\w*",
-        r"dortov\w* zele", r"zele (?:na|do) dort\w*", r"(?<!\w )(?:rajcatov\w* )?omac\w* na (?:testoviny|spagety)\b",
+        r"dortov\w* zele", r"zele (?:na|do) dort\w*", r"chlebovni(?:k|c)\w*", r"(?<!\w )(?:rajcatov\w* )?omac\w* na (?:testoviny|spagety)\W*$",
     ),
     Allergen.MILK: (
         r"maslov\w* (?:dyn|fazol|hrus|salat)\w*", r"(?:dyn|fazol|hrus|salat)\w* maslov\w*",
         r"ml(?:e|i)k\w* z (?:kokos|mandl|ovs|soj|ryz|kesu)\w*",
         r"drozdi \(?pro syrov\w* chut\w*",
         # Starch, as the packet for the whipped cream is.
-        r"pudinkov\w* pras(?:ek|k)\w*", r"pudink\w* v prasku", r"zlaty klas pudink\w*", r"ztuzovac\w* (?:do )?slehack\w*",
+        r"(?<!instantni )pudinkov\w* pras(?:ek|k)\w*(?! (?:bez va|za stud|instant))", r"(?<!instantni )pudink\w* v prasku(?! (?:bez va|za stud|instant))", r"zlaty klas pudink\w*", r"ztuzovac\w* (?:do )?slehack\w*",
     ),
     Allergen.TREE_NUTS: (
-        r"(?:muskatov|bursk|zemn)\w* or\w+", r"kokosov\w* orech(?:|y|u|em|ech)\b",
+        r"(?:muskatov|bursk|zemn|tygr)\w* or\w+", r"kokosov\w* orech(?:|y|u|em|ech)\b",
         r"or(?:ech|is)\w* (?:muskatov|kokosov|bursk|zemn)\w*",
         r"vodn\w* kastan\w*", r"kastanov\w* (?:zampion|hub)\w*",
         r"(?:zampion|hub)\w* kastanov\w*",
