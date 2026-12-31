@@ -1,5 +1,6 @@
 """What somebody types that they do not want in a dish is checked in the finished one (app.services.left_out)."""
 
+import time
 from typing import Final
 from unittest.mock import AsyncMock
 
@@ -125,3 +126,49 @@ async def test_a_dish_with_it_is_asked_for_again(monkeypatch: pytest.MonkeyPatch
     assert [i.name for i in day.meals[0].ingredients] == ["vejce"]
     assert "523" not in model.await_args_list[0].kwargs["user_prompt"]  # nor is it offered from the fridge
     assert req.avoid_ingredients == []  # for this one dish only
+
+
+@pytest.mark.parametrize(("wish", "wanted"), [
+    # A list goes on with what they do want.
+    ("mám alergii na ořechy, kuře s rýží", "kuřecí prsa/chicken breast"), ("nechci rýži ani brambory, těstoviny", "špagety/spaghetti"),
+    ("without mushrooms, chicken please", "/chicken breast"), ("not pork or beef, chicken please", "/chicken breast"),
+    # The two together, or how it is cooked.
+    ("nejím kuře s kůží", "kuřecí prsa/chicken breast"), ("nejím těstoviny bez sýra", "eidam/Edam"), ("nejím těstoviny bez sýra", "špagety/spaghetti"),
+    ("can't eat chicken with skin", "/chicken breast"), ("nechci kuře moc suché", "kuřecí prsa/chicken breast"),
+    ("nechci těstoviny jen s kečupem", "špagety/spaghetti"),
+    # A complaint that it is missing, or only until they buy some.
+    ("je to bez sýra", "eidam/Edam"), ("suché, bez smetany", "smetana/cream"), ("minule to bylo bez mléka", "máslo/butter"),
+    ("it has no garlic", "/garlic"), ("there's no cheese in it", "/cheddar"), ("no garlic? add some", "/garlic"),
+    ("nemám rýži, ale koupím", "rýže/rice"), ("nemám vejce, dojdu koupit", "vejce/eggs"), ("I don't have eggs but I can buy some", "/eggs"),
+    # Spices are ground too.
+    ("nechci mleté maso", "mletá paprika/ground paprika"),
+])
+def test_a_food_they_want_is_not_left_out(wish: str, wanted: str) -> None:
+    """Each refused an ordinary dish when a reader went through the rule on 31 December."""
+    assert not _holds(leave_out(MealPlanRequest(language="English" if wanted.startswith("/") else "Czech"), [wish]), wanted)
+
+
+@pytest.mark.parametrize("wish", ["mám celiakii", "jsem celiak", "I'm coeliac"])
+def test_coeliac_means_gluten(wish: str) -> None:
+    req = leave_out(MealPlanRequest(language="Czech"), [wish])
+    assert req.allergens == [Allergen.CEREALS_WITH_GLUTEN] and not _holds(req, "kokosové mléko/coconut milk")
+
+
+def test_an_allergy_said_once_stays() -> None:
+    req = leave_out(MealPlanRequest(language="Czech"), ["bez ořechů, mám alergii", "bez ořechů a bez smetany", "něco s mandlemi"])
+    assert Allergen.TREE_NUTS in req.allergens
+
+
+@pytest.mark.parametrize("words", [
+    "vejce, ", "gluten, ", "bez lepku, ", "a ", "ani ", "bez ", "no ", "bez mléka a ", "not ", "nechci ", "je to ", "nejím ryby a ", ", ", " ", "nut free ", "milk/", "i a ",
+    "nemám vejce ", "zase ",
+])
+def test_no_wish_can_keep_the_server_busy(words: str) -> None:
+    """300 characters is the most one may type. A list of 20 foods took 6 seconds, one of 22 minutes."""
+    begun = time.perf_counter()
+    for start in ("", "bez ", "nechci ", "mám doma ", "allergic to "):
+        for end in ("", "x", " lepku!", " kuře ne"):
+            leave_out(MealPlanRequest(language="Czech"), [start + (words * 300)[:300 - len(start) - len(end)] + end] * 2)
+    fridge = "vejce, mléko, máslo, sýr, šunku, slaninu, kuře, rýži, těstoviny, brambory, mrkev, cibuli, česnek, rajčata, papriky, špenát, brokolici, houby, citron, jogurt"
+    leave_out(MealPlanRequest(language="Czech"), [f"mám doma {fridge}, smetanu, chléb, med, ořechy, cukr, zelí a trochu mouky"])
+    assert time.perf_counter() - begun < 3

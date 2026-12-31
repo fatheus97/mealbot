@@ -13,7 +13,6 @@ import re
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from itertools import chain
 from typing import Final
 
 from app.core.dietary import Allergen
@@ -37,10 +36,13 @@ class _Food:
     kind: bool = False
 
 
+#: Who has coeliac disease eats none, whatever stands first in the lists.
+_GLUTEN: Final = _Food(r"lepku|gluten\w*|psenice", "lepek|lepok|psenici|lepkem", hidden=(_A.CEREALS_WITH_GLUTEN,), kind=True)
+
 _CZECH: Final = (
     # First, or it would be milk.
     _Food("kokosov[ey]ho ml[ei]ka", "kokosov[ey] ml[ei]ko", ("kokosové mléko",)),
-    _Food(r"lepku|gluten\w*|psenice", "lepek|lepok|psenici|lepkem", hidden=(_A.CEREALS_WITH_GLUTEN,), kind=True),
+    _GLUTEN,
     _Food(
         r"(?:kravskeho )?ml[ei]ka|mlecnych (?:vyrobku|produktu|veci)|(?:kravskeho )?mlieka|mliecnych vyrobkov",
         r"(?:kravske )?ml[ei]ko|mlecn[ey] (?:vyrobky|produkty|veci)|mlecneho|mlieko|mliecne vyrobky|mlekem", ("mléko", "mlieko"), (_A.MILK,),
@@ -70,7 +72,7 @@ _CZECH: Final = (
     _Food("veproveho(?: masa)?", "veprov[ey](?: maso)?", ("vepřové", "vepřová")),
     _Food("hoveziho(?: masa)?", "hovezi(?: maso)?", ("hovězí",)),
     _Food("krut[yi]|krutiho(?: masa)?", "krutu|kruti(?: maso)?", ("krůtí", "krůta")),
-    _Food("mleteho(?: masa)?", "mlete(?: maso)?", ("mleté maso", "mleté")),
+    _Food("mleteho(?: masa)?", "mlete(?: maso)?", ("mleté maso",)),
     _Food("cibule", "cibuli|cibulu", ("cibule", "cibuľa")),
     _Food("ryze", "ryzi|ryzu", ("rýže", "ryža")),
     _Food("kachny|kachniho(?: masa)?", "kachnu|kachni(?: maso)?", ("kachní", "kachna")),
@@ -138,15 +140,15 @@ _FILL: Final = {
     _ENGLISH: r"(?:(?:any|all|the|to eat|eat|eating|have|having)\s+)*",
 }
 _AND: Final = {
-    _CZECH: r"(?:\s*(?:(?:,|/|\+|&)\s*(?:ani|a|i|nebo|ci)?|\b(?:ani|a|i|nebo|ci|alebo))\s*(?:bez\s+)?|\s+bez\s+)",
-    _ENGLISH: r"(?:\s*(?:(?:,|/|\+|&)\s*(?:and|or|nor)?|\b(?:and|or|nor))\s*(?:no\s+|without\s+)?|\s+no\s+)",
+    _CZECH: r"(?:\s*(?:[,/+&](?:\s*(?:ani|a|i|nebo|ci)\b)?|\b(?:ani|a|i|nebo|ci|alebo)\b)\s*(?:bez\s+)?AGAIN)",
+    _ENGLISH: r"(?:\s*(?:[,/+&](?:\s*(?:and|or|nor)\b)?|\b(?:and|or|nor)\b)\s*(?:no\s+|without\s+)?AGAIN)",
 }
 #: "Kuře bez cibule s rýží" is without onions, "nechci kuře s rýží" may be about the two together.
 _BESIDE: Final = "s|se|so|bez|with|without"
 #: The thought ends here: nothing more is said about the food.
 _END: Final = (
-    r"(?=\s*(?:$|[.,;:!?()/+&]|- |(?:prosim|diky|dekuju|dekuji|kvuli|protoze|jelikoz|pro|mam|mame|jsem|ale|jen|radsi|radeji|radsej|dnes\w*"
-    r"|tentokrat|zase|znovu|uz|vubec|v tom|v nem|tam|a|i|at|prosim|ani|nebo|moc|na (?:veceri|obed|snidani)|krome|okrem|S_A"
+    r"(?=\s*(?:$|[.,;:!?()/+&]|- |(?:prosim|diky|dekuju|dekuji|kvuli|protoze|jelikoz|pro|mam|mame|jsem|ale|radsi|radeji|radsej|dnes\w*"
+    r"|tentokrat|znovu|uz|vubec|v tom|v nem|tam|a|at|prosim|ani|nebo|(?:moc|jen|zase|i)(?=\s*(?:$|[.,;:!?]|diky|dekuj))|na (?:veceri|obed|snidani)|krome|okrem|S_A"
     r"|please|pls|thanks|thank you|because|due|for|as|since|but|rather|today|tonight|again|this time|at all|in it|and|or|no|if|i|i'm|we|except|other than|instead|za|on anything)\b))"
 )
 #: The words of a refusal, and whether it is about more than the taste for that food by its own
@@ -159,16 +161,16 @@ _REFUSALS: Final = {
         ),
         (
             r"nechc\w+|nechtel\w*(?: bych)?|(?:nemam\w*|nema|nemaji)(?: moc)? rad\w*|nemam\w* (?:chut|naladu) na|nemam\w*(?: doma| po ruce)?|do(?:sla|sel|sly|slo) (?:mi|nam)"
-            r"|vynech\w*|nedavej\w*|nedej\w*|nepouzivej\w*|odeber\w*|nemusim\w*|nechutna\w* (?:mi|nam)|zadn\w+|ne|nie|neznas\w*|jin\w+ nez|nahrad\w*|vymen\w*|vyhod\w*(?: z toho)?|od(?= hub dal)", False,
+            r"|vynech\w*|nedavej\w*|nedej\w*|nepouzivej\w*|odeber\w*|nemusim\w*|nechutna\w* (?:mi|nam)|zadn\w+|ziadn\w+|ne|nie|neznas\w*|jin\w+ nez|nahrad\w*|vymen\w*|vyhod\w*(?: z toho)?|od(?= hub dal)", False,
         ),
     ),
     _ENGLISH: (
         (
-            r"without|no|avoid|(?:can'?t|cannot) (?:eat|have)|(?:don'?t|do not|doesn'?t|does not|won'?t|never) eat|allergic to|allergy to|allerg(?:y|ies):?|intolerant to"
+            r"no|avoid|(?:can'?t|cannot) (?:eat|have)|(?:don'?t|do not|doesn'?t|does not|won'?t|never) eat|allergic to|allergy to|allerg(?:y|ies):?|intolerant to"
             r"|nothing with|(?:don'?t|do not|can'?t|cannot) (?:want|have|eat) anything with|can'?t do", True,
         ),
         (
-            r"(?:don'?t|do not|doesn'?t|does not) (?:want|like|feel like)|(?:don'?t|do not) (?:have|use|add|put|include)|can'?t stand|swap(?= (?:the )?\w+ for)|ditch|haven'?t got|not (?:a fan of|feeling)|exclude|minus|omit|remove|hold|(?:have|has|got|there is|there are|there's) no|(?:i'?m|we'?re|ran|am|are) out of"
+            r"(?:don'?t|do not|doesn'?t|does not) (?:want|like|feel like)|(?:don'?t|do not) (?:have|use|add|put|include)|can'?t stand|swap(?= (?:the )?\w+ for)|ditch|haven'?t got|not (?:a fan of|feeling)|exclude|minus|omit|remove|hold|(?:i|we)(?: have|'ve)?(?: got)? no|(?:i'?m|we'?re|ran|am|are) out of"
             r"|instead of|(?:something|anything) (?:other than|but)|not|hates?|dislikes?|skip|leave out|sick of|tired of", False,
         ),
     ),
@@ -176,9 +178,17 @@ _REFUSALS: Final = {
 #: Turned around by the word before it: "nemusí být bez lepku", "don't skip the garlic", "nejsem
 #: alergický na", "proč je to bez sýra".
 _NOT_SO: Final = re.compile(
-    r"(?:\b(?:nemusi\w*|neni\w*|ne|nejde|nemuz\w*|nemohu|nechc\w+|nejsem|nejsme|nema\w*|nikdo|proc|nevadi|nechutna\w*|nic|zadn\w+|klidne i?"
-    r"|not|don'?t|do not|doesn'?t|can'?t|cannot|isn'?t|nobody|no|nothing|why|never|no longer|needn'?t|hate)\s+(?:\w+\s+){0,3})$"
+    r"(?:\b(?:nemusi\w*|neni\w*|ne|nejde|nemuz\w*|nemohu|nechc\w+|nejsem|nejsme|nema\w*|nikdo|proc|nevadi|nechutna\w*|nic|zadn\w+|klidne i?|nejim\w*|neji|nejedi|nesnasi\w*"
+    r"|not|don'?t|do not|doesn'?t|can'?t|cannot|isn'?t|nobody|no|nothing|why|never|no longer|needn'?t|hate|hates)\s+(?:(?!(?:a|i|ale|and|but)\b)\w+\s+){0,3})$"
+    # A complaint that it is missing: "je to bez sýra", "it has no garlic", "suché, bez smetany".
+    r"|(?:^|[.,;!?] ?)(?:(?:ale|protoze|vzdyt|uz|zase|ze|but|because) )*(?:je|bylo|byla|byl|jsou|byly) (?:(?:to|tam) )?(?:\w+ )?$"
+    r"|(?:^|[.,;!?] ?)(?:minule|naposledy|last time) (?:\w+ ){0,3}$"
+    r"|(?:\b(?:is|was|has|had|have|are|were|got)|'s) (?:\w+ )?$"
+    r"|\b(?:such\w*|nudn\w*|mdl\w*|fadn\w*|hnusn\w*|boring|dry|bland|dull|sad),? $"
 )
+#: "Nemám rýži, ale koupím", "no garlic? add some".
+_TAKEN_BACK: Final = re.compile(r"(?:[,.]? |[,.] ?)(?:[\w']+ ){0,4}(?:koup\w*|dokoup\w*|buy)\b")
+_ASTONISHED: Final = re.compile(r"(?:^|[.,;!] ?)(?:no|zadn\w+) [\w ]+\?$")
 _GROUP: Final = "gluten|wheat|dairy|milk|egg|nut|tree nut|peanut|soy|fish|shellfish|sesame|sugar"
 _FREE: Final = {
     _CZECH: re.compile(r"\b(?P<foods>bez ?lepkov\w+|bez ?mlecn\w+)(?:(?: a |, | i )(?P<more>bez ?lepkov\w+|bez ?mlecn\w+))?(?! ne\b)"),
@@ -204,16 +214,18 @@ def _plain(text: str) -> str:
 def _compiled() -> Iterator[tuple[re.Pattern[str], tuple[_Food, ...], bool]]:
     for foods, refusals in _REFUSALS.items():
         gone, wanted = "|".join(f.said for f in foods), "|".join(f.also or f.said for f in foods)
-        for before, said, strict in (("bez", gone, True), *((f"(?!bez\\b)(?:{words})", f"{wanted}|{gone}", strict) for words, strict in refusals)):
+        for before, said, strict in (("bez|without", gone, True), *((f"(?!bez\\b)(?:{words})", f"{wanted}|{gone}", strict) for words, strict in refusals)):
             one = rf"(?:{said})\b"
+            # "Bez lepku bez mléka", but "nejím těstoviny bez sýra" is about the two together.
+            more = _AND[foods].replace("AGAIN", {"bez|without": r"|\s+bez\s+", "no": r"|\s+no\s+"}.get(before, ""))
             yield re.compile(
-                rf"\b(?:{before})\s+(?!toho\b|that\b|this\b|it\b){_FILL[foods]}(?P<foods>{one}(?:{_AND[foods]}{one})*)"
-                + _END.replace("S_A", _BESIDE if strict else "bez toho")
+                rf"\b(?:{before})\s+(?!toho\b|that\b|this\b|it\b){_FILL[foods]}(?P<foods>{one}(?:{more}{one})*)"
+                + _END.replace("S_A", _BESIDE if before == "bez|without" else "bez toho")
             ), foods, strict
         one = rf"(?:{wanted})\b"
         yield re.compile(
-            rf"(?:^|[.,;!?] ?|\b(?:a|ale|ano) )(?P<foods>{one}(?:{_AND[foods]}{one})*) (?:radsi |uz |prosim |vubec |moc |tam )*"
-            rf"(?:ne+|nie|fuj|nejim\w*|nesmim\w*|nesnas\w*|nemuzu|mi vadi|mi leze krkem|mi nedela\w* dobre|nemusim\w*|vynech\w*|nedavej\w*|(?:mi|nam) (?:nechutna\w*|nesed\w*)){_END.replace('S_A', _BESIDE)}"
+            rf"(?:^|[.,;!?] ?|\b(?:a|ale|ano) )(?P<foods>{one}(?:{_AND[foods].replace('AGAIN', '')}{one})*) (?:radsi |uz |prosim |vubec |moc |tam )*"
+            rf"(?:ne+|nie|fuj|nejim\w*|nesmim\w*|nesnas\w*|nemuzu|mi vadi|mi leze krkem|mi nedela\w* dobre|nemusim\w*|vynech\w*|nedavej\w*|(?:mi|nam) (?:nechutna\w*|nesed\w*)){_END.replace('S_A', 'bez toho')}"
         ), foods, True
     # "Místo rýže brambory": the other food follows at once.
     yield re.compile(rf"\b(?:misto|miesto|namiesto) (?!toho)(?P<foods>(?:{'|'.join(f.said for f in _CZECH)})\b)"), _CZECH, False
@@ -223,6 +235,16 @@ _READ: Final = tuple(_compiled())
 _EACH: Final = {
     foods: tuple((re.compile(rf"\b(?:{'|'.join(filter(None, (f.said, f.also)))})\b"), f) for f in foods) for foods in (_CZECH, _ENGLISH)
 }
+
+
+def _list(said: str, foods: tuple[_Food, ...], strict: bool) -> str:
+    """As much of it as is one list. After a comma it goes on only up to a later "and", or with
+    groups: "nechci rýži ani brambory, těstoviny" asks for pasta, "bez lepku, mléka" for no milk."""
+    parts = said.split(",")
+    last = max((n for n, part in enumerate(parts) if n and re.search(r"\b(?:a|ani|i|nebo|ci|alebo|and|or|nor|no|bez|without)\b|[/&+]", part)), default=0)
+    while strict and last + 1 < len(parts) and any(food.hidden and words.search(parts[last + 1]) for words, food in _EACH[foods]):
+        last += 1
+    return ",".join(parts[:last + 1])
 
 
 def _refused(text: str) -> tuple[list[tuple[_Food, bool]], str]:
@@ -239,13 +261,12 @@ def _refused(text: str) -> tuple[list[tuple[_Food, bool]], str]:
 
     for pattern, foods, strict in _READ:
         for match in pattern.finditer(text):
-            if not _NOT_SO.search(text[:match.start()]):
-                said = match["foods"]
-                # "No pasta, rice please": only a list that ends in "and" goes on after a comma.
-                if not match[0].startswith(("bez", "without", "alerg", "allerg")) and not re.search(r"\b(?:a|ani|i|nebo|ci|alebo|and|or|nor|no)\b|[/&+]", said):
-                    said = said.split(",")[0]
-                take(said, foods, strict)
-                rest[match.start():match.end()] = " " * (match.end() - match.start())
+            if _NOT_SO.search(text[:match.start()]) or _TAKEN_BACK.match(text, match.end()) or _ASTONISHED.search(text[:match.end() + 1]):
+                continue
+            said = _list(match["foods"], foods, strict)
+            take(said, foods, strict)
+            end = match.start("foods") + len(said) if said != match["foods"] else match.end()
+            rest[match.start():end] = " " * (end - match.start())
     for foods, pattern in _FREE.items():
         for match in pattern.finditer(text):
             # "With a gluten-free tortilla" is about the tortilla.
@@ -255,7 +276,7 @@ def _refused(text: str) -> tuple[list[tuple[_Food, bool]], str]:
                 # "Dairy-free ice cream": what stands beside it is that food without it.
                 rest[match.start():] = " " * (len(text) - match.start())
     if (celiac := _CELIAC.search(text)) and not _NOT_SO.search(text[:celiac.start()]):
-        found.append((_CZECH[0], True))
+        found.append((_GLUTEN, True))
     return found, "".join(rest)
 
 
@@ -272,7 +293,7 @@ def leave_out(req: MealPlanRequest, words: Sequence[str]) -> MealPlanRequest:
         asked = " ".join(rest[a:b] for a, b in wanted)
         left = "".join(c if r != " " else " " for c, r in zip(text, rest, strict=True))
         allergy = _ALLERGY.search(plain) is not None
-        now = dict.fromkeys(chain.from_iterable(food.hidden for food, strict in gone if strict or food.kind), allergy)
+        now = {g: allergy or groups.get(g, False) for food, strict in gone if strict or food.kind for g in food.hidden}
         # What they ask for in the same breath: "nejím ryby, jen tuňáka". A pancake without
         # eggs is no wish for eggs, though most pancakes have them.
         named = _read(" ".join(left[a:b] for a, b in wanted), [*groups, *now], req.language)
