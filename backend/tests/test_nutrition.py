@@ -187,6 +187,18 @@ class TestKeys:
         meal = _first(_days([_meal(RICE, {"name": "frozen honey", "quantity_grams": 20})]))
         assert meal.ingredients[1].reason == "not_in_table"
 
+    @pytest.mark.parametrize(("name", "name_en"), [("hovězí kosti", "beef bones"), ("kuřecí skelet", None), ("beef soup bones", None)])
+    def test_the_bones_of_a_broth_do_not_hide_the_rest(self, name: str, name_en: str | None) -> None:
+        bones: dict[str, object] = {"name": name, "name_en": name_en, "quantity_grams": 800}
+        meal = _first(_days([_meal(RICE, bones)]))
+        assert meal.ingredients[1].status == "not_counted"
+        assert meal.per_serving is not None and not meal.complete  # what the broth takes from them is not known
+
+    @pytest.mark.parametrize("name", ["beef bones with meat", "marrow bones", "bone-in chicken thighs"])
+    def test_what_is_eaten_off_the_bone_still_does(self, name: str) -> None:
+        meal = _first(_days([_meal(RICE, {"name": name, "quantity_grams": 800})]))
+        assert (meal.per_serving, meal.withheld_reason) == (None, "coverage")
+
     def test_a_frozen_fridge_item_is_not_dated_as_the_fresh_food(self) -> None:
         # The fridge reads item_key; the fresh food's row would give it a few days.
         key = item_key("frozen chicken breast", None, "English", REF)

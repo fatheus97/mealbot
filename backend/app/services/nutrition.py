@@ -27,7 +27,9 @@ The rules that decide what counts, per ingredient:
   lemon juice or garlic, a dried herb), "amount not given" otherwise (oil, honey).
 * a fat of 80 g or more per 100 g used at over 50 g per serving is frying fat,
   most of which stays in the pan: "not counted" rather than a wild overcount.
-* water is left out of both sides of the coverage ratio.
+* water is left out of both sides of the coverage ratio, and so are the bones
+  of a broth: nobody eats them. What they give to the broth is not known, so
+  the figure stays a lower bound.
 
 A meal shows a figure only when it was written to the weight rule
 (``grams_basis``) and at least COVERAGE_FLOOR of its grams are counted; a
@@ -102,6 +104,11 @@ BY_THE_PINCH: Final = frozenset({
 
 # "frozen", and the Czech "mražený" or "zmražený" in any ending.
 _FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
+# Bones for a broth. Not marrow bones, whose marrow is eaten, nor bones "with meat".
+_BONES: Final = re.compile(
+    r"(?:(?:hovězí|telecí|vepřové|kuřecí|krůtí|jehněčí|kachní) )?(?:kosti|skelety?)(?: na (?:vývar|polévku))?"
+    r"|(?:(?:beef|veal|pork|chicken|turkey|lamb|duck|soup|stock) ){1,2}(?:bones|carcass(?:es)?)"
+)
 _ZERO: Final = NutrientValues(kcal=0.0, kj=0.0, protein=0.0, fat=0.0, carbohydrate=0.0)
 
 
@@ -244,6 +251,10 @@ def is_placeholder(ing: IngredientAmount) -> bool:
     return ing.is_spice and ing.quantity_grams == PLACEHOLDER_GRAMS
 
 
+def _is_bones(ing: IngredientAmount) -> bool:
+    return any(_BONES.fullmatch(normalize_key(name)) for name in (ing.name, ing.name_en) if name)
+
+
 def _seasons(food: Food) -> bool:
     """Whether a pinch "to taste" of an unreviewed food adds next to nothing,
     by the bounds every reviewed seasoning row passes
@@ -314,7 +325,7 @@ def _dish(
     rows = [_ingredient(ing, servings=servings, lang=lang, ref=ref, learned=learned) for ing in meal.ingredients]
     weighed = [
         (ing, row) for ing, row in zip(meal.ingredients, rows, strict=True)
-        if row.status != "water" and not is_placeholder(ing)
+        if row.status != "water" and not is_placeholder(ing) and not _is_bones(ing)
     ]
     denominator = sum(ing.quantity_grams for ing, _ in weighed)
     counted = sum(ing.quantity_grams for ing, row in weighed if row.status == "counted")

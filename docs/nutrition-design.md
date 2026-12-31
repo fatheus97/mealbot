@@ -378,6 +378,12 @@ PR 3 as built (2026-11-14) differs from the earlier sections (the source table, 
   - Bare "petržel" is the root. In the 111 recorded recipes that list it by this one word it was the root 105 times and the leaves six times, at 3 to 30 g, where the two foods differ by a few kcal. The leaves have their own names (petrželka, petrželová nať, čerstvá petržel).
   - Cantaloupe takes the Norwegian figure (38 kcal, the American one is 34), not Ciqual's Charentais (60). In Czech "cukrový meloun" is the same row; bare English "melon" stays out.
   - Not taken: its curry paste (which one is not said), lamb (sold with and without the bone), smoked herring (a kipper is another cure), pita (Ciqual has it).
+- A seventh round (2026-12-31): the bones of a broth, 98 names and six foods.
+  - Beef or chicken bones, and a carcass, are thrown away, yet their weight took a soup under the 80 % of weighed food a figure needs, so the soup had none. They are left out of that share now, as water is. What a broth takes from them is not known, so they stay "not counted" and the figure an "at least". Marrow bones and meat on the bone are eaten and hide the figure as before.
+  - Six foods: sponge cake, gluten-free rolls, golden syrup and sweet chili sauce from the Norwegian table, suet and sour cherries from the American one.
+  - The names are mostly English and plain ones that recipes use: minced garlic, thai basil, ground nutmeg, gruyère cheese, pork mince. Lamb stock takes the beef stock's row and palm sugar brown sugar's, as the nearest kinds. Ground coffee and tea bags are counted as the drink, because the rest is thrown away. The Czech "pudinkový prášek" is flavoured starch without sugar.
+  - Of 5,837 recorded English recipes, old ones included, 1,452 had a food without figures and 1,276 have one now; of 3,495 Czech ones 238 and 231.
+  - Tried and dropped: a rule that reads past words such as "finely chopped" or "peeled". Today's prompts no longer write them (5 of 8,000 recorded names), and "drained" or "cooked" would need rules of their own.
   - The figures are copied unchanged. The panel writes "Matvaretabellen" and names the authority and the licence.
 
 PR 6 as built (2026-11-12) differs from the slice below in five places:
