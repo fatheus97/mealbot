@@ -1,0 +1,1596 @@
+language	name	contains	may
+cs	acidofilní mléko	milk	-
+cs	americká hořčice	mustard	-
+cs	anglická hořčice	mustard	cereals_with_gluten
+cs	anglický muffin	cereals_with_gluten	soybeans;milk
+cs	ančovičky	fish	-
+cs	arašídová omáčka	peanuts	cereals_with_gluten;fish;soybeans
+cs	arašídové křupky	peanuts	-
+cs	arašídové máslo	peanuts	-
+cs	arašídové máslo v prášku	peanuts	-
+cs	arašídové oplatky	cereals_with_gluten;peanuts	eggs;soybeans;milk
+cs	arašídový olej	-	peanuts
+cs	arašídy	peanuts	-
+cs	arrabbiata omáčka	-	celery
+cs	asijské nudle	-	cereals_with_gluten;eggs
+cs	ayran	milk	-
+cs	bagel	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	bageta	cereals_with_gluten	soybeans;milk
+cs	bageta s bylinkovým máslem	cereals_with_gluten;milk	soybeans
+cs	balkánský sýr	milk	-
+cs	balkánský sýr v oleji	milk	-
+cs	barbecue koření	-	celery;mustard
+cs	barbecue omáčka	-	cereals_with_gluten;fish;soybeans;celery;mustard
+cs	batolecí mléko	milk	fish;soybeans
+cs	bazalkové pesto	milk;tree_nuts	eggs
+cs	bezlepková bageta	-	eggs;soybeans;milk;lupin
+cs	bezlepková chlebová směs	-	soybeans;milk;lupin
+cs	bezlepková mouka	-	soybeans;milk;lupin
+cs	bezlepková strouhanka	-	eggs;soybeans;milk;lupin
+cs	bezlepková sójová omáčka	soybeans	-
+cs	bezlepková tortilla	-	soybeans;milk
+cs	bezlepková šunka	-	soybeans;milk;celery
+cs	bezlepkové fusilli	-	eggs
+cs	bezlepkové housky	-	eggs;soybeans;milk;lupin
+cs	bezlepkové krekry	-	eggs;soybeans;milk;lupin
+cs	bezlepkové penne	-	eggs
+cs	bezlepkové pláty na lasagne	-	eggs
+cs	bezlepkové párky	-	soybeans;milk;celery;mustard
+cs	bezlepkové sušenky	-	eggs;soybeans;milk;tree_nuts;lupin
+cs	bezlepkové těstoviny	-	eggs
+cs	bezlepkové špagety	-	eggs
+cs	bezlepkový chléb	-	eggs;soybeans;milk;lupin
+cs	bezlepkový kuřecí bujón v kostce	-	soybeans;milk;celery
+cs	bezlepkový toustový chléb	-	eggs;soybeans;milk;lupin
+cs	bezlepkový zeleninový bujón v kostce	-	soybeans;milk;celery
+cs	bezvaječné těstoviny	cereals_with_gluten	-
+cs	bešamel	cereals_with_gluten;milk	-
+cs	boloňská omáčka	-	cereals_with_gluten;soybeans;milk;celery
+cs	bonboniéra	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	bonbony	-	soybeans;milk;tree_nuts
+cs	bramborové chipsy	-	milk
+cs	bramborové knedlíky plněné uzeným masem	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	bramborové těsto	cereals_with_gluten	eggs;milk
+cs	bramborové těsto v prášku	cereals_with_gluten	eggs;milk
+cs	bramborový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	bramborový knedlík	cereals_with_gluten	eggs;milk
+cs	bramboráky v prášku	cereals_with_gluten	eggs;milk
+cs	brie	milk	-
+cs	brioška	cereals_with_gluten;eggs;milk	soybeans
+cs	briošková hamburgerová bulka	cereals_with_gluten;eggs;milk	soybeans;sesame
+cs	brynza	milk	-
+cs	bucatini	cereals_with_gluten	eggs
+cs	budapešťská pomazánka	milk	mustard
+cs	bujón v kostce	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	bulgur	cereals_with_gluten	-
+cs	bulky	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	burrata	milk	-
+cs	bylinková sůl	-	celery
+cs	bylinkové máslo	milk	-
+cs	bábovka	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	bílky	eggs	-
+cs	bílá klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	bílá čokoláda	milk	soybeans
+cs	bílá čokoládová poleva	milk	soybeans
+cs	bílé čokoládové pecičky	milk	soybeans
+cs	bílý chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	bílý jogurt	milk	-
+cs	bílý jogurt bez laktózy	milk	-
+cs	bílý smetanový jogurt	milk	-
+cs	caesar dresink	eggs;fish;milk	cereals_with_gluten;soybeans;celery;mustard
+cs	cajun koření	-	celery;mustard
+cs	camembert	milk	-
+cs	candát	fish	-
+cs	cannelloni	cereals_with_gluten	eggs
+cs	carbonara omáčka	eggs;milk	cereals_with_gluten;soybeans;celery
+cs	celer	celery	-
+cs	celerová sůl	celery	-
+cs	celozrnná bageta	cereals_with_gluten	soybeans;milk;sesame
+cs	celozrnná mouka	cereals_with_gluten	-
+cs	celozrnná pita	cereals_with_gluten	soybeans;milk
+cs	celozrnná špaldová mouka	cereals_with_gluten	-
+cs	celozrnná žitná mouka	cereals_with_gluten	-
+cs	celozrnné fusilli	cereals_with_gluten	eggs
+cs	celozrnné housky	cereals_with_gluten	soybeans;milk;sesame
+cs	celozrnné krekry	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	celozrnné penne	cereals_with_gluten	eggs
+cs	celozrnné rohlíky	cereals_with_gluten	soybeans;milk;sesame
+cs	celozrnné sušenky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	celozrnné tortilly	cereals_with_gluten	-
+cs	celozrnné těstoviny	cereals_with_gluten	eggs
+cs	celozrnné špagety	cereals_with_gluten	eggs
+cs	celozrnný chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	celozrnný kuskus	cereals_with_gluten	-
+cs	celozrnný toustový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	celozrnný žitný chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	celý pstruh	fish	-
+cs	chalva	sesame	peanuts;tree_nuts
+cs	chilli con carne koření	-	celery;mustard
+cs	chilli olej	-	peanuts;soybeans;sesame
+cs	chilli omáčka	-	cereals_with_gluten;soybeans
+cs	chipsy se smetanou a cibulí	milk	cereals_with_gluten;soybeans
+cs	chlebová mouka	cereals_with_gluten	-
+cs	chlebové chipsy	cereals_with_gluten	soybeans;milk;sesame
+cs	chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	chléb pumpernickel	cereals_with_gluten	-
+cs	chorizo	-	soybeans;milk
+cs	chorizo salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	ciabatta	cereals_with_gluten	soybeans;milk
+cs	cibulový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	cikorková káva	-	cereals_with_gluten
+cs	cookies s čokoládou	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+cs	cornichony	-	celery;mustard
+cs	cottage	milk	-
+cs	cottage s pažitkou	milk	-
+cs	croissant	cereals_with_gluten;milk	eggs;soybeans
+cs	crème fraîche	milk	-
+cs	cukrové zdobení	-	cereals_with_gluten;eggs;soybeans;milk
+cs	cukrářské piškoty	cereals_with_gluten;eggs	milk
+cs	dalamánek	cereals_with_gluten	soybeans;milk;sesame
+cs	dijonská hořčice	mustard	-
+cs	divoký losos	fish	-
+cs	donut	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	dortový korpus	cereals_with_gluten;eggs	soybeans;milk;tree_nuts
+cs	dresink med a hořčice	mustard	eggs;soybeans;milk
+cs	dresink tisíc ostrovů	eggs	fish;milk;celery;mustard
+cs	drůbeží párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	drůbeží salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	drůbeží vývar	-	cereals_with_gluten;soybeans;milk;celery
+cs	drůbeží šunka	-	soybeans;milk;celery
+cs	dýňový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	dětská krupička	cereals_with_gluten	milk
+cs	dětská mléčná kaše	milk	cereals_with_gluten;soybeans
+cs	dětská mléčná kaše s ovocem	milk	cereals_with_gluten;soybeans
+cs	dětská mléčná krupicová kaše	cereals_with_gluten;milk	soybeans
+cs	dětská mléčná obilná kaše	cereals_with_gluten;milk	soybeans
+cs	dětská mléčná rýžová kaše	milk	soybeans
+cs	dětská nemléčná kaše	-	cereals_with_gluten;soybeans
+cs	dětská nemléčná obilná kaše	cereals_with_gluten	soybeans
+cs	dětská rýžová kaše	-	milk
+cs	eidam	milk	-
+cs	eidam 20 %	milk	-
+cs	eidam 30 %	milk	-
+cs	eidam bez laktózy	milk	-
+cs	ementál	milk	-
+cs	farfalle	cereals_with_gluten	eggs
+cs	fazole v chilli omáčce	-	celery
+cs	fazole v rajčatové omáčce	-	cereals_with_gluten;celery
+cs	feferonky v nálevu	-	mustard
+cs	feta	milk	-
+cs	fettuccine	cereals_with_gluten	eggs
+cs	filet z kapra	fish	-
+cs	filet ze pstruha	fish	-
+cs	filo těsto	cereals_with_gluten	-
+cs	flíčky	cereals_with_gluten	eggs
+cs	focaccia	cereals_with_gluten	soybeans;milk
+cs	francouzský dresink	mustard	eggs;milk;celery
+cs	fusilli	cereals_with_gluten	eggs
+cs	gnocchi	cereals_with_gluten	eggs;milk
+cs	gochujang	soybeans	cereals_with_gluten
+cs	gorgonzola	milk	-
+cs	gouda	milk	-
+cs	grahamová mouka	cereals_with_gluten	-
+cs	grahamové rohlíky	cereals_with_gluten	soybeans;milk;sesame
+cs	granola	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+cs	grilovací klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	grilovací koření	-	celery;mustard
+cs	grissini	cereals_with_gluten	soybeans;milk;sesame
+cs	gruyère	milk	-
+cs	guacamole	-	milk
+cs	gulášová polévka v prášku	cereals_with_gluten	eggs;soybeans;milk;celery
+cs	gyros koření	-	celery;mustard
+cs	halibut	fish	-
+cs	halloumi	milk	-
+cs	halušky	cereals_with_gluten	eggs;milk
+cs	hamburgerová omáčka	eggs;mustard	cereals_with_gluten;soybeans;milk;celery
+cs	hamburgerové bulky	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	hamburgerové bulky se sezamem	cereals_with_gluten;sesame	eggs;soybeans;milk
+cs	hedvábné tofu	soybeans	-
+cs	hermelín	milk	-
+cs	hladká mouka	cereals_with_gluten	-
+cs	hladká žitná mouka	cereals_with_gluten	-
+cs	hoisin omáčka	cereals_with_gluten;soybeans	peanuts;sesame
+cs	holandská omáčka	eggs;milk	cereals_with_gluten;soybeans;celery;mustard
+cs	holandský řízek	cereals_with_gluten;eggs;milk	soybeans;celery;mustard
+cs	horká čokoláda v prášku	-	soybeans;milk
+cs	hotové lasagne	cereals_with_gluten;milk	eggs;soybeans;celery
+cs	hotový pudink	milk	eggs
+cs	houbová omáčka	cereals_with_gluten;milk	eggs;soybeans;celery
+cs	houbová omáčka v prášku	cereals_with_gluten;milk	eggs;soybeans;celery
+cs	houbová polévka v prášku	cereals_with_gluten	eggs;soybeans;milk;celery
+cs	houbový bujón v kostce	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	houskový knedlík	cereals_with_gluten;eggs	milk
+cs	housky	cereals_with_gluten	soybeans;milk;sesame
+cs	hovězí bujón v kostce	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	hovězí bujón v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	hovězí burger	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	hovězí demi-glace	-	cereals_with_gluten;soybeans;milk;celery
+cs	hovězí polévka v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	hovězí sudžuk	-	soybeans;milk
+cs	hovězí tatarák	-	eggs;fish;mustard
+cs	hovězí vývar	-	cereals_with_gluten;soybeans;milk;celery
+cs	hořká čokoláda	-	soybeans;milk
+cs	hořká čokoláda 70 %	-	soybeans;milk
+cs	hořká čokoláda 85 %	-	soybeans;milk
+cs	hořčice	mustard	-
+cs	hořčičná semínka	mustard	-
+cs	hořčičný prášek	mustard	-
+cs	hrubozrnná dijonská hořčice	mustard	-
+cs	hrubozrnná hořčice	mustard	-
+cs	hrubá krupice	cereals_with_gluten	-
+cs	hrubá mouka	cereals_with_gluten	-
+cs	hummus	sesame	-
+cs	hummus s paprikou	sesame	-
+cs	huspenina	-	celery;mustard
+cs	hypoalergenní kojenecké mléko	milk	fish;soybeans
+cs	hřbetní slanina	-	soybeans;milk
+cs	hřebenatky	molluscs	-
+cs	instantní bramborová kaše	-	milk
+cs	instantní cappuccino	milk	soybeans
+cs	instantní kakaový nápoj	-	cereals_with_gluten;soybeans;milk
+cs	instantní nudle	cereals_with_gluten	crustaceans;eggs;fish;soybeans;milk;celery;sesame
+cs	instantní ovesná kaše	cereals_with_gluten	soybeans;milk;tree_nuts
+cs	instantní polévka	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	italský dresink	-	eggs;milk;celery;mustard
+cs	jablečný závin	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	jelito	cereals_with_gluten	soybeans;milk;celery;mustard
+cs	jemné kroupy	cereals_with_gluten	-
+cs	jemný tvaroh	milk	-
+cs	ječná mouka	cereals_with_gluten	-
+cs	ječné vločky	cereals_with_gluten	-
+cs	jitrnice	cereals_with_gluten	soybeans;milk;celery;mustard
+cs	jitrnicový prejt	cereals_with_gluten	soybeans;milk;celery;mustard
+cs	jogurt s müsli	cereals_with_gluten;milk	soybeans;tree_nuts
+cs	jogurt s čokoládovými kuličkami	cereals_with_gluten;milk	soybeans;tree_nuts
+cs	jogurtový dresink	milk	eggs;soybeans;celery;mustard
+cs	jogurtový nápoj	milk	-
+cs	játrová paštika	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	játrové knedlíčky	cereals_with_gluten;eggs	soybeans;milk;celery
+cs	kabanos	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	kachní vejce	eggs	-
+cs	kakaové mléko	milk	-
+cs	kakaové sušenky s krémem	cereals_with_gluten	eggs;soybeans;milk
+cs	kakaové sójové mléko	soybeans	-
+cs	kalamáry	molluscs	-
+cs	kapr	fish	-
+cs	karamel	-	soybeans;milk
+cs	karamelizované kondenzované mléko	milk	-
+cs	karamelizované sušenky	cereals_with_gluten	eggs;soybeans;milk
+cs	karamelová poleva	-	soybeans;milk
+cs	karamelové bonbony	milk	soybeans
+cs	karbanátky	cereals_with_gluten;eggs	soybeans;milk;celery;mustard
+cs	kari koření	-	celery;mustard
+cs	kari omáčka	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+cs	karlovarský knedlík	cereals_with_gluten;eggs;milk	-
+cs	kaviár	fish	-
+cs	kefír	milk	-
+cs	kečup	-	celery
+cs	kečup bez cukru	-	celery
+cs	kešu	tree_nuts	-
+cs	kešu mléko	tree_nuts	-
+cs	kešu máslo	tree_nuts	-
+cs	kimchi	-	cereals_with_gluten;crustaceans;fish;soybeans
+cs	klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	klobása se sýrem	milk	cereals_with_gluten;soybeans;celery;mustard
+cs	kmínový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	knäckebrot	cereals_with_gluten	soybeans;milk;sesame
+cs	kobliha	cereals_with_gluten;eggs;milk	soybeans
+cs	kojenecké mléko	milk	fish;soybeans
+cs	kojenecké mléko bez laktózy	milk	fish;soybeans
+cs	kokosový jogurt	-	soybeans;milk
+cs	koktejlová omáčka	eggs	fish;soybeans;milk;celery;mustard
+cs	kolínka	cereals_with_gluten	eggs
+cs	kondenzované mléko	milk	-
+cs	koprová omáčka	cereals_with_gluten;milk	eggs;soybeans;celery
+cs	korbáčiky	milk	-
+cs	korma omáčka	milk	cereals_with_gluten;soybeans;tree_nuts;celery;mustard
+cs	kozí camembert	milk	-
+cs	kozí jogurt	milk	-
+cs	kozí kojenecké mléko	milk	fish;soybeans
+cs	kozí mléko	milk	-
+cs	kozí sýr	milk	-
+cs	kozí sýr v nálevu	milk	-
+cs	kořenová zelenina	celery	-
+cs	koření na brambory	-	celery;mustard
+cs	koření na guláš	-	celery;mustard
+cs	koření na kuře	-	celery;mustard
+cs	koření na mleté maso	-	celery;mustard
+cs	koření na nakládání okurek	mustard	celery
+cs	koření na pizzu	-	celery;mustard
+cs	koření na ryby	-	celery;mustard
+cs	koření na salát	-	celery;mustard
+cs	koření na steak	-	celery;mustard
+cs	koření na svíčkovou	-	celery;mustard
+cs	koření na těstoviny	-	celery;mustard
+cs	koření na vepřovou pečeni	-	celery;mustard
+cs	koření na zvěřinu	-	celery;mustard
+cs	krabí maso	crustaceans	-
+cs	krabí salát ze surimi	eggs;fish	cereals_with_gluten;crustaceans;soybeans;milk;celery;mustard
+cs	krabí tyčinky	cereals_with_gluten;eggs;fish	crustaceans;soybeans;molluscs
+cs	krekry	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	kremžská hořčice	mustard	-
+cs	krevetová pasta	crustaceans	fish
+cs	krevetové chipsy	crustaceans	fish;soybeans
+cs	krevety	crustaceans	-
+cs	kroupy	cereals_with_gluten	-
+cs	krupice	cereals_with_gluten	-
+cs	krupicová kaše v prášku	cereals_with_gluten	soybeans;milk
+cs	krutony	cereals_with_gluten	soybeans;milk;sesame
+cs	krůtí párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	krůtí salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	krůtí slanina	-	soybeans;milk;celery
+cs	krůtí šunka	-	soybeans;milk;celery
+cs	kukuřičná tortilla	-	cereals_with_gluten
+cs	kukuřičné lupínky	-	cereals_with_gluten
+cs	kuskus	cereals_with_gluten	-
+cs	kuřecí bujón v kostce	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	kuřecí bujón v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	kuřecí burger	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	kuřecí cordon bleu	cereals_with_gluten;milk	eggs;soybeans;celery;mustard
+cs	kuřecí grilovací klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	kuřecí klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	kuřecí paštika	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	kuřecí polévka s nudlemi v prášku	cereals_with_gluten	eggs;soybeans;milk;celery
+cs	kuřecí polévka v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	kuřecí párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	kuřecí slanina	-	soybeans;milk;celery
+cs	kuřecí vývar	-	cereals_with_gluten;soybeans;milk;celery
+cs	kuřecí šunka	-	soybeans;milk;celery
+cs	kvašené okurky	-	mustard
+cs	kváskový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	kynuté těsto	cereals_with_gluten	eggs;milk
+cs	kynutý knedlík	cereals_with_gluten;eggs	milk
+cs	kyselé okurky	-	celery;mustard
+cs	káva 3v1	milk	soybeans
+cs	kávové kapsle	-	milk
+cs	křehké těsto	cereals_with_gluten	eggs;soybeans;milk
+cs	křehké těsto slané	cereals_with_gluten	eggs;soybeans;milk
+cs	křenová omáčka	milk	cereals_with_gluten;eggs;soybeans;celery;mustard
+cs	křepelčí vejce	eggs	-
+cs	langoš	cereals_with_gluten	eggs;soybeans;milk
+cs	lančmít	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	lavaš	cereals_with_gluten	-
+cs	ledová káva	milk	soybeans
+cs	lehká majonéza	eggs	milk;mustard
+cs	lemon curd	eggs;milk	-
+cs	linecké sušenky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	linecké těsto	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	linguine	cereals_with_gluten	eggs
+cs	listové těsto	cereals_with_gluten	soybeans;milk
+cs	losos	fish	-
+cs	losos uzený teplým kouřem	fish	-
+cs	lososová pomazánka	fish;milk	eggs;soybeans;mustard
+cs	loupané mandle	tree_nuts	-
+cs	loupák	cereals_with_gluten;milk	eggs;soybeans
+cs	lékořice	-	cereals_with_gluten
+cs	lískooříšková pomazánka	milk;tree_nuts	soybeans
+cs	lískooříškové mléko	tree_nuts	-
+cs	lískooříškové máslo	tree_nuts	-
+cs	lískooříškové oplatky	cereals_with_gluten;tree_nuts	eggs;soybeans;milk
+cs	lískové ořechy	tree_nuts	-
+cs	lívance	cereals_with_gluten;eggs;milk	soybeans
+cs	maasdam	milk	-
+cs	majonéza	eggs	mustard
+cs	makadamové ořechy	tree_nuts	-
+cs	makarony	cereals_with_gluten	eggs
+cs	maková náplň	-	cereals_with_gluten;milk
+cs	makový koláč	cereals_with_gluten;eggs;milk	soybeans
+cs	makový rohlík	cereals_with_gluten	soybeans;milk;sesame
+cs	makrela	fish	-
+cs	makrela v oleji	fish	-
+cs	makrela v tomatě	fish	-
+cs	mandle	tree_nuts	-
+cs	mandlová mouka	tree_nuts	-
+cs	mandlové aroma	-	tree_nuts
+cs	mandlové mléko	tree_nuts	-
+cs	mandlové máslo	tree_nuts	-
+cs	mandlové plátky	tree_nuts	-
+cs	marcipán	tree_nuts	eggs
+cs	margarín	-	soybeans;milk
+cs	margarín na pečení	-	soybeans;milk
+cs	marinovaná kuřecí křídla	-	cereals_with_gluten;soybeans;celery;mustard
+cs	marinovaná kuřecí prsa	-	cereals_with_gluten;soybeans;celery;mustard
+cs	marinovaná vepřová krkovice	-	cereals_with_gluten;soybeans;celery;mustard
+cs	marinované tofu	soybeans	cereals_with_gluten;sesame
+cs	marinovaný losos	fish	mustard
+cs	marinovaný sleď	fish	mustard
+cs	marshmallow	-	eggs
+cs	mascarpone	milk	-
+cs	masové kuličky	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	masový bujón v kostce	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	masový vývar	-	cereals_with_gluten;soybeans;milk;celery
+cs	massaman kari pasta	-	crustaceans;fish;peanuts;soybeans
+cs	matjes	fish	-
+cs	mazanec	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	medová hořčice	mustard	-
+cs	medové cereálie	cereals_with_gluten	soybeans;milk;tree_nuts
+cs	mexické koření	-	celery;mustard
+cs	miso pasta	soybeans	cereals_with_gluten
+cs	mixed pickles	-	celery;mustard
+cs	mleté lískové ořechy	tree_nuts	-
+cs	mleté mandle	tree_nuts	-
+cs	mléko	milk	-
+cs	mléko bez laktózy	milk	-
+cs	mléčná poleva	milk	soybeans
+cs	mléčná rýže	milk	-
+cs	mléčná čokoláda	milk	soybeans;tree_nuts
+cs	mléčná čokoláda s oříšky	milk;tree_nuts	soybeans
+cs	mléčné čokoládové pecičky	milk	soybeans
+cs	mléčný dezert	milk	cereals_with_gluten;eggs;soybeans;tree_nuts
+cs	mléčný dezert s lískovými oříšky	milk;tree_nuts	cereals_with_gluten;soybeans
+cs	mléčný kávový nápoj	milk	soybeans
+cs	mléčný řez	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	moravské uzené maso	-	soybeans;milk;celery
+cs	mortadella	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+cs	mortadella s pistáciemi	tree_nuts	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	mouka	cereals_with_gluten	-
+cs	mouka na pizzu	cereals_with_gluten	-
+cs	mozzarella	milk	-
+cs	mozzarella bez laktózy	milk	-
+cs	mozzarella na pizzu	milk	-
+cs	mozzarellové tyčinky	cereals_with_gluten;milk	eggs;soybeans
+cs	mořské plody	crustaceans;molluscs	fish
+cs	mořský vlk	fish	-
+cs	mražená kořenová zelenina	celery	-
+cs	mražená pizza	cereals_with_gluten;milk	fish;soybeans;celery;mustard
+cs	mražená pizza margherita	cereals_with_gluten;milk	soybeans
+cs	mražená polévková zelenina	celery	-
+cs	mražená salámová pizza	cereals_with_gluten;milk	soybeans;celery;mustard
+cs	mražená treska	fish	-
+cs	mražená zelenina pod svíčkovou	celery	-
+cs	mražená zeleninová směs	-	celery
+cs	mražená šunková pizza	cereals_with_gluten;milk	soybeans;celery;mustard
+cs	mražené americké brambory	-	cereals_with_gluten
+cs	mražené batátové hranolky	-	cereals_with_gluten
+cs	mražené bramborové krokety	cereals_with_gluten	eggs;milk
+cs	mražené edamame	soybeans	-
+cs	mražené hranolky	-	cereals_with_gluten
+cs	mražené jahodové knedlíky	cereals_with_gluten	eggs;milk
+cs	mražené jarní závitky	cereals_with_gluten	crustaceans;eggs;soybeans;celery;sesame
+cs	mražené knedlíčky gyoza	cereals_with_gluten;soybeans	crustaceans;eggs;fish;celery;sesame
+cs	mražené krabí tyčinky	cereals_with_gluten;eggs;fish	crustaceans;soybeans;molluscs
+cs	mražené krevety	crustaceans	-
+cs	mražené kuřecí řízky	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	mražené listové těsto	cereals_with_gluten	soybeans;milk
+cs	mražené meruňkové knedlíky	cereals_with_gluten	eggs;milk
+cs	mražené mořské plody	crustaceans;molluscs	fish
+cs	mražené obalované kuřecí nugety	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	mražené obalované kuřecí řízky	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	mražené obalované rybí filé	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+cs	mražené ovocné knedlíky	cereals_with_gluten	eggs;milk
+cs	mražené pirohy	cereals_with_gluten	eggs;milk
+cs	mražené rybí filé	fish	-
+cs	mražené švestkové knedlíky	cereals_with_gluten	eggs;milk
+cs	mražený bramborový knedlík	cereals_with_gluten	eggs;milk
+cs	mražený houskový knedlík	cereals_with_gluten;eggs	milk
+cs	mražený jogurt	milk	eggs;soybeans
+cs	mražený losos	fish	-
+cs	mražený smetanový špenát	milk	cereals_with_gluten
+cs	muffin	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	máslo	milk	-
+cs	máslo bez laktózy	milk	-
+cs	máslové listové těsto	cereals_with_gluten;milk	-
+cs	máslové sušenky	cereals_with_gluten;milk	eggs;soybeans
+cs	máslový toustový chléb	cereals_with_gluten;milk	soybeans;sesame
+cs	müsli	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+cs	müsli tyčinka	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+cs	měkký salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	měkký tvaroh	milk	-
+cs	naan	cereals_with_gluten;milk	eggs;soybeans
+cs	nakládané cibulky	-	mustard
+cs	nakládané houby	-	celery;mustard
+cs	nakládané žampiony	-	celery;mustard
+cs	nakládaný hermelín	milk	tree_nuts;mustard
+cs	nanuk	milk	cereals_with_gluten;peanuts;soybeans;tree_nuts
+cs	nanuk v čokoládě	milk	soybeans;tree_nuts
+cs	nealkoholické pivo	cereals_with_gluten	-
+cs	nealkoholické pivo radler	cereals_with_gluten	-
+cs	nepasterizované mléko	milk	-
+cs	neslazené kondenzované mléko	milk	-
+cs	neslazené mandlové mléko	tree_nuts	-
+cs	neslazené ovesné mléko	cereals_with_gluten	-
+cs	neslazené rostlinné mléko	-	cereals_with_gluten;soybeans;tree_nuts
+cs	neslazené sójové mléko	soybeans	-
+cs	nudle	cereals_with_gluten	eggs
+cs	nudle do polévky	cereals_with_gluten	eggs
+cs	nugát	tree_nuts	eggs;peanuts;soybeans;milk
+cs	nízkotučné mléko	milk	-
+cs	nízkotučný bílý jogurt	milk	-
+cs	nízkotučný cottage	milk	-
+cs	nízkotučný margarín	-	soybeans;milk
+cs	nízkotučný čerstvý sýr	milk	-
+cs	nízkotučný řecký jogurt	milk	-
+cs	obalované kalamáry	cereals_with_gluten;molluscs	eggs;soybeans;milk;mustard
+cs	obalované krevety	cereals_with_gluten;crustaceans	eggs;soybeans;milk
+cs	obalované kuřecí nugety	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	obalované kuřecí stripsy	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	obalované kuřecí řízky	cereals_with_gluten;eggs	soybeans;milk;celery;mustard
+cs	obalované mozzarellové tyčinky	cereals_with_gluten;milk	eggs;soybeans
+cs	obalované rybí filé	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+cs	obalované vepřové řízky	cereals_with_gluten;eggs	soybeans;milk;celery;mustard
+cs	obalovaný hermelín	cereals_with_gluten;eggs;milk	soybeans
+cs	obalovaný sýr	cereals_with_gluten;eggs;milk	soybeans
+cs	obilná káva	cereals_with_gluten	-
+cs	ochucené mléko	milk	-
+cs	ochucené pomazánkové máslo	milk	celery;mustard
+cs	ochucený jogurt	milk	-
+cs	ochucený kefír	milk	-
+cs	ochucený kuskus	cereals_with_gluten	soybeans;milk;celery;mustard
+cs	ochucený proteinový jogurt	milk	soybeans
+cs	odtučněný tvaroh	milk	-
+cs	olej ve spreji	-	soybeans
+cs	olej z vlašských ořechů	tree_nuts	-
+cs	olivová pasta	-	fish
+cs	olivy plněné ančovičkami	fish	-
+cs	olivy plněné mandlemi	tree_nuts	-
+cs	olivy plněné sýrem	milk	-
+cs	olomoucké tvarůžky	milk	-
+cs	omáčka z černých fazolí	cereals_with_gluten;soybeans	sesame
+cs	oplatkové pláty	cereals_with_gluten	eggs;soybeans;milk
+cs	oplatky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	orzo	cereals_with_gluten	eggs
+cs	ostrý kečup	-	celery;mustard
+cs	ovesná mouka	cereals_with_gluten	-
+cs	ovesná smetana	cereals_with_gluten	-
+cs	ovesné mléko	cereals_with_gluten	-
+cs	ovesné mléko barista	cereals_with_gluten	-
+cs	ovesné otruby	cereals_with_gluten	-
+cs	ovesné vločky	cereals_with_gluten	-
+cs	ovocná zmrzlina	-	eggs;soybeans;milk
+cs	ovocné knedlíky	cereals_with_gluten	eggs;milk
+cs	ovocný jogurt	milk	-
+cs	ovocný jogurtový nápoj	milk	-
+cs	ovocný skyr	milk	-
+cs	ovocný sójový jogurt	soybeans	-
+cs	ovocný tvaroh	milk	-
+cs	ovocný řecký jogurt	milk	-
+cs	ořechová granola	cereals_with_gluten;tree_nuts	peanuts;soybeans;milk;sesame
+cs	ořechové müsli	cereals_with_gluten;tree_nuts	peanuts;soybeans;milk;sesame
+cs	oříšková zmrzlina	milk;tree_nuts	eggs;peanuts;soybeans
+cs	oříškový jogurt	milk;tree_nuts	-
+cs	oštěpek	milk	-
+cs	palačinky	cereals_with_gluten;eggs;milk	-
+cs	pangasius	fish	-
+cs	panko strouhanka	cereals_with_gluten	-
+cs	panna cotta	milk	-
+cs	pappardelle	cereals_with_gluten	eggs
+cs	paprikové chipsy	-	cereals_with_gluten;soybeans;milk;celery
+cs	papriky plněné sýrem	milk	-
+cs	papričky plněné sýrem	milk	-
+cs	para ořechy	tree_nuts	-
+cs	parenica	milk	-
+cs	parmazán	milk	eggs
+cs	paštika	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	pecorino	milk	-
+cs	pekanové ořechy	tree_nuts	-
+cs	penne	cereals_with_gluten	eggs
+cs	pepřová omáčka	milk	cereals_with_gluten;soybeans;celery;mustard
+cs	pepřová omáčka v prášku	cereals_with_gluten;milk	soybeans;celery;mustard
+cs	perlový kuskus	cereals_with_gluten	-
+cs	perník	cereals_with_gluten;eggs	soybeans;milk;tree_nuts
+cs	perníčky	cereals_with_gluten;eggs	soybeans;milk;tree_nuts
+cs	pesto	milk;tree_nuts	eggs
+cs	pesto z medvědího česneku	milk;tree_nuts	eggs
+cs	pečivo na dopečení	cereals_with_gluten	soybeans;milk;sesame
+cs	pikantní klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	pikantní salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	piniové oříšky	-	tree_nuts
+cs	pirohy s brynzou	cereals_with_gluten;milk	eggs
+cs	pistácie	tree_nuts	-
+cs	pistáciová zmrzlina	milk;tree_nuts	eggs;soybeans
+cs	pistáciový krém	milk;tree_nuts	soybeans
+cs	pita chléb	cereals_with_gluten	soybeans;milk
+cs	pitný skyr	milk	-
+cs	pivo	cereals_with_gluten	-
+cs	pivo ipa	cereals_with_gluten	-
+cs	pivo radler	cereals_with_gluten	-
+cs	piškotový korpus	cereals_with_gluten;eggs	soybeans;milk
+cs	piškoty	cereals_with_gluten;eggs	milk
+cs	platýs	fish	-
+cs	plnotučné mléko	milk	-
+cs	plnotučné mléko bez laktózy	milk	-
+cs	plněné gnocchi se sýrem	cereals_with_gluten;milk	eggs
+cs	plátkový sýr	milk	-
+cs	pláty na lasagne	cereals_with_gluten	eggs
+cs	plísňový sýr	milk	-
+cs	podmáslí	milk	-
+cs	pohankové těstoviny	-	cereals_with_gluten
+cs	pokračovací kojenecké mléko	milk	fish;soybeans
+cs	polohrubá mouka	cereals_with_gluten	-
+cs	polotmavé pivo	cereals_with_gluten	-
+cs	polotvrdý sýr	milk	-
+cs	polévková zelenina	celery	-
+cs	polévkové koření	-	cereals_with_gluten;soybeans;celery
+cs	pomazánkové máslo	milk	-
+cs	pomazánkové máslo se šunkou	milk	soybeans;celery
+cs	ponzu omáčka	cereals_with_gluten;soybeans	fish
+cs	popcorn do mikrovlnky	-	milk
+cs	povidlový koláč	cereals_with_gluten;eggs;milk	soybeans
+cs	počáteční kojenecké mléko	milk	fish;soybeans
+cs	pralinky	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	pražené arašídy	peanuts	-
+cs	pražené kešu	tree_nuts	-
+cs	pražené lískové ořechy	tree_nuts	-
+cs	pražené mandle	tree_nuts	-
+cs	pražený sezam	sesame	-
+cs	pražma	fish	-
+cs	preclíky	cereals_with_gluten	soybeans;milk;sesame
+cs	probiotický jogurtový nápoj	milk	-
+cs	proteinová tyčinka	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	proteinový chléb	cereals_with_gluten	eggs;soybeans;milk;sesame;lupin
+cs	proteinový jogurt	milk	-
+cs	proteinový mléčný nápoj	milk	soybeans
+cs	proteinový pudink	milk	-
+cs	provolone	milk	-
+cs	prášek do perníku	-	cereals_with_gluten
+cs	prášek do pečiva	-	cereals_with_gluten
+cs	pstruh	fish	-
+cs	párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	párky se sýrem	milk	cereals_with_gluten;soybeans;celery;mustard
+cs	párky v nálevu	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	předpečená bageta	cereals_with_gluten	soybeans;milk
+cs	předpečený korpus na pizzu	cereals_with_gluten	soybeans;milk
+cs	přepuštěné máslo	milk	-
+cs	pšeničné klíčky	cereals_with_gluten	-
+cs	pšeničné nudle	cereals_with_gluten	eggs
+cs	pšeničné otruby	cereals_with_gluten	-
+cs	pšeničné pivo	cereals_with_gluten	-
+cs	pšeničné tortilly	cereals_with_gluten	-
+cs	pšeničný lepek	cereals_with_gluten	-
+cs	raclette	milk	-
+cs	rajská omáčka	cereals_with_gluten	milk;celery
+cs	rajská polévka v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	rajčatová omáčka na těstoviny	-	milk;celery
+cs	ramen nudle	cereals_with_gluten	eggs
+cs	ranch dresink	eggs;milk	soybeans;celery;mustard
+cs	ravioli s masem	cereals_with_gluten;eggs	soybeans;milk;celery
+cs	ravioli s ricottou a špenátem	cereals_with_gluten;eggs;milk	-
+cs	ravioli se sýrem	cereals_with_gluten;eggs;milk	-
+cs	ricotta	milk	-
+cs	rigatoni	cereals_with_gluten	eggs
+cs	robi	cereals_with_gluten	soybeans
+cs	rohlíky	cereals_with_gluten	soybeans;milk;sesame
+cs	rohlíky na hot dog	cereals_with_gluten	eggs;soybeans;milk;sesame
+cs	romadur	milk	-
+cs	roquefort	milk	-
+cs	rostlinná paštika	-	cereals_with_gluten;soybeans;tree_nuts;celery;mustard;sesame
+cs	rostlinná pomazánka	-	cereals_with_gluten;soybeans;tree_nuts;celery;mustard;sesame
+cs	rostlinná smetana na vaření	-	cereals_with_gluten;soybeans;milk;tree_nuts
+cs	rostlinná šlehačka	-	cereals_with_gluten;soybeans;milk
+cs	rostlinné kuřecí kousky	-	cereals_with_gluten;soybeans
+cs	rostlinné mleté maso	-	cereals_with_gluten;soybeans;celery;mustard
+cs	rostlinné mléko	-	cereals_with_gluten;soybeans;tree_nuts
+cs	rostlinné máslo	-	soybeans;milk;tree_nuts
+cs	rostlinný burger	-	cereals_with_gluten;soybeans;celery;mustard;lupin
+cs	rostlinný jogurt	-	cereals_with_gluten;soybeans;tree_nuts
+cs	rostlinný olej	-	soybeans
+cs	rostlinný sýr	-	soybeans;tree_nuts
+cs	roztíratelné máslo	milk	-
+cs	ruská zmrzlina v oplatkách	cereals_with_gluten;milk	eggs;soybeans
+cs	rybí bujón v kostce	fish	cereals_with_gluten;soybeans;milk;celery
+cs	rybí filé	fish	-
+cs	rybí omáčka	fish	-
+cs	rybí prsty	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+cs	rybí salát	eggs;fish	soybeans;milk;celery;mustard
+cs	rybí vývar	fish	celery
+cs	rýžová kaše v prášku	-	milk
+cs	rýžové chlebíčky s čokoládou	-	soybeans;milk
+cs	salsiccia	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	samokypřicí mouka	cereals_with_gluten	-
+cs	sardelová pasta	fish	-
+cs	sardinky v konzervě	fish	-
+cs	sardinky v oleji	fish	-
+cs	sardinky v tomatě	fish	-
+cs	satay omáčka	peanuts	cereals_with_gluten;crustaceans;fish;soybeans
+cs	seitan	cereals_with_gluten	soybeans
+cs	sekaná	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+cs	semolina	cereals_with_gluten	-
+cs	sezamky	sesame	-
+cs	sezamová semínka	sesame	-
+cs	sezamové housky	cereals_with_gluten;sesame	soybeans;milk
+cs	sezamové tyčinky	cereals_with_gluten;sesame	soybeans;milk
+cs	sezamový bagel	cereals_with_gluten;sesame	eggs;soybeans;milk
+cs	sezamový olej	sesame	-
+cs	shaoxing víno	-	cereals_with_gluten
+cs	skořicové cereálie	cereals_with_gluten	soybeans;milk
+cs	skořicový šnek	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+cs	skyr	milk	-
+cs	sladkokyselá omáčka	-	cereals_with_gluten;soybeans;celery
+cs	sladká smetana	milk	-
+cs	sladká sójová omáčka	cereals_with_gluten;soybeans	-
+cs	slanina	-	soybeans;milk
+cs	slané tyčinky	cereals_with_gluten	soybeans;milk
+cs	slané tyčinky se sezamem	cereals_with_gluten;sesame	soybeans;milk
+cs	slaný karamel	milk	soybeans
+cs	slazené kondenzované mléko	milk	-
+cs	sleď	fish	-
+cs	slunečnicový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	slávky	molluscs	-
+cs	slávky v nálevu	molluscs	-
+cs	smažená cibulka	cereals_with_gluten	-
+cs	smažené kuřecí řízky	cereals_with_gluten;eggs	soybeans;milk
+cs	smažené vepřové řízky	cereals_with_gluten;eggs	soybeans;milk
+cs	smetana do kávy	milk	-
+cs	smetana ke šlehání	milk	-
+cs	smetana na vaření	milk	-
+cs	smetanový jogurt	milk	-
+cs	smoothie	-	milk
+cs	směs koření	-	celery;mustard
+cs	směs na boloňskou omáčku v prášku	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	směs na chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	směs na guláš v prášku	cereals_with_gluten	soybeans;milk;celery
+cs	směs na halušky	cereals_with_gluten	eggs;milk
+cs	směs na houskové knedlíky	cereals_with_gluten	eggs;milk
+cs	směs na lívance	cereals_with_gluten	eggs;milk
+cs	směs na palačinky	cereals_with_gluten	eggs;milk
+cs	směs obilných vloček	cereals_with_gluten	-
+cs	směs ořechů	tree_nuts	peanuts
+cs	směs ořechů a sušeného ovoce	tree_nuts	peanuts
+cs	směs semínek	-	sesame
+cs	snídaňové cereálie	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts
+cs	sněhové pusinky	eggs	-
+cs	soba nudle	cereals_with_gluten	-
+cs	solená směs ořechů	tree_nuts	peanuts
+cs	solené arašídy	peanuts	-
+cs	solené kešu	tree_nuts	-
+cs	solené mandle	tree_nuts	-
+cs	solené máslo	milk	-
+cs	solené pistácie	tree_nuts	-
+cs	spätzle	cereals_with_gluten;eggs	milk
+cs	steaková omáčka	-	cereals_with_gluten;fish;soybeans;celery;mustard
+cs	sterilované papriky	-	mustard
+cs	sterilovaný celer	celery	-
+cs	strouhanka	cereals_with_gluten	soybeans;milk
+cs	strouhaná gouda	milk	-
+cs	strouhaná mozzarella	milk	-
+cs	strouhaný eidam	milk	-
+cs	strouhaný ementál	milk	-
+cs	strouhaný perník	cereals_with_gluten	eggs;soybeans;milk
+cs	strouhaný sýr	milk	-
+cs	strouhaný tvrdý sýr	milk	-
+cs	strouhaný veganský sýr	-	soybeans;tree_nuts
+cs	strouhaný čedar	milk	-
+cs	studentská směs	peanuts;tree_nuts	-
+cs	suchary	cereals_with_gluten	eggs;soybeans;milk
+cs	sumec	fish	-
+cs	sushi	fish	cereals_with_gluten;crustaceans;eggs;soybeans;sesame;molluscs
+cs	sušenková pomazánka	cereals_with_gluten	soybeans;milk;tree_nuts
+cs	sušenky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	sušenky digestive	cereals_with_gluten	soybeans;milk
+cs	sušená polévková zelenina	celery	-
+cs	sušená zelenina	-	celery
+cs	sušené hovězí maso	-	cereals_with_gluten;soybeans
+cs	sušené kokosové mléko	-	milk
+cs	sušené mléko	milk	-
+cs	sušené odtučněné mléko	milk	-
+cs	sušený hovězí vývar	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	sušený kuřecí vývar	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	sušený kvásek	cereals_with_gluten	-
+cs	svíčková omáčka	cereals_with_gluten;milk;celery	soybeans;mustard
+cs	světlá jíška	cereals_with_gluten	milk
+cs	světlá miso pasta	soybeans	cereals_with_gluten
+cs	syrovátka	milk	-
+cs	sójová mouka	soybeans	-
+cs	sójová omáčka	cereals_with_gluten;soybeans	-
+cs	sójová omáčka se sníženým obsahem soli	cereals_with_gluten;soybeans	-
+cs	sójová smetana	soybeans	-
+cs	sójové boby	soybeans	-
+cs	sójové maso	soybeans	-
+cs	sójové mléko	soybeans	-
+cs	sójový granulát	soybeans	-
+cs	sójový jogurt	soybeans	-
+cs	sójový olej	-	soybeans
+cs	sýr	milk	-
+cs	sýr akawi	milk	-
+cs	sýr bez laktózy	milk	-
+cs	sýr comté	milk	-
+cs	sýr jadel	milk	-
+cs	sýr na gril	milk	-
+cs	sýr paneer	milk	-
+cs	sýr s bílou a modrou plísní	milk	-
+cs	sýr s modrou plísní	milk	-
+cs	sýr stracciatella	milk	-
+cs	sýrová omáčka	milk	cereals_with_gluten;eggs;soybeans;mustard
+cs	sýrová pomazánka	milk	-
+cs	sýrové křupky	milk	-
+cs	sýrové tortilla chipsy	milk	-
+cs	sýrový rohlík	cereals_with_gluten;milk	soybeans;sesame
+cs	tagliatelle	cereals_with_gluten	eggs
+cs	tahini	sesame	-
+cs	tamari	soybeans	cereals_with_gluten
+cs	tapenáda	-	fish
+cs	tarhoňa	cereals_with_gluten	eggs
+cs	tatarská omáčka	eggs;mustard	milk;celery
+cs	tavený sýr	milk	-
+cs	tavený sýr se šunkou	milk	soybeans;celery
+cs	tavený sýr v plátcích	milk	-
+cs	tažené těsto	cereals_with_gluten	-
+cs	tekutá vejce	eggs	-
+cs	telecí párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	telecí řízky	-	cereals_with_gluten;eggs;milk
+cs	tempeh	soybeans	-
+cs	teriyaki omáčka	cereals_with_gluten;soybeans	sesame
+cs	tikka masala koření	-	celery;mustard
+cs	tikka masala omáčka	milk	cereals_with_gluten;soybeans;tree_nuts;celery;mustard
+cs	tikka masala pasta	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+cs	tilápie	fish	-
+cs	tiramisu	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	tlačenka	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	tmavá jíška	cereals_with_gluten	milk
+cs	tmavá miso pasta	soybeans	cereals_with_gluten
+cs	tmavá sójová omáčka	cereals_with_gluten;soybeans	-
+cs	tmavé pivo	cereals_with_gluten	-
+cs	tmavý chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	tmavý toustový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	tofu	soybeans	-
+cs	tom yum pasta	crustaceans	fish;soybeans
+cs	tortellini s masem	cereals_with_gluten;eggs	soybeans;milk;celery
+cs	tortellini s ricottou a špenátem	cereals_with_gluten;eggs;milk	-
+cs	tortellini se sýrem	cereals_with_gluten;eggs;milk	-
+cs	tortellini se šunkou	cereals_with_gluten;eggs	soybeans;milk;celery
+cs	toustový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	točený salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	treska	fish	-
+cs	treska v majonéze	eggs;fish	soybeans;milk;celery;mustard
+cs	tresčí játra	fish	-
+cs	trhané kuřecí maso	-	cereals_with_gluten;soybeans;celery;mustard
+cs	trhané vepřové maso	-	cereals_with_gluten;soybeans;celery;mustard
+cs	trvanlivá klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	trvanlivý celozrnný žitný chléb	cereals_with_gluten	-
+cs	trvanlivý salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	turecký chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	turecký med	-	eggs;peanuts;tree_nuts
+cs	tučný tvaroh	milk	-
+cs	tuňák v konzervě	fish	-
+cs	tuňák v oleji	fish	-
+cs	tuňák ve vlastní šťávě	fish	-
+cs	tuňáková pomazánka	fish	eggs;soybeans;milk;celery;mustard
+cs	tuňákový salát	fish	eggs;soybeans;milk;celery;mustard
+cs	tvaroh	milk	-
+cs	tvaroh bez laktózy	milk	-
+cs	tvarohová tyčinka	milk	soybeans
+cs	tvarohový dezert	milk	cereals_with_gluten;eggs;soybeans
+cs	tvarohový koláč	cereals_with_gluten;eggs;milk	soybeans
+cs	tvarohový nanuk	milk	soybeans
+cs	tvarohový šáteček	cereals_with_gluten;milk	eggs;soybeans
+cs	tvrdý sýr	milk	-
+cs	tvrdý sýr italského typu	milk	eggs
+cs	tvrdý tvaroh	milk	-
+cs	těsto na pizzu	cereals_with_gluten	-
+cs	těstoviny	cereals_with_gluten	eggs
+cs	těstoviny do polévky	cereals_with_gluten	eggs
+cs	těstoviny mušle	cereals_with_gluten	eggs
+cs	tříbarevné těstoviny	cereals_with_gluten	eggs
+cs	udon nudle	cereals_with_gluten	-
+cs	utopenci	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	uzená krkovice	-	soybeans;milk
+cs	uzená krůtí prsa	-	soybeans;milk
+cs	uzená kuřecí prsa	-	soybeans;milk
+cs	uzená makrela	fish	-
+cs	uzená mozzarella	milk	-
+cs	uzená parenica	milk	-
+cs	uzená vepřová kýta	-	soybeans;milk
+cs	uzená vepřová pečeně	-	soybeans;milk
+cs	uzená vepřová plec	-	soybeans;milk
+cs	uzená šunka	-	soybeans;milk;celery
+cs	uzenáč	fish	-
+cs	uzené korbáčiky	milk	-
+cs	uzené tofu	soybeans	cereals_with_gluten
+cs	uzené vepřové koleno	-	soybeans;milk
+cs	uzené vepřové maso	-	soybeans;milk
+cs	uzený bůček	-	soybeans;milk
+cs	uzený losos	fish	-
+cs	uzený pstruh	fish	-
+cs	uzený sýr	milk	-
+cs	uzený tavený sýr	milk	-
+cs	uzený tempeh	soybeans	cereals_with_gluten
+cs	vafle	cereals_with_gluten;eggs;milk	soybeans
+cs	vaječné nudle	cereals_with_gluten;eggs	-
+cs	vaječné nudle do polévky	cereals_with_gluten;eggs	-
+cs	vaječné tagliatelle	cereals_with_gluten;eggs	-
+cs	vaječné těstoviny	cereals_with_gluten;eggs	-
+cs	vaječný šmakoun	eggs	-
+cs	vajíčková pomazánka	eggs	soybeans;milk;celery;mustard
+cs	vanilková zmrzlina	milk	eggs;soybeans
+cs	vanilkový jogurt	milk	-
+cs	vařená vejce	eggs	-
+cs	vařené krevety	crustaceans	-
+cs	vařené slávky	molluscs	-
+cs	veganská feta	-	soybeans;tree_nuts
+cs	veganská majonéza	-	soybeans;mustard
+cs	veganská mozzarella	-	soybeans;tree_nuts
+cs	veganská náhrada vajec	-	soybeans;lupin
+cs	veganská paštika	-	cereals_with_gluten;soybeans;tree_nuts;celery;mustard;sesame
+cs	veganská smetana	-	cereals_with_gluten;soybeans;tree_nuts
+cs	veganská zmrzlina	-	cereals_with_gluten;soybeans;tree_nuts
+cs	veganská čokoláda	-	soybeans;tree_nuts
+cs	veganské mleté maso	-	cereals_with_gluten;soybeans;celery;mustard
+cs	veganské máslo	-	soybeans;tree_nuts
+cs	veganské pesto	-	soybeans;tree_nuts
+cs	veganské párky	-	cereals_with_gluten;soybeans;celery;mustard;lupin
+cs	veganský burger	-	cereals_with_gluten;soybeans;celery;mustard;lupin
+cs	veganský jogurt	-	cereals_with_gluten;soybeans;tree_nuts
+cs	veganský margarín	-	soybeans
+cs	veganský parmazán	-	soybeans;tree_nuts
+cs	veganský sýr	-	soybeans;tree_nuts
+cs	veganský čerstvý sýr	-	soybeans;tree_nuts
+cs	vegetariánské párky	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	vegetariánský burger	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	vejce	eggs	-
+cs	veka	cereals_with_gluten	soybeans;milk;sesame
+cs	vepřová huspenina	-	celery;mustard
+cs	vepřová paštika	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	vepřové párky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	vepřové řízky	-	cereals_with_gluten;eggs;milk
+cs	vepřový lančmít	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	vinná klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	vlašské ořechy	tree_nuts	-
+cs	vánočka	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	vícezrnný chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	vícezrnný toustový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	vývar	-	cereals_with_gluten;soybeans;milk;celery
+cs	wasabi pasta	-	soybeans;mustard
+cs	wok nudle	cereals_with_gluten	eggs
+cs	worcesterová omáčka	fish	cereals_with_gluten;soybeans;celery;mustard
+cs	zaatar	sesame	-
+cs	zakysaná smetana	milk	-
+cs	zakysaná smetana bez laktózy	milk	-
+cs	zakysané mléko	milk	-
+cs	zavináče	fish	mustard
+cs	zeleninová směs v konzervě	-	celery
+cs	zeleninový bujón v kostce	-	cereals_with_gluten;soybeans;milk;celery
+cs	zeleninový bujón v prášku	-	cereals_with_gluten;soybeans;milk;celery
+cs	zeleninový vývar	-	cereals_with_gluten;soybeans;celery
+cs	zelená kari pasta	-	crustaceans;fish;soybeans
+cs	zmrzlina	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	zmrzlina v kornoutu	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+cs	zmrzlinové kornouty	cereals_with_gluten	soybeans;milk
+cs	zrající kozí sýr	milk	-
+cs	zralá gouda	milk	-
+cs	ztužený tuk	-	soybeans
+cs	zálivka na salát v prášku	-	milk;celery;mustard
+cs	ústřicová omáčka	molluscs	cereals_with_gluten;soybeans
+cs	čalamáda	-	celery;mustard
+cs	čedar	milk	-
+cs	černý sezam	sesame	-
+cs	čerstvá vepřová klobása	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	čerstvé sardinky	fish	-
+cs	čerstvé tagliatelle	cereals_with_gluten;eggs	-
+cs	čerstvé tortellini se sýrem	cereals_with_gluten;eggs;milk	-
+cs	čerstvé těstoviny	cereals_with_gluten	eggs
+cs	čerstvý kozí sýr	milk	-
+cs	čerstvý sýr	milk	-
+cs	čerstvý sýr bez laktózy	milk	-
+cs	čerstvý sýr s bylinkami	milk	-
+cs	čerstvý sýr s křenem	milk	-
+cs	čerstvý sýr s lososem	fish;milk	-
+cs	čerstvý sýr s česnekem a bylinkami	milk	-
+cs	čerstvý tuňák	fish	-
+cs	červená kari pasta	-	crustaceans;fish;soybeans
+cs	červené pesto	milk;tree_nuts	eggs
+cs	červený kaviár	fish	-
+cs	česneková bageta	cereals_with_gluten;milk	soybeans
+cs	česneková majonéza	eggs	milk;mustard
+cs	česneková omáčka	-	eggs;soybeans;milk;celery;mustard
+cs	česneková polévka v prášku	-	cereals_with_gluten;eggs;soybeans;milk;celery
+cs	česneková pomazánka	milk	eggs;soybeans;mustard
+cs	česnekové máslo	milk	-
+cs	česnekový chléb	cereals_with_gluten;milk	soybeans
+cs	čevapčiči	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+cs	čokoláda	-	soybeans;milk;tree_nuts
+cs	čokoláda na vaření	-	soybeans;milk
+cs	čokoládová granola	cereals_with_gluten	soybeans;milk;tree_nuts;sesame
+cs	čokoládová poleva	-	soybeans;milk
+cs	čokoládová pomazánka	milk	soybeans;tree_nuts
+cs	čokoládová pěna	milk	cereals_with_gluten;eggs;soybeans
+cs	čokoládová tyčinka	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	čokoládová zmrzlina	milk	eggs;soybeans
+cs	čokoládové bonbony	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+cs	čokoládové cereálie	cereals_with_gluten	soybeans;milk;tree_nuts
+cs	čokoládové müsli	cereals_with_gluten	soybeans;milk;tree_nuts;sesame
+cs	čokoládové oplatky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	čokoládové pecičky	-	soybeans;milk
+cs	čokoládové sušenky	cereals_with_gluten	eggs;soybeans;milk;tree_nuts
+cs	čokoládové zdobení	-	cereals_with_gluten;soybeans;milk
+cs	čokoládový croissant	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+cs	čokoládový jogurt	milk	soybeans
+cs	čokoládový muffin	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+cs	čokoládový topping	-	soybeans;milk
+cs	čínské koření	-	celery;mustard
+cs	řapíkatý celer	celery	-
+cs	řecký jogurt	milk	-
+cs	široké nudle	cereals_with_gluten	eggs
+cs	šlehačka ve spreji	milk	-
+cs	špagety	cereals_with_gluten	eggs
+cs	špalda	cereals_with_gluten	-
+cs	špaldová krupice	cereals_with_gluten	-
+cs	špaldová mouka	cereals_with_gluten	-
+cs	špaldové chlebíčky	cereals_with_gluten	-
+cs	špaldové mléko	cereals_with_gluten	-
+cs	špaldové těstoviny	cereals_with_gluten	eggs
+cs	špaldové vločky	cereals_with_gluten	-
+cs	špaldový chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	špaldový knedlík	cereals_with_gluten	eggs;milk
+cs	špek	-	soybeans;milk
+cs	špekové knedlíky	cereals_with_gluten;eggs;milk	soybeans
+cs	špekáčky	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	šproty v oleji	fish	-
+cs	štika	fish	-
+cs	štikozubec	fish	-
+cs	šunka	-	soybeans;milk;celery
+cs	šunkový salám	-	cereals_with_gluten;soybeans;milk;celery;mustard
+cs	švestková omáčka	-	cereals_with_gluten;soybeans
+cs	žitná mouka	cereals_with_gluten	-
+cs	žitné vločky	cereals_with_gluten	-
+cs	žitný chléb	cereals_with_gluten	soybeans;milk;sesame
+cs	žloutky	eggs	-
+cs	žlutá kari pasta	-	crustaceans;fish;soybeans;mustard
+en	00 flour	cereals_with_gluten	-
+en	70% dark chocolate	-	soybeans;milk
+en	aged gouda	milk	-
+en	alcohol-free beer	cereals_with_gluten	-
+en	ale	cereals_with_gluten	-
+en	all-butter puff pastry	cereals_with_gluten;milk	-
+en	almond butter	tree_nuts	-
+en	almond extract	-	tree_nuts
+en	almond milk	tree_nuts	-
+en	almonds	tree_nuts	-
+en	amaretti	eggs;tree_nuts	cereals_with_gluten;soybeans;milk
+en	anchovies	fish	-
+en	arrabbiata sauce	-	celery
+en	baby porridge	cereals_with_gluten	soybeans;milk
+en	bagels	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	baguette	cereals_with_gluten	soybeans;milk
+en	baked beans	-	celery
+en	baking margarine	-	soybeans;milk
+en	baking powder	-	cereals_with_gluten
+en	balkan cheese	milk	-
+en	barbecue sauce	-	cereals_with_gluten;fish;soybeans;celery;mustard
+en	barbecue seasoning	-	celery;mustard
+en	basa	fish	-
+en	battered fish fillets	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+en	beef burgers	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+en	beef sausages	cereals_with_gluten	soybeans;milk;celery;mustard
+en	beef stock	-	cereals_with_gluten;soybeans;milk;celery
+en	beef stock cubes	-	cereals_with_gluten;eggs;soybeans;milk;celery
+en	beer	cereals_with_gluten	-
+en	biscuit spread	cereals_with_gluten	soybeans;milk;tree_nuts
+en	black bean sauce	cereals_with_gluten;soybeans	sesame
+en	black pudding	cereals_with_gluten	soybeans;milk;celery;mustard
+en	blanched almonds	tree_nuts	-
+en	blue brie	milk	-
+en	blue cheese	milk	-
+en	bolognese sauce	-	cereals_with_gluten;soybeans;milk;celery
+en	bran flakes	cereals_with_gluten	-
+en	bratwurst	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	brazil nuts	tree_nuts	-
+en	bread	cereals_with_gluten	soybeans;milk;sesame
+en	bread flour	cereals_with_gluten	-
+en	bread mix	cereals_with_gluten	soybeans;milk;sesame
+en	bread rolls	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	breadcrumbs	cereals_with_gluten	soybeans;milk
+en	breaded calamari	cereals_with_gluten;molluscs	eggs;soybeans;milk;mustard
+en	breaded chicken breast	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+en	breaded chicken strips	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+en	breaded fish fillets	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+en	breaded ham	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+en	breaded mozzarella sticks	cereals_with_gluten;milk	eggs;soybeans
+en	breaded prawns	cereals_with_gluten;crustaceans	eggs;soybeans;milk
+en	breaded scampi	cereals_with_gluten;crustaceans	eggs;fish;soybeans;milk
+en	breadsticks	cereals_with_gluten	soybeans;milk;sesame
+en	brie	milk	-
+en	brioche bread	cereals_with_gluten;eggs;milk	soybeans
+en	brioche burger buns	cereals_with_gluten;eggs;milk	soybeans;sesame
+en	brown bread	cereals_with_gluten	soybeans;milk;sesame
+en	brown sauce	cereals_with_gluten	fish;soybeans;celery;mustard
+en	bryndza	milk	-
+en	bulgur wheat	cereals_with_gluten	-
+en	burger buns	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	burrata	milk	-
+en	butter	milk	-
+en	buttermilk	milk	-
+en	béchamel sauce	cereals_with_gluten;milk	-
+en	caesar dressing	eggs;fish;milk	cereals_with_gluten;soybeans;celery;mustard
+en	cajun seasoning	-	celery;mustard
+en	cake mix	cereals_with_gluten	eggs;soybeans;milk
+en	calamari	molluscs	-
+en	camembert	milk	-
+en	canned frankfurters	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	canned salmon	fish	-
+en	canned sardines	fish	-
+en	canned tomato soup	-	cereals_with_gluten;soybeans;milk;celery
+en	canned tuna	fish	-
+en	cannelloni	cereals_with_gluten	eggs
+en	caramelised biscuits	cereals_with_gluten	soybeans;milk
+en	carbonara sauce	eggs;milk	cereals_with_gluten;soybeans;celery
+en	cashew butter	tree_nuts	-
+en	cashew nuts	tree_nuts	-
+en	celeriac	celery	-
+en	celery	celery	-
+en	celery salt	celery	-
+en	cereal bar	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+en	cheddar	milk	-
+en	cheese and onion crisps	milk	cereals_with_gluten;soybeans
+en	cheese tortellini	cereals_with_gluten;eggs;milk	-
+en	chicken kiev	cereals_with_gluten;milk	eggs;soybeans;mustard
+en	chicken liver pate	milk	cereals_with_gluten;eggs;soybeans;celery;mustard
+en	chicken nuggets	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+en	chicken sausages	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	chicken seasoning	-	celery;mustard
+en	chicken stock	-	cereals_with_gluten;soybeans;milk;celery
+en	chicken stock cubes	-	cereals_with_gluten;eggs;soybeans;milk;celery
+en	chilli oil	-	peanuts;soybeans;sesame
+en	chocolate chip cookies	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+en	chocolate chips	-	soybeans;milk
+en	chocolate croissant	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+en	chocolate hazelnut spread	milk;tree_nuts	soybeans
+en	chocolate ice cream	milk	eggs;soybeans
+en	chocolate milk	milk	-
+en	chocolate mousse	milk	cereals_with_gluten;eggs;soybeans
+en	chocolate sandwich biscuits	cereals_with_gluten	eggs;soybeans;milk
+en	chocolate spread	milk	soybeans;tree_nuts
+en	chorizo	-	soybeans;milk
+en	ciabatta	cereals_with_gluten	soybeans;milk
+en	cinnamon rolls	cereals_with_gluten;milk	eggs;soybeans;tree_nuts
+en	cocktail sausages	cereals_with_gluten	soybeans;milk;celery;mustard
+en	coconut yogurt	-	soybeans;milk
+en	cod	fish	-
+en	coffee pods	-	milk
+en	conchiglie	cereals_with_gluten	eggs
+en	cooked mussels	molluscs	-
+en	cooked prawns	crustaceans	-
+en	cooking chorizo	-	soybeans;milk
+en	cooking cream	milk	-
+en	cooking spray	-	soybeans
+en	corn tortillas	-	cereals_with_gluten
+en	cornflakes	cereals_with_gluten	-
+en	cornichons	-	celery;mustard
+en	cottage cheese	milk	-
+en	couscous	cereals_with_gluten	-
+en	crab meat	crustaceans	-
+en	crab sticks	cereals_with_gluten;eggs;fish	crustaceans;soybeans;molluscs
+en	crackers	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	cream	milk	-
+en	cream cheese	milk	-
+en	cream cheese with garlic and herbs	milk	-
+en	cream cheese with herbs	milk	-
+en	cream crackers	cereals_with_gluten	milk
+en	creamed horseradish	milk	eggs;soybeans;mustard
+en	crispbread	cereals_with_gluten	soybeans;milk;sesame
+en	crisps	-	cereals_with_gluten;milk
+en	crispy fried onions	cereals_with_gluten	-
+en	croissants	cereals_with_gluten;milk	eggs;soybeans
+en	croutons	cereals_with_gluten	soybeans;milk;sesame
+en	crumpets	cereals_with_gluten	milk
+en	crème fraîche	milk	-
+en	curry powder	-	celery;mustard
+en	custard	milk	eggs
+en	custard powder	-	milk
+en	dairy-free ice cream	-	cereals_with_gluten;soybeans;tree_nuts
+en	dairy-free spread	-	soybeans
+en	dark chocolate	-	soybeans;milk
+en	dark chocolate chips	-	soybeans;milk
+en	dark soy sauce	cereals_with_gluten;soybeans	-
+en	digestive biscuits	cereals_with_gluten	soybeans;milk
+en	dijon mustard	mustard	-
+en	double cream	milk	-
+en	doughnuts	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+en	dried soya mince	soybeans	-
+en	drinking chocolate	-	soybeans;milk
+en	edam	milk	-
+en	egg noodles	cereals_with_gluten;eggs	-
+en	egg pasta	cereals_with_gluten;eggs	-
+en	egg tagliatelle	cereals_with_gluten;eggs	-
+en	egg whites	eggs	-
+en	egg yolks	eggs	-
+en	eggs	eggs	-
+en	emmental	milk	-
+en	english muffins	cereals_with_gluten	soybeans;milk
+en	english mustard	mustard	cereals_with_gluten
+en	evaporated milk	milk	-
+en	farfalle	cereals_with_gluten	eggs
+en	fat-free greek yogurt	milk	-
+en	fat-free quark	milk	-
+en	feta	milk	-
+en	fettuccine	cereals_with_gluten	eggs
+en	filled ice cream cones	cereals_with_gluten;milk	eggs;peanuts;soybeans;tree_nuts
+en	filo pastry	cereals_with_gluten	-
+en	first infant milk	milk	fish;soybeans
+en	fish cakes	cereals_with_gluten;fish	eggs;soybeans;milk;celery;mustard
+en	fish fingers	cereals_with_gluten;fish	eggs;soybeans;milk;mustard
+en	fish sauce	fish	-
+en	fish stock	fish	celery
+en	fish stock cubes	fish	cereals_with_gluten;soybeans;milk;celery
+en	flaked almonds	tree_nuts	-
+en	flatbread	cereals_with_gluten	soybeans;milk;sesame
+en	flour tortillas	cereals_with_gluten	-
+en	focaccia	cereals_with_gluten	soybeans;milk
+en	follow-on milk	milk	fish;soybeans
+en	frankfurters	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	french dressing	mustard	eggs;milk
+en	fresh cheese	milk	-
+en	fresh egg pasta	cereals_with_gluten;eggs	-
+en	fresh goat cheese	milk	-
+en	fresh pasta	cereals_with_gluten	eggs
+en	fresh tagliatelle	cereals_with_gluten;eggs	-
+en	fromage frais	milk	-
+en	frozen chicken nuggets	cereals_with_gluten	eggs;soybeans;milk;celery;mustard
+en	frozen chips	-	cereals_with_gluten
+en	frozen cod	fish	-
+en	frozen edamame beans	soybeans	-
+en	frozen pizza	cereals_with_gluten;milk	fish;soybeans;celery;mustard
+en	frozen prawns	crustaceans	-
+en	frozen salmon	fish	-
+en	frozen seafood mix	crustaceans;molluscs	fish
+en	frozen white fish fillets	fish	-
+en	frozen yorkshire puddings	cereals_with_gluten;eggs;milk	-
+en	fruit fromage frais	milk	-
+en	fruit ice cream	milk	eggs;soybeans
+en	fruit skyr	milk	-
+en	fruit yogurt	milk	-
+en	full-fat quark	milk	-
+en	fusilli	cereals_with_gluten	eggs
+en	garlic bread	cereals_with_gluten;milk	soybeans
+en	garlic butter	milk	-
+en	garlic mayonnaise	eggs	milk;mustard
+en	garlic naan	cereals_with_gluten;milk	eggs;soybeans
+en	ghee	milk	-
+en	gherkins	-	celery;mustard
+en	giant couscous	cereals_with_gluten	-
+en	ginger biscuits	cereals_with_gluten	eggs;soybeans;milk
+en	gluten-free bread	-	eggs;soybeans;milk;lupin
+en	gluten-free breadcrumbs	-	eggs;soybeans;milk;lupin
+en	gluten-free fish fingers	fish	eggs;mustard
+en	gluten-free flour	-	soybeans;milk;lupin
+en	gluten-free pasta	-	eggs
+en	gluten-free penne	-	eggs
+en	gluten-free pork sausages	-	soybeans;milk;celery;mustard
+en	gluten-free soy sauce	soybeans	-
+en	gluten-free spaghetti	-	eggs
+en	gluten-free tortillas	-	soybeans;milk
+en	gnocchi	cereals_with_gluten	eggs;milk
+en	goat cheese	milk	-
+en	goat's cheese	milk	-
+en	goat's milk	milk	-
+en	gochujang	soybeans	cereals_with_gluten
+en	gorgonzola	milk	-
+en	gouda	milk	-
+en	granola	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+en	granola bar	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+en	grated cheddar	milk	-
+en	grated cheese	milk	-
+en	grated edam	milk	-
+en	grated mozzarella	milk	-
+en	gravy granules	-	cereals_with_gluten;soybeans;milk;celery
+en	greek yogurt	milk	-
+en	greek-style salad cheese	milk	-
+en	green curry paste	-	crustaceans;fish;soybeans
+en	green pesto	milk;tree_nuts	eggs
+en	grilling cheese	milk	-
+en	ground almonds	tree_nuts	-
+en	groundnut oil	-	peanuts
+en	gruyère	milk	-
+en	guacamole	-	milk
+en	haddock	fish	-
+en	hake	fish	-
+en	halibut	fish	-
+en	halloumi	milk	-
+en	ham	-	soybeans;milk;celery
+en	hard cheese	milk	-
+en	hard-boiled eggs	eggs	-
+en	hazelnuts	tree_nuts	-
+en	hoisin sauce	cereals_with_gluten;soybeans	peanuts;sesame
+en	honey mustard	mustard	eggs
+en	honey mustard dressing	mustard	eggs;soybeans;milk
+en	horseradish sauce	-	cereals_with_gluten;eggs;soybeans;milk;mustard
+en	hot cross buns	cereals_with_gluten	eggs;soybeans;milk
+en	hot curry powder	-	celery;mustard
+en	hot dog buns	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	hot smoked salmon	fish	-
+en	hummus	sesame	-
+en	ice cream	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+en	ice cream cones	cereals_with_gluten	soybeans;milk
+en	ice lolly	-	milk
+en	infant milk	milk	fish;soybeans
+en	instant hot chocolate	milk	soybeans
+en	instant mashed potato	-	milk
+en	instant noodles	cereals_with_gluten	crustaceans;eggs;fish;soybeans;milk;celery;sesame
+en	instant porridge	cereals_with_gluten	soybeans;milk;tree_nuts
+en	instant soup	-	cereals_with_gluten;eggs;soybeans;milk;celery
+en	italian dressing	-	eggs;milk;celery;mustard
+en	italian sausage	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	italian-style hard cheese	milk	eggs
+en	kefir	milk	-
+en	ketchup	-	celery
+en	kimchi	-	cereals_with_gluten;crustaceans;fish;soybeans
+en	korma paste	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+en	korma sauce	milk	cereals_with_gluten;soybeans;tree_nuts;celery;mustard
+en	lactose-free cheese	milk	-
+en	lactose-free milk	milk	-
+en	ladyfinger biscuits	cereals_with_gluten;eggs	milk
+en	ladyfingers	cereals_with_gluten;eggs	milk
+en	lasagne sheets	cereals_with_gluten	eggs
+en	lemon curd	eggs;milk	-
+en	light cheddar	milk	-
+en	light cream cheese	milk	-
+en	light mayonnaise	eggs	milk;mustard
+en	linguine	cereals_with_gluten	eggs
+en	liver pate	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+en	low-fat cottage cheese	milk	-
+en	low-fat plain yogurt	milk	-
+en	low-fat quark	milk	-
+en	low-fat yoghurt	milk	-
+en	low-fat yogurt	milk	-
+en	luncheon meat	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	maasdam	milk	-
+en	macadamia nuts	tree_nuts	-
+en	macaroni	cereals_with_gluten	eggs
+en	mackerel	fish	-
+en	mackerel in tomato sauce	fish	-
+en	malt vinegar	cereals_with_gluten	-
+en	margarine	-	soybeans;milk
+en	marinated tofu	soybeans	cereals_with_gluten;sesame
+en	marmite	cereals_with_gluten;celery	-
+en	marshmallows	-	eggs
+en	marzipan	tree_nuts	eggs
+en	mascarpone	milk	-
+en	mayonnaise	eggs	mustard
+en	meat-free mince	-	cereals_with_gluten;eggs;soybeans
+en	microwave popcorn	-	milk
+en	milk	milk	-
+en	milk chocolate chips	milk	soybeans
+en	milk chocolate digestive biscuits	cereals_with_gluten;milk	soybeans
+en	milk dessert with hazelnuts	milk;tree_nuts	cereals_with_gluten;soybeans
+en	mint sauce	-	cereals_with_gluten
+en	miso paste	soybeans	cereals_with_gluten
+en	mixed nuts	tree_nuts	peanuts
+en	mixed nuts and raisins	tree_nuts	peanuts
+en	mixed seeds	-	sesame
+en	mortadella	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+en	mortadella with pistachios	tree_nuts	cereals_with_gluten;soybeans;milk;celery;mustard
+en	mozzarella	milk	-
+en	muesli	cereals_with_gluten	peanuts;soybeans;milk;tree_nuts;sesame
+en	multigrain bread	cereals_with_gluten	soybeans;milk;sesame
+en	mussels	molluscs	-
+en	mustard	mustard	-
+en	mustard powder	mustard	-
+en	mustard seeds	mustard	-
+en	naan	cereals_with_gluten;milk	eggs;soybeans
+en	nut granola	cereals_with_gluten;tree_nuts	peanuts;soybeans;milk;sesame
+en	oat bran	cereals_with_gluten	-
+en	oat cream	cereals_with_gluten	-
+en	oat flour	cereals_with_gluten	-
+en	oat milk	cereals_with_gluten	-
+en	oatcakes	cereals_with_gluten	milk
+en	orzo	cereals_with_gluten	eggs
+en	oyster sauce	molluscs	cereals_with_gluten;soybeans
+en	pancake mix	cereals_with_gluten	eggs;soybeans;milk
+en	pancakes	cereals_with_gluten;eggs;milk	soybeans
+en	paneer	milk	-
+en	panko breadcrumbs	cereals_with_gluten	-
+en	pappardelle	cereals_with_gluten	eggs
+en	parmesan	milk	-
+en	part-baked baguette	cereals_with_gluten	soybeans;milk
+en	pasta	cereals_with_gluten	eggs
+en	peanut butter	peanuts	-
+en	peanut oil	-	peanuts
+en	peanuts	peanuts	-
+en	pearl barley	cereals_with_gluten	-
+en	pecans	tree_nuts	-
+en	pecorino	milk	-
+en	penne	cereals_with_gluten	eggs
+en	pepperoni	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	pesto	milk;tree_nuts	eggs
+en	pickled herring	fish	mustard
+en	pickled onions	-	cereals_with_gluten;mustard
+en	pine nuts	-	tree_nuts
+en	pistachios	tree_nuts	-
+en	pitta bread	cereals_with_gluten	soybeans;milk
+en	pizza base	cereals_with_gluten	soybeans;milk
+en	pizza dough	cereals_with_gluten	-
+en	pizza mozzarella	milk	-
+en	plaice	fish	-
+en	plain flour	cereals_with_gluten	-
+en	plain yogurt	milk	-
+en	plant milk	-	cereals_with_gluten;soybeans;tree_nuts
+en	plant-based butter	-	soybeans;tree_nuts
+en	plant-based cheese	-	soybeans;tree_nuts
+en	plant-based cream	-	cereals_with_gluten;soybeans;tree_nuts
+en	plant-based cream cheese	-	soybeans;tree_nuts
+en	plant-based mince	-	cereals_with_gluten;soybeans
+en	plant-based yogurt	-	cereals_with_gluten;soybeans;tree_nuts
+en	plum sauce	-	cereals_with_gluten;soybeans
+en	pollock	fish	-
+en	pork bratwurst	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	pork liver pate	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+en	pork luncheon meat	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	pork sausage meat	cereals_with_gluten	soybeans;milk;celery;mustard
+en	pork sausages	cereals_with_gluten	soybeans;milk;celery;mustard
+en	potato chips	-	cereals_with_gluten;milk
+en	powdered milk	milk	-
+en	prawn crackers	crustaceans	fish;soybeans
+en	prawns	crustaceans	-
+en	pretzels	cereals_with_gluten	soybeans;milk;sesame
+en	processed cheese	milk	-
+en	processed cheese slices	milk	-
+en	protein bar	milk	cereals_with_gluten;eggs;peanuts;soybeans;tree_nuts
+en	protein yogurt	milk	-
+en	provolone	milk	-
+en	puff pastry	cereals_with_gluten	soybeans;milk
+en	pulled pork	-	cereals_with_gluten;soybeans;celery;mustard
+en	pumpernickel bread	cereals_with_gluten	-
+en	quark	milk	-
+en	quorn mince	eggs	-
+en	ramen noodles	cereals_with_gluten	eggs
+en	ranch dressing	eggs;milk	soybeans;celery;mustard
+en	red curry paste	-	crustaceans;fish;soybeans
+en	red leicester cheese	milk	-
+en	red pepper hummus	sesame	-
+en	red pesto	milk;tree_nuts	eggs
+en	reduced salt soy sauce	cereals_with_gluten;soybeans	-
+en	reduced sugar ketchup	-	celery
+en	reduced-fat crème fraîche	milk	-
+en	reduced-fat edam cheese	milk	-
+en	rice pudding	milk	-
+en	ricotta	milk	-
+en	rigatoni	cereals_with_gluten	eggs
+en	roasted peanuts	peanuts	-
+en	rolled oats	cereals_with_gluten	-
+en	roquefort	milk	-
+en	rye bread	cereals_with_gluten	soybeans;milk;sesame
+en	rye flour	cereals_with_gluten	-
+en	salad cream	eggs;mustard	milk
+en	salami	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	salmon	fish	-
+en	salted butter	milk	-
+en	salted caramel sauce	milk	soybeans
+en	salted cashews	tree_nuts	-
+en	salted mixed nuts	tree_nuts	peanuts
+en	salted peanuts	peanuts	-
+en	salted pistachios	tree_nuts	-
+en	sardines in oil	fish	-
+en	sardines in tomato sauce	fish	-
+en	scallops	molluscs	-
+en	scones	cereals_with_gluten;milk	eggs;soybeans
+en	scotch pancakes	cereals_with_gluten;eggs;milk	soybeans
+en	sea bass	fish	-
+en	sea bream	fish	-
+en	seafood mix	crustaceans;molluscs	fish
+en	seeded bread	cereals_with_gluten	soybeans;milk;sesame
+en	seitan	cereals_with_gluten	soybeans
+en	self-raising flour	cereals_with_gluten	-
+en	semi-hard cheese	milk	-
+en	semolina	cereals_with_gluten	-
+en	sesame burger buns	cereals_with_gluten;sesame	eggs;soybeans;milk
+en	sesame oil	sesame	-
+en	sesame seeds	sesame	-
+en	shaoxing wine	-	cereals_with_gluten
+en	shortbread	cereals_with_gluten;milk	-
+en	shortcrust pastry	cereals_with_gluten	eggs;soybeans;milk
+en	shredded wheat	cereals_with_gluten	-
+en	silken tofu	soybeans	-
+en	single cream	milk	-
+en	skimmed milk	milk	-
+en	skyr	milk	-
+en	sliced cheese	milk	-
+en	sliced cooked chicken	-	soybeans;milk
+en	sliced turkey breast	-	soybeans;milk
+en	smoked cheese	milk	-
+en	smoked haddock	fish	-
+en	smoked ham	-	soybeans;milk;celery
+en	smoked mackerel	fish	-
+en	smoked pork sausage	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	smoked salmon	fish	-
+en	smoked sausage	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	smoked tofu	soybeans	cereals_with_gluten
+en	smoked trout	fish	-
+en	smoked turkey breast	-	soybeans;milk
+en	soba noodles	cereals_with_gluten	-
+en	sour cream	milk	-
+en	sourdough bread	cereals_with_gluten	soybeans;milk;sesame
+en	soy cream	soybeans	-
+en	soy milk	soybeans	-
+en	soy sauce	cereals_with_gluten;soybeans	-
+en	soy yogurt	soybeans	-
+en	spaghetti	cereals_with_gluten	eggs
+en	spelt flour	cereals_with_gluten	-
+en	spicy salami	-	cereals_with_gluten;soybeans;milk;celery;mustard
+en	spinach and ricotta ravioli	cereals_with_gluten;eggs;milk	-
+en	spray whipped cream	milk	-
+en	spreadable butter	milk	-
+en	sprinkles	-	cereals_with_gluten;eggs;soybeans;milk
+en	squid	molluscs	-
+en	steel-cut oats	cereals_with_gluten	-
+en	stir fry sauce	cereals_with_gluten;soybeans	sesame;molluscs
+en	stock	-	cereals_with_gluten;soybeans;milk;celery
+en	stock cubes	-	cereals_with_gluten;eggs;soybeans;milk;celery
+en	stout	cereals_with_gluten	-
+en	straight-to-wok noodles	cereals_with_gluten	eggs
+en	stuffing mix	cereals_with_gluten	eggs;soybeans;milk;celery
+en	sweet and sour sauce	-	cereals_with_gluten;soybeans;celery
+en	sweet shortcrust pastry	cereals_with_gluten	eggs;soybeans;milk
+en	sweet soy sauce	cereals_with_gluten;soybeans	-
+en	sweetened condensed milk	milk	-
+en	taco seasoning	-	celery;mustard
+en	tagliatelle	cereals_with_gluten	eggs
+en	tahini	sesame	-
+en	tamari	soybeans	cereals_with_gluten
+en	tartar sauce	eggs;mustard	milk
+en	tempeh	soybeans	-
+en	teriyaki sauce	cereals_with_gluten;soybeans	sesame
+en	tikka masala paste	-	cereals_with_gluten;soybeans;milk;tree_nuts;celery;mustard
+en	tikka masala sauce	milk	cereals_with_gluten;soybeans;tree_nuts;celery;mustard
+en	tiramisu	cereals_with_gluten;eggs;milk	soybeans;tree_nuts
+en	toddler milk	milk	fish;soybeans
+en	tofu	soybeans	-
+en	tomato pasta sauce	-	milk;celery
+en	tortillas	cereals_with_gluten	-
+en	trout	fish	-
+en	tuna in brine	fish	-
+en	tuna in oil	fish	-
+en	tuna mayonnaise	eggs;fish	milk;mustard
+en	tuna steak	fish	-
+en	turkey bacon	-	soybeans;milk
+en	udon noodles	cereals_with_gluten	-
+en	unsweetened almond milk	tree_nuts	-
+en	unsweetened oat milk	cereals_with_gluten	-
+en	unsweetened soy milk	soybeans	-
+en	vanilla ice cream	milk	eggs;soybeans
+en	vanilla yogurt	milk	-
+en	vegan burgers	-	cereals_with_gluten;soybeans;celery;mustard;lupin
+en	vegan butter	-	soybeans;tree_nuts
+en	vegan cheese	-	soybeans;tree_nuts
+en	vegan cream cheese	-	soybeans;tree_nuts
+en	vegan egg replacer	-	soybeans;lupin
+en	vegan feta	-	soybeans;tree_nuts
+en	vegan ice cream	-	cereals_with_gluten;soybeans;tree_nuts
+en	vegan mayonnaise	-	soybeans;mustard
+en	vegan mince	-	cereals_with_gluten;soybeans;celery;mustard
+en	vegan pesto	-	soybeans;tree_nuts
+en	vegan sausages	-	cereals_with_gluten;soybeans;celery;mustard;lupin
+en	vegan spread	-	soybeans
+en	vegan yogurt	-	cereals_with_gluten;soybeans;tree_nuts
+en	vegetable oil	-	soybeans
+en	vegetable shortening	-	soybeans
+en	vegetable stock	-	cereals_with_gluten;soybeans;celery
+en	vegetable stock cubes	-	cereals_with_gluten;soybeans;milk;celery
+en	vegetable stock powder	-	cereals_with_gluten;soybeans;milk;celery
+en	vegetarian burgers	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+en	vegetarian sausages	-	cereals_with_gluten;eggs;soybeans;milk;celery;mustard
+en	waffles	cereals_with_gluten;eggs;milk	soybeans
+en	walnuts	tree_nuts	-
+en	wasabi paste	-	soybeans;mustard
+en	wheat biscuits	cereals_with_gluten	-
+en	wheat bran	cereals_with_gluten	-
+en	whipping cream	milk	-
+en	white bread	cereals_with_gluten	soybeans;milk;sesame
+en	white chocolate	milk	soybeans
+en	white chocolate chips	milk	soybeans
+en	white fish fillets	fish	-
+en	white miso paste	soybeans	cereals_with_gluten
+en	whole grain rye bread	cereals_with_gluten	-
+en	whole milk	milk	-
+en	whole wheat fusilli	cereals_with_gluten	eggs
+en	whole wheat pasta	cereals_with_gluten	eggs
+en	whole wheat penne	cereals_with_gluten	eggs
+en	whole wheat spaghetti	cereals_with_gluten	eggs
+en	wholegrain crackers	cereals_with_gluten	eggs;soybeans;milk;sesame
+en	wholegrain mustard	mustard	-
+en	wholemeal bread	cereals_with_gluten	soybeans;milk;sesame
+en	wholemeal bread flour	cereals_with_gluten	-
+en	wholemeal flour	cereals_with_gluten	-
+en	wholemeal pitta bread	cereals_with_gluten	soybeans;milk
+en	wholemeal rolls	cereals_with_gluten	soybeans;milk;sesame
+en	wholemeal tortillas	cereals_with_gluten	-
+en	wholewheat couscous	cereals_with_gluten	-
+en	wholewheat fusilli	cereals_with_gluten	eggs
+en	wholewheat pasta	cereals_with_gluten	eggs
+en	wholewheat penne	cereals_with_gluten	eggs
+en	wholewheat spaghetti	cereals_with_gluten	eggs
+en	wild salmon	fish	-
+en	worcestershire sauce	cereals_with_gluten;fish	soybeans;celery
+en	yeast extract	-	cereals_with_gluten;celery
+en	yellow mustard	mustard	-
+en	yogurt drink	milk	-
+en	yorkshire puddings	cereals_with_gluten;eggs;milk	-
+en	za'atar	sesame	-
