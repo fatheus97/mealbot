@@ -126,7 +126,7 @@ def test_a_model_that_must_not_cook_with_wine_is_not_shown_any(youngest: AgeBand
     caffeine = ["káva", "instantní káva", "zelený čaj", "čaj černý", "nescafé", "black tea"]
     fine = [
         "vinný ocet", "nealkoholické pivo", "hroznové víno", "víno hroznové bílé", "zázvorové pivo", "vanilkový cukr bourbon", "vanilkové lusky Bourbon", "obilná káva", "káva z cikorky",
-        "smetana do kávy", "kávová smetana", "heřmánkový čaj", "decaf coffee",
+        "smetana do kávy", "kávová smetana", "heřmánkový čaj", "decaf coffee", "chicory coffee", "coffee creamer",
     ]
     if youngest in (BABY, THREE):  # these are sweet
         fine = [food for food in fine if food not in ("vanilkový cukr bourbon", "nealkoholické pivo")]

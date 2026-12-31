@@ -10,8 +10,10 @@ safe.pulses      the same after our rule                                        
 safe.cooked      recipes where our rule has meat cooked through                        1 of 1182   0 %
 plan.nutrition   Czech meals with every figure                                       427 of 458   93 %
 plan.nutrition   Czech meals with no figure at all                                    15 of 458    3 %
-plan.nutrition   English meals with every figure                                     589 of 652   90 %
+plan.nutrition   English meals with every figure                                     590 of 652   90 %
 plan.nutrition   English meals with no figure at all                                  29 of 652    4 %
+plan.nutrition   Slovak meals with every figure                                       61 of 63    97 %
+plan.nutrition   Slovak meals with no figure at all                                    0 of 63     0 %
 nutrition.table  Czech names of our fridge without figures                           650 of 1737  37 %
 nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
@@ -28,5 +30,7 @@ cook.list        foods of two meals the shopping list would show on two lines   
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %
+plan.wish        foods refused among the tastes of a plan that only the AI keeps out   40 of 633    6 %
+plan.wish        wishes of a plan that hide a food nobody turned down                  0 of 900    0 %
 meal.wish        typed wishes that would refuse a food people did not turn down        9 of 1150   1 %
-meal.wish        typed refusals of a food that only the AI keeps to                  150 of 732   20 %
+meal.wish        typed refusals of a food that only the AI keeps to                  127 of 732   17 %

@@ -79,6 +79,10 @@ _PLAN: Final = Flow(
                  "Puts together the allergies, diets and ages of everybody the plan is for. "
                  "Without their consent to health data it stops here.",
                  RULE, "app/services/health_consent.py:resolve_eaters"),
+            Step("plan.wish", "What the wishes leave out",
+                 "“No mushrooms” typed among the tastes holds for every dish, like a food to avoid. "
+                 "“Dinners without meat” or “our son eats no fish” is left to the AI.",
+                 RULE, "app/services/left_out.py:leave_out_of_the_plan"),
             Step("plan.fridge", "What is at home",
                  "The fridge without food that is out of date, that confirmed plans still need or that "
                  "somebody must not eat, and with what spoils first marked.",
@@ -291,7 +295,9 @@ _SAFE: Final = Flow(
                  RULE, "app/core/dietary_reference.py:resolve_dietary_context"),
             Step("safe.diets", "Foods a diet leaves out", "By the name of the food. Checked for five diets.",
                  RULE, "app/core/diet_foods.py:is_off_the_diet"),
-            Step("safe.children", "What a small child must not get", "By age. Checked.",
+            Step("safe.children", "What a child must not get",
+                 "By age. Checked in the finished recipe for a small child. Wine and other alcohol up to 15 years, "
+                 "coffee and tea up to 4, are only not shown to the AI.",
                  RULE, "app/core/diet_foods.py:is_not_for_the_age"),
             Step("safe.storage", "How long food keeps", "Rather a day less than a day more.",
                  RULE, "app/core/storage_reference.py:storage_reference"),

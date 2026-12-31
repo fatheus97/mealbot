@@ -62,6 +62,7 @@ from app.services.fridge_service import (
     version_token,
 )
 from app.services.kitchen import HouseholdId, Kitchen, unheld_draft
+from app.services.left_out import leave_out_of_the_plan
 from app.services.leftovers import (
     LeftoverAssignment,
     leftover_display_name,
@@ -801,6 +802,8 @@ async def generate_plan_days(
         "ingredients_to_use": wanted_foods(payload),
         "first_day": start_date,
     })
+    # "Bez hub" typed among the wishes holds like a food on the list to avoid.
+    payload = leave_out_of_the_plan(payload)
     past_meals: list[str] = list(payload.past_meals)
     meal_plan: list[SingleDayResponse] = []
 

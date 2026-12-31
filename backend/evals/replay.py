@@ -51,7 +51,7 @@ from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.fridge_dates import shipped_dates
 from app.services.infant_screen import screen_meals_for_infant
-from app.services.left_out import leave_out
+from app.services.left_out import leave_out, leave_out_of_the_plan
 from app.services.nutrition import day_nutrition, missing_key
 from app.services.recipe_wording import (
     cook_through,
@@ -62,7 +62,7 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.step_amounts import BATTER, thicken_batter
-from app.services.week_outline import eatable, holds_avoided, is_avoided
+from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -279,6 +279,23 @@ def _wishes(_: Sequence[Recording]) -> list[Number]:
     return [wrong, left]
 
 
+def _tastes(_: Sequence[Recording]) -> list[Number]:
+    """``plan-wishes.tsv``: what families typed among the tastes of a plan, made up by an AI
+    that did not know the rule, with foods that must be in no dish then ("-": none) and foods
+    that still may."""
+    left = Number("plan.wish", "foods refused among the tastes of a plan that only the AI keeps out")
+    wrong = Number("plan.wish", "wishes of a plan that hide a food nobody turned down")
+    with (FOLDER / "plan-wishes.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            language = {"cs": "Czech", "sk": "Slovak"}.get(row["language"], "English")
+            req = leave_out_of_the_plan(MealPlanRequest(language=language, taste_preferences=[row["wish"]]))
+            for food in row["gone"].split(";"):
+                if food != "-":
+                    left.count(may_be_eaten(food, req), f"{row['wish']}: {food}")
+            wrong.count(not all(may_be_eaten(food, req) for food in row["stays"].split(";")), row["wish"])
+    return [left, wrong]
+
+
 def _hidden(_: Sequence[Recording]) -> list[Number]:
     """``avoid.tsv``: foods people do not eat, and which names of our fridge belong to each
     ("gone") or may ("either"). Written by an AI that had the names and not the rule."""
@@ -315,6 +332,8 @@ def _diets(_: Sequence[Recording]) -> list[Number]:
     shelf = {lang: sorted({name for other, _, name in shelf_rows() if other == lang}) for lang in ("cs", "en")}
     with (FOLDER / "diets.tsv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
+    with (FOLDER / "diets-more.tsv").open(encoding="utf-8", newline="") as file:
+        more = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
     for step, of_children, whom in (("safe.diets", False, "a diet"), ("safe.children", True, "a child")):
         left = Number(step, f"foods not for {whom} that stay in sight")
         wrong = Number(step, f"foods hidden from {whom} that need not be")
@@ -328,14 +347,13 @@ def _diets(_: Sequence[Recording]) -> list[Number]:
             for name in shelf[row["language"]]:
                 if name not in seen:
                     wrong.count(name not in gone | either, f"{who}: {name}")
-        with (FOLDER / "diets-more.tsv").open(encoding="utf-8", newline="") as file:
-            for row in csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
-                if ((who := row["who"]) in _CHILDREN) is of_children:
-                    shown = eatable([StockItemDTO(name=row["food"], quantity_grams=1)], _of(row))
-                    if row["label"] == "H":
-                        left.count(bool(shown), f"{who}: {row['food']}")
-                    elif not shown:
-                        wrong.count(True, f"{who}: {row['food']}")
+        for row in more:
+            if ((who := row["who"]) in _CHILDREN) is of_children:
+                shown = eatable([StockItemDTO(name=row["food"], quantity_grams=1)], _of(row))
+                if row["label"] == "H":
+                    left.count(bool(shown), f"{who}: {row['food']}")
+                elif not shown:
+                    wrong.count(True, f"{who}: {row['food']}")
         out += [left, wrong]
     return out
 def _products(_: Sequence[Recording]) -> list[Number]:
@@ -424,7 +442,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _tastes, _wishes)
 
 
 @cache
