@@ -136,6 +136,9 @@ class TestSpelling:
             "Pečte na 180 stupňů Celsia.",
         ]
         assert meal.name == "Vejce na pánvi"
+        assert _tidied("Navrch dejte sýr apečte 15 minut.", "Rozděřte kaši a přidejte 1 lžičku majeránky.").steps == [
+            "Navrch dejte sýr a pečte 15 minut.", "Rozdělte kaši a přidejte 1 lžičku majoránky.",
+        ]
 
     def test_slovak_is_left_alone(self) -> None:
         steps = ["Na panvici rozohrejte olej.", "Nakrajajte cibuľu a dajte ju do panvice."]
