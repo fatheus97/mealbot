@@ -35,6 +35,13 @@ def _tidied(step: str, name: str = "Večeře") -> PlannedMeal:
     ("Přidejte nakrájenou 300 g červené papriky.", "Přidejte 300 g nakrájené červené papriky."),
     ("Přidejte nakrájené 750 g brambor.", "Přidejte 750 g nakrájených brambor."),
     ("Oloupejte 2 stroužky česneku a utřete ho.", "Oloupejte 2 stroužky česneku a utřete je."),
+    # Butter goes on bread, and nobody salts with pepper.
+    ("Namažte 160 g chleba pomocí 1,5 lžíce másla.", "Na 160 g chleba namažte 1,5 lžíce másla."),
+    ("Opečte chléb a namažte jej pomocí 20 g másla.", "Opečte chléb a na něj namažte 1,5 lžíce másla."),
+    ("Maso osolte 1 lžičkou soli a půl lžičkou mletého pepře.", "Maso osolte 1 lžičkou soli a opepřete půl lžičkou mletého pepře."),
+    ("Pečte v předehřáté troubě na 180 °C 30 minut do zlatova.", "Pečte v troubě předehřáté na 180 °C 30 minut dozlatova."),
+    ("Na rozpuštěném slunečnicovém oleji opékejte palačinky.", "Na rozehřátém slunečnicovém oleji opékejte palačinky."),
+    ("Propláchněte 120 g jáhel horkou vodou, abyste zbavili hořkosti.", "Propláchněte 120 g jáhel horkou vodou, abyste je zbavili hořkosti."),
     # "Dokud".
     ("Vařte, dokud brambory zcela změknou.", "Vařte, dokud brambory zcela nezměknou."),
     ("Opékejte 8 minut, dokud se maso zatáhne.", "Opékejte 8 minut, dokud se maso nezatáhne."),
@@ -62,6 +69,10 @@ def test_it_is_said_as_a_cookbook_would(written: str, read: str) -> None:
 
 
 @pytest.mark.parametrize("written", [
+    "Namažte každý plátek pomocí 60 g másla.",  # not 60 g on each
+    "Osolte půl lžičkou soli a přidejte půl lžičky pepře.",
+    "Na rozpuštěném másle a oleji opékejte cibuli.",
+    "Pečte v předehřáté troubě 30 minut.",
     "Uvařte rýži doměkka a sceďte.",  # nothing says how long
     "Opečte steak a za 5 minut ho otočte.",  # what comes after five minutes is another act
     "Opečte maso, po 3 minutách otočte.",
@@ -73,7 +84,6 @@ def test_it_is_said_as_a_cookbook_would(written: str, read: str) -> None:
     "Podávejte teplé, posypané 30 g nasekaných ořechů.",  # the dish is strewn, not the nuts
     "Přidejte nadrobno nakrájenou 100 g cibule.",  # the adverb would stay behind
     "Přidejte oloupaná rajčata a 5 g bazalky.",
-    "Namažte 140 g chleba pomocí 1,5 lžíce másla.",
     "Vezměte si s sebou 2 rohlíky.",
     "Omáčku přilijte ve 2 dávkách.",
     "Povařte 5 minut.",

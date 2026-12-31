@@ -61,7 +61,7 @@ from app.services.diet_screen import (
     read_by_name,
     takes_a_diet_back,
 )
-from app.services.frying_oil import fry_in_another_oil
+from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -435,6 +435,7 @@ async def ask_and_screen[A: _DayAnswer](
         heat_the_oven(day.meals)
         tidy_wording(day.meals)
         fry_in_another_oil(day.meals, home=owned)
+        enough_oil_for_breading(day.meals)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day
 

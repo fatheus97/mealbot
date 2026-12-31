@@ -1,10 +1,10 @@
-"""Nothing is fried or baked in linseed oil (services/frying_oil.py)."""
+"""Nothing is fried or baked in linseed oil, and what is breaded gets enough oil (services/frying_oil.py)."""
 
 import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.frying_oil import fry_in_another_oil
+from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
 
 
 def _after(oil: str, step: str, *others: str, home: tuple[str, ...] = (), name_en: str | None = None) -> PlannedMeal:
@@ -55,3 +55,37 @@ def test_the_oil_of_the_recipe_takes_it_over() -> None:
 def test_the_english_name_goes_along() -> None:
     [oil] = _after("lněný olej", "Rozehřejte lžíci lněného oleje.", home=("olivový olej",), name_en="flaxseed oil").ingredients
     assert (oil.name, oil.name_en) == ("olivový olej", "olive oil")
+
+
+def _bread(oil: float, *steps: str) -> list[str]:
+    meal = PlannedMeal(
+        name="x", meal_type=MealType.MAIN_COURSE, steps=list(steps),
+        ingredients=[IngredientAmount(name="slunečnicový olej", quantity_grams=oil), IngredientAmount(name="strouhanka", quantity_grams=80)],
+    )
+    enough_oil_for_breading([meal])
+    return meal.steps
+
+
+CZ = "Oleje má být tolik, aby obalené kusy byly ponořené asi do poloviny, podle potřeby ho přilijte."
+COAT = "Obalte řízky v mouce, vejci a strouhance."
+
+
+@pytest.mark.parametrize(("coat", "fry", "read"), [
+    (COAT, "Rozehřejte 50 g oleje na pánvi. Řízky smažte 8 minut.", f"Rozehřejte 50 g oleje na pánvi. {CZ} Řízky smažte 8 minut."),
+    (COAT, "Řízky smažte na oleji 8 minut", f"Řízky smažte na oleji 8 minut. {CZ}"),
+    ("Obaľte rezne v múke, vajci a strúhanke.", "Rezne vyprážajte na rozohriatom oleji.", "Rezne vyprážajte na rozohriatom oleji. Oleja má byť toľko, aby obalené kusy boli ponorené asi do polovice, podľa potreby ho prilejte."),
+    ("Coat the fish in 80 g breadcrumbs.", "Heat 2.5 tablespoons of oil in a pan. Fry the fish.", "Heat 2.5 tablespoons of oil in a pan. The oil should come about halfway up the breaded pieces, so add more if it does not. Fry the fish."),
+])
+def test_what_is_breaded_needs_more_than_a_film_of_oil(coat: str, fry: str, read: str) -> None:
+    assert _bread(50, "Rozehřejte 1 lžíci oleje na cibuli.", coat, fry) == ["Rozehřejte 1 lžíci oleje na cibuli.", coat, read]
+
+
+@pytest.mark.parametrize(("oil", "steps"), [
+    (200, (COAT, "Rozehřejte 200 g oleje a řízky smažte.")),
+    (50, (COAT, "Rozehřejte vrstvu oleje asi 1 cm a řízky smažte.")),
+    (50, (COAT, "Pokapejte olejem a pečte v troubě 25 minut.")),
+    (50, ("Maso smíchejte se strouhankou.", "Karbanátky smažte na oleji.")),
+    (50, ("Heat the oil and fry the onion.", "Sprinkle with breadcrumbs and toss to coat.")),
+])
+def test_no_word_about_the_oil_where_it_is_enough_or_nothing_is_breaded(oil: float, steps: tuple[str, ...]) -> None:
+    assert _bread(oil, *steps) == list(steps)
