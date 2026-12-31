@@ -55,6 +55,7 @@ from app.services.nutrition import (
     item_key,
     missing_key,
     plan_nutrition,
+    recipe_key,
 )
 from tests.conftest import TEST_PASSWORD
 
@@ -186,6 +187,55 @@ class TestKeys:
         # "Frozen yogurt" is ice cream; honey stands in for any prepared food.
         meal = _first(_days([_meal(RICE, {"name": "frozen honey", "quantity_grams": 20})]))
         assert meal.ingredients[1].reason == "not_in_table"
+
+    @pytest.mark.parametrize(("name", "row"), [
+        ("garlic, minced", "minced garlic"),
+        ("chickpeas (cooked, drained)", "cooked chickpeas"),
+        ("chickpeas (canned), drained and rinsed", "canned chickpeas"),
+        ("dried red lentils", "red lentils"),
+        ("beef, minced", "minced beef"),
+        ("2 large onions, finely chopped", None),  # a number is no word we know
+        ("large onion, finely chopped", "onion"),
+        ("unsalted butter, cold and cut into small cubes", "unsalted butter"),
+        ("granulated sugar for topping", "granulated sugar"),
+        ("spaghetti, dried", "spaghetti"),
+        ("blueberries (fresh or frozen)", "blueberries"),
+        ("all-purpose flour, plus extra for dusting", "all-purpose flour"),
+        ("dried chilli flakes", "chili flakes"),  # a spice row
+        ("black pepper, freshly ground", "ground black pepper"),
+    ])
+    def test_how_a_food_is_cut_or_comes_does_not_hide_it(self, name: str, row: str | None) -> None:
+        ref = load_reference()
+        line = IngredientAmount(name=name, quantity_grams=100)
+        if row is None:
+            assert missing_key(line, "English", ref) is not None
+            return
+        key, wanted = recipe_key(line, "English", ref), ref.lookup("en", row)
+        assert key is not None and wanted is not None
+        found = ref.lookup(*key)
+        assert found is not None and found[1] == wanted[1]
+
+    @pytest.mark.parametrize(("name", "row"), [
+        ("fresh egg noodles", None),  # the row is dry
+        ("half-and-half", None),
+        ("potato wedges, homestyle", None),
+        ("raw honey", None),
+        ("peppers, chopped", None),  # not the spice
+        ("cold brew coffee", None),
+        ("crushed red pepper for the oil", "crushed red pepper"),  # the flakes
+        ("dried tomatoes, chopped", "dried tomatoes"),
+        ("chicken stock cubes, crumbled", "chicken stock cube"),
+        ("frozen chopped spinach", "frozen spinach"),
+    ])
+    def test_a_word_that_makes_another_food_is_not_dropped(self, name: str, row: str | None) -> None:
+        ref = load_reference()
+        key = recipe_key(IngredientAmount(name=name, quantity_grams=100), "English", ref)
+        assert key is not None
+        found = ref.lookup(*key)
+        assert (found and found[0].key) == row
+
+    def test_a_chopped_fridge_item_is_not_dated_as_the_whole_one(self) -> None:
+        assert item_key("onion, chopped", None, "English", load_reference()) == ("en", "onion, chopped")
 
     @pytest.mark.parametrize(("name", "name_en"), [("hovězí kosti", "beef bones"), ("kuřecí skelet", None), ("beef soup bones", None)])
     def test_the_bones_of_a_broth_do_not_hide_the_rest(self, name: str, name_en: str | None) -> None:

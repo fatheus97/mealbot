@@ -264,7 +264,7 @@ def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
                          for i in meal.ingredients if (key := missing_key(i, language, ref))]
                 whole.count(bool(figure.complete))
                 none.count(figure.withheld_reason is not None, f"{meal.name}: {', '.join(lacks) or figure.withheld_reason}")
-                if figure.per_serving and meal.meal_type in MAIN_MEALS and r.request.youngest != AgeBand.BABY:
+                if figure.complete and figure.per_serving and meal.meal_type in MAIN_MEALS and r.request.youngest != AgeBand.BABY:
                     kcal = round(figure.per_serving.kcal)
                     plates.count(kcal not in _ONE_PLATE, f"{meal.name}: {kcal} kcal")
         out += [whole, none]
