@@ -163,6 +163,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
     Measured("plan.wording", _DEC31, "Recipes that ask for half as much honey or syrup again", "10 of 80", "0 of 80",
              "recorded English recipes read by a second reader in the role of a cook. A tablespoon counted as 15 g like oil, it is 21 g", 1192),
+    Measured("plan.wording", _DEC31, "Czech recipes with a misspelt word that our list now puts right", None, "75 of 3,483",
+             "every Czech recipe we have recorded. The words were found by code: rare, and one letter away from a common one"),
     Measured("safe.cooked", _DEC31, "Recipes with fried chicken liver that kept it pink or did not say when it is done", "2 of 2", "0 of 2",
              "every recipe we have recorded, 12,452. No other poultry, pork or mince was left pink, and the shortest time for chicken was 8 minutes in thin slices"),
     Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
