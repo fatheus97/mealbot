@@ -16,6 +16,7 @@ const PAGES = [
   { file: "cs/spotrebovat.html", path: "/cs/spotrebovat", lang: "cs", login: false },
   { file: "cs/bezlepkovy-jidelnicek.html", path: "/cs/bezlepkovy-jidelnicek", lang: "cs", login: false },
   { file: "cs/jak-dlouho-vydrzi-po-otevreni.html", path: "/cs/jak-dlouho-vydrzi-po-otevreni", lang: "cs", login: false },
+  { file: "cs/jak-dlouho-vydrzi-v-lednici.html", path: "/cs/jak-dlouho-vydrzi-v-lednici", lang: "cs", login: false },
 ] as const;
 
 let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
@@ -129,6 +130,7 @@ it("sends no tags for a plain visit", async () => {
 it.each([
   [PAGES[4], "bezlepkovy-jidelnicek"],
   [PAGES[5], "jak-dlouho-vydrzi-po-otevreni"],
+  [PAGES[6], "jak-dlouho-vydrzi-v-lednici"],
 ] as const)("counts a plain visit to a search page under the page's own name (%#)", async (page, utm_content) => {
   stubFetch();
   await load(page, "");
