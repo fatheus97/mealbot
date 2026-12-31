@@ -57,6 +57,7 @@ from app.services.health_consent import (
     merge_entries,
     merged_request_json,
     plan_health_rows,
+    portions_of,
     repeat_entries,
     request_to_store,
     require_health_consent,
@@ -275,6 +276,7 @@ async def repeat_plan(
         written_for_the_age = youngest_of({request.youngest, for_eaters.youngest}) == request.youngest
         # Whoever is a year older by now, or was not there then.
         request.child_age = for_eaters.youngest
+        request.portions = portions_of(for_eaters, source.people_count)
         _screen_for_eaters(original, entries, request.language, request.allergens, request.child_age)
 
     # Today's fridge, through the same helper generation uses (past-dated food

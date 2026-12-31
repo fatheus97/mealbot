@@ -47,10 +47,10 @@ function bornMonthsAgo(months: number): string {
 }
 
 function person(id: number, name: string, over: Partial<HouseholdPerson> = {}): HouseholdPerson {
-  return { id, name, born: null, diet: profile(), diet_hidden: false, diet_yours: true, ...over };
+  return { id, name, born: null, portion: 1, diet: profile(), diet_hidden: false, diet_yours: true, ...over };
 }
-const MAX = person(5, "Max", { born: bornMonthsAgo(40), diet: profile({ allergens: ["eggs"] }) });
-const ELLA = person(6, "Ella", { born: bornMonthsAgo(8), diet: profile({ allergens: ["milk"] }) });
+const MAX = person(5, "Max", { born: bornMonthsAgo(40), portion: 0.46, diet: profile({ allergens: ["eggs"] }) });
+const ELLA = person(6, "Ella", { born: bornMonthsAgo(8), portion: 0, diet: profile({ allergens: ["milk"] }) });
 const GRANDMA = person(7, "Grandma");
 
 function household(members: HouseholdMember[], people?: HouseholdPerson[]): Household {
@@ -410,12 +410,12 @@ describe("children and guests without an account", () => {
   });
 
   it.each([
-    [[], 1], [[12], 2], [[12, 83], 2], [[84], 2], [[8], 1], [[40, 40, 40], 3], [Array(12).fill(200), 10],
-  ] as [number[], number][])("counts you with children of %j months as %i", async (ages, people) => {
-    setUp([ME, ...(ages.length === 0 ? [PARTNER] : [])], authState(), ages.map((m, i) => person(i + 5, `child ${i}`, { born: bornMonthsAgo(m) })));
+    [[], 1], [[0.33], 2], [[0.33, 0.64], 2], [[0.78], 2], [[0.46, 0.46, 0.46], 3], [[1, 0.46, 0.64], 3], [Array(12).fill(1), 10],
+  ] as [number[], number][])("counts you with people who eat %j of a portion as %i", async (portions, people) => {
+    setUp([ME, ...(portions.length === 0 ? [PARTNER] : [])], authState(), portions.map((p, i) => person(i + 5, `child ${i}`, { portion: p })));
     renderWithProviders(<Harness />);
     await screen.findByLabelText("me@example.com (you)");
-    if (ages.length === 0) await userEvent.setup().click(box("partner@example.com"));
+    if (portions.length === 0) await userEvent.setup().click(box("partner@example.com"));
     expect(count()).toBe(people);
   });
 

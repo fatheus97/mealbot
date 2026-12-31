@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, calendarLeftoverTitle, lowerFirst } from "./leftovers";
+import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, mealsCookedFor, calendarLeftoverTitle, lowerFirst } from "./leftovers";
 import { formatISODate } from "./planDates";
 import type { MealPlanResponse } from "../types";
 
@@ -45,6 +45,13 @@ function plan(): MealPlanResponse {
     shopping_list: [],
   };
 }
+
+describe("mealsCookedFor", () => {
+  it("counts the dish and the meals that are its leftovers", () => {
+    expect(mealsCookedFor(plan(), 0, 0)).toBe(2);
+    expect(mealsCookedFor(plan(), 1, 0)).toBe(1);
+  });
+});
 
 describe("leftoverStorageOf", () => {
   it("answers for a meal that a later meal reheats, from that link", () => {

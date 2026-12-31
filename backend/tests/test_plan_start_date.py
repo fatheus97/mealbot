@@ -4,6 +4,7 @@ Day N (1-based) of a plan maps to start_date + (N - 1). start_date is nullable
 (NULL = unscheduled); it's a column stamped onto MealPlanResponse/MealPlanSummary
 on read, never persisted inside response_json.
 """
+import json
 from datetime import date
 from unittest.mock import AsyncMock, patch
 
@@ -76,6 +77,13 @@ class TestStartDateAtGeneration:
         detail = await client.get(f"/api/plan/{plan_id}")
         assert detail.status_code == 200
         assert detail.json()["start_date"] == "2026-08-01"
+
+    async def test_a_plan_says_for_how_many_people_it_is(self, client: AsyncClient, db_session: AsyncSession) -> None:
+        plan_id = (await _create_plan(client)).json()["plan_id"]
+        assert (await client.get(f"/api/plan/{plan_id}")).json()["people_count"] == 2
+        # From the row: the stored answer keeps no second copy that could differ.
+        plan = await db_session.get(MealPlan, plan_id)
+        assert plan is not None and json.loads(plan.response_json)["people_count"] is None
 
     async def test_no_start_date_is_null(self, client: AsyncClient) -> None:
         resp = await _create_plan(client)

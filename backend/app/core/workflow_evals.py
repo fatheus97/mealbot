@@ -85,6 +85,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.day", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),
     Measured("plan.wording", _DEC30, "Recipes with 15 g or less of something still in grams", "18 %", "5 %",
              "1,110 recorded Czech and English recipes, what is left is mostly fresh herbs", 1172),
+    Measured("plan.wording", _DEC31, "Pancake recipes with batter like water", "1 of 164", "0 of 164",
+             "recorded recipes with flour or oats; the owner met two more while cooking", 1177),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
     Measured("plan.day", _DEC30, "Foods whose amount in the steps is not the one on the list", None, "29 of 2,395", "652 recorded English recipes, most of them amounts for one bowl", 1175),
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),

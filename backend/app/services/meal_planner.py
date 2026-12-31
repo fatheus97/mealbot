@@ -60,6 +60,7 @@ from app.services.left_out import leave_out
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, say_how_pulses_come, tidy_wording
 from app.services.rule_counts import count_rule
+from app.services.step_amounts import thicken_batter
 from app.services.stock_meals import makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
@@ -397,6 +398,7 @@ async def ask_and_screen[A: _DayAnswer](
     def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
         correct_czech_slips(day.meals)
         say_how_pulses_come(day.meals, home=owned, tins=youngest is not AgeBand.BABY)
+        thicken_batter(day.meals)  # first, while the steps say it in ml
         tidy_wording(day.meals)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day

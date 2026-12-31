@@ -125,7 +125,7 @@ _PLAN: Final = Flow(
         ),
         (
             Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
-                 "beans from a tin rinsed.", RULE, "app/services/recipe_wording.py:tidy_wording"),
+                 "beans from a tin rinsed, pancake batter that is not like water.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",
@@ -231,7 +231,7 @@ _COOK: Final = Flow(
                  RULE, "app/services/fridge_service.py:allocate_fifo"),
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
-            Step("cook.health", "Apple Health and Health Connect", "One serving, only when every figure is known. "
+            Step("cook.health", "Apple Health and Health Connect", "An adult's serving, only when every figure is known. "
                  "Only in the phone apps. Meals cooked before can be added in Settings.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
             Step("cook.waste", "Thrown away", "What went to waste and why.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
