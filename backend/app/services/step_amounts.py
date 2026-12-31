@@ -37,8 +37,12 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
 
 
 def _same_word(name: str, word: str) -> bool:
-    """In any form: "mléko" and "mléka", "vločky" and "vloček"."""
-    return word.startswith(name[:max(3, len(name) - (1 if len(name) < 6 else 2))])
+    """In any form: "mléko" and "mléka", "vločky" and "vloček". Not "cukr" and "cuketa", nor
+    "ryba" and "rybíz"."""
+    name, word = name.removesuffix("s"), word.removesuffix("s")
+    if len(name) < 6 and name[-1:] not in "aeiouyáéíóúůýě":
+        return word.startswith(name)
+    return word.startswith(name[:max(3, len(name) - (1 if len(name) < 6 else 2))]) and word[:5] != "rybíz"
 
 
 #: What a step says about food somebody added to the list and to no step.

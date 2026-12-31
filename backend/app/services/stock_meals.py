@@ -137,10 +137,15 @@ def makes_a_main(name: str, language: str | None) -> bool:
 
 
 def turned_down(meal: PlannedMeal, language: str | None) -> list[TriedDish]:
-    """``tried`` of the meal that takes the place of this one. What a dish is
-    built on is the food that brings the most protein: the eggs of a pan of
-    vegetables. That of its side counts half, so it is the ham of a pasta with
-    ham, and the pasta where there is nothing but tomatoes with it."""
+    """``tried`` of the meal that takes the place of this one."""
+    return [*meal.tried, made_as(meal, language)][-MAX_TRIED:]
+
+
+def made_as(meal: PlannedMeal, language: str | None) -> TriedDish:
+    """A dish by its name and its foods, first the one it is built on: that which
+    brings the most protein, the eggs of a pan of vegetables. That of its side
+    counts half, so it is the ham of a pasta with ham, and the pasta where there
+    is nothing but tomatoes with it."""
     foods = sorted(
         (i for i in meal.ingredients if not i.is_spice and helping_grams(i.name, language) is not None),
         key=lambda i: -i.quantity_grams,
@@ -155,7 +160,7 @@ def turned_down(meal: PlannedMeal, language: str | None) -> list[TriedDish]:
 
     main = max(foods, key=protein, default=None)
     names = [i.name for i in ([main] if main else []) + [i for i in foods if i is not main]]
-    return [*meal.tried, TriedDish(name=meal.name[:200], foods=names[:4])][-MAX_TRIED:]
+    return TriedDish(name=meal.name[:200], foods=names[:4])
 
 
 def _in_the_table(name: str, language: str | None) -> tuple[Alias, Food] | None:
