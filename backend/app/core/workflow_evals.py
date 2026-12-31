@@ -135,7 +135,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
     Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
     Measured("safe.storage", _DEC31, "Meat in the fridge without a storage time from our table", "251 of 344", "178 of 344",
-             "names of our fridge. Every raw cut has one now; the rest is sausages, ham and ready meals"),
+             "names of our fridge. Raw cuts have one now, wild boar aside; the rest is sausages, ham and ready meals"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),
