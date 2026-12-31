@@ -141,8 +141,13 @@ Czech guidance, read on 2026-12-28:
   infants), popcorn, hard sweets, frankfurters. Subtracting three words from the list is safer than writing a
   new one: the first draft kept only the nuts and would have let popcorn through.
 - Full-fat dairy up to 2 years, and not only wholegrain under 2 (NHS), go to the model for that age.
-- "No alcohol" has no source: none of the pages read mentions it. It is a request to the model, and the app claims
-  nothing about it.
+- "No alcohol" in cooking has no source. The UK's Chief Medical Officers write that "an alcohol-free childhood is
+  the healthiest and best option" (guidance of 17 December 2009), and that is about drinking. It is a request to the
+  model, and the app claims nothing about it. Since 31 December 2026 the model is not shown wine, beer or spirits
+  either when a child up to 15 eats along.
+- Coffee and tea are not shown to it for a child up to 4 years: "Tea and coffee are not suitable for babies or young
+  children" ([NHS](https://www.nhs.uk/baby/weaning-and-feeding/drinks-and-cups-for-babies-and-young-children/),
+  reviewed on 5 October 2022). Energy drinks not to any child.
 - Raw seafood and undercooked meat (Prague; the NHS names raw shellfish) are screened from 6 months to 4 years by the
   words that mean they are eaten raw: sashimi, tartare, ceviche, carpaccio, medium-rare.
 - **`MealPlanRequest.youngest` turns the diets and the age into the active rules,** and everything asks it: the

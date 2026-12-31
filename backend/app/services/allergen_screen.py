@@ -518,6 +518,7 @@ def _czech_rules(allergen: Allergen, ready: bool = False) -> tuple[re.Pattern[st
 _CZECH_RULES = {allergen: _czech_rules(allergen) for allergen in CZECH_TERMS}
 _CZECH_READY = {allergen: _czech_rules(allergen, ready=True) for allergen in READY_TERMS_CS}
 _NOT_THE_FOOD = re.compile(NOT_THE_FOOD)
+_VEGANSKY = re.compile(r"(?<!ne[- ])\bvegansk")
 _NOT_THE_FOOD_CS = [_czech_pattern(entry) for entry in NOT_THE_FOOD_CS]
 
 
@@ -537,6 +538,8 @@ def _ready_hit(names: Sequence[str], allergen: Allergen, *, czech: bool) -> str 
                 free = free or n > 0
             if found := terms.search(said):
                 return found.group()
+        if allergen in (Allergen.MILK, Allergen.EGGS) and _VEGANSKY.search(said):
+            return None  # "veganská carbonara": the Czech list cleared only its own words
         if found_en := _find_violation_term(said, READY_TERMS.get(allergen, ()), frozenset()):
             return found_en
         if free:

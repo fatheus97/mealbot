@@ -42,6 +42,7 @@ from app.models.plan_models import (
     MealPlanRequest,
     PlannedMeal,
     SingleDayResponse,
+    StockItemDTO,
     TriedDish,
 )
 from app.services.allergen_screen import screen_meals_for_allergens
@@ -60,7 +61,7 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.step_amounts import BATTER, thicken_batter
-from app.services.week_outline import holds_avoided, is_avoided
+from app.services.week_outline import eatable, holds_avoided, is_avoided
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -283,6 +284,47 @@ def _hidden(_: Sequence[Recording]) -> list[Number]:
     return [left, wrong]
 
 
+#: Who a line of ``diets.tsv`` is about, when it is no diet.
+_CHILDREN = {"baby": AgeBand.BABY, "toddler": AgeBand.THREE_AND_FOUR, "school": AgeBand.SCHOOL}
+
+
+def _diets(_: Sequence[Recording]) -> list[Number]:
+    """``diets.tsv``: which names of our fridge a diet or a child does not get, written like
+    ``avoid.tsv``. What the AI is shown is measured, so ``eatable`` with all it asks.
+    ``diets-more.tsv`` is what a second AI made up to break the rule."""
+    def _of(row: dict[str, str]) -> MealPlanRequest:
+        age = _CHILDREN.get(row["who"])
+        return MealPlanRequest(
+            language="Czech" if row["language"] == "cs" else "English", child_age=age, diet_types=[] if age else [DietType(row["who"])],
+        )
+
+    out = []
+    shelf = {lang: sorted({name for other, _, name in shelf_rows() if other == lang}) for lang in ("cs", "en")}
+    with (FOLDER / "diets.tsv").open(encoding="utf-8", newline="") as file:
+        rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
+    for step, of_children, whom in (("safe.diets", False, "a diet"), ("safe.children", True, "a child")):
+        left = Number(step, f"foods not for {whom} that stay in sight")
+        wrong = Number(step, f"foods hidden from {whom} that need not be")
+        for row in rows:
+            if ((who := row["who"]) in _CHILDREN) is not of_children:
+                continue
+            seen = {item.name for item in eatable([StockItemDTO(name=name, quantity_grams=1) for name in shelf[row["language"]]], _of(row))}
+            gone, either = ({*row[column].split(";")} - {"-"} for column in ("gone", "either"))
+            for name in sorted(gone):
+                left.count(name in seen, f"{who}: {name}")
+            for name in shelf[row["language"]]:
+                if name not in seen:
+                    wrong.count(name not in gone | either, f"{who}: {name}")
+        with (FOLDER / "diets-more.tsv").open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
+                if ((who := row["who"]) in _CHILDREN) is of_children:
+                    shown = eatable([StockItemDTO(name=row["food"], quantity_grams=1)], _of(row))
+                    if row["label"] == "H":
+                        left.count(bool(shown), f"{who}: {row['food']}")
+                    elif not shown:
+                        wrong.count(True, f"{who}: {row['food']}")
+        out += [left, wrong]
+    return out
 def _products(_: Sequence[Recording]) -> list[Number]:
     """``products.tsv``: the names of our fridge with the allergens each holds and may hold.
     Written by an AI that had the names and not the lists."""
@@ -325,7 +367,8 @@ def _listed(days: Sequence[Recording]) -> list[Number]:
 
 
 def _storage(_: Sequence[Recording]) -> list[Number]:
-    """Raw meat and fish first: a wrong guess of the AI matters most there."""
+    """Raw meat and fish first: a wrong guess of the AI matters most there. What is one the
+    diet and allergen words say, so the total moves when those change."""
     guessed = Number("safe.storage", "fridge names of meat and fish our table has no storage time for")
     seafood = [Allergen.FISH, Allergen.CRUSTACEANS, Allergen.MOLLUSCS]
     dates = shipped_dates()
@@ -368,7 +411,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _products, _storage, _listed, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _wishes)
 
 
 @cache

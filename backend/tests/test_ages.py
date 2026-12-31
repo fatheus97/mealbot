@@ -120,6 +120,30 @@ def test_what_is_only_asked_for_is_not_offered_either(
     ]
 
 
+@pytest.mark.parametrize("youngest", [BABY, THREE, SCHOOL, None])
+def test_a_model_that_must_not_cook_with_wine_is_not_shown_any(youngest: AgeBand | None) -> None:
+    alcohol = ["červené víno", "pivo", "rum", "white wine", "medovina", "energetický nápoj"]
+    caffeine = ["káva", "instantní káva", "zelený čaj", "čaj černý", "nescafé", "black tea"]
+    fine = [
+        "vinný ocet", "nealkoholické pivo", "hroznové víno", "víno hroznové bílé", "zázvorové pivo", "vanilkový cukr bourbon", "vanilkové lusky Bourbon", "obilná káva", "káva z cikorky",
+        "smetana do kávy", "kávová smetana", "heřmánkový čaj", "decaf coffee",
+    ]
+    if youngest in (BABY, THREE):  # these are sweet
+        fine = [food for food in fine if food not in ("vanilkový cukr bourbon", "nealkoholické pivo")]
+    if youngest == BABY:
+        fine = [food for food in fine if "hroznové" not in food]
+    stock = [StockItemDTO(name=name, quantity_grams=100) for name in (*fine, *alcohol, *caffeine)]
+    seen = [item.name for item in eatable(stock, MealPlanRequest(language="Czech", child_age=youngest))]
+    assert seen == [*fine, *(alcohol if youngest is None else ()), *(caffeine if youngest in (SCHOOL, None) else ())]
+
+
+def test_the_roll_is_not_the_sausage() -> None:
+    req = MealPlanRequest(language="Czech", child_age=THREE)
+    fine = ["hamburgerové bulky", "rohlíky na hot dog", "arašídová omáčka", "olej z vlašských ořechů", "cukrové lusky"]
+    off = ["párky", "lékořice", "studentská směs", "zrající kozí sýr", "popping corn"]
+    assert [item.name for item in eatable([StockItemDTO(name=name, quantity_grams=100) for name in (*fine, *off)], req)] == fine
+
+
 def test_an_edited_meal_warns_of_what_is_not_for_the_child() -> None:
     meal = PlannedMeal(
         name="Kaše", meal_type=MealType.DINNER, steps=["Posypte ořechy.", "Serve with whole walnuts."],

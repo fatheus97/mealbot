@@ -3,9 +3,11 @@ the words are right over 2,330 names is in ``evals/recordings/products.tsv``."""
 
 import pytest
 
+from app.core.bought_ready import NOT_THE_FOOD_CS
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMeal
+from app.services import allergen_screen
 from app.services.allergen_screen import (
     edit_warnings,
     label_free_from_products,
@@ -36,7 +38,7 @@ HOLDS = [
     (MILK, """muffin | palačinky | mražená pizza | pizza margherita | loupák | houbová omáčka | svíčková na smetaně | cappuccino 3v1 | kapučíno | lentilky |
         mražené lasagne | korma omáčka | scones | garlic bread | rice pudding | mushroom sauce | anglický muffin s máslem | veganské pesto se sýrem |
         smetanová pizza omáčka | čokoládová pěna | pizza šunka | pizza šunka a žampiony | pizza salám | pizza ham and pineapple | smažák | Twix |
-        instantní pudinkový prášek | pudink v prášku bez vaření | ne-veganská mozzarella | non-vegan cheddar"""),
+        instantní pudinkový prášek | pudink v prášku bez vaření | ne-veganská mozzarella | ne-veganská carbonara | non-vegan cheddar"""),
     (GLUTEN, """pizza | perník | krokety | kvásek | karbanátky | sekaná | pečená sekaná | houbová polévka v prášku | pizza base | ale | brown sauce |
         boloňská omáčka na špagetách | sójová omáčka na těstoviny | bezlepková tortilla a houska | pizza šunka sýr | pizza ham & cheese | kari pasta a pizza |
         omáčka a pizza | omáčka na těstoviny carbonara | omáčka na těstoviny Knorr |
@@ -53,9 +55,9 @@ FREE = [
         pancake syrup | muffin cases | potato waffles | veganské muffiny | egg-free pancakes | coleslaw mix | donut peaches | masová roláda"""),
     (MILK, """koření na pizzu | mouka pro pizzu | rajčata na neapolskou pizzu | pizza koření | omáčka na pizzu | sugo pizza | pizza base | pizza passata |
         tikka masala koření | korma kari koření | tikka curry paste | vodový nanuk | pudinkový prášek | ztužovač šlehačky | kapucínka | čokoládové penízky |
-        budapešťské koření | veganská pizza | English muffins | rice pudding rice | pizzová omáčka | pizzové těsto | pizza základ | fish pie mix | vanilkový pudink v prášku"""),
+        budapešťské koření | veganská pizza | veganská carbonara omáčka | English muffins | rice pudding rice | pizzová omáčka | pizzové těsto | pizza základ | fish pie mix | vanilkový pudink v prášku"""),
     (GLUTEN, """kuřecí korpus | sekaná petrželka | rýžový kvásek | kvásek z rýžové mouky | ginger ale | špagetová dýně | vločková sůl | dortové želé | bezlepková pizza |
-        omáčka na těstoviny | rajčatová omáčka na těstoviny | koření na karbanátky | hovězí hamburger | sendvičová šunka | rice porridge |
+        omáčka na těstoviny | rajčatová omáčka na těstoviny | Omáčka na těstoviny. | koření na karbanátky | hovězí hamburger | sendvičová šunka | rice porridge |
         petržel sekaná | rajčata sekaná | cibule jemně sekaná | red onion rings | sandwich ham | koření na burrito | bezlepková kukuřičná tortilla | chlebovník"""),
     (Allergen.PEANUTS, "nudle na pad thai | pad thai rice noodles"),
     (NUTS, "tygří ořech"),
@@ -136,3 +138,9 @@ def test_a_sentence_speaks_of_the_dish() -> None:
 def test_pasta_sauce_is_not_the_pasta_of_a_step() -> None:
     dish = _dish("pasta sauce", title="Aubergine bake", step="Cook the pasta for 10 minutes and toss it with the sauce.")
     assert screen_meals_for_allergens([dish], [GLUTEN], language="English")
+
+
+def test_the_phrases_that_only_look_like_the_food_come_first() -> None:
+    """``_ready_hit`` counts them off to know which of the others said "without"."""
+    for _, others in allergen_screen._CZECH_READY.values():
+        assert others[:len(NOT_THE_FOOD_CS)] == allergen_screen._NOT_THE_FOOD_CS

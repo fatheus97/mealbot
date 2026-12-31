@@ -9,6 +9,9 @@ sentence. They only ever add to what the other lists find; nothing here clears a
 Czech entries are written as in ``allergen_terms_cs.py``. A food only some brands make
 with the allergen belongs into ``FREE_FROM_PRODUCTS``. Scored in ``evals/replay.py``
 (step ``safe.allergens``).
+
+No person has read these lists yet. An AI wrote them, two others that had not seen them
+tried to find what they miss.
 """
 
 from typing import Final
