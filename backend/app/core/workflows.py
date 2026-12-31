@@ -129,7 +129,7 @@ _PLAN: Final = Flow(
         ),
         (
             Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
-                 "beans from a tin rinsed, pancake batter that is not like water, the oven heated first.", RULE, "app/services/recipe_wording.py:tidy_wording"),
+                 "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",

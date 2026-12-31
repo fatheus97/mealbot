@@ -28,6 +28,8 @@ class _Kind(NamedTuple):
 
 
 _WET: Final = _Kind(5, 15)
+#: Honey and syrup are heavier than water: USDA has 21 g and 20 g to a tablespoon.
+_HONEY: Final = _Kind(7, 21, most=63)
 _SUGAR: Final = _Kind(4.2, 12.6)
 _SALT: Final = _Kind(5, 15, pinch=1.5)
 _SPICE: Final = _Kind(2, 6, most=18, pinch=0.7)
@@ -54,7 +56,8 @@ _CZECH_FOODS: Final = (
     (re.compile(r"(?:.* )?cukru"), _SUGAR),
     (re.compile(r"(?:kypřicího )?prášku do pečiva|jedlé sody"), _BAKING),
     (re.compile(r"(?:.* )?(?:kakaa|škrobu|mouky)"), _POWDER),
-    (re.compile(r"(?:.* )?(?:oleje|másla|sádla|medu|hořčice|octa|octu|šťávy|protlaku|sirupu|omáčky|majonézy|kečupu|pesta|vody|mléka|smetany|vývaru|vína|jogurtu)"), _WET),
+    (re.compile(r"(?:.* )?(?:medu|sirupu)"), _HONEY),
+    (re.compile(r"(?:.* )?(?:oleje|másla|sádla|hořčice|octa|octu|šťávy|protlaku|omáčky|majonézy|kečupu|pesta|vody|mléka|smetany|vývaru|vína|jogurtu)"), _WET),
 )
 _ENGLISH_FOODS: Final = (
     (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano|(?:(?:finely )?chopped )?(?:thyme|rosemary)(?: leaves)?"), _DRIED),
@@ -65,7 +68,8 @@ _ENGLISH_FOODS: Final = (
     (re.compile(r"(?:.* )?sugar"), _SUGAR),
     (re.compile(r"baking powder|baking soda|bicarbonate of soda"), _BAKING),
     (re.compile(r"(?:.* )?(?:cocoa|cocoa powder|cornflour|cornstarch|starch|flour)"), _POWDER),
-    (re.compile(r"(?:.* )?(?:oil|butter|lard|ghee|honey|mustard|vinegar|juice|puree|purée|paste|syrup|sauce|mayonnaise|ketchup|pesto|water|milk|cream|stock|broth|yogurt|yoghurt|extract|essence|sriracha)"), _WET),
+    (re.compile(r"(?:.* )?(?:honey|syrup|molasses|treacle)"), _HONEY),
+    (re.compile(r"(?:.* )?(?:oil|butter|lard|ghee|mustard|vinegar|juice|puree|purée|paste|sauce|mayonnaise|ketchup|pesto|water|milk|cream|stock|broth|yogurt|yoghurt|extract|essence|sriracha)"), _WET),
 )
 
 # "5–10 g", "5 g až 10 g", "1/2 g": the number is only the end of the amount, and

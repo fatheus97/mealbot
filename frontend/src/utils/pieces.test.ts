@@ -152,6 +152,8 @@ describe('formatRecipeAmount', () => {
     [15, 'butter', '1 lžíce (15 g)'],
     [45, 'soy sauce', '3 lžíce (45 g)'],
     [10, 'lemon juice', '2 lžičky (10 g)'],
+    [40, 'honey', '2 lžíce (40 g)'], // heavier than oil
+    [20, 'maple syrup', '1 lžíce (20 g)'],
     [5, 'sugar', '1 lžička (5 g)'],
     [15, 'brown sugar', '1 lžíce (15 g)'],
     [2, 'vanilla extract', 'půl lžičky (2 g)'],
