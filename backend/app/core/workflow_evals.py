@@ -150,6 +150,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
              "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
              "it first missed 180 of 443 (260 before)"),
+    Measured("plan.wording", _DEC31, "Recipes that bake and never say to heat the oven", "391 of 1,362", "0 of 1,362",
+             "every recipe we have recorded that uses the oven. 76 of them named no temperature either"),
     Measured("safe.cooked", _DEC31, "Recipes with fried chicken liver that kept it pink or did not say when it is done", "2 of 2", "0 of 2",
              "every recipe we have recorded, 12,452. No other poultry, pork or mince was left pink, and the shortest time for chicken was 8 minutes in thin slices"),
     Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
