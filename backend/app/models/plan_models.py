@@ -1343,6 +1343,8 @@ class MealPlanResponse(BaseModel):
     # the row the same way. The planner starts from it: a plan opened from a
     # list is confirmed, a repeated copy is not until it is confirmed.
     confirmed: bool = False
+    # For how many people its amounts are, from the row as well.
+    people_count: int | None = None
     # When the plan was finished (None = it was not), from the row as well.
     finished_at: datetime | None = None
     # Which version of the meals this is (api/plan.py content_version), so a

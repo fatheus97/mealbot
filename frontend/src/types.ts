@@ -233,6 +233,8 @@ export interface MealPlanResponse {
   // Confirmed on the server (shopped for, its meals cookable). A plan opened
   // from a list is; a repeated copy is not until it is confirmed.
   confirmed: boolean;
+  /** For how many people its amounts are; missing from a server before a deploy. */
+  people_count?: number | null;
   // When it was finished (null = it was not).
   finished_at?: string | null;
   // Which version of the meals this is. Regenerate and Confirm send it back:

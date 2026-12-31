@@ -186,6 +186,7 @@ from app.services.planned_food import (
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.rests import eat_by, rests_of
 from app.services.shopping import draft_shopping_list, hand_ticks_over
+from app.services.step_amounts import follow_the_list
 from app.services.stock_meals import helping_grams, turned_down
 from app.services.telemetry import (
     latest_generation_id,
@@ -235,6 +236,7 @@ async def _with_row(
     response.plan_id = plan.id
     response.start_date = plan.start_date
     response.confirmed = plan.confirmed_at is not None
+    response.people_count = plan.people_count
     response.finished_at = plan.finished_at
     response.content_version = content_version(plan.response_json)
     response.traces = await traces_to_avoid(session, user, [plan])
@@ -2408,6 +2410,10 @@ async def edit_meal(
             existing.model_copy(update={"ingredients": body.ingredients}), than=existing,
         ),
     )
+    # Written for the list this person had open: the same edit sent again must come out the same.
+    # A suggestion of the AI comes with its own steps.
+    if proposal is None:
+        follow_the_list(updated_meal, (body.seen or existing).ingredients, _plan_language(plan))
     # Saved as it was: still the dish the model wrote, or the cookbook's.
     if updated_meal == existing.model_copy(update={"as_generated": False, "from_cookbook": False}):
         updated_meal = existing

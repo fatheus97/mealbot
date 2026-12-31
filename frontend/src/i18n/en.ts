@@ -1059,6 +1059,8 @@ export const en = {
   "meal.freezeTitle": "Lock this meal",
   "meal.unfreezeTitle": "Unlock this meal",
   "meal.lockedWithSource": "Locked with the original meal",
+  "meal.people_one": "{count} person",
+  "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
   "meal.notCooked": "Not cooked",
   "meal.markCooked": "Mark as cooked",
