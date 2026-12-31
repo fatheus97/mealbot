@@ -185,6 +185,7 @@ from app.services.planned_food import (
 )
 from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_embedding
 from app.services.rests import eat_by, rests_of
+from app.services.rule_counts import add_to_today
 from app.services.shopping import draft_shopping_list, hand_ticks_over
 from app.services.step_amounts import follow_the_list
 from app.services.stock_meals import helping_grams, made_as, turned_down
@@ -1939,6 +1940,7 @@ async def move_meal(
         raise LocalizedHTTPException(409, "plan_changed_meanwhile")
     store_new_places(plan, plan_obj, entries, to)
     session.add_all([plan, *entries])
+    await add_to_today(session, {"meals_moved": 1})
     await session.commit()
     await session.refresh(plan)
     plan_obj.entry_ids = await _entry_ids(session, plan, plan_obj.days)

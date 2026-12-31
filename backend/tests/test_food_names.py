@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import col, select
 
-from app.models.db_models import LearnedName, User
+from app.models.db_models import LearnedName, RuleCount, User
 from app.models.plan_models import ReceiptScanResponse, ScannedReceiptItem
 from app.scripts import food_lookup
 from app.services.food_names import ENOUGH_ANSWERS, FORGET_DAYS
@@ -131,6 +131,8 @@ class TestTheOneQuestion:
         rows = await _rows(db_session)
         assert {n: (r.seen, r.good, r.bad) for n, r in rows.items()} == {NEW: (1, 1, 1), "grana padano": (0, 1, 1)}
         assert (await _scan(client, NEW, "grana padano"))["question"] is None
+        counts = (await db_session.execute(select(col(RuleCount.rule), col(RuleCount.count)))).tuples().all()
+        assert dict(counts) == {"names_asked": 1, "names_answered": 2 * (ENOUGH_ANSWERS + 1)}
 
     async def test_an_answer_about_anything_else_is_dropped(self, client: AsyncClient, db_session: AsyncSession) -> None:
         for name in ("Jan Novák", "parmazán"):

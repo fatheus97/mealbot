@@ -165,13 +165,17 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         made("single_recipe"), made("single_recipe"), made("add_meal"),
         *(used("meal_plan", first.model, now) for _ in range(2)), used("meal_plan", "another-model", now),
         used("meal_plan", first.model, long_ago), used("food_lookup", "another-model", now),
-        PageStepCount(day=now.date(), step="landing", locale="cs", utm_source="", utm_campaign="", utm_content="", count=10),
+        *(PageStepCount(day=now.date(), step="landing", locale="cs", utm_source=source, utm_campaign=campaign, utm_content=page, count=n)
+          for source, campaign, page, n in (
+              ("", "", "", 1), ("newsletter", "", "", 1), ("seznam", "cs-search-1", "lednice", 2), ("instagram", "", "", 1),
+              ("chatgpt.com", "", "", 2), ("", "", "bezlepkovy-jidelnicek", 3),
+          )),
         PageStepCount(day=now.date(), step="register_open", locale="cs", utm_source="", utm_campaign="", utm_content="", count=2),
         FeedbackReport(user_id=user_id, kind="bug", message="A made-up report", status="accepted"),
         FeedbackReport(user_id=user_id, kind="bug", message="Another one"),
         *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
             (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
-            (0, "dishes_offered", 4), (0, "cap_reached", 3),
+            (0, "dishes_offered", 4), (0, "cap_reached", 3), (0, "names_asked", 4), (0, "names_answered", 3), (0, "meals_moved", 2),
         )),
     ])
     await db_session.flush()
@@ -220,6 +224,14 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
+    assert week["customer.page", "Of them nobody knows from where"] == (2, 10)
+    assert week["customer.ads", "Visits through an ad"] == (2, 10)
+    assert week["customer.posts", "Visits through a link on our Facebook or Instagram"] == (1, 10)
+    assert week["customer.search", "Visits from ChatGPT"] == (2, 10)
+    assert week["customer.search", "Visits that began on a page made for searching"] == (3, 10)
+    assert {step: n for (step, label), n in week.items() if label.startswith(("Answered, counted", "Meals moved"))} == {
+        "scan.question": (3, 4), "cook.moved": (2, None),
+    }
     assert week["feedback.owner", "Taken"] == (1, 2)
     caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
     assert caught == {"plan.allergens": (2, 10), "plan.infants": (0, 10), "plan.diets": (0, 10)}
