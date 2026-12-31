@@ -8,7 +8,6 @@ cs,celé kuře,113,DOP_Refrigerate
 cs,celá ryba,144,DOP_Refrigerate
 cs,čevapčiči,102,DOP_Refrigerate
 cs,hovězí maso,39,DOP_Refrigerate
-cs,hovězí nudličky,41,DOP_Refrigerate
 cs,hovězí oháňka,42,DOP_Refrigerate
 cs,hovězí tatarák,43,DOP_Refrigerate
 cs,hovězí žebra,42,DOP_Refrigerate
@@ -32,7 +31,6 @@ cs,vepřová kotleta s kostí,63,DOP_Refrigerate
 cs,vepřová žebra,72,DOP_Refrigerate
 cs,vepřové koleno,74,DOP_Refrigerate
 cs,vepřové maso,74,DOP_Refrigerate
-cs,vepřové nudličky,75,DOP_Refrigerate
 en,beef short ribs,42,DOP_Refrigerate
 en,bone-in chicken thighs,118,DOP_Refrigerate
 en,chicken drumsticks,118,DOP_Refrigerate

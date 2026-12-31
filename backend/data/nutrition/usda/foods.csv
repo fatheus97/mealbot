@@ -1,13 +1,16 @@
 usda_id,name,kcal,kj,protein,fat,carbohydrate,fibre,sugars,alcohol,usda_kcal,usda_protein,usda_carbohydrate,protein_factor
 usda:167749,"Lemon peel, raw",51.5,213.2,1.5,0.3,5.4,10.6,4.17,0,47,1.5,16,6.25
 usda:168147,Vital wheat gluten,371.25,1575.2,75.16,1.85,13.19,0.6,0,0,370,75.16,13.79,6.25
+usda:168158,"Blueberries, dried, sweetened",337.5,1427.5,2.5,2.5,72.5,7.5,67.5,0,317,2.5,80,6.25
 usda:168410,"Edamame, frozen, unprepared",108.29,451.92,11.22,4.73,2.81,4.8,2.48,0,109,11.22,7.61,6.25
 usda:168411,"Edamame, frozen, prepared",119.68,499.54,11.91,5.2,3.71,5.2,2.18,0,121,11.91,8.91,6.25
+usda:168564,"Radicchio, raw",24.09,101.62,1.43,0.25,3.58,0.9,0.6,0,23,1.43,4.48,6.25
 usda:168566,"Tomatillos, raw",32.58,136.24,0.96,1.02,3.94,1.9,3.93,0,32,0.96,5.84,6.25
 usda:168567,"Tomatoes, sun-dried",281.61,1186.98,14.11,2.97,43.46,12.3,37.59,0,258,14.11,55.76,6.25
 usda:168588,"Nuts, almond butter, plain, without salt added",638.02,2637.06,25.29,55.5,4.19,10.3,4.43,0,614,20.96,18.82,5.18
 usda:168664,"Beef, brisket, whole, separable lean and fat, trimmed to 1/8"" fat, all grades, raw",247.46,1027.88,18.42,19.06,0.56,0,0,0,253,18.42,0.56,6.25
 usda:168837,"Syrups, corn, light",308.96,1312.83,0,0.2,76.79,0,76.77,0,283,0,76.79,6.25
+usda:169091,"Mango, dried, sweetened",329.94,1399.57,2.45,1.18,76.18,2.4,66.27,0,319,2.45,78.58,6.25
 usda:169103,"Orange peel, raw",86.6,362.5,1.5,0.2,14.4,10.6,,0,97,1.5,25,6.25
 usda:169384,"Tomatoes, sun-dried, packed in oil, drained",228.68,951.39,5.06,14.08,17.53,5.8,,,213,5.06,23.33,6.25
 usda:169766,"Peppers, hot pickled, canned",19.84,82.52,0.8,0.4,1.96,2.6,1.6,0,22,0.8,4.56,6.25

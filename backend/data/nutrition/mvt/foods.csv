@@ -1,12 +1,19 @@
 mvt_id,name,kcal,kj,protein,fat,carbohydrate,fibre,sugars,alcohol
 mvt:01.270,"Cheese, Halloumi",290,1204,22.3,21.9,0.9,0,0.9,0
 mvt:01.294,"Cream substitute, vegetable fat, oat, 13 %",146,605,0.7,12.8,6.7,0.9,3.2,0
+mvt:03.014,"Lamb, leg, for roast, raw",135,567,20,6.1,0.1,0,0.1,0
 mvt:03.044,"Rabbit, raw",124,522,22,4,0,0,0,0
+mvt:03.213,"Lamb, tenderloin, raw",109,461,21.8,2.4,0.1,0,0.1,0
 mvt:05.111,"Cake, sponge, plain",294,1241,10.4,6.1,48.8,1,29.1,0
 mvt:05.385,"Flatbread, soft, wheat",314,1325,9.6,5,55.7,3,5.4,0
+mvt:05.426,"Flour, gluten-free, Schär",335,1419,2.5,0.7,77.4,5,3.5,0
 mvt:05.492,"Rolls, white, gluten-free, industrially made",229,971,2.2,2,49.9,1,1.8,0
 mvt:06.051,"Parsley root, Norwegian, raw",46,195,1.7,0.3,7.3,4,5.6,0
+mvt:06.127,"Mushroom, shiitake, raw",27,111,1.8,0.3,2.5,3,2.5,0
+mvt:06.515,"Lingonberries, cowberries, raw",44,183,0.7,0.6,7,4,7,0
 mvt:06.600,"Melon, cantaloupe, raw",38,163,0.8,0.2,7.9,0.9,7.9,0
+mvt:06.765,"Cranberries, raw",28,116,0.4,0.1,4,5,4,0
+mvt:06.815,Lingonberry/cowberry jam,177,753,0.3,0.2,42.8,1,42.8,0
 mvt:09.015,Syrup,297,1261,0.1,0,74.1,0,74.1,0
 mvt:09.179,Agave syrup,285,1212,0,0.5,70.2,0,70.2,0
 mvt:10.177,"Chili sauce, sweet",205,866,0.8,2.9,43.3,1,43.3,0

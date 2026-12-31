@@ -385,6 +385,13 @@ PR 3 as built (2026-11-14) differs from the earlier sections (the source table, 
   - Of 5,837 recorded English recipes, old ones included, 1,452 had a food without figures and 1,276 have one now; of 3,495 Czech ones 238 and 231.
   - Tried and dropped: a rule that reads past words such as "finely chopped" or "peeled". Today's prompts no longer write them (5 of 8,000 recorded names), and "drained" or "cooked" would need rules of their own.
   - The figures are copied unchanged. The panel writes "Matvaretabellen" and names the authority and the licence.
+- An eighth round (2026-12-31): 148 names and 29 foods. Czech names of the fridge without figures went from 37 to 35 %, English ones from 23 to 22 %; of 3,495 recorded Czech recipes 221 have a food without figures (231 before), of 5,837 English ones 1,269 (1,276 before).
+  - From the Norwegian table: gluten-free flour (Schär; the other mixes there have 336 to 391 kcal), raw cranberries and lingonberries, lingonberry jam, raw shiitake (it had the button mushroom's row), and lamb leg and tenderloin, only under names that say there is no bone. From the American one: radicchio, dried mango and dried blueberries.
+  - "Čekanka" in a recipe is the white chicory, 17 kcal. The roasted root that is drunk like coffee has names of its own, and so has its syrup, which stays without figures.
+  - Coffee beans and tea count as the drink, as ground coffee does. Herbal teas are left out: one row for all of them would make them one thing to buy.
+  - Names that cover foods too far apart are now listed as refused: brusinky (28 kcal raw, 177 as jam, 332 dried), tuňák v konzervě (143 in brine, 206 in oil), kondenzované mléko (119 or 327), strouhaný sýr, udon, plain pork and lamb. Skyr waits for a source: the Norwegian ones are flavoured.
+  - Frozen bread dumplings are left out, because the row of the fresh one has a time in the fridge and frozen food must not get one.
+  - The names showed gaps in the allergy check once more: "shandy", "radler", "porter" and "IPA" had no gluten, "nut mix", "salted nuts" and the Czech "míchané ořechy" and "solené oříšky" no peanuts.
 
 PR 6 as built (2026-11-12) differs from the slice below in five places:
 - MealPlanner owns the query and hands each MealCard its own entry, the way it already hands down leftoverSource. The plan is MealPlanner state rather than a cached query, so there was nothing for a card to select from, and the card stays free of data hooks.

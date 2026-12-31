@@ -208,6 +208,8 @@ def test_every_screened_allergen_has_czech_words() -> None:
         ("sezamová semínka", "sesame"),
         ("mouka z vlčího bobu", "lupin"),
         ("směs ořechů", "peanuts tree_nuts"),
+        ("míchané ořechy", "peanuts tree_nuts"),
+        ("solené oříšky", "peanuts tree_nuts"),
         ("bazalkové pesto", "milk tree_nuts"),
         ("nutella", "milk tree_nuts soybeans"),
         ("chléb naan", "cereals_with_gluten milk"),

@@ -879,6 +879,10 @@ class TestProductTerms:
             ("kimchi", Allergen.FISH),
             ("surimi", Allergen.EGGS),
             ("mixed nuts", Allergen.PEANUTS),
+            ("nut mix", Allergen.PEANUTS),
+            ("salted nuts", Allergen.PEANUTS),
+            ("shandy", Allergen.CEREALS_WITH_GLUTEN),
+            ("IPA", Allergen.CEREALS_WITH_GLUTEN),
             ("kecap manis", Allergen.SOYBEANS),
             ("vegan mince", Allergen.SOYBEANS),
             ("lupini beans", Allergen.LUPIN),
@@ -982,7 +986,7 @@ class TestCzechNamesOfAPlan:
             # the model now and then translates another food
             ("arašídy", "onion", Allergen.PEANUTS),
             ("směs sýrů a smetany", "topping", Allergen.MILK),
-            ("černé pivo", "porter", Allergen.CEREALS_WITH_GLUTEN),
+            ("černé pivo", "dark brew", Allergen.CEREALS_WITH_GLUTEN),
         ],
     )
     def test_is_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
