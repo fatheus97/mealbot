@@ -56,7 +56,7 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.step_amounts import BATTER, thicken_batter
-from app.services.week_outline import holds_avoided
+from app.services.week_outline import holds_avoided, is_avoided
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -261,6 +261,24 @@ def _wishes(_: Sequence[Recording]) -> list[Number]:
     return [wrong, left]
 
 
+def _hidden(_: Sequence[Recording]) -> list[Number]:
+    """``avoid.tsv``: foods people do not eat, and which names of our fridge belong to each
+    ("gone") or may ("either"). Written by an AI that had the names and not the rule."""
+    left = Number("plan.fridge", "fridge names of a food they do not eat that stay in sight")
+    wrong = Number("plan.fridge", "fridge names hidden for a food they are not")
+    shelf = {lang: sorted({name for other, _, name in shelf_rows() if other == lang}) for lang in ("cs", "en")}
+    with (FOLDER / "avoid.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            req = MealPlanRequest(language="Czech" if row["language"] == "cs" else "English", avoid_ingredients=[row["avoided"]])
+            hidden = {name for name in shelf[row["language"]] if is_avoided(name, req)}
+            gone, either = ({*row[column].split(";")} - {"-"} for column in ("gone", "either"))
+            for name in sorted(gone):
+                left.count(name not in hidden, f"{row['avoided']}: {name}")
+            for name in sorted(hidden):
+                wrong.count(name not in gone | either, f"{row['avoided']}: {name}")
+    return [left, wrong]
+
+
 def _refused(food: str, req: MealPlanRequest) -> bool:
     name, _, english = food.partition("/")
     ing = IngredientAmount(name=name or english, name_en=english or None, quantity_grams=100)
@@ -288,7 +306,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _hidden, _another, _wishes)
 
 
 @cache

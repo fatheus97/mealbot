@@ -1,0 +1,510 @@
+lang,kind,name
+cs,avokádo,guacamole
+cs,batáty,sladké brambory
+cs,brambory,hranolky
+cs,brambory,gnocchi
+cs,brambory,krokety
+cs,celer,kořenová zelenina
+cs,celer,polévková zelenina
+cs,celer,zelenina pod svíčkovou
+cs,chilli,čili
+cs,chilli,feferonky
+cs,chilli,chipotle
+cs,chilli,gochujang
+cs,chilli,gochugaru
+cs,chilli,harissa
+cs,chilli,jalapeño
+cs,chilli,jalapeno
+cs,chilli,sriracha
+cs,chilli,tabasco
+cs,chilli,sambal
+cs,chilli,habanero
+cs,chilli,kajenský pepř
+cs,chilli,beraní rohy
+cs,chilli,pálivá paprika
+cs,cibule,šalotka
+cs,citrusy,citron
+cs,citrusy,limetka
+cs,citrusy,pomeranč
+cs,citrusy,grapefruit
+cs,citrusy,mandarinka
+cs,citrusy,klementinka
+cs,citrusy,pomelo
+cs,citrusy,kumquat
+cs,citrusy,yuzu
+cs,citrusy,citronka
+cs,citrusy,lemon
+cs,cizrna,směs luštěnin
+cs,cizrna,hummus
+cs,cizrna,falafel
+cs,fazole,směs luštěnin
+cs,houby,žampiony
+cs,houby,hlíva
+cs,houby,hřiby
+cs,houby,hub
+cs,houby,lišky
+cs,houby,portobello
+cs,houby,shiitake
+cs,houby,bedly
+cs,houby,smrže
+cs,houby,lanýž
+cs,houby,václavky
+cs,houby,jidášovo ucho
+cs,houby,enoki
+cs,houby,křemenáče
+cs,houby,kozáky
+cs,houby,klouzky
+cs,houby,pečárky
+cs,hovězí,roastbeef
+cs,hovězí,rostbíf
+cs,hovězí,roštěná
+cs,hovězí,kližka
+cs,hovězí,rib eye
+cs,hovězí,ribeye
+cs,hovězí,flank
+cs,hovězí,tatarák
+cs,krevety,mořské plody
+cs,kuře,slepice
+cs,lilek,baklažán
+cs,luštěniny,fazole
+cs,luštěniny,cizrna
+cs,luštěniny,čočka
+cs,luštěniny,hrách
+cs,luštěniny,hrachová
+cs,luštěniny,hummus
+cs,luštěniny,falafel
+cs,luštěniny,edamame
+cs,luštěniny,sójové boby
+cs,luštěniny,mungo
+cs,luštěniny,adzuki
+cs,luštěniny,fazuľa
+cs,luštěniny,šošovica
+cs,mleté maso,mleté hovězí
+cs,mleté maso,mleté vepřové
+cs,mleté maso,mleté kuřecí
+cs,mleté maso,mleté krůtí
+cs,mleté maso,burger
+cs,mleté maso,karbanátky
+cs,mleté maso,masové kuličky
+cs,mleté maso,sekaná
+cs,mleté maso,čevapčiči
+cs,mleté maso,holandský řízek
+cs,mléko,podmáslí
+cs,mléko,mléčná kaše
+cs,mléko,mléčná rýže
+cs,mléko,mléčný nápoj
+cs,mrkev,kořenová zelenina
+cs,mrkev,polévková zelenina
+cs,mrkev,zelenina pod svíčkovou
+cs,okurka,cornichony
+cs,okurka,nakládačky
+cs,okurka,kvašáky
+cs,paprika,kapie
+cs,paprika,ajvar
+cs,paprika,lečo
+cs,paprika,pimiento
+cs,plísňový sýr,niva
+cs,plísňový sýr,gorgonzola
+cs,plísňový sýr,roquefort
+cs,plísňový sýr,stilton
+cs,plísňový sýr,plísní
+cs,rajče,passata
+cs,rajče,lečo
+cs,rajče,salsa
+cs,rajče,rajský
+cs,rajče,tomat
+cs,rajče,arrabbiata
+cs,rajče,boloňská
+cs,rajče,bolognese
+cs,rajče,marinara
+cs,rajče,omáčka na pizzu
+cs,rozinky,studentská směs
+cs,rýže,rýžová kaše
+cs,rýže,sushi
+cs,rýže,rizoto
+cs,rýže,risotto
+cs,růžičková kapusta,kapustičky
+cs,slanina,špek
+cs,slanina,speck
+cs,slanina,pancetta
+cs,slanina,guanciale
+cs,slanina,bacon
+cs,slanina,lardo
+cs,smetana,šlehačka
+cs,smetana,crème fraîche
+cs,sušené ovoce,rozinky
+cs,sušené ovoce,sultánky
+cs,sušené ovoce,datle
+cs,sušené ovoce,křížaly
+cs,sušené ovoce,studentská směs
+cs,sušené ovoce,sušené meruňky
+cs,sušené ovoce,sušené švestky
+cs,sušené ovoce,sušené fíky
+cs,sušené ovoce,sušené brusinky
+cs,sušené ovoce,sušená jablka
+cs,sušené ovoce,sušené mango
+cs,sušené ovoce,sušené banány
+cs,sušené ovoce,sušené třešně
+cs,sýr,eidam
+cs,sýr,gouda
+cs,sýr,čedar
+cs,sýr,cheddar
+cs,sýr,parmazán
+cs,sýr,parmezán
+cs,sýr,mozzarella
+cs,sýr,feta
+cs,sýr,hermelín
+cs,sýr,niva
+cs,sýr,ricotta
+cs,sýr,ementál
+cs,sýr,emmental
+cs,sýr,asiago
+cs,sýr,brie
+cs,sýr,brynza
+cs,sýr,burrata
+cs,sýr,camembert
+cs,sýr,cottage
+cs,sýr,gorgonzola
+cs,sýr,grana
+cs,sýr,gruyère
+cs,sýr,halloumi
+cs,sýr,korbáčiky
+cs,sýr,lučina
+cs,sýr,maasdam
+cs,sýr,manchego
+cs,sýr,moravský bochník
+cs,sýr,oštiepok
+cs,sýr,parenica
+cs,sýr,pecorino
+cs,sýr,primátor
+cs,sýr,provolone
+cs,sýr,raclette
+cs,sýr,romadur
+cs,sýr,roquefort
+cs,sýr,stilton
+cs,sýr,taleggio
+cs,sýr,tvarůžky
+cs,sýr,žervé
+cs,sýr,oštěpek
+cs,těstoviny,špagety
+cs,těstoviny,nudle
+cs,těstoviny,penne
+cs,těstoviny,fusilli
+cs,těstoviny,makaróny
+cs,těstoviny,bucatini
+cs,těstoviny,cannelloni
+cs,těstoviny,capellini
+cs,těstoviny,casarecce
+cs,těstoviny,conchiglie
+cs,těstoviny,ditalini
+cs,těstoviny,farfalle
+cs,těstoviny,fettuccine
+cs,těstoviny,flíčky
+cs,těstoviny,kolínka
+cs,těstoviny,linguine
+cs,těstoviny,lasagne
+cs,těstoviny,orecchiette
+cs,těstoviny,orzo
+cs,těstoviny,pappardelle
+cs,těstoviny,ravioli
+cs,těstoviny,rigatoni
+cs,těstoviny,tagliatelle
+cs,těstoviny,tarhoňa
+cs,těstoviny,tortellini
+cs,těstoviny,tortelloni
+cs,těstoviny,vermicelli
+cs,těstoviny,vřetena
+cs,těstoviny,ramen
+cs,těstoviny,soba
+cs,těstoviny,udon
+cs,těstoviny,makarony
+cs,uzeniny,šunka
+cs,uzeniny,salám
+cs,uzeniny,klobása
+cs,uzeniny,párky
+cs,uzeniny,špekáčky
+cs,uzeniny,buřty
+cs,uzeniny,vuřty
+cs,uzeniny,slanina
+cs,uzeniny,špek
+cs,uzeniny,speck
+cs,uzeniny,anglická slanina
+cs,uzeniny,chorizo
+cs,uzeniny,sudžuk
+cs,uzeniny,mortadella
+cs,uzeniny,prosciutto
+cs,uzeniny,pancetta
+cs,uzeniny,pršut
+cs,uzeniny,tlačenka
+cs,uzeniny,jamón
+cs,uzeniny,bresaola
+cs,uzeniny,pastrami
+cs,uzeniny,kabanos
+cs,uzeniny,čabajka
+cs,uzeniny,debrecínka
+cs,uzeniny,gothaj
+cs,uzeniny,vysočina
+cs,uzeniny,poličan
+cs,uzeniny,salsiccia
+cs,uzeniny,nduja
+cs,uzeniny,coppa
+cs,uzeniny,pepperoni
+cs,uzeniny,jitrnice
+cs,uzeniny,jelita
+cs,uzeniny,uzené maso
+cs,uzeniny,uzená krkovice
+cs,uzeniny,uzené koleno
+cs,uzeniny,uzená žebra
+cs,uzeniny,uzený bok
+cs,uzeniny,uzená kýta
+cs,vejce,žloutky
+cs,vejce,bílky
+cs,vnitřnosti,játra
+cs,vnitřnosti,ledvinky
+cs,vnitřnosti,dršťky
+cs,vnitřnosti,kuřecí srdce
+cs,vnitřnosti,hovězí srdce
+cs,vnitřnosti,vepřové srdce
+cs,vnitřnosti,srdíčka
+cs,vnitřnosti,žaludky
+cs,vnitřnosti,hovězí jazyk
+cs,vnitřnosti,vepřový jazyk
+cs,vnitřnosti,brzlík
+cs,vnitřnosti,mozeček
+cs,vnitřnosti,plíčky
+cs,vnitřnosti,jitrnice
+cs,vnitřnosti,prejt
+cs,vnitřnosti,jelita
+cs,zelí,kimchi
+cs,zelí,čalamáda
+cs,zvěřina,jelení
+cs,zvěřina,srnčí
+cs,zvěřina,kančí
+cs,zvěřina,dančí
+cs,zvěřina,mufloní
+cs,zvěřina,divočák
+cs,zvěřina,zajíc
+cs,zvěřina,bažant
+cs,zvěřina,koroptev
+cs,čokoláda,bonboniéra
+cs,čokoláda,pralinky
+cs,čokoláda,nutella
+cs,čočka,směs luštěnin
+en,aubergine,eggplant
+en,bacon,pancetta
+en,bacon,lardons
+en,bacon,guanciale
+en,beet,beetroot
+en,beetroot,beets
+en,bell pepper,peppers
+en,bell pepper,pimento
+en,bell pepper,capsicum
+en,bell pepper,ajvar
+en,bell pepper,piquillo
+en,berries,strawberries
+en,berries,blueberries
+en,berries,blueberry
+en,berries,raspberries
+en,berries,raspberry
+en,berries,blackberries
+en,berries,blackberry
+en,berries,cranberries
+en,berries,cranberry
+en,berries,blackcurrant
+en,berries,redcurrant
+en,berries,gooseberries
+en,berries,mixed berries
+en,berries,strawberry
+en,blue cheese,gorgonzola
+en,blue cheese,roquefort
+en,blue cheese,stilton
+en,blue cheese,blue brie
+en,blue cheese,danish blue
+en,cabbage,kimchi
+en,cabbage,sauerkraut
+en,cabbage,coleslaw
+en,cheese,cheddar
+en,cheese,parmesan
+en,cheese,parmigiano
+en,cheese,mozzarella
+en,cheese,feta
+en,cheese,gouda
+en,cheese,ricotta
+en,cheese,asiago
+en,cheese,babybel
+en,cheese,brie
+en,cheese,burrata
+en,cheese,camembert
+en,cheese,comté
+en,cheese,edam
+en,cheese,emmental
+en,cheese,gorgonzola
+en,cheese,grana padano
+en,cheese,gruyère
+en,cheese,gruyere
+en,cheese,halloumi
+en,cheese,havarti
+en,cheese,jarlsberg
+en,cheese,manchego
+en,cheese,monterey jack
+en,cheese,paneer
+en,cheese,pecorino
+en,cheese,provolone
+en,cheese,raclette
+en,cheese,red leicester
+en,cheese,roquefort
+en,cheese,stilton
+en,cheese,wensleydale
+en,chickpea,hummus
+en,chickpea,houmous
+en,chickpea,falafel
+en,chili,chilli
+en,chili,chile
+en,chili,cayenne
+en,chili,jalapeno
+en,chili,jalapeño
+en,chili,gochujang
+en,chili,gochugaru
+en,chili,harissa
+en,chili,sriracha
+en,chili,tabasco
+en,chili,sambal
+en,chili,habanero
+en,chili,chipotle
+en,chili,hot sauce
+en,chili,peri peri
+en,chili,red pepper flakes
+en,chili,scotch bonnet
+en,cilantro,coriander
+en,citrus,lemon
+en,citrus,lime
+en,citrus,orange
+en,citrus,grapefruit
+en,citrus,mandarin
+en,citrus,tangerine
+en,citrus,clementine
+en,citrus,satsuma
+en,citrus,pomelo
+en,citrus,yuzu
+en,coriander,cilantro
+en,courgette,zucchini
+en,cream,crème fraîche
+en,cream,creme fraiche
+en,cucumber,cornichons
+en,cucumber,pickles
+en,dried fruit,raisins
+en,dried fruit,sultanas
+en,dried fruit,prunes
+en,dried fruit,dates
+en,dried fruit,dried apricots
+en,dried fruit,dried apple
+en,dried fruit,dried figs
+en,dried fruit,dried cranberries
+en,dried fruit,dried mango
+en,dried fruit,dried cherries
+en,dried fruit,dried banana
+en,dried fruit,mixed peel
+en,eggplant,aubergine
+en,game,venison
+en,game,pheasant
+en,game,wild boar
+en,game,partridge
+en,game,grouse
+en,game,hare
+en,game,pigeon
+en,garlic,chicken kiev
+en,garlic,aioli
+en,legumes,beans
+en,legumes,chickpeas
+en,legumes,lentils
+en,legumes,split peas
+en,legumes,hummus
+en,legumes,houmous
+en,legumes,falafel
+en,legumes,edamame
+en,milk,buttermilk
+en,minced beef,ground beef
+en,minced beef,beef mince
+en,minced beef,beef burgers
+en,minced meat,mince
+en,minced meat,minced
+en,minced meat,ground beef
+en,minced meat,ground pork
+en,minced meat,ground turkey
+en,minced meat,ground chicken
+en,minced meat,ground lamb
+en,minced meat,burgers
+en,minced meat,meatballs
+en,mushroom,portobello
+en,mushroom,shiitake
+en,mushroom,porcini
+en,mushroom,chanterelle
+en,mushroom,enoki
+en,mushroom,truffle
+en,mushroom,ceps
+en,mushroom,morels
+en,offal,liver
+en,offal,kidney
+en,offal,tripe
+en,offal,beef heart
+en,offal,chicken hearts
+en,offal,lamb hearts
+en,offal,ox tongue
+en,offal,beef tongue
+en,offal,sweetbreads
+en,offal,haggis
+en,offal,black pudding
+en,onion,shallots
+en,pasta,spaghetti
+en,pasta,noodles
+en,pasta,macaroni
+en,pasta,penne
+en,pasta,angel hair
+en,pasta,cannelloni
+en,pasta,capellini
+en,pasta,casarecce
+en,pasta,conchiglie
+en,pasta,ditalini
+en,pasta,farfalle
+en,pasta,fettuccine
+en,pasta,fusilli
+en,pasta,lasagna
+en,pasta,lasagne
+en,pasta,linguine
+en,pasta,orecchiette
+en,pasta,orzo
+en,pasta,pappardelle
+en,pasta,ravioli
+en,pasta,rigatoni
+en,pasta,tagliatelle
+en,pasta,tortellini
+en,pasta,tortelloni
+en,pasta,vermicelli
+en,pasta,ramen
+en,pasta,udon
+en,pasta,soba
+en,potato,fries
+en,potato,frozen chips
+en,potato,oven chips
+en,potato,hash browns
+en,potato,gnocchi
+en,prawn,shrimp
+en,sausage,bratwurst
+en,sausage,chorizo
+en,sausage,frankfurters
+en,sausage,hot dogs
+en,sausage,merguez
+en,sausage,kielbasa
+en,sausage,andouille
+en,sausage,salsiccia
+en,shrimp,prawns
+en,tomato,passata
+en,tomato,arrabbiata
+en,tomato,bolognese
+en,tomato,marinara
+en,tomato,salsa
+en,tomato,pizza sauce
+en,tomato,red pesto
+en,yogurt,yoghurt
+en,yogurt,tzatziki
+en,zucchini,courgette

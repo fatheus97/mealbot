@@ -1,12 +1,68 @@
 """How a wish, a dish title and a fridge name the same food, in Czech and English."""
 
 import re
+from functools import lru_cache
 from typing import Final
 
 
 def words_of(text: str) -> list[str]:
     """Without commas and brackets: "rýže (bílá)" names "bílá"."""
     return re.findall(r"\w+", text.casefold())
+
+
+_VOWEL: Final = "[aeiouyáéíóúůýě]"
+#: Words whose other forms do not start with the word less its ending, or whose start is another food's.
+_IRREGULAR: Final = {
+    "pasta": "pastas?$", "paste": "pastes?$", "kuřecí": "kuř[ea]", "kuře": "kuř[ea]",
+    "losos": "losos", "kokos": "kokos", "ananas": "ananas", "sýr": "sýr", "salsa": "salsa",
+    "pickles": "pickles?$", "fries": "fries$", "raisin": "raisins?$", "raisins": "raisins?$", "mango": "mango(?!l)",
+    **dict.fromkeys(("vejce", "vajec", "vajíčka", "vajíčko", "vajcia"), "v[ae]j[ceí]"),
+    "med": r"med(?:u|em|y|ov\w*)?$", "mák": r"(?:mák|maku|makem|makov\w*)$",
+}
+
+
+@lru_cache(maxsize=4096)
+def _any_form(word: str, adjectives: bool) -> re.Pattern[str]:
+    """How a word starts that says the same food: "okurek", "okurky", "okurkami", with
+    ``adjectives`` also "okurčí". Four letters are read as they stand, three with one
+    more at most: "med" is no "medvěd"."""
+    if form := _IRREGULAR.get(word):
+        return re.compile(form)
+    stem = word if word.endswith(("us", "ss")) else re.sub("(?<=..)s$", "", word)
+    if len(stem) < 4:
+        return re.compile(f"{stem}(?:s|{_VOWEL})?$")
+    if len(cut := re.sub(rf"(?:i(?=e$))?{_VOWEL}$", "", stem)) >= 4:
+        stem = cut
+    # "Jablko", "jablečný".
+    softens = adjectives and len(stem) > 4
+    # The "e" comes and goes: "párek", "párky", "mrkev", "mrkve".
+    if ending := re.fullmatch(rf"(\w{{2,}}(?!{_VOWEL})\w)e?([kcčvrnl])", stem):
+        stem = f"{ending[1]}e?{ending[2]}"
+    return re.compile(re.sub("[kcč]$", "[kcč]", stem) if softens else stem)
+
+
+def names_food(food: str, text: str) -> bool:
+    """Whether ``text`` names ``food`` in any form, or what is made of it: "houby" in "s
+    houbami" and "houbová omáčka", not "chickpeas" in "chicken". Every word of it, so
+    "mleté maso" is no "mletá paprika"; "sýr niva" is said by "niva" too."""
+    said = words_of(text)
+    words = [word for word in words_of(food) if len(word) > 2]
+    words = [word for word in words if word != "sýr"] or words
+    return bool(words) and all(any(_any_form(word, True).match(other) for other in said) for word in words)
+
+
+def is_food(food: str, name: str) -> bool:
+    """Whether ``name`` says ``food`` itself in another form ("cibule", "cibulka"), not
+    something of it ("cibulový") nor a longer word that starts alike ("corn", "corned")."""
+    said, words = words_of(name), words_of(food)
+    return bool(words) and all(any(_is_form(other, word) for other in said) for word in words)
+
+
+def _is_form(word: str, of: str) -> bool:
+    if not (start := _any_form(of, False).match(word)):
+        return False
+    rest = word[start.end():]
+    return len(rest) <= 3 and len(word) - len(of) <= 2 and not rest.startswith(("ov", "ed"))
 
 
 def _head(food: str) -> str:
