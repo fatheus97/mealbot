@@ -501,7 +501,8 @@ def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[s
             rf"{noun} \(?(?:{adjectives})\w*\b(?! \w{{3}})",
         ]
     if allergen in CZECH_WITHOUT:
-        safe.append(rf"(?:(?:{terms})\w* )+\(?bez (?:{CZECH_WITHOUT[allergen]})\w*")
+        # Four at most: without a limit, a name of one word repeated ("sýr sýr sýr") took minutes.
+        safe.append(rf"(?:(?:{terms})\w* ){{1,4}}\(?bez (?:{CZECH_WITHOUT[allergen]})\w*")
     safe.append(rf"bez (?:pridan\w+ )?(?:{terms})\w*")
     return _czech_pattern(terms), [_czech_pattern(entry) for entry in safe]
 

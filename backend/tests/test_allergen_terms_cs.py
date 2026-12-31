@@ -6,6 +6,7 @@ alias is checked the day it is added.
 """
 
 import re
+import time
 import unicodedata
 from collections import defaultdict
 
@@ -359,3 +360,16 @@ def test_an_english_step_with_lookalikes_does_not_warn() -> None:
 
 def test_one_warning_when_both_lists_find_it() -> None:
     assert len(edit_warnings(_meal("cottage sýr, feta, cream"), [Allergen.MILK])) == 1
+
+
+@pytest.mark.parametrize("word", ["sýr", "mléko", "vejce", "ořech", "mouka", "veganský", "bez"])
+def test_a_word_repeated_does_not_hold_the_server_up(word: str) -> None:
+    """A name typed as "sýr sýr sýr" to its limit of 100 characters took minutes."""
+    started = time.process_time()
+    _warned((f"{word} " * 50)[:100])
+    assert time.process_time() - started < 2
+
+
+def test_several_foods_without_milk_are_still_clear() -> None:
+    assert "milk" not in _warned("sýr a máslo bez mléka".replace(" a ", " "))
+    assert "milk" in _warned("sýr máslo")
