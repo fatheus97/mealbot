@@ -94,7 +94,7 @@ _CZECH: Final = (
     _Food("cokolady", "cokoladu", ("čokoláda",)),
     _Food("cervene repy|repy", "cervenou repu|repu", ("řepa",)),
     _Food("majky|mayo", "majku|mayo", ("majonéza",)),
-    _Food("(?:chilli|cili|feferonek)(?: papricek)?|palivych papricek", "(?:chilli |cili |palive )?papricky|feferonky", ("chilli", "čili")),
+    _Food("(?:chilli|cili|feferonek)(?: papricek)?|palivych papricek", "(?:chilli|cili)(?: papricky)?|(?:palive )?papricky|feferonky", ("chilli", "čili")),
     _Food("uzenin", "uzeniny", ("uzeniny",)),
     _Food("vnitrnosti", names=("vnitřnosti",)),
     _Food("citrusu", "citrusy", ("citrusy",)),
@@ -137,8 +137,8 @@ _ENGLISH: Final = (
     _Food("tomato(?:es)?", names=("tomato", "tomatoes")),
     _Food("potato(?:es)?", names=("potato", "potatoes")),
     _Food("mayo(?:nnaise)?", names=("mayonnaise", "mayo")),
-    _Food("bell peppers?|peppers", names=("bell pepper", "peppers")),
     _Food("(?:hot )?chill?i(?:e?s)?(?: peppers?)?|hot peppers", names=("chili", "chilli")),
+    _Food("bell peppers?|peppers", names=("bell pepper", "peppers")),
     _Food("yogh?urts?", names=("yogurt", "yoghurt")),
     _Food("berries", names=("berries",)), _Food("citrus(?: fruits?)?", names=("citrus",)), _Food("offal", names=("offal",)),
     *(_Food(_plural(name), names=(name,)) for name in (
@@ -262,9 +262,13 @@ _EACH: Final = {
 
 
 def _known(avoided: str) -> list[_Food]:
-    """In either language: "chilli" is both."""
+    """In either language: "chilli" is both. "Ryby a mořské plody" are two foods, where both are known."""
+    def known(said: str) -> list[_Food]:
+        return [food for foods in _EACH.values() for words, food in foods if words.fullmatch(said)]
+
     plain = _plain(avoided).strip()
-    return [food for foods in _EACH.values() for words, food in foods if words.fullmatch(plain)]
+    parts = [known(part.strip()) for part in re.split(r"\b(?:a|i|and|or|nebo)\b|[,/+&]", plain)]
+    return known(plain) or ([food for part in parts for food in part] if all(parts) else [])
 
 
 @lru_cache(maxsize=1024)

@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import lru_cache
 from typing import Final, NamedTuple
 
 from app.core import diet_foods
@@ -36,7 +37,7 @@ from app.core.diet_foods import (
 )
 from app.core.dietary import Allergen
 from app.core.dietary_reference import resolve_dietary_context
-from app.core.food_words import is_food, names_food, said_at, words_of
+from app.core.food_words import foods_named, is_food, said_at, words_of
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.llm.client import llm_client
 from app.models.plan_models import (
@@ -178,6 +179,7 @@ def _named(food: str, english: str) -> PlannedMeal:
 _GROUND = re.compile(r"\b(?:(?:na|u|po)?mlet|drcen|mouk|ground|flour)\w*", re.IGNORECASE)
 
 
+@lru_cache(maxsize=4096)
 def _is_dairy(food: str) -> bool:
     return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
 
@@ -185,9 +187,8 @@ def _is_dairy(food: str) -> bool:
 def is_avoided(food: str, req: MealPlanRequest) -> bool:
     """Whether ``food`` is one of the foods to avoid, or made of one."""
     return any(
-        any(names_food(name, _said_beside(name, food)) for name in (avoided, *names_of(avoided)))
         # Who avoids milk keeps coconut milk for it.
-        and not (_is_dairy(avoided) and not _is_dairy(food))
+        any(_is_dairy(food) or not (_is_dairy(avoided) or _is_dairy(name)) for name in _named_in(food, avoided))
         or _PORK.fullmatch(avoided.strip()) and holds_pork(food)
         for avoided in req.avoid_ingredients
     ) or bool(
@@ -206,23 +207,38 @@ def _hidden_in(req: MealPlanRequest) -> list[Allergen]:
 #: Words that say another food than on their own: "mléko bez laktózy", olive oil, black
 #: pepper, coffee beans, chicken strips ("nudličky"), a spice for fish.
 _NONE_OF_IT: Final = re.compile(
-    r"\bbez \w+|\b\w+[- ]free\b|\bno \w+|\b(?:koření|korenie) na [\w ]+|\bna těstoviny\b|\b\w+(?= seasoning)"
-    # The word that is another food here, not the one beside it.
-    r"|\b(?:olive(?= oil)|butter(?= beans?)|cherry(?= tomato| rajč)|spaghetti(?= squash)|sugar(?= snap)|egg(?= replacer)|pasta(?= sauce)"
-    r"|lemon(?= ?grass)|kidney(?= beans?)|cream(?= cracker)|burger(?= buns?)|hot dog(?= buns?))"
-    r"|\b(?:olivov\w+(?= olej)|špagetov\w+(?= dýn)|cukrov\w+(?= (?:hrášk|hrášek|lusk|meloun))|citronov\w+(?= tráv)|nudličk\w+)"
-    r"|(?:(?<=batátové )hranolky|(?<=sweet potato )fries|(?<=black )pepper|(?<=white )pepper|(?<=cayenne )pepper|(?<=chil[il] )peppers?|(?<=chilli )peppers?|(?<=chilli )vločky"
-    r"|(?<=soya )mince|(?<=based )mince|(?<=quorn )mince|(?<=vegan )mince|(?<=free )mince)\b"
+    r"\bbez (?:přidan\w+ )?\w+|\b\w+[- ]free\b(?! range)|\bno \w+|\b(?:koření|korenie) na [\w ]+|\bna (?:těstoviny|sushi|burger)\b|\b\w+(?= seasoning)"
+    # The word before another one that says what it is.
+    r"|\b(?:olive(?= oil)|butter(?= beans?)|cherry(?= tomato| rajč)|plum(?= tomato)|spaghetti(?= squash)|sugar(?= snap)|egg(?= replacer)|(?:pasta|lasagne)(?= sauce)"
+    r"|minced(?= (?:garlic|ginger|onion|shallot|herb|parsley|chil))|lemon(?= ?grass)|kidney(?= beans?)|cream(?= cracker)|(?:burger|hot dog)(?= (?:buns?|rolls?|sauce|relish|cheese))|oyster(?= mushroom)|lamb(?='?s lettuce))"
+    r"|\b(?:olivov\w+(?= olej)|špagetov\w+(?= dýn)|cukrov\w+(?= (?:hrášk|hrášek|lusk|meloun|kukuř))|citronov\w+(?= tráv)|datlov\w+(?= rajč)|salátov\w+(?= okur)"
+    r"|(?:ham)?burgerov\w+(?= (?:bulk|housk|žeml))|nudličk\w+|sekan\w+(?= (?!(?:s|se|v|na|z|ze|a|po)\b)\w))"
+    # The word after it.
+    r"|(?:(?<=batátové )hranolky|(?<=sweet potato )fries|(?<=cayenne )pepper|(?<=chil[il] )peppers?|(?<=chilli )(?:peppers?|vločky)|(?<=soya )mince"
+    r"|(?<=whole )bean|(?<=vanilla )beans?|(?<=hroznové )víno|(?<=hroznového )vína|(?<=hroznovým )vínem|(?<=lososový )burger|(?<=rybí )burger|(?<=(?:salmon|veggie) )burgers?|(?<=fish )burgers?)\b"
     # Both.
-    r"|\b(?:medvědí česnek|granátov\w+ jabl\w+|hroznov\w+ vín\w+|vločkov\w+ sůl|ztužovač šlehačk\w+|náhrad\w+ vajec|pepper(?:mint|oni|corns?)|cornichon\w*|pearl barley"
-    r"|coffee beans?|allspice berries|butternut|(?:rostlinn\w+|veg(?:an|etari)\w*|plant[- ]based) burgers?)\b",
+    r"|\b(?:medvědí česnek|granátov\w+ jabl\w+|vločkov\w+ sůl|růžičkov\w+ kapust\w+|muškátov\w+ (?:ořech|oříš)\w*|(?:vepřov|uzen)\w+ kolínk\w+|kolínk\w+ (?:vepřov|uzen)\w+|náhrad\w+ vajec|ztužovač (?:do )?šlehačk\w+"
+    r"|(?:rostlinn|vegansk|vegetariánsk)\w+ (?:burger|párk|párek|klobás|mozzarel|fet|sýr|šleh|smetan|mlék)\w*|(?:veg(?:an|gie|etarian)|plant[- ]based|beyond|meat[- ]free|quorn) (?:burger|meatball|mince|sausage|mozzarella|cheese|feta|cream)s?"
+    r"|(?:black|white) pepper|pepper(?:mint|oni|corns?)|sweet potato(?:es)?|chocolate truffles?|pigeon peas?|cornichon\w*|pearl barley|coffee beans?|(?:allspice|juniper|wheat) berries|butternut)\b",
     re.IGNORECASE,
 )
 
 
-def _said_beside(name: str, food: str) -> str:
-    """``food`` without the words that say another one, unless ``name`` is just that."""
-    return food if _NONE_OF_IT.search(name) else _NONE_OF_IT.sub(" ", food)
+@lru_cache(maxsize=1024)
+def _names(avoided: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """What the food is called, and of these names the ones that are such another food themselves."""
+    names = (avoided, *names_of(avoided))
+    return names, tuple(name for name in names if _NONE_OF_IT.search(name))
+
+
+@lru_cache(maxsize=4096)
+def _without_others(food: str) -> str:
+    return _NONE_OF_IT.sub(" ", food)
+
+
+def _named_in(food: str, avoided: str) -> list[str]:
+    names, others = _names(avoided)
+    return foods_named(names, _without_others(food)) + (foods_named(others, food) if others else [])
 
 
 def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
@@ -231,9 +247,12 @@ def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
     here it refuses the dish. What it misses, the prompt still asks for."""
     if ing.is_spice or not is_avoided(ing.name, req):
         return False
-    return any(is_food(name, _said_beside(name, ing.name)) for avoided in req.avoid_ingredients for name in (avoided, *names_of(avoided))) or bool(
+    return any(_PORK.fullmatch(avoided.strip()) for avoided in req.avoid_ingredients) and holds_pork(ing.name) or any(
+        is_food(name, ing.name if name in _names(avoided)[1] else _without_others(ing.name))
+        for avoided in req.avoid_ingredients for name in _named_in(ing.name, avoided)
+    ) or bool(
         (hidden := _hidden_in(req))
-        and screen_meals_for_allergens([_named(ing.name, ing.name_en or "")], hidden, language=req.language)
+        and screen_meals_for_allergens([_named(ing.name, ing.name_en or ing.name)], hidden, language=req.language)
     )
 
 
@@ -302,36 +321,24 @@ def wanted_foods(req: MealPlanRequest) -> list[str]:
     return [food for food in req.ingredients_to_use if may_be_eaten(food, req)]
 
 
-def _stems(text: str) -> list[str]:
-    """The first four letters of each longer word, so that an inflected name
-    ("tresky") still meets another form of it ("treska"). Shorter words ("sýr")
-    are not matched: for those the model's own "uses" and each day's avoid rule
-    have to do."""
-    return [word[:4] for word in words_of(text) if len(word) >= 4]
-
-
 def _is_in(food: str, text: str) -> bool:
     """Whether ``text`` names ``food``, in any form. By its longer words: a "lentil soup"
     is made of the "red lentils"."""
-    return names_food(" ".join(word for word in words_of(food) if len(word) >= 4) or food, text)
+    return bool(foods_named((" ".join(word for word in words_of(food) if len(word) >= 4) or food,), text))
 
 
 def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
     """Whether one of ``meals`` has the wanted ``food`` in its name or its
-    ingredients. Short words, which ``_is_in`` leaves to the model ("cod", "sýr"),
-    are looked for as they are."""
-    words = set(words_of(food))
-    for meal in meals:
-        for text in (meal.name, *(f"{i.name} {i.name_en or ''}" for i in meal.ingredients)):
-            if _is_in(food, text) or words <= set(words_of(text)):
-                return True
-    return False
+    ingredients."""
+    return any(
+        _is_in(food, text) for meal in meals for text in (meal.name, *(f"{i.name} {i.name_en or ''}" for i in meal.ingredients))
+    )
 
 
 def _max_days(food: str, req: MealPlanRequest, stock: Sequence[StockItemDTO]) -> int | None:
     """How many days may cook ``food``; None = as many as the outline says,
     because a wish names it and only the model can read how often."""
-    if set(_stems(food)) & set(_stems(" ".join(req.taste_preferences))):
+    if any(_is_in(word, wish) for word in words_of(food) if len(word) >= 4 for wish in req.taste_preferences):
         return None
     grams = sum(s.quantity_grams for s in stock if _key(s.name) == _key(food))
     return max(_MAX_DAYS_PER_FOOD, int(grams // (_PORTION_GRAMS * req.people_count)))

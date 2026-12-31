@@ -39,7 +39,7 @@ A row `x,x` says that somebody looked at the name and it is right as it is.
 `backend/data/names/kinds.csv` (`lang,kind,name`) is for the list of foods to avoid: who writes "sýr" does not want brie either, and no rule of letters knows that. It is read by `names_of` in `app/services/left_out.py`, for the fridge a recipe may use (`is_avoided`), for the dishes of the week, and for a food turned down in a typed wish. Groups the allergen screen knows (fish, nuts, shellfish, dairy) are read there instead, and pork by the words of the halal diet (`holds_pork`).
 
 - `kind` is the first name of the food in `left_out.py`, or any other word people write there. Upper case, accents and endings of what they write do not matter for the foods of `left_out.py`.
-- Forms of the word itself need no row: "houbová polévka", "okurkami" and "jablečný" are found by `names_food` (`app/core/food_words.py`).
+- Forms of the word itself need no row: "houbová polévka", "okurkami" and "jablečný" are found by `foods_named` (`app/core/food_words.py`).
 - A word that means another food beside its neighbour (olive oil, coffee beans, "koření na ryby") goes to `_NONE_OF_IT` in `app/services/week_outline.py`.
 - `python -m evals.replay --step plan.fridge --examples 20` shows what is still missed or hidden wrongly.
 

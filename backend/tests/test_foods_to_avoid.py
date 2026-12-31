@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app.core.food_words import is_food, names_food
+from app.core.food_words import foods_named, is_food
 from app.core.names_table import kinds
 from app.models.plan_models import IngredientAmount, MealPlanRequest, StockItemDTO
 from app.services.left_out import names_of
@@ -27,6 +27,12 @@ def _seen(avoid: str, *fridge: str) -> list[str]:
     ("olivy", "olivový olej"), ("olives", "olive oil"), ("butter", "butternut squash"), ("cukr", "cukrový hrášek"), ("cherries", "cherry tomatoes"),
     ("mango", "mangold"), ("jablko", "granátové jablko"), ("houby", "koření na houby"), ("beans", "coffee beans"), ("offal", "kidney beans"), ("peppers", "cayenne pepper"),
     ("raisins", "self-raising flour"), ("pickles", "pickled beetroot"), ("salsa", "salsiccia"), ("minced meat", "vegan mince"), ("vepřové", "krůtí šunka"), ("pork", "beef sausages"),
+    # What a reader found who tried to break it.
+    ("dairy", "oat milk"), ("dairy products", "coconut milk"), ("mleté maso", "sekaná petrželka"), ("mleté maso", "burgerové bulky"), ("minced meat", "minced garlic"),
+    ("minced meat", "burger sauce"), ("těstoviny", "uzené kolínko"), ("vnitřnosti", "artyčoková srdíčka"), ("vejce", "bílkovinový chléb"), ("sushi", "ocet na sushi"),
+    ("sušené ovoce", "datlová rajčata"), ("mushrooms", "chocolate truffles"), ("mushrooms", "morello cherry jam"), ("legumes", "whole bean coffee"), ("sýr", "veganská mozzarella"),
+    ("houby", "lískové ořechy"), ("sýr", "granola"), ("kopr", "kopřivy"), ("kuracie", "kurkuma"), ("chilli", "chilled soup"), ("grapes", "grapefruit"), ("potatoes", "sweet potatoes"),
+    ("lamb", "lamb's lettuce"), ("corn", "corned beef"), ("cukr", "džem bez přidaného cukru"), ("ořechy", "muškátový ořech"), ("salát", "salátová okurka"),
     ("pepper", "pepperoni"), ("pork", "dried porcini mushrooms"), ("mleté maso", "mletá paprika"), ("máslo", "arašídové máslo"),
 ])
 def test_another_food_stays_in_the_fridge(avoid: str, food: str) -> None:
@@ -41,6 +47,9 @@ def test_another_food_stays_in_the_fridge(avoid: str, food: str) -> None:
     ("sýr", "brie"), ("sýr", "klobása se sýrem"), ("těstoviny", "tagliatelle"), ("uzeniny", "drůbeží šunka"), ("vepřové", "šunka"), ("vepřové maso", "salám"), ("pork", "bacon"),
     ("vnitřnosti", "kuřecí játra"), ("citrusy", "limetky"), ("chilli", "feferonky"), ("chilli", "cayenne pepper"), ("houby", "lišky"), ("Sýr ", "brie"), ("syr", "brie"),
     ("berries", "blueberries"), ("cheese", "brie"), ("pasta", "tagliatelle"), ("olive oil", "olive oil"), ("butternut squash", "butternut squash"), ("pepperoni", "pepperoni"),
+    ("eggs", "6 eggs free range"), ("chicken", "chicken free range"), ("citron", "citrónová šťáva"), ("žampiony", "žampióny"), ("rozmarýn", "rozmaryn"), ("rýže", "vařená rýže"),
+    ("dýně", "dýňová polévka"), ("řepa", "vařené řepy"), ("hrozny", "hroznové víno"), ("víno", "červené víno"), ("králík", "králičí stehna"), ("chléb", "chleba"), ("játra", "kuřecí jatýrka"),
+    ("ryby a mořské plody", "losos"), ("houby a kapary", "žampiony"), ("eggs and dairy", "butter"), ("sója", "tofu"), ("syr", "bryndza"),
     ("mléčné výrobky", "eidam"), ("sója", "sójová omáčka"), ("oil", "olive oil"), ("olej", "olivový olej"),
     ("mushrooms", "mushroom soup"), ("nuts", "walnuts"), ("fish", "cod fillet"), ("tomatoes", "tomato"), ("anchovy", "anchovies"), ("strawberry", "strawberries"),
     ("chickpeas", "canned chickpeas"), ("beans", "butter beans"), ("blue cheese", "blue cheese"), ("dairy", "cheddar"),
@@ -57,6 +66,17 @@ def test_a_dish_of_the_week_is_dropped_only_for_the_food_itself(avoid: str, titl
     assert _names_excluded_food(title, main, "", MealPlanRequest(language="Czech", avoid_ingredients=[avoid])) is dropped
 
 
+@pytest.mark.parametrize(("avoid", "food", "english"), [("vepřové", "šunka", "ham"), ("králík", "králičí stehna", "rabbit legs"), ("ryby", "treska", "cod"), ("eggs", "egg", "egg")])
+def test_a_dish_with_it_is_refused(avoid: str, food: str, english: str) -> None:
+    req = MealPlanRequest(language="Czech", avoid_ingredients=[avoid])
+    assert holds_avoided(IngredientAmount(name=food, name_en=english, quantity_grams=1), req)
+
+
+def test_a_dish_is_not_refused_for_a_missing_english_name() -> None:
+    req = MealPlanRequest(language="Czech", avoid_ingredients=["jablko", "ryby"])
+    assert not holds_avoided(IngredientAmount(name="jablečný ocet", quantity_grams=1), req)
+
+
 def test_the_table_of_kinds_is_reached() -> None:
     """A kind is looked up by the first name its food has in left_out.py, or as it is written."""
     for kind, names in kinds().items():
@@ -69,13 +89,13 @@ def test_the_table_of_kinds_is_reached() -> None:
 
 def test_what_is_made_of_it_is_no_reason_to_refuse_a_finished_dish() -> None:
     """There a wrong hit costs the dish people asked for, in the fridge only one food."""
-    for food, other in (("jablko", "jablečný ocet"), ("česnek", "česneková sůl"), ("kukuřice", "kukuřičný škrob"), ("corn", "corned beef"), ("bread", "breaded chicken")):
-        assert names_food(food, other) and not is_food(food, other)
+    for food, other in (("jablko", "jablečný ocet"), ("česnek", "česneková sůl"), ("kukuřice", "kukuřičný škrob"), ("bread", "breaded chicken")):
+        assert foods_named((food,), other) and not is_food(food, other)
 
 
 def test_no_name_is_read_for_long() -> None:
     begun = time.perf_counter()
     for word in ("a" * 300, "ek" * 150, "s" * 300, "e" * 300, "kk" * 150):
-        assert names_food(word, word) and is_food(word, word)
-    assert not names_food("", "sýr") and not names_food("sýr", "")
+        assert foods_named((word,), word) and is_food(word, word)
+    assert not foods_named(("",), "sýr") and not foods_named(("sýr",), "") and not foods_named((), "sýr")
     assert time.perf_counter() - begun < 1
