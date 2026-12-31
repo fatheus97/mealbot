@@ -35,6 +35,17 @@ def test_many_are_said_as_many(written: str, read: str) -> None:
     assert _tidied(written) == read
 
 
+@pytest.mark.parametrize(("written", "read"), [
+    ("Add 200 g chickpea to the pan and cover it.", "Add 200 g chickpeas to the pan and cover it."),
+    ("Pour 300 g potato into the pot and stir it.", "Pour 300 g potatoes into the pot and stir it."),
+    ("Put 150 g olive in the dish and bake it.", "Put 150 g olives in the dish and bake it."),
+    ("Mash 240 g banana with a fork and stir it into the porridge.", "Mash 240 g bananas with a fork and stir them into the porridge."),
+    ("Add 200 g mushroom to the sauce and cook until it thickens.", "Add 200 g mushrooms to the sauce and cook until it thickens."),
+])
+def test_it_is_the_food_only_when_nothing_else_is_named(written: str, read: str) -> None:
+    assert _tidied(written) == read
+
+
 @pytest.mark.parametrize("written", [
     "Spread 100 g raspberry jam on the bread.",
     "Chop 120 g onion and 100 g carrot.",  # one of each

@@ -57,9 +57,11 @@ _ANOTHER: Final = re.compile(r"\b(?:cm|mm|inch|minute|and|or|with|in|into|on|ont
 
 #: "A 200 g potato", "each 120 g bagel": one of them.
 _JUST_ONE: Final = re.compile(r"\b(?:an?|each|every|per|one|single|another) $", re.I)
+#: Nothing else "it" could be: not "add 200 g chickpea to the pan and cover it". A fork is no matter.
+_NO_OTHER: Final = r"(?:(?: with a (?:fork|masher|potato masher|spoon|knife))|(?!\b(?:the|an?|your|another|each|this)\b)[^.;\d])"
 #: "Peel 300 g potato and cut it into cubes": what the sentence goes on to say of the food.
-_THAT_ONE: Final = re.compile(r"^(?P<until>[^.;\d]{0,40}?(?:\band|;|,)(?: then)? [a-z]+ (?:them and [a-z]+ )?)it\b(?! (?:is|has|all)\b)", re.I)
-_UNTIL_IT: Final = re.compile(r"^(?P<until>[^;]{0,60}?\buntil )it (?P<does>break|thicken|soften|brown|wilt)s\b", re.I)
+_THAT_ONE: Final = re.compile(rf"^(?P<until>{_NO_OTHER}{{0,40}}?(?:\band|;|,)(?: then)? [a-z]+ (?:them and [a-z]+ )?)it\b(?! (?:is|has|all)\b)", re.I)
+_UNTIL_IT: Final = re.compile(rf"^(?P<until>(?:{_NO_OTHER}|\d){{0,60}}?\buntil )it (?P<does>break|thicken|soften|brown|wilt)s\b", re.I)
 
 
 def _plural(match: re.Match[str]) -> str:
