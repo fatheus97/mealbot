@@ -46,11 +46,13 @@ def _names(text: str) -> list[str]:
 BORROWED: list[tuple[list[DietType], str]] = [
     ([VEGETARIAN, VEGAN], """fazole ledvinky | fazole červené ledvinové | kidney beans | gyros koření | koření na kuře | koření na gyros |
         chicken seasoning | steak sauce | steak fries | burgerové žemle | hamburgerové bulky | hot dog buns | burgerová omáčka |
-        fazolový burger | black bean burger | čočkové karbanátky | lentil patties | květáková křidélka | cauliflower wings | zelný steak |
-        lilkový řízek | celerový řízek | čočková paštika | vege klobása | veggie sausages | Quorn mince | soy chorizo |
+        fazolový burger | black bean burger | lentil patties | květáková křidélka | cauliflower wings | zelný steak |
+        lilkový řízek | celerový řízek | čočková paštika | vege klobása | veggie sausages | soy chorizo |
         rostlinné mleté maso | kokosové maso | coconut meat | hrachové maso | robi maso | masa harina | masová rajčata | masité rajče |
         beefsteak tomatoes | beef tomato | lamb's lettuce | lambs lettuce | kozí rohy | beraní rohy | baranie rohy |
         anglická hořčice | anglická zelenina | kuřátka (houby) | uzené tofu | mandle uzené | uzená paprika | veganská šunka | maso sójové"""),
+    # Bound with eggs, as a shop sells them: fine without meat, not for a vegan.
+    ([VEGETARIAN], "čočkové karbanátky | Quorn mince"),
     ([VEGETARIAN], """vejce slepičí M | slepičí vejce | křepelčí vejce | kachní vejce | duck eggs | chicken eggs | eggs, free range |
         slepačie vajcia | kuracie vajcia | sýry uzené | hermelínový burger | halloumi burger"""),
     ([VEGAN], "pampeliškový med | veganský med | vegan honey | medový meloun"),

@@ -136,6 +136,9 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("nutrition.table", date(2026, 11, 15), "Weight of Czech and Slovak plans that is not counted", "9.6 %", "5.1 %", "144 test answers", 607),
     Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
     Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
+    Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
+             "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
+             "it first missed 180 of 443 (260 before)"),
     Measured("safe.storage", _DEC31, "Meat in the fridge without a storage time from our table", "251 of 344", "178 of 344",
              "names of our fridge. Raw cuts have one now, wild boar aside; the rest is sausages, ham and ready meals"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),

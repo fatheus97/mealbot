@@ -287,7 +287,7 @@ _SAFE: Final = Flow(
     "the food in the fridge, and dried pulses are only told to the AI.",
     (
         (
-            Step("safe.allergens", "Words of 14 allergens", "And products that hide one. Checked, all but sulphites.",
+            Step("safe.allergens", "Words of 14 allergens", "And foods that hide one: eggs in a muffin, milk in a pizza. Checked, all but sulphites.",
                  RULE, "app/core/dietary_reference.py:resolve_dietary_context"),
             Step("safe.diets", "Foods a diet leaves out", "By the name of the food. Checked for five diets.",
                  RULE, "app/core/diet_foods.py:is_off_the_diet"),

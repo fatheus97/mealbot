@@ -29,7 +29,7 @@ from pydantic import BaseModel
 
 from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
-from app.core.dietary import DietType
+from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
@@ -282,6 +282,26 @@ def _hidden(_: Sequence[Recording]) -> list[Number]:
     return [left, wrong]
 
 
+def _products(_: Sequence[Recording]) -> list[Number]:
+    """``products.tsv``: the names of our fridge with the allergens each holds and may hold.
+    Written by an AI that had the names and not the lists."""
+    missed = Number("safe.allergens", "allergens in a food by its name that the lists do not see")
+    wrong = Number("safe.allergens", "allergens the lists see in a food that has none of them")
+    screened = [allergen for allergen in Allergen if allergen != Allergen.SULPHITES]
+    with (FOLDER / "products.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            name = row["name"]
+            dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, steps=[], ingredients=[IngredientAmount(name=name, name_en=name, quantity_grams=100)])
+            language = "Czech" if row["language"] == "cs" else "English"
+            seen = {hit.allergen.value for hit in screen_meals_for_allergens([dish], screened, language=language)}
+            holds, may = ({*row[column].split(";")} - {"-"} for column in ("contains", "may"))
+            for allergen in sorted(holds):
+                missed.count(allergen not in seen, f"{name}: {allergen}")
+            for allergen in sorted(seen):
+                wrong.count(allergen not in holds | may, f"{name}: {allergen}")
+    return [missed, wrong]
+
+
 def _refused(food: str, req: MealPlanRequest) -> bool:
     name, _, english = food.partition("/")
     ing = IngredientAmount(name=name or english, name_en=english or None, quantity_grams=100)
@@ -331,7 +351,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _storage, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _products, _storage, _another, _wishes)
 
 
 @cache

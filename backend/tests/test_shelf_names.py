@@ -37,7 +37,7 @@ LANGUAGE = {"cs": "Czech", "en": "English"}
 RENAMED = [row for row in shelf_rows() if row[1] != row[2]]
 _DIETS = (DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.HALAL, DietType.KOSHER)
 #: Names the diet lists read wrong, or whose new name says it in another word.
-_NO_MEAT_IN_IT = {"beyond burger", "maso ze slávek", "mussel meat", "vanilkový cukr bourbon", "zlatý klas pudink"}
+_NO_MEAT_IN_IT = {"beyond burger", "maso ze slávek", "mussel meat", "vanilkový cukr bourbon"}
 
 
 def test_the_table_is_large() -> None:
