@@ -23,7 +23,7 @@ from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.storage_reference import storage_reference
-from app.core.workflow_evals import EVALS
+from app.core.workflow_evals import EVALS, SAME_RULE
 from app.core.workflows import FLOWS, Step
 from app.models.db_models import (
     BillingAlert,
@@ -128,6 +128,17 @@ async def _plans(session: AsyncSession, since: datetime, out: Numbers) -> None:
     out["plan.confirmed"].append(Live(label="Plans confirmed", value=confirmed, of=await _count(session, MachineGeneration, *generated)))
     cooked = (col(MealEntry.cooked_at) >= since,)
     out["cook.done"].append(Live(label="Meals cooked", value=await _count(session, MealEntry, *cooked)))
+    # The one number that says whether a plan was any good. A day that is over in UTC is over for everybody we have.
+    on = col(MealPlan.start_date) + col(MealEntry.day_index) - 1
+    planned, eaten = (await session.execute(
+        select(func.count(), func.count(col(MealEntry.cooked_at)))
+        .select_from(MealEntry).join(MealPlan, col(MealPlan.id) == col(MealEntry.meal_plan_id))
+        .where(col(MealPlan.kind) == "planned", col(MealPlan.confirmed_at).is_not(None), on >= since.date(), on < datetime.now(UTC).date())
+    )).one()
+    out["cook.done"].append(Live(label="Cooked, of the meals planned for days that are over", value=eaten, of=planned))
+    made = await _count(session, MachineGeneration, col(MachineGeneration.surface) == "single_recipe", col(MachineGeneration.created_at) >= since)
+    kept = await _count(session, MealPlan, col(MealPlan.kind) == "cook_now", col(MealPlan.created_at) >= since)
+    out["now.write"].append(Live(label="Recipes cooked or kept", value=min(kept, made), of=made))
     out["cook.rests"].append(Live(
         label="Meals with portions left", value=await _count(session, MealEntry, col(MealEntry.rest_portions).is_not(None)), ever=True,
     ))
@@ -333,6 +344,12 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
         ("meal.again", "Dishes offered that were the same one again", "dishes_again", "dishes_offered"),
     ):
         out[step].append(Live(label=label + begun, value=n[rule], of=n[of]))
+    added = await _count(
+        session, MachineGeneration, col(MachineGeneration.surface) == "add_meal",
+        col(MachineGeneration.created_at) >= datetime.combine(max(since, _RULES_FROM), time(), UTC),
+    )
+    out["meal.offered"].append(Live(label="Said yes to" + begun, value=min(added, n["dishes_offered"]), of=n["dishes_offered"]))
+    out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
     out["plan.diets"].append(Live(label="Dishes served although off the diet" + begun, value=n["served_off_diet"]))
 
@@ -378,7 +395,8 @@ async def workflows(session: AsyncSession, since: date) -> WorkflowsResponse:
             path = f"backend/{path}"
         return StepOut(
             id=step.id, name=step.name, what=step.what, by=step.by, state=step.state, back=step.back,
-            path=path or None, function=function or None, live=numbers.get(step.id, []), measured=measured[step.id],
+            path=path or None, function=function or None, live=numbers.get(step.id, []),
+            measured=measured[step.id] or measured[SAME_RULE.get(step.id, "")],
         )
 
     return WorkflowsResponse(since=since, flows=[

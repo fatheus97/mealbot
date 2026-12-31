@@ -30,7 +30,7 @@ from pydantic import BaseModel
 from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
-from app.core.food_key import food_key
+from app.core.food_key import does_as_well, food_key
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
@@ -410,6 +410,25 @@ def _listed(days: Sequence[Recording]) -> list[Number]:
     return [twice]
 
 
+def _taken(recordings: Sequence[Recording]) -> list[Number]:
+    """A name that shares a word with a food at home and still counts as another: "mletá paprika"
+    beside "červená paprika" is right, "rajče" beside "rajčata" would leave food in the fridge for ever."""
+    apart = Number("cook.taken", "foods named almost like one at home that cooking does not take from it")
+
+    def starts(name: str) -> set[str]:
+        return {word[:4] for word in name.lower().split() if len(word) > 2}
+
+    for r in recordings:
+        home = {item.name: food_key(item.name) for item in r.request.stock_items}
+        for ing in (ing for meal in r.answer.meals for ing in meal.ingredients) if home else ():
+            key = food_key(ing.name)
+            if {key, *does_as_well(key)} & set(home.values()):
+                apart.count(False, "")
+            elif near := [name for name in home if starts(name) & starts(ing.name)]:
+                apart.count(True, f"{ing.name} / {near[0]}")
+    return [apart]
+
+
 def _storage(_: Sequence[Recording]) -> list[Number]:
     """Raw meat and fish first: a wrong guess of the AI matters most there. What is one the
     diet and allergen words say, so the total moves when those change."""
@@ -455,7 +474,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache

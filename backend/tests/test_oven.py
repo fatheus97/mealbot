@@ -22,6 +22,10 @@ def _after(*steps: str, name: str = "x") -> list[str]:
     ("Transfer to an oven preheated to 200 C and bake for 8 minutes.", "Frittata", "Preheat the oven to 200 °C."),
     ("Bake 1 lb potatoes in the oven for 40 minutes.", "Potatoes", "Preheat the oven to 400 °F."),
     ("Roast in the oven at 375°F for 40 minutes.", "Chicken", "Preheat the oven to 375 °F."),
+    ("Roast in the oven until it is 165°F inside, about 40 minutes at 400°F.", "Chicken", "Preheat the oven to 400 °F."),
+    ("Heat the pan, then put it in the oven and bake for 20 minutes.", "Frittata", "Preheat the oven to 200 °C."),
+    ("Maso vložte do pekáče a pečení v troubě nastavte na 25 minut při 180 stupních.", "Ryba", "Předehřejte troubu na 180 °C."),
+    ("Rozehřejte máslo a směs s ním přelijte do trouby, pečte 20 minut.", "Nákyp", "Předehřejte troubu na 200 °C."),
 ])
 def test_the_step_that_was_missing_comes_first(step: str, name: str, first: str) -> None:
     assert _after("Umyjte ruce.", step, name=name) == [first, "Umyjte ruce.", step]
@@ -31,6 +35,9 @@ def test_the_step_that_was_missing_comes_first(step: str, name: str, first: str)
     ("Předehřejte troubu na 200 °C.", "Pečte v troubě 30 minut."),
     ("Troubu předehřejte na 200 °C.", "Pečte v troubě 30 minut."),
     ("Mezitím zapněte troubu na 180 stupňů.", "Pečte v troubě 30 minut."),
+    ("Nastavte troubu na 200 °C.", "Pečte v troubě 30 minut."),
+    ("Zahrejte rúru na 200 °C.", "Pečte v rúre 30 minút."),
+    ("Rúru vyhrejte na 200 °C.", "Pečte v rúre 30 minút."),
     ("Preheat your oven to 200 °C.", "Bake in the oven for 30 minutes."),
     ("Heat the oven to 200 °C.", "Bake in the oven for 30 minutes."),
     ("Ohřejte v mikrovlnné troubě 2 minuty.",),
@@ -40,3 +47,7 @@ def test_the_step_that_was_missing_comes_first(step: str, name: str, first: str)
 ])
 def test_nothing_is_said_twice(steps: tuple[str, ...]) -> None:
     assert _after(*steps) == list(steps)
+
+
+def test_the_temperature_is_the_ovens_own() -> None:
+    assert _after("Rozpalte olej na 160 °C a opečte maso.", "Pečte v troubě při 190 °C 20 minut.")[0] == "Předehřejte troubu na 190 °C."
