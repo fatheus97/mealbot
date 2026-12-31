@@ -352,8 +352,8 @@ _TIME: Final = re.compile(
     r"(?P<unit>min(?:utes?|ut[uy]?|út[uy]?|s)|h(?:ours?|odin[uy]?|odín)|s(?:econds?|ekund[uy]?|ekúnd))\b", re.IGNORECASE,
 )
 _ENGLISH_STEP: Final = re.compile(r"\b(?:the|until|for|and|with)\b", re.IGNORECASE)
-#: What Slovak has and neither Czech nor another language does.
-_SLOVAK: Final = re.compile(r"[ľĺŕ]|[aeiu]jte\b|\bpodávajte\b")
+#: What Slovak has and Czech has not: "restujte" and "nalijte" are said in both.
+_SLOVAK: Final = re.compile(r"[ľĺŕô]|ajte\b")
 
 
 def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
@@ -367,7 +367,8 @@ def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
         else:
             unit = one if last == 1 else few if last < 5 or last % 1 else many
         if which and not of and unit == few:
-            which = _A_FEW[which.lower()]
+            few_of = _A_FEW[which.lower()]
+            which = few_of.capitalize() if which[0].isupper() else few_of
         return f"{of}{which + ' ' if which else ''}{match['n']} {unit}"
 
     return step if _ENGLISH_STEP.search(step) else _TIME.sub(said, step)

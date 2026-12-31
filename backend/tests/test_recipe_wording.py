@@ -149,6 +149,7 @@ class TestSpelling:
         ("Duste 2 hours.", "Duste 2 hodiny."),
         ("Mixujte 30 seconds.", "Mixujte 30 sekund."),
         ("Opékejte dalších 4 minut.", "Opékejte další 4 minuty."),
+        ("Posledních 2 minutes vařte odkryté.", "Poslední 2 minuty vařte odkryté."),
         ("Během posledních 3 minutes přidejte česnek.", "Během posledních 3 minut přidejte česnek."),
         ("Restujte po dobu 3 minutes.", "Restujte po dobu 3 minut."),
         ("Nechte rozvonět po dobu 1 minute.", "Nechte rozvonět po dobu 1 minuty."),
@@ -298,3 +299,7 @@ def test_a_plan_stored_before_the_rules_reads_like_a_new_one_once() -> None:
     # What somebody writes into it afterwards is left alone.
     theirs = now.model_copy(update={"steps": ["Oloupejte cibuli.", "Přidejte fazole i s nálevem a 5 g soli."]})
     assert read(theirs).steps == theirs.steps
+
+
+def test_a_czech_recipe_without_czech_letters_gets_no_slovak_times() -> None:
+    assert _tidied("Nalijte olej a restujte cibuli 5 minut.").steps == ["Nalijte olej a restujte cibuli 5 minut."]
