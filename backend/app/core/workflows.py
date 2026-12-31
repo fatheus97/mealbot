@@ -156,6 +156,8 @@ _ONE_MEAL: Final = Flow(
               AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, once they said what they want.",
               RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
+        (Step("meal.again", "Is it another dish at all?", "Compared by its foods, not by its name, with what was turned down and what they ate this week.",
+              RULE, "app/services/another_dish.py:same_dish", back="Back to the recipe, once, without those foods"),),
         (Step("meal.offered", "Yes, or no and why", "The plan does not change before the yes.",
               PERSON, "app/services/meal_proposals.py:sign_proposal", back="Back to the recipe, with the no and its reason"),),
         (Step("meal.in", "Into the plan", "The shopping list and what is reserved at home change with it. "

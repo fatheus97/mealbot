@@ -330,6 +330,7 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
         ("plan.allergens", "Answers sent back, single dishes too", "answers_allergen", "answers_read"),
         ("plan.infants", "Answers sent back, single dishes too", "answers_child", "answers_read"),
         ("plan.diets", "Answers sent back, for a food to avoid too", "answers_diet", "answers_read"),
+        ("meal.again", "Dishes offered that were the same one again", "dishes_again", "dishes_offered"),
     ):
         out[step].append(Live(label=label + begun, value=n[rule], of=n[of]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
