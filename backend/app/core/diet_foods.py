@@ -120,6 +120,12 @@ _NO_ALCOHOL: Final = re.compile(
     r"\b(?:(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|dealcoholi[sz]ed) (?:\w+ )?\w+|\w+ \(?(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|bez alkoholu)|"
     r"(?:ocet|oct[aue]m?) (?:z \w+ )?\w+|bourbon\w* vanil\w*|vanil\w* bourbon\w*)\b", re.IGNORECASE,
 )
+#: The NHS gives no tea, coffee or energy drinks to small children. Herbs and fruit are no tea here.
+_CAFFEINE: Final = re.compile(
+    r"\b(?:káv(?:a|y|u|ou|ě|ov\w*)|coffee|espress\w*|cappuccin\w*|latte|(?:černý|zelený|bílý|ledový|earl grey|instantní) čaj|"
+    r"(?:black|green|white|iced|earl grey|english breakfast) tea|matcha|energetick\w* nápoj\w*|energy drinks?)\b",
+    re.IGNORECASE,
+)
 _HONEY: Final = re.compile(r"\b(?:med|medu|medy|včelí\w*|honey)\b", re.IGNORECASE)
 #: Foods whose name borrows one of the words above.
 _NO_SUCH_THING: Final = re.compile(
@@ -219,9 +225,15 @@ def is_not_for_the_age(name: str, youngest: AgeBand | None) -> bool:
 
 
 def is_better_not_offered(name: str, youngest: AgeBand | None) -> bool:
-    """Whether a Czech name says a food the prompt asks to leave out at this age (sweet,
-    under three salty too). No recipe is refused for it, but a model that is shown
-    the honey cooks with it (docs/who-we-cook-for.md, "Age")."""
+    """Whether a name says a food the prompt asks to leave out at this age: alcohol, and
+    for a small child sweet, under three salty too. No recipe is refused for it, but a
+    model that is shown the honey cooks with it (docs/who-we-cook-for.md, "Age")."""
+    if youngest is None:
+        return False
+    if _ALCOHOL.search(_NO_ALCOHOL.sub(" ", _NO_SUCH_THING.sub("-", name))) and not _A_SPICE.search(name):
+        return True
+    if youngest != AgeBand.SCHOOL and _CAFFEINE.search(name):
+        return True
     if youngest not in SMALL_CHILD:
         return False
     name = _FOR_INFANTS.sub(" ", " ".join(name.split()))
@@ -238,7 +250,7 @@ def is_off_the_diet(name: str, diets: Iterable[DietType]) -> bool:
     itself, beside = name[:end], name[end:]
     of_plants = _PLANT_MEAT.search(itself) is not None
     if (DietType.VEGAN in chosen and _HONEY.search(name) and not of_plants) or (
-        DietType.HALAL in chosen and _ALCOHOL.search(_NO_ALCOHOL.sub(" ", name))
+        DietType.HALAL in chosen and _ALCOHOL.search(_NO_ALCOHOL.sub(" ", name)) and not _A_SPICE.search(itself)
     ):
         return True
     if _A_SPICE.search(itself):  # koření na kuře
