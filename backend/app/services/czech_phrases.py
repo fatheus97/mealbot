@@ -1,6 +1,7 @@
 """Turns of phrase a Czech cookbook would not print, put right in the steps.
 
-A proofreader who had not seen our code read 242 recorded Czech recipes (2026-12-31).
+Three AIs who had not seen our code read 364 recorded Czech recipes as proofreaders, and the
+rules come from what two of them found (2026-12-31, evals/recordings/proofread.tsv).
 Two in three had something, and most of it was the same dozen things again:
 
 - "Uvařte rýži po dobu 18 minut": a verb of the finished act beside how long it takes.
@@ -63,9 +64,22 @@ def _like(word: str, first: str) -> str:
     return word[0].upper() + word[1:] if first[0].isupper() else word
 
 
+#: "Vaříte 10 minut a poté scedíte" tells, "z 1 kg brambor připravíte 4 porce" does not.
+_STARTS: Final = re.compile(r"(?:^|\b(?:a|poté|pak|potom|nakonec)(?: (?:ji|je|jej|ho|si))?)\s*$", re.I)
+#: The step goes on as "we" where nothing is told: "připravíme tak, že housky nakrájíme". Then all of it stays.
+_WE: Final = re.compile(r"\b(?:\w{2,}(?:íme|áme|eme)|jsme|\w*bychom)\b", re.I)
+
+
 def _tell(match: re.Match[str]) -> str:
     clause = re.split(r"[.;:!?,]", match.string[: match.start()])[-1]
-    return match[0] if _NOT_TOLD.search(clause) else _like(_TOLD[match[0].lower()], match[0])
+    if _NOT_TOLD.search(clause) or (match[0].lower().endswith("te") and not _STARTS.search(clause)):
+        return match[0]
+    return _like(_TOLD[match[0].lower()], match[0])
+
+
+def _told(step: str) -> str:
+    now = _TOLD_WORD.sub(_tell, step)
+    return step if _WE.search(now) else now
 
 
 # ── "uvařte po dobu 18 minut" ───────────────────────────────────────────────
@@ -172,10 +186,10 @@ _STIR_UNTIL: Final = re.compile(r"(?P<added>\b(?:vmíchejte|přidejte|přimíche
 #: Two, three, four, twelve to fourteen, twenty to forty-nine, a hundred to four hundred and ninety-nine.
 _CLUSTER: Final = r"(?:[234]|1[234]|[234]\d|[1234]\d\d)(?![\d])"
 _WITH_CLUSTER: Final = r"(?:7|17|7\d|1\d\d|7\d\d)(?!\d)"
-_SMOOTH: Final = r"(?:[589]|1[01589]|[589]\d|[589]\d\d|1000)(?![\d])"
 _PREPOSITIONS: Final = (
     (re.compile(rf"\b([vV]) (?={_CLUSTER})"), r"\1e "), (re.compile(r"\b([vV])e (?=(?:[15-9]|1[015-9]|[5-9]\d|[5-9]\d\d|1000)(?!\d))"), r"\1 "),
-    (re.compile(rf"\b([sS]) (?={_WITH_CLUSTER})"), r"\1e "), (re.compile(rf"\b([sS])e (?={_SMOOTH})"), r"\1 "),
+    # Never "se" to "s": "těsto se 10 minut hněte".
+    (re.compile(rf"\b([sS]) (?={_WITH_CLUSTER})"), r"\1e "),
     (re.compile(r"\b([sS]) (?=[sšzž])(?!sebou\b)"), r"\1e "), (re.compile(r"\b([zZ]) (?=[sšzž])"), r"\1e "), (re.compile(r"\b([vV]) (?=[vf])"), r"\1e "),
 )
 
@@ -225,7 +239,7 @@ def verbs(step: str) -> str:
     """How the reader is told what to do, and for how long. Before anything reads the times."""
     if _SLOVAK.search(step):
         return step
-    step = _FOR.sub("", _FINISHED.sub(_last, _TOLD_WORD.sub(_tell, step)))
+    step = _FOR.sub("", _FINISHED.sub(_last, _told(step)))
     if _EGGS.search(step):
         step = _FRIED_EGGS.sub(lambda m: _like("smažte", m[0]), _SCRAMBLED.sub(r"\1 smažte", step))
     return _STIR_UNTIL.sub(r"\g<added> a míchejte, ", _UNTIL.sub(r"\g<until>ne\g<verb>", step))

@@ -77,6 +77,11 @@ def test_it_is_said_as_a_cookbook_would(written: str, read: str) -> None:
     "Vezměte si s sebou 2 rohlíky.",
     "Omáčku přilijte ve 2 dávkách.",
     "Povařte 5 minut.",
+    "Z 1 kg brambor připravíte zhruba 4 porce.",  # nobody is told anything
+    "Nádivku připravíme tak, že housky nakrájíme na kostičky.",  # one half would stay behind
+    "Těsto se 10 minut hněte.",  # "se" of the verb, not "with"
+    "Maso se 5 minut smaží na pánvi.",
+    "Polévka se 8 minut vaří.",
     "Vařte brambory 20 minut a smažte 2 vejce jako volská oka.",
     "Vařte brambory a podávejte s volským okem.",
 ])
