@@ -1642,6 +1642,7 @@ export const en = {
   "spoon.tea_one": "{count} tsp ({grams} g)",
   "spoon.tea_other": "{count} tsp ({grams} g)",
   "spoon.halfTea": "half a tsp ({grams} g)",
+  "spoon.handful": "a handful ({grams} g)",
   "spoon.cloves_one": "{count} clove ({grams} g)",
   "spoon.cloves_other": "{count} cloves ({grams} g)",
   // Not a whole number of tins.

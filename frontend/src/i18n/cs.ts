@@ -1539,6 +1539,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "spoon.tea_many": "{count} lžičky ({grams} g)",
   "spoon.tea_other": "{count} lžiček ({grams} g)",
   "spoon.halfTea": "půl lžičky ({grams} g)",
+  "spoon.handful": "hrst ({grams} g)",
   "spoon.cloves_one": "{count} stroužek ({grams} g)",
   "spoon.cloves_few": "{count} stroužky ({grams} g)",
   "spoon.cloves_many": "{count} stroužku ({grams} g)",
