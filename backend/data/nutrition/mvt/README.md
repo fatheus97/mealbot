@@ -8,12 +8,19 @@ Source: [Matvaretabellen 2026](https://www.matvaretabellen.no). Norwegian Food S
 |---|---|
 | 01.270 | https://www.matvaretabellen.no/en/cheese-halloumi/ |
 | 01.294 | https://www.matvaretabellen.no/en/cream-substitute-vegetable-fat-oat-13/ |
+| 03.014 | https://www.matvaretabellen.no/en/lamb-leg-for-roast-raw/ |
 | 03.044 | https://www.matvaretabellen.no/en/rabbit-raw/ |
+| 03.213 | https://www.matvaretabellen.no/en/lamb-tenderloin-raw/ |
 | 05.111 | https://www.matvaretabellen.no/en/cake-sponge-plain/ |
 | 05.385 | https://www.matvaretabellen.no/en/flatbread-soft-wheat/ |
+| 05.426 | https://www.matvaretabellen.no/en/flour-gluten-free-schar/ |
 | 05.492 | https://www.matvaretabellen.no/en/rolls-white-gluten-free-industrially-made/ |
 | 06.051 | https://www.matvaretabellen.no/en/parsley-root-norwegian-raw/ |
+| 06.127 | https://www.matvaretabellen.no/en/mushroom-shiitake-raw/ |
+| 06.515 | https://www.matvaretabellen.no/en/lingonberries-cowberries-raw/ |
 | 06.600 | https://www.matvaretabellen.no/en/melon-cantaloupe-raw/ |
+| 06.765 | https://www.matvaretabellen.no/en/cranberries-raw/ |
+| 06.815 | https://www.matvaretabellen.no/en/lingonberry-cowberry-jam/ |
 | 09.015 | https://www.matvaretabellen.no/en/syrup/ |
 | 09.179 | https://www.matvaretabellen.no/en/agave-syrup/ |
 | 10.177 | https://www.matvaretabellen.no/en/chili-sauce-sweet/ |

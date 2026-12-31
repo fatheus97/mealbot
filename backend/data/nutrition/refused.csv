@@ -67,8 +67,6 @@ en,chicory,no honest food in Ciqual
 en,curry paste,no honest food in Ciqual
 en,dried mushroom,no honest food in Ciqual
 en,gluten-free dumpling,no honest food in Ciqual
-en,gluten-free flour,no honest food in Ciqual
-en,gluten-free flour blend,no honest food in Ciqual
 en,green curry paste,no honest food in Ciqual
 en,grilling cheese,no honest food in Ciqual
 en,protein powder,no honest food in Ciqual
@@ -79,7 +77,6 @@ en,thai red curry paste,no honest food in Ciqual
 en,vanilla protein powder,no honest food in Ciqual
 en,vegan protein powder,no honest food in Ciqual
 en,yellow curry paste,no honest food in Ciqual
-cs,bezlepková mouka,no honest food in Ciqual
 cs,bezlepkové knedlíky,no honest food in Ciqual
 cs,bezlepkový knedlík,no honest food in Ciqual
 cs,kari pasta,no honest food in Ciqual
@@ -90,7 +87,6 @@ cs,thajská kari pasta,no honest food in Ciqual
 cs,zelená kari pasta,no honest food in Ciqual
 cs,zelená thajská kari pasta,no honest food in Ciqual
 cs,zlatý sirup,no honest food in Ciqual
-cs,čekanka,no honest food in Ciqual
 cs,červená kari pasta,no honest food in Ciqual
 cs,červená thajská kari pasta,no honest food in Ciqual
 cs,žlutá kari pasta,no honest food in Ciqual
@@ -114,3 +110,11 @@ cs,měkký tvaroh,covers foods too far apart
 cs,sýr,covers foods too far apart
 cs,zeleninová směs,covers foods too far apart
 cs,čili,covers foods too far apart
+cs,brusinky,covers foods too far apart
+cs,tuňák v konzervě,covers foods too far apart
+cs,kondenzované mléko,covers foods too far apart
+cs,vepřové maso,covers foods too far apart
+cs,jehněčí maso,covers foods too far apart
+cs,strouhaný sýr,covers foods too far apart
+cs,udon nudle,covers foods too far apart
+cs,skyr,covers foods too far apart

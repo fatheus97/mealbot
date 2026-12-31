@@ -137,7 +137,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.PEANUTS: (
         r"arasid", r"burak", r"(?:bursk|zemn)\w* or(?:e|i)",
         r"or(?:e|i)\w* (?:bursk|zemn)", r"podzemnic", r"satay", r"sate\b",
-        r"smes\w* orech", r"orech\w* smes", r"studentsk\w* smes", r"horalk",
+        r"(?:smes\w*|michan\w*|mix|solen\w*) or(?:ech|isk)", r"or(?:ech|isk)\w* (?:smes|mix)", r"studentsk\w* smes", r"horalk",
     ),
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (

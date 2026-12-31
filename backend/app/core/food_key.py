@@ -101,6 +101,7 @@ _APART: Final = (
     "bílý jogurt bez laktózy", "lactose-free plain yogurt",
     "zakysaná smetana bez laktózy", "lactose-free sour cream",
     "mozzarella bez laktózy", "lactose-free mozzarella",
+    "tvaroh bez laktózy",
 )
 
 # Shapes that do for plain "těstoviny" and are always dried when a name says no more.
