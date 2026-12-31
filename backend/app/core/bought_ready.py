@@ -51,7 +51,7 @@ READY_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.MUSTARD: ("french dressing", "salad cream", "tartar sauce", "tartare sauce"),
     Allergen.CELERY: ("marmite", "vegeta", "podravka"),
     Allergen.SOYBEANS: (
-        "stir fry sauce", "stir-fry sauce", "gyoza", "chocolate hazelnut spread", "chocolate sandwich biscuit", "biscuit spread", "caramelised biscuit",
+        "stir fry sauce", "stir-fry sauce", "gyoza", "chocolate hazelnut spread", "chocolate sandwich biscuit", "biscuit spread", "caramelised biscuit", "speculoos",
     ),
     Allergen.CRUSTACEANS: ("tom yum",),
     Allergen.FISH: ("tom yum",),
@@ -107,7 +107,7 @@ READY_TERMS_CS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"pelmen", r"bramborov\w* sisk", r"smazen\w* (?:syr|eidam|hermelin)", r"vidensk\w* riz(?:e)?k", r"cheesecake", r"kinder bueno", r"predpecen\w* korpus", r"mrazen\w* kurec\w* riz(?:e)?k", r"sendvic(?!ov)", r"pendrek", r"rusk\w* zmrzlin", r"pecenac",
         _SAUCES_CS, r"(?:rajsk|smetanov)\w* omac", r"svickov\w* na smetan", r"(?:polevk|omac)\w* (?:\w+ ){0,3}v prasku", r"smes\w* na (?:\w+ ){1,2}v prasku",
         r"instantn\w* (?:\w+ )?polevk", r"gulasov\w* polevk", r"cinsk\w* polevk",
-        r"bramborac(?:ek|k)", r"burrit", r"quesadill", r"gulas\w* v konzerv", r"jarni\w* rol(?:ek|k)", r"kornout", r"predsmazen", r"masov\w* kulic", r"nock(?:y|ami)\b",
+        r"bramborac(?:ky|ek|kach)\b", r"burrit", r"quesadill", r"gulas\w* v konzerv", r"jarni\w* rol(?:ek|k)", r"kornout", r"predsmazen", r"masov\w* kulic", r"nock(?:y|ami)\b",
         r"smazen\w* (?:kvetak|cuket|zampion|brokolic|kapr|tresk|ryb)", r"(?:kvetak|zampion)\w* smazen", r"(?:vegansk|rostlinn)\w* riz(?:e)?k", r"polomacen", r"hreben\w* orechov", r"orechov\w* hreben",
     ),
     Allergen.EGGS: (
@@ -126,7 +126,7 @@ READY_TERMS_CS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.TREE_NUTS: (r"laskonk", r"medovni(?:k|c)", r"marlenk", r"marokank", r"vanilkov\w* rohli(?:c|k)", r"kinder bueno"),
     Allergen.MUSTARD: (r"tatark", r"tatarsk\w* omac", r"francouzsk\w* dres", r"hamburgerov\w* omac", r"koren\w* na nakladan"),
     Allergen.CELERY: (r"svickov\w* (?:omac|na smetan)", r"vegeta\b", r"podravk", r"herbamare"),
-    Allergen.SOYBEANS: (r"gyoz", r"omac\w* z cern\w* fazol", r"liskoorisk\w* pomaz", r"kakaov\w* susenk\w* s krem"),
+    Allergen.SOYBEANS: (r"gyoz", r"omac\w* z cern\w* fazol", r"(?:liskoorisk|cokoladov|susenkov)\w* pomaz", r"karamelizovan\w* susenk", r"kakaov\w* susenk\w* s krem"),
     Allergen.CRUSTACEANS: (r"tom yum",),
     Allergen.FISH: (r"tom yum", r"sushi\b"),
 }
