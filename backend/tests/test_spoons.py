@@ -146,7 +146,7 @@ def test_a_short_czech_recipe_is_known_by_its_verb() -> None:
     meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[],
                        steps=["Nakrájejte 160 g chleba.", "Mažte 30 g másla na chleba."])
     tidy_wording([meal])
-    assert meal.steps[1] == "Mažte 2 lžíce másla na chleba."
+    assert meal.steps[1] == "Namažte 2 lžíce másla na chleba."
 
 
 @pytest.mark.parametrize("steps", [

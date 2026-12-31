@@ -58,7 +58,7 @@ class TestEggs:
 
     @pytest.mark.parametrize("step", [
         # A number would need the noun in another case.
-        "Přelijte klobásu rozšlehanými 270 g vajec.", "Smíchejte brambory s 100 g vajec.",
+        "Přelijte klobásu rozšlehanými 270 g vajec.", "Smíchejte brambory se 100 g vajec.",
         "Závin potřete 50 g rozšlehaného vejce.", "Obalte v mouce a v rozšlehaném 50 g vejce.",
         "Obalte ve 40 g mouky, v 60 g rozšlehaných vajec a v 50 g strouhanky.",
         # Not whole eggs.
@@ -151,14 +151,14 @@ class TestSpelling:
         ("Opékejte dalších 4 minut.", "Opékejte další 4 minuty."),
         ("Posledních 2 minutes vařte odkryté.", "Poslední 2 minuty vařte odkryté."),
         ("Během posledních 3 minutes přidejte česnek.", "Během posledních 3 minut přidejte česnek."),
-        ("Restujte po dobu 3 minutes.", "Restujte po dobu 3 minut."),
-        ("Nechte rozvonět po dobu 1 minute.", "Nechte rozvonět po dobu 1 minuty."),
+        ("Restujte po dobu 3 minutes.", "Restujte 3 minuty."),
+        ("Nechte rozvonět po dobu 1 minute.", "Nechte rozvonět 1 minutu."),
     ])
     def test_a_time_is_said_in_czech(self, written: str, read: str) -> None:
         assert _tidied("Nakrájejte cibuli.", written).steps[1] == read
 
     @pytest.mark.parametrize("step", [
-        "Restujte po dobu 3 minut.", "Míchejte 3 minuty.", "Opékejte ještě 5 minut.", "Hotové do 2 minut, podávejte.", "Opékejte je po 3 minutách.",
+        "Míchejte 3 minuty.", "Opékejte ještě 5 minut.", "Hotové do 2 minut, podávejte.", "Opékejte je po 3 minutách.",
         "Nakrájejte je na 10 dílků.", "Pečte každých 5 minut z jedné strany.", "Vařte 10 min.", "Cook for 5 minutes until soft, nakrájejte.",
     ])
     def test_a_time_said_right_stays(self, step: str) -> None:
