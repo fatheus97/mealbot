@@ -53,6 +53,7 @@ from app.services.another_dish import (
     wants_another,
     wants_it_used_up,
 )
+from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import (
     DietScreenError,
@@ -434,6 +435,7 @@ async def ask_and_screen[A: _DayAnswer](
         cook_through(day.meals)
         heat_the_oven(day.meals)
         tidy_wording(day.meals)
+        allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day

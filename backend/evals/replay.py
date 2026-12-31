@@ -48,6 +48,7 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.another_dish import wants_another, wants_it_used_up
+from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.fridge_dates import shipped_dates
@@ -170,6 +171,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     cook_through([meal])
     heat_the_oven([meal])
     tidy_wording([meal])
+    allow_for_the_work([meal])
     return meal
 
 
@@ -219,6 +221,24 @@ def _proofread(_: Sequence[Recording]) -> list[Number]:
         tidy_wording([meal])
         good.count(meal.steps[1] != line, f"{line}\n      now: {meal.steps[1]}")
     return [seen, fresh, good]
+
+
+def _times(recordings: Sequence[Recording]) -> list[Number]:
+    """``times.tsv``: how long 120 recorded recipes take by two AIs in the role of a cook, who did
+    not see what the model had said. They are a minute apart on average, five are a difference."""
+    short = Number("plan.wording", "recipes said to take 5 minutes or more less than they do")
+    long = Number("plan.wording", "recipes said to take 5 minutes or more longer than they do")
+    meals = {
+        (r.case, str(r.repeat), r.model, str(r.day), meal.name): (meal, r.request) for r in recordings for meal in r.answer.meals
+    }
+    with (FOLDER / "times.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            meal = _tidied(*meals[row["case"], row["repeat"], row["model"], row["day"], row["name"]])
+            real = (int(row["first_reader"]) + int(row["second_reader"])) / 2
+            off = (meal.total_time_minutes or 0) - real
+            short.count(off <= -5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
+            long.count(off >= 5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
+    return [short, long]
 
 
 def _pulses(recordings: Sequence[Recording]) -> list[Number]:
@@ -514,7 +534,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache

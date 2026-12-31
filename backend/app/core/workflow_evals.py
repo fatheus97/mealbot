@@ -169,6 +169,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "recorded test recipes. Fresh herbs go by the handful, a few more spices by the spoon"),
     Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
+    Measured("plan.wording", _DEC31, "Recipes said to take 5 minutes or more less than they do", "32 of 120", "20 of 120",
+             "recorded recipes timed by two AIs in the role of a cook that did not see the stated time. By 10 or more: 11 before, 4 after. In return 11 are now said to take longer than they do, 4 before"),
     Measured("plan.wording", _DEC31, "Recipes that ask for half as much honey or syrup again", "10 of 80", "0 of 80",
              "recorded English recipes read by a second reader in the role of a cook. A tablespoon counted as 15 g like oil, it is 21 g", 1192),
     Measured("plan.wording", _DEC31, "Mistakes in Czech a proofreader is sure about, in sentences our rules had not seen", "77 of 77", "36 of 77",

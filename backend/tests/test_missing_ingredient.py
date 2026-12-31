@@ -176,6 +176,17 @@ async def test_answers_from_the_fridge_and_changes_nothing(
     }
 
 
+async def test_the_time_is_not_made_longer_with_every_swap(client: AsyncClient, model: AsyncMock) -> None:
+    """The recipe got its minutes for cutting when it was made (services/cooking_time.py)."""
+    model.return_value = _answer(
+        ("limetka", "leave_out", "", "Chuť bude jemnější."),
+        ingredients=[("dýně", 600, "pumpkin"), ("smetana", 150, "cream")], steps=["Vařte 600 g dýně 34 minut."],
+    )
+    resp = await _ask(client, await _plan(client), "limetka")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["recipe"]["total_time_minutes"] == 35
+
+
 async def test_the_calls_cost_is_recorded(
     client: AsyncClient, db_session: AsyncSession, test_user: User
 ) -> None:
