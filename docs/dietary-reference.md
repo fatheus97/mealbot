@@ -276,6 +276,12 @@ This governs how the feature may **present and market** itself.
   open from the Part 1 table: stock and spice mixes (celery), dressings and mayonnaise
   (mustard). Nearly every plan uses them, so refusing them needs the prompt to ask for
   a kind without the allergen first.
+- **Foods bought ready** (muffins, pizza, sauces, deli salads) are a third list,
+  `backend/app/core/bought_ready.py`, for what nearly every one of them holds. A dish of
+  the same name can be cooked without: pancakes of banana and oats for an egg allergy.
+  So the list is read in the name of a food, never of a dish or in a sentence, and it
+  only adds hits. The first draft also cleared words ("pizza sauce" is no pizza), and
+  that cleared the cream in a "smetanová omáčka na pizzu".
 - **A Czech plan's ingredient names** are read against the Czech words as well
   (`backend/app/core/allergen_terms_cs.py`), because the English name can drop what
   the Czech one says: "kořenová zelenina (mrkev, celer)" comes as "root vegetables".

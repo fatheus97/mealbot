@@ -114,13 +114,14 @@ def _may_be_served(dish: Favourite, req: MealPlanRequest) -> bool:
     meal, then = dish.meal, dish.made_for
     if not meal.ingredients or not meal.steps or _wishes(req) - _wishes(then if meal.as_generated else None):
         return False
-    names = [meal.name, *(i.name for i in meal.ingredients)]
+    foods = [i.name for i in meal.ingredients]
+    names = [meal.name, *foods]
     if then is not None:
         if then.language.strip().casefold() != req.language.strip().casefold():
             return False
     elif (_CZECH.search(" ".join((*names, *meal.steps))) is None) != is_english_language(req.language):
         return False
-    if not all(may_be_eaten(name, req) for name in names):
+    if not may_be_eaten(meal.name, req, dish_name=True) or not all(may_be_eaten(name, req) for name in foods):
         return False
     if any(is_off_the_diet(i.name_en or "", req.diet_types) for i in meal.ingredients):
         return False

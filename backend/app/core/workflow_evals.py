@@ -140,6 +140,11 @@ EVALS: Final[tuple[Measured, ...]] = (
              "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
     Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
              "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
+    Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
+             "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
+             "it first missed 180 of 443 (260 before)"),
+    Measured("safe.storage", _DEC31, "Meat in the fridge without a storage time from our table", "251 of 344", "178 of 344",
+             "names of our fridge. Raw cuts have one now, wild boar aside; the rest is sausages, ham and ready meals"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),

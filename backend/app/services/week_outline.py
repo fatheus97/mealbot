@@ -149,7 +149,7 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
     recipe goes through would reject a food of that name. Those read English, so
     a title in another language counts through ``main_en``; without it the
     screen calls it unscreenable, and the title is dropped too."""
-    if any(is_avoided(said, req) for said in (title, main_en, protein_en) if said):
+    if any(is_avoided(said, req, dish_name=True) for said in (title, main_en, protein_en) if said):
         return True
     probe = PlannedMeal(
         name=title, meal_type=MealType.MAIN_COURSE, steps=[],
@@ -163,7 +163,7 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
     )
     allergens = with_diet_allergens(req.allergens, req.diet_types)
     return bool(
-        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
+        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language, dish_name=True))
         or screen_meals_for_infant([probe], language=req.language, youngest=req.youngest)
     )
 
@@ -181,18 +181,19 @@ _GROUND = re.compile(r"\b(?:(?:na|u|po)?mlet|drcen|mouk|ground|flour)\w*", re.IG
 
 @lru_cache(maxsize=4096)
 def _is_dairy(food: str) -> bool:
-    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech"))
+    return bool(screen_meals_for_allergens([_named(food, food)], [Allergen.MILK], language="Czech", dish_name=True))
 
 
-def is_avoided(food: str, req: MealPlanRequest) -> bool:
-    """Whether ``food`` is one of the foods to avoid, or made of one."""
+def is_avoided(food: str, req: MealPlanRequest, *, dish_name: bool = False) -> bool:
+    """Whether ``food`` is one of the foods to avoid, or made of one. ``dish_name``: it is
+    the name of a dish, as in ``screen_meals_for_allergens``."""
     return any(
         # Who avoids milk keeps coconut milk for it.
         any(_is_dairy(food) or not (_is_dairy(avoided) or _is_dairy(name)) for name in _named_in(food, avoided))
         or _PORK.fullmatch(avoided.strip()) and holds_pork(food)
         for avoided in req.avoid_ingredients
     ) or bool(
-        (hidden := _hidden_in(req)) and screen_meals_for_allergens([_named(food, food)], hidden, language="Czech")
+        (hidden := _hidden_in(req)) and screen_meals_for_allergens([_named(food, food)], hidden, language="Czech", dish_name=dish_name)
     )
 
 
@@ -260,11 +261,11 @@ def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
     )
 
 
-def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
+def may_be_eaten(food: str, req: MealPlanRequest, *, dish_name: bool = False) -> bool:
     """Whether the household's diet, allergies and foods to avoid leave a food of
     the fridge to be cooked. By its name alone; what that does not say, the screens
     of the finished recipe find."""
-    if is_avoided(food, req) or is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
+    if is_avoided(food, req, dish_name=dish_name) or is_off_the_diet(food, req.diet_types) or is_not_for_the_age(food, req.youngest):
         return False
     allergens = sorted({*req.allergens, *allergens_of(req.diet_types)})
     # The fridge is in the language of the shop, the recipes in that of the app:
@@ -274,7 +275,9 @@ def may_be_eaten(food: str, req: MealPlanRequest) -> bool:
             return False
         # The table's English name only for infants, whose screen reads no other. For
         # an allergy it says too much: gluten-free oats are "Oat flakes" there.
-        if allergens and screen_meals_for_allergens([_named(food, food)], allergens, language=language):
+        if allergens and screen_meals_for_allergens(
+            [_named(food, food)], allergens, language=language, dish_name=dish_name,
+        ):
             return False
         if req.youngest:
             english = english_name(food, language)
