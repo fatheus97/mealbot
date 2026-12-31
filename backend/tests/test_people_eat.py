@@ -12,13 +12,19 @@ from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete, select, update
 
-from app.core.ages import AgeBand, age_band, months_old, youngest_of
+from app.core.ages import AgeBand, age_band, months_old, people_to_cook_for, portion, youngest_of
 from app.core.config import settings
 from app.core.error_copy import ERROR_COPY
 from app.models.db_models import HouseholdPerson, MealPlan, PersonDiet, PlanHealth, User
 from app.models.plan_models import MealPlanRequest
 from app.services.fridge_service import lock_kitchen
-from app.services.health_consent import HealthEntry, forget_before_delete, request_to_store
+from app.services.health_consent import (
+    Eaters,
+    HealthEntry,
+    forget_before_delete,
+    portions_of,
+    request_to_store,
+)
 from app.services.household import move_to_own_household
 from app.services.kitchen import Kitchen
 from tests.test_health_data_flows import _forget, _request_of
@@ -101,6 +107,26 @@ def test_the_age_is_counted_from_the_last_day_of_the_month(
     assert age_band(date.fromisoformat(born), date.fromisoformat(today)) == band
 
 
+def test_what_a_child_eats_beside_a_grown_up() -> None:
+    # Public Health England 2016: 741, 1,046, 1,430 and 1,760 of 2,250 kcal a day.
+    today = date.today()
+    ages = (None, 8, 14, 30, 60, 100, 140)
+    assert [portion(None if m is None else _born(m), today) for m in ages] == [1, 0, 0.33, 0.46, 0.64, 0.78, 1]
+    assert [people_to_cook_for(p) for p in (0.33, 1.33, 2, 2.33, 3.1, 3.28, 12)] == [1, 2, 2, 3, 3, 4, 10]
+
+
+@pytest.mark.parametrize(("eat", "people", "portions"), [
+    (None, 3, None),   # no child
+    (2.33, 3, 2.33),
+    (2.33, 5, 4.33),   # two guests
+    (2.33, 2, None),   # set lower by hand: as they say
+    (9.5, 10, 9.5),
+    (0.33, 1, 0.33),
+])
+def test_the_portions_of_a_plan(eat: float | None, people: int, portions: float | None) -> None:
+    assert portions_of(Eaters([], None, portions=eat), people) == portions
+
+
 def test_the_youngest_decides() -> None:
     assert youngest_of({AgeBand.SCHOOL, None, AgeBand.TWO}) == AgeBand.TWO
     assert youngest_of({None}) is None
@@ -159,6 +185,19 @@ class TestAPlan:
             resp, gen = await _generate(client, db_session, {"eaters": [test_user.id], "people": people})
             assert resp.status_code == 200, resp.text
             assert (_seen(gen)[1], _request_of(gen).child_age) == (allergens, age)
+
+    async def test_the_figures_are_for_a_grown_up_when_a_child_eats_too(
+        self, client: AsyncClient, db_session: AsyncSession, test_user: User
+    ) -> None:
+        await _member(db_session, test_user.household_id, "partner", profile=PARTNER)
+        toddler = await _person(db_session, test_user, "Max", 14)
+        grandma = await _person(db_session, test_user, "Grandma")
+        for people, count, portions in (([toddler], 3, 2.33), ([toddler, grandma], 4, 3.33), ([grandma], 3, None)):
+            resp, gen = await _generate(client, db_session, {"people": people, "people_count": count, "portions": 9})
+            assert (resp.status_code, _request_of(gen).portions) == (200, portions)
+            days = (await client.get(f"/api/plan/{resp.json()['plan_id']}/nutrition")).json()["days"]
+            assert {m["servings"] for d in days for m in d["meals"]} == {portions or count}
+            assert {m["by_age"] for d in days for m in d["meals"]} == {portions is not None}
 
     async def test_an_age_the_browser_made_up_does_not_count(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User
@@ -393,6 +432,8 @@ class TestARepeat:
             (None, None, ["milk"]), (test_user.id, None, []), (None, max_id, ["fish"]),
         ]
         assert await _child_age(db_session, resp.json()["plan_id"]) == "3_4_years"
+        raw = await db_session.scalar(select(col(MealPlan.request_json)).where(col(MealPlan.id) == resp.json()["plan_id"]))
+        assert raw is not None and json.loads(raw)["portions"] == 1.46  # me, and Max at three
 
     async def test_a_meal_that_is_not_for_the_age_copies_nothing(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User

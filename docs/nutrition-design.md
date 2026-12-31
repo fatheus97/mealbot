@@ -221,7 +221,7 @@ Per day:
 - It is shown only when every meal of the day has a figure. If any of those figures is partial, the day reads "at least".
 
 Household eaters and portions:
-- people_count is the denominator. The eaters list is never stored and is not a headcount.
+- people_count is the denominator. The eaters list is never stored and is not a headcount. When a child from 1 to 10 years eats too, the request's `portions` stands in its place and the figure is an adult's serving (docs/who-we-cook-for.md, "Portions").
 - A serving is an equal split of the dish, not what any one person eats, and the UI says so.
 - Plans whose merged diets (merged_request_json, unfiltered) include baby_food, and plans marked health_data_removed, return available=false. An equal split across an adult and infant table means nothing, and a removed plan may have been built around an infant. Reading diets for this is within the existing consent purpose of generating and checking plans.
 

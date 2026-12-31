@@ -632,6 +632,7 @@ describe("MealCard nutrition", () => {
     expect(panel.getByRole("cell", { name: "121 g" })).toBeInTheDocument();
     expect(text).toContain("The dish is split into 4 equal servings.");
     expect(text).toContain("not what any one person eats");
+    expect(text).not.toContain("adult");
     // Provenance: Ciqual name and code, whole kcal so the sum can be redone.
     expect(panel.getByRole("cell", { name: "Chicken, breast, raw (36018)" })).toBeInTheDocument();
     expect(panel.getByRole("cell", { name: "484" })).toBeInTheDocument();
