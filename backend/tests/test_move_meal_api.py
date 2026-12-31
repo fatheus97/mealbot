@@ -9,7 +9,7 @@ from sqlmodel import col, select
 
 from app.api.plan import _entry_ids
 from app.core.meal_types import MealType
-from app.models.db_models import MealEntry, MealPlan, StockItem, User
+from app.models.db_models import MealEntry, MealPlan, RuleCount, StockItem, User
 from app.models.plan_models import (
     IngredientAmount,
     LeftoverRef,
@@ -119,6 +119,13 @@ async def test_only_what_was_shown_is_moved(
     before = await _days(client, plan_id)
     assert (await client.post(url, headers=auth_headers, json=seen)).status_code == 409
     assert await _days(client, plan_id) == before
+    # Only a meal that did move is counted (the admin's "How it works").
+    moved = select(col(RuleCount.count)).where(col(RuleCount.rule) == "meals_moved")
+    assert (await db_session.execute(moved)).scalar_one_or_none() is None
+    seen = {"content_version": (await client.get(url, headers=auth_headers)).json()["content_version"]}
+    resp = await client.post(url, headers=auth_headers, json=seen)
+    assert (resp.status_code, resp.json()["plan_id"]) == (200, plan_id)
+    assert (await db_session.execute(moved)).scalar_one() == 1
 
 
 async def test_the_calendar_shows_the_end_of_a_plan_longer_than_a_week(
