@@ -39,13 +39,13 @@ WISHES = [
     ("nejím papriku", "červená paprika", "cuketa"), ("vynech olivy", "černé olivy", "olivový olej"),
     ("bez luštěnin", "cizrna v konzervě", "rýže"), ("bez cukety", "cuketa", "lilek"),
     ("niečo bez cibule", "cibuľa", "mrkva"), ("nechcem ryžu", "ryža", "zemiaky"),
-    ("no onions please", "red onion", "garlic"), ("without mushrooms", "button mushrooms", "potatoes"),
-    ("pasta without cheese", "grated parmesan", "tomatoes"), ("I don't like broccoli", "broccoli florets", "carrot"),
-    ("anything but chicken", "chicken breast", "salmon fillet"), ("not rice again", "basmati rice", "potatoes"),
-    ("something other than pasta", "spaghetti", "rice"), ("I don't have cream", "double cream", "milk"),
-    ("I'm out of garlic", "garlic cloves", "onion"), ("no garlic or onion", "onion", "carrot"),
-    ("skip the olives", "black olives", "olive oil"), ("don't want potatoes", "baby potatoes", "rice"),
-    ("no beans", "canned black beans", "green peas"), ("I hate coriander", "fresh coriander", "parsley"),
+    ("no onions please", "/red onion", "/garlic"), ("without mushrooms", "/button mushrooms", "/potatoes"),
+    ("pasta without cheese", "/grated parmesan", "/tomatoes"), ("I don't like broccoli", "/broccoli florets", "/carrot"),
+    ("anything but chicken", "/chicken breast", "/salmon fillet"), ("not rice again", "/basmati rice", "/potatoes"),
+    ("something other than pasta", "/spaghetti", "/rice"), ("I don't have cream", "/double cream", "/milk"),
+    ("I'm out of garlic", "/garlic cloves", "/onion"), ("no garlic or onion", "/onion", "/carrot"),
+    ("skip the olives", "/black olives", "/olive oil"), ("don't want potatoes", "/baby potatoes", "/rice"),
+    ("no beans", "/canned black beans", "/green peas"), ("I hate coriander", "/fresh coriander", "/parsley"),
 ]
 # With the English name the model gives: the screen reads both.
 GROUPS = [
@@ -102,7 +102,9 @@ def test_a_dish_that_usually_has_it_stays_without(words: list[str]) -> None:
 def test_later_words_take_it_back() -> None:
     req = MealPlanRequest(language="Czech", avoid_ingredients=["houby"])
     assert leave_out(req, ["bez cibule", "klidně s cibulí"]) == req
-    assert leave_out(req, ["bez cibule", "něco teplého"]).avoid_ingredients == ["houby", "cibule", "cibuľa", "onion"]
+    assert leave_out(req, ["bez cibule", "zase je tam cibule"]).avoid_ingredients == ["houby", "cibuľa", "cibule"]
+    # An allergy is not lifted by a dish that has it.
+    assert leave_out(req, ["bez ořechů, mám alergii", "chci mandle"]).allergens == [Allergen.TREE_NUTS, Allergen.PEANUTS]
 
 
 def _dinner(*foods: str) -> LlmDayResponse:

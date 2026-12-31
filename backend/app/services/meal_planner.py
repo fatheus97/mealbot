@@ -606,20 +606,25 @@ async def generate_partial_day(
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import eatable, holds_avoided  # which imports this module
+    from app.services.week_outline import eatable, holds_avoided, may_be_eaten  # which imports this module
 
-    words = [turn.said for turn in turned_down if turn.said]
+    everything = words = [turn.said for turn in turned_down if turn.said]
     checked = wish = bool(words)
     # What was said before "nemusí to být bez masa" sets no diet any more.
     words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
     # The latest words on their own first: "vlastně bez masa" after "něco se slaninou".
-    if wish and (diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language)):
+    words = words or [note or ""]
+    before = req
+    if diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language):
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
+    # "Bez cibule" is checked in the finished dish, as what they always avoid is. An allergy
+    # said before "nemusí to být bez masa" still counts.
+    req = leave_out(req, everything or words)
+    if req is not before:
+        checked = True
         req.stock_items = eatable(req.stock_items, req)
-    # "Bez cibule" is checked in the finished dish, as what they always avoid is.
-    if (less := leave_out(req, words or [note or ""])) is not req:
-        req, checked = less, True
-        req.stock_items = eatable(req.stock_items, req)
+        req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
+        staples = [name for name in staples if may_be_eaten(name, req)]
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     kept = {

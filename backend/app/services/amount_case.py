@@ -10,6 +10,7 @@ Only listed nouns. Endings alone don't tell the gender ("sůl", "olej"), and
 """
 
 import re
+import unicodedata
 from typing import Final
 
 _MASCULINE: Final = {
@@ -76,19 +77,21 @@ def decline_amounts(step: str) -> str:
     return _AFTER_AMOUNT.sub(_declined, step)
 
 
-_BACK: Final = {genitive: noun for noun, (genitive, _) in reversed(_NOUNS.items())}
+#: Alone they name no one food: a cut, a dish, water, what every dish has.
+_NO_FOOD: Final = frozenset({
+    "voda", "maso", "sůl", "pepř", "koření", "prášek", "nápoj", "šťáva", "omáčka", "filet", "filé", "nať", "plec", "kýta", "panenka",
+    "koteleta", "stehno", "stehna", "prso", "prsa", "salát", "zelenina", "pečivo", "oříšek", "ořechy", "mléko", "sýr",
+    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony",
+})
 
 
-def nominative(food: str) -> str:
-    """The name of a food said after "bez" or "nechci": "mrkve", "mrkev" are "mrkev". Only the
-    noun, and only a listed one or the simple "rýži", "papriku"."""
-    *before, noun = food.split(" ")
-    if not before and noun.endswith(("ího", "ého")):  # "hovězího", "vepřového"
-        return noun[:-2]
-    if noun not in _NOUNS:
-        accusatives = (noun[:-1] + ending for ending in {"i": "eě", "u": "a"}.get(noun[-1:], ""))
-        noun = _BACK.get(noun) or next((name for name in accusatives if name in _NOUNS), noun)
-    endings = {**{gone: name for name, gone in _NOUNS[noun][1].items()}, "ou": "á"} if noun in _NOUNS else {}
-    return " ".join([*(
-        next((word.removesuffix(gone) + name for gone, name in endings.items() if word.endswith(gone)), word) for word in before
-    ), noun])
+def genitives() -> list[tuple[str, str, str]]:
+    """Every food listed here as "cibule", and what it is after "bez" and after "nechci",
+    without accents: "cibule", "cibuli"."""
+    out = []
+    for noun, (genitive, _) in _NOUNS.items():
+        if noun not in _NO_FOOD:
+            accusative = noun[:-1] + {"a": "u", "e": "i"}[noun[-1]] if noun in _FEMININE and noun[-1] in "ae" else noun
+            gone, wanted = ("".join(c for c in unicodedata.normalize("NFKD", w) if not unicodedata.combining(c)) for w in (genitive, accusative))
+            out.append((noun, gone, wanted))
+    return out
