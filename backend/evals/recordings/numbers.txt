@@ -14,4 +14,4 @@ plan.nutrition   English meals with no figure at all                            
 nutrition.table  Czech names of our fridge without figures                           650 of 1736  37 %
 nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
 meal.wish        typed wishes that would refuse a food people did not turn down       11 of 1150   1 %
-meal.wish        typed refusals of a food that only the AI keeps to                  158 of 732   22 %
+meal.wish        typed refusals of a food that only the AI keeps to                  153 of 732   21 %

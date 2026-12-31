@@ -154,6 +154,26 @@ def test_coeliac_means_gluten(wish: str) -> None:
     assert req.allergens == [Allergen.CEREALS_WITH_GLUTEN] and not _holds(req, "kokosové mléko/coconut milk")
 
 
+_A = Allergen
+_NUTS = {_A.TREE_NUTS, _A.PEANUTS}
+
+
+@pytest.mark.parametrize(("wish", "groups"), [
+    ("my son is allergic to nuts", _NUTS), ("I have a nut allergy", _NUTS), ("she's allergic to eggs", {_A.EGGS}), ("my daughter has an egg allergy", {_A.EGGS}),
+    ("my wife is severely allergic to fish", {_A.FISH}), ("the guest is intolerant to gluten", {_A.CEREALS_WITH_GLUTEN}), ("my husband is coeliac", {_A.CEREALS_WITH_GLUTEN}),
+    ("something that is dairy-free", {_A.MILK}), ("as long as it is nut-free", _NUTS), ("make sure it's gluten-free", {_A.CEREALS_WITH_GLUTEN}), ("let's avoid dairy", {_A.MILK}),
+    ("je alergický na mléko", {_A.MILK}), ("vařím i pro syna, je alergický na mléko", {_A.MILK}), ("je to pro alergika na ořechy", _NUTS), ("je to pro celiaka", {_A.CEREALS_WITH_GLUTEN}),
+    ("suché, bez mléka prosím, mám alergii", {_A.MILK}), ("nejím maso jsem alergický na ořechy", _NUTS), ("nejím maso nesmím ořechy", _NUTS),
+    ("bez lepku, koupím cokoliv", {_A.CEREALS_WITH_GLUTEN}), ("bez ořechů, zbytek koupím", _NUTS), ("allergic to milk, I'll buy the rest", {_A.MILK}),
+    ("bez cibule, česneku, ořechů", _NUTS), ("bez lepku, cukru, mléka", {_A.CEREALS_WITH_GLUTEN, _A.MILK}), ("alergie na ořechy, rajčata, mléko", {_A.MILK, *_NUTS}),
+    ("no gluten no dairy", {_A.CEREALS_WITH_GLUTEN, _A.MILK}), ("no nuts no eggs", {_A.EGGS, *_NUTS}),
+    ("bez ořechů moc prosím", _NUTS), ("bez lepku jen s kuřetem", {_A.CEREALS_WITH_GLUTEN}), ("bez lepku zase něco s rýží", {_A.CEREALS_WITH_GLUTEN}),
+])
+def test_an_allergy_is_read_however_it_is_said(wish: str, groups: set[Allergen]) -> None:
+    """The first line of this list was dropped by a fix for "it has no garlic"."""
+    assert set(leave_out(MealPlanRequest(language="Czech"), [wish]).allergens) == groups
+
+
 def test_an_allergy_said_once_stays() -> None:
     req = leave_out(MealPlanRequest(language="Czech"), ["bez ořechů, mám alergii", "bez ořechů a bez smetany", "něco s mandlemi"])
     assert Allergen.TREE_NUTS in req.allergens
