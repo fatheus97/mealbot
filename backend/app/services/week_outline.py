@@ -161,7 +161,7 @@ def _names_excluded_food(title: str, main_en: str, protein_en: str, req: MealPla
     )
     allergens = with_diet_allergens(req.allergens, req.diet_types)
     return bool(
-        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language))
+        (allergens and screen_meals_for_allergens([probe], allergens, language=req.language, dish_name=True))
         or screen_meals_for_infant([probe], language=req.language, youngest=req.youngest)
     )
 

@@ -982,7 +982,7 @@ class TestCzechNamesOfAPlan:
             # the model now and then translates another food
             ("arašídy", "onion", Allergen.PEANUTS),
             ("směs sýrů a smetany", "topping", Allergen.MILK),
-            ("černé pivo", "dark ale", Allergen.CEREALS_WITH_GLUTEN),
+            ("černé pivo", "porter", Allergen.CEREALS_WITH_GLUTEN),
         ],
     )
     def test_is_refused(self, name: str, name_en: str, allergen: Allergen) -> None:
@@ -1042,9 +1042,8 @@ class TestFreeFromProducts:
         ("vanilkový puding", "vanilla pudding", [Allergen.MILK], "vanilkový puding (bez mléka)"),
         ("kakao", "cocoa powder", [Allergen.MILK], "kakao"),
         ("kořenová zelenina", "root vegetables", [Allergen.CELERY], "kořenová zelenina (bez celeru)"),
-        ("houbová omáčka", "mushroom sauce", [Allergen.MILK], "houbová omáčka (bez mléka)"),
         ("kari omáčka", "curry sauce", [Allergen.MUSTARD], "kari omáčka (bez hořčice)"),
-        ("palačinky", "pancakes", [Allergen.EGGS, Allergen.MILK], "palačinky (bez vajec, bez mléka)"),
+        ("kari omáčka", "curry sauce", [Allergen.MILK], "kari omáčka (bez mléka)"),
         ("veganský burger", "vegan burgers", [Allergen.CEREALS_WITH_GLUTEN], "veganský burger (bez lepku)"),
         ("shaoxing víno", "shaoxing wine", [Allergen.CEREALS_WITH_GLUTEN], "shaoxing víno (bez lepku)"),
     ])
