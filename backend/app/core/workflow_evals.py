@@ -39,6 +39,7 @@ SAME_RULE: Final = {
 
 EVALS: Final[tuple[Measured, ...]] = (
     # --- A new plan -------------------------------------------------------------------
+    Measured("plan.day", _DEC31, "Lunches and dinners under 300 or over 1,300 kcal a person", None, "19 of 570", "test recipes of October to December, mostly baked pasta and salads"),
     Measured("plan.day", _OCT31, "First answers with nothing forbidden in them, the model we started with",
              None, "91 of 93, typically in 4.2 s", f"{_CASES}, gemini-flash-lite-latest"),
     Measured("plan.day", _OCT31, "The same, the last model of the chain", None, "85 of 93, typically in 19 s", f"{_CASES}, gemini-2.5-flash"),
