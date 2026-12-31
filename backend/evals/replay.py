@@ -15,6 +15,7 @@ those whose prompt changed and takes the rest from here (``--record`` adds the n
 """
 
 import argparse
+import csv
 import gzip
 import hashlib
 import re
@@ -28,6 +29,7 @@ from pydantic import BaseModel
 
 from app.core.ages import AgeBand
 from app.core.diet_foods import with_diet_allergens
+from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.tins import tin_of
@@ -42,6 +44,7 @@ from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
+from app.services.left_out import leave_out
 from app.services.nutrition import day_nutrition, missing_key
 from app.services.recipe_wording import (
     SOAKS,
@@ -50,6 +53,7 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
+from app.services.week_outline import holds_avoided
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -230,7 +234,26 @@ def _names(_: Sequence[Recording]) -> list[Number]:
     return out
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names)
+def _wishes(_: Sequence[Recording]) -> list[Number]:
+    """Typed wishes in ``wishes.tsv``, with a food the dish must not have then ("-": none
+    is turned down) and one it still may. Written for this, by somebody who did not know
+    the rule."""
+    right = Number("meal.wish", "typed wishes our check of the dish reads rightly")
+    with (FOLDER / "wishes.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            req = leave_out(MealPlanRequest(language="Czech" if row["language"] == "cs" else "English"), [row["wish"]])
+            gone = [_refused(*food, req) for food in zip(row["gone"].split("; "), row["gone_en"].split("; "), strict=True) if food[0] != "-"]
+            right.count(all(gone) and not _refused(row["stays"], row["stays_en"], req))
+    return [right]
+
+
+def _refused(name: str, name_en: str, req: MealPlanRequest) -> bool:
+    food = IngredientAmount(name=name, name_en=name_en, quantity_grams=100)
+    dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, ingredients=[food], steps=[])
+    return holds_avoided(food, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
+
+
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _wishes)
 
 
 @cache

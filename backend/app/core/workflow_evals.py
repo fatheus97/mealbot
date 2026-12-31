@@ -27,6 +27,7 @@ class Measured(NamedTuple):
 
 _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 27)
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
+_DEC31 = date(2026, 12, 31)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
@@ -94,6 +95,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
 
     # --- One meal ---------------------------------------------------------------------
+    Measured("meal.wish", _DEC31, "Typed wishes our check of the dish reads rightly", "61 of 180", "180 of 180",
+             "wishes written without knowing the rule, which read 144 at the first try and then learnt the rest", 1177),
     Measured("meal.write", _DEC20, "Rewritten meals that bring back a food the week already has", "7 of 7", "0 of 7", "breakfasts and dinners", 856),
     Measured("meal.write", _DEC29, "Later tries with the same main food as the dish turned down", "3 of 5", "0 of 5", f"five more tries of one meal, {_LITE}", 1116),
     Measured("meal.offered", _DEC30, "Rounds where the AI forgets the food named first", None, "1 of 5, a known weakness", "“chicken”, then “something quicker”", 1153),

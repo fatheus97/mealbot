@@ -74,3 +74,21 @@ def _declined(match: re.Match[str]) -> str:
 
 def decline_amounts(step: str) -> str:
     return _AFTER_AMOUNT.sub(_declined, step)
+
+
+_BACK: Final = {genitive: noun for noun, (genitive, _) in reversed(_NOUNS.items())}
+
+
+def nominative(food: str) -> str:
+    """The name of a food said after "bez" or "nechci": "mrkve", "mrkev" are "mrkev". Only the
+    noun, and only a listed one or the simple "rýži", "papriku"."""
+    *before, noun = food.split(" ")
+    if not before and noun.endswith(("ího", "ého")):  # "hovězího", "vepřového"
+        return noun[:-2]
+    if noun not in _NOUNS:
+        accusatives = (noun[:-1] + ending for ending in {"i": "eě", "u": "a"}.get(noun[-1:], ""))
+        noun = _BACK.get(noun) or next((name for name in accusatives if name in _NOUNS), noun)
+    endings = {**{gone: name for name, gone in _NOUNS[noun][1].items()}, "ou": "á"} if noun in _NOUNS else {}
+    return " ".join([*(
+        next((word.removesuffix(gone) + name for gone, name in endings.items() if word.endswith(gone)), word) for word in before
+    ), noun])
