@@ -31,6 +31,11 @@ _DEC31 = date(2026, 12, 31)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
+#: A step that runs the very rule of another one, and shows what was measured there.
+SAME_RULE: Final = {
+    "now.wish": "meal.wish", "meal.screens": "plan.allergens", "now.screens": "plan.allergens", "night.lookup": "nutrition.choose",
+}
+
 EVALS: Final[tuple[Measured, ...]] = (
     # --- A new plan -------------------------------------------------------------------
     Measured("plan.day", _OCT31, "First answers with nothing forbidden in them, the model we started with",
@@ -147,6 +152,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
     Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
              "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
+    Measured("cook.taken", _DEC31, "Foods at home that a cooked meal would not take from the fridge", None, "0 of 1,217",
+             "102 recorded test days with food at home. 29 have a name like one at home and are another food, ground and fresh pepper"),
     Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
              "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
              "it first missed 180 of 443 (260 before)"),

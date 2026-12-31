@@ -32,6 +32,8 @@ Rule = Literal[
     "menus_asked", "menus_failed", "titles_read", "titles_excluded", "titles_slow",
     # A dish offered for one meal, and how often it was one they had just turned down or eaten.
     "dishes_offered", "dishes_again",
+    # A request refused because the household's allowance for the AI was used up.
+    "cap_reached",
 ]
 
 _counts: ContextVar[Counter[str] | None] = ContextVar("rule_counts", default=None)
