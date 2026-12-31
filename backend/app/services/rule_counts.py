@@ -31,6 +31,8 @@ Rule = Literal[
     "served_off_diet", "gave_up",
     # The menu of the week: asked for, not usable or too late, its dishes, those taken out.
     "menus_asked", "menus_failed", "titles_read", "titles_excluded", "titles_slow",
+    # Grams at home whose date falls on a day of a new plan, and those its meals cook by then.
+    "spoiling_grams", "spoiling_cooked",
     # A dish offered for one meal, and how often it was one they had just turned down or eaten.
     "dishes_offered", "dishes_again",
     # A request refused because the household's allowance for the AI was used up.

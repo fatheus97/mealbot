@@ -14,6 +14,7 @@ from app.services.kitchen import Kitchen
 from app.services.plan_service import without_missing
 from app.services.planned_food import (
     AtHome,
+    cooked_before_it_spoils,
     left_after,
     meals_ahead,
     spoils_by_waiting,
@@ -178,6 +179,24 @@ class TestWhatIsLeft:
         left = left_after(stock, [_meal(("milk", 150))], TODAY)
         assert [(i.id, i.quantity_grams) for i in left] == [(1, 50), (2, 100), (3, 0)]
         assert [i.quantity_grams for i in stock] == [100, 100, 100]
+
+    def test_what_a_plan_cooks_before_it_spoils(self) -> None:
+        stock = [
+            StockItemDTO(id=1, name="spinach", quantity_grams=200, expiration_date=TODAY),
+            StockItemDTO(id=2, name="milk", quantity_grams=500, expiration_date=SOON),
+            StockItemDTO(id=3, name="ham", quantity_grams=100, expiration_date=TODAY + timedelta(days=1)),
+            StockItemDTO(id=4, name="rice", quantity_grams=1000),
+            StockItemDTO(id=5, name="carrots", quantity_grams=300, expiration_date=LATE),
+        ]
+        days = [
+            [_meal(("spinach", 150), ("rice", 200))], [_meal(("milk", 200), ("carrots", 300))],
+            # The ham comes a day late.
+            [_leftover(1, 0), _meal(("milk", 200), ("ham", 100))],
+        ]
+        assert cooked_before_it_spoils(stock, days, TODAY) == (150 + 400, 200 + 500 + 100)
+        # Of a plan that starts later only what still spoils during it counts.
+        assert cooked_before_it_spoils(stock, days, SOON) == (0, 500)
+        assert cooked_before_it_spoils([], days, TODAY) == (0, 0)
 
 
 class TestMealsNobodyMarked:

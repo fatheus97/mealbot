@@ -85,6 +85,7 @@ from app.services.planned_food import (
     AtHome,
     as_said,
     asked_by_name,
+    cooked_before_it_spoils,
     food_needs,
     grams_for,
     in_date_grams,
@@ -92,6 +93,7 @@ from app.services.planned_food import (
     meals_ahead,
     stock_for_generation,
 )
+from app.services.rule_counts import count_rule
 from app.services.stock_meals import helping_grams
 from app.services.week_outline import (
     DayBrief,
@@ -1104,6 +1106,11 @@ async def generate_plan_days(
             if i < len(meal_plan[d].meals):
                 meal_plan[d].meals[i].home_asked = True
     settle_from_home(meal_plan, initial_fridge, staple_keys)
+    in_time, spoiling = cooked_before_it_spoils(
+        eatable(initial_fridge, payload), [day.meals for day in meal_plan], start_date or users_today(user_date_var.get()),
+    )
+    count_rule("spoiling_grams", spoiling)
+    count_rule("spoiling_cooked", in_time)
 
     # Per-user "always have" staples are dropped from the list at generation
     # time (never on read), so older plans' frozen lists are untouched. The

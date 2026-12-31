@@ -269,6 +269,22 @@ def left_after(
     return [i.model_copy(update={"quantity_grams": left[i.id]}) for i in stock]
 
 
+def cooked_before_it_spoils(
+    stock: Sequence[StockItemDTO], days: Sequence[Sequence[PlannedMeal]], first: date
+) -> tuple[int, int]:
+    """Of the food in ``stock`` whose date falls on a day of the plan, the grams its
+    meals cook by then, and all of them. ``days``: the meals of each day from ``first``."""
+    rows, cooked, all_of_it = list(stock), 0.0, 0.0
+    for n, meals in enumerate(days):
+        day = first + timedelta(days=n)
+        rows = left_after(rows, meals, day, [meal for later in days[n + 1:] for meal in later])
+        for had, left in zip(stock, rows, strict=True):
+            if had.expiration_date == day:
+                all_of_it += had.quantity_grams
+                cooked += had.quantity_grams - left.quantity_grams
+    return round(cooked), round(all_of_it)
+
+
 async def with_planned(
     session: AsyncSession, household_id: HouseholdId, items: list[StockItemDTO]
 ) -> list[FridgeItemDTO]:

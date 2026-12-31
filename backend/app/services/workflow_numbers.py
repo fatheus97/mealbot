@@ -395,6 +395,9 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
             Live(label=f"Waited over {LONG_WAIT} seconds" + later, value=n[f"slow.{surface}"], of=answered),
             Live(label="Ended in an error" + later, value=failed, of=answered + failed),
         ]
+    out["plan.menu"].append(Live(
+        label="Grams of food that would spoil during the plan, cooked in time" + later, value=n["spoiling_cooked"], of=n["spoiling_grams"],
+    ))
     out["cook.moved"].append(Live(label="Meals moved to another day" + later, value=n["meals_moved"]))
     out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))

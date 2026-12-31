@@ -29,7 +29,7 @@ from app.core.request_context import user_date_var
 from app.llm import client as llm_module
 from app.llm.client import LLMClient, llm_client
 from app.llm.usage import LlmCallUsage, record_call_usage
-from app.models.db_models import LlmUsage, MachineGeneration, MealPlan
+from app.models.db_models import LlmUsage, MachineGeneration, MealPlan, RuleCount
 from app.models.plan_models import (
     GeneratedMeal,
     IngredientAmount,
@@ -330,6 +330,23 @@ async def test_the_days_share_one_fridge(
     assert given[1] == {"Cod fillet": dict.fromkeys(range(1, 8), 900.0), "Butter": dict.fromkeys(range(1, 8), 250.0)}
     # The others know its name: the shopping list finds fridge food by name.
     assert {day for day, p in model.prompts.items() if "Cod fillet" in _fenced("kept_stock", p)} == {1, 3, 4, 6, 7}
+
+
+async def test_a_plan_counts_the_food_it_cooks_before_it_spoils(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await client.put("/api/fridge", headers=auth_headers, json=[
+        {"name": name, "quantity_grams": grams, "expiration_date": str(date.today() + timedelta(days=days))}
+        for name, grams, days in (("Spinach", 250, 2), ("Rice", 250, 0), ("Butter", 200, 40))
+    ])
+    SlowModel().install(monkeypatch, 4)
+    resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
+    assert resp.status_code == 200, resp.text
+    counts = dict((await db_session.execute(
+        select(col(RuleCount.rule), col(RuleCount.count)).where(col(RuleCount.rule).startswith("spoiling"))
+    )).tuples().all())
+    # Every dish of the fake model is rice, and nothing else.
+    assert counts == {"spoiling_grams": 500, "spoiling_cooked": 250}
 
 
 async def test_a_dinner_that_makes_tomorrows_lunch_is_shown_enough_fish(

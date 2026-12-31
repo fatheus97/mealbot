@@ -175,7 +175,7 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         FeedbackReport(user_id=user_id, kind="bug", message="Another one", status="spam"),
         *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
             (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
-            (0, "dishes_offered", 4), (0, "cap_reached", 3), (0, "names_asked", 4), (0, "names_answered", 3), (0, "meals_moved", 2),
+            (0, "dishes_offered", 4), (0, "cap_reached", 3), (0, "names_asked", 4), (0, "names_answered", 3), (0, "meals_moved", 2), (0, "spoiling_grams", 900), (0, "spoiling_cooked", 600),
             (0, "answered.meal_plan", 4), (0, "seconds.meal_plan", 50), (0, "slow.meal_plan", 1), (0, "failed.meal_plan", 1), (0, "failed.receipt_scan", 2),
         )),
     ])
@@ -211,6 +211,7 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert ("now.missing", "AI for one, on average") not in week  # none was made
     assert week["now.write", "Recipes cooked or kept"] == (1, 2)
     assert week["cook.done", "Meals cooked"] == (2, None)
+    assert next(n for (_, label), n in week.items() if label.startswith("Grams of food that would spoil")) == (600, 900)
     assert week["cook.done", "Cooked, of the meals planned for days that are over"] == (1, 2)
     assert next(n for (step, label), n in week.items() if step == "meal.offered" and label.startswith("Said yes to")) == (1, 4)
     assert week["plan.budget", "Requests refused, the allowance was used up"] == (3, None)

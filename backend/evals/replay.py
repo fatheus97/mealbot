@@ -411,12 +411,18 @@ def _listed(days: Sequence[Recording]) -> list[Number]:
 
 
 def _taken(recordings: Sequence[Recording]) -> list[Number]:
-    """A name that shares a word with a food at home and still counts as another: "mletá paprika"
-    beside "červená paprika" is right, "rajče" beside "rajčata" would leave food in the fridge for ever."""
+    """A name that shares a word with a food at home and still counts as another: "rajče" beside
+    "rajčata" would leave food in the fridge for ever. "Mletá paprika" beside "červená paprika" is
+    right, and so is every pair our table has figures for as two foods."""
+    ref = nutrition_reference()
     apart = Number("cook.taken", "foods named almost like one at home that cooking does not take from it")
 
     def starts(name: str) -> set[str]:
         return {word[:4] for word in name.lower().split() if len(word) > 2}
+
+    def food(name: str) -> str | None:
+        row = ref.lookup("cs", name) or ref.lookup("en", name)
+        return row and row[0].food
 
     for r in recordings:
         home = {item.name: food_key(item.name) for item in r.request.stock_items}
@@ -425,7 +431,8 @@ def _taken(recordings: Sequence[Recording]) -> list[Number]:
             if {key, *does_as_well(key)} & set(home.values()):
                 apart.count(False, "")
             elif near := [name for name in home if starts(name) & starts(ing.name)]:
-                apart.count(True, f"{ing.name} / {near[0]}")
+                mine, theirs = food(ing.name), {food(name) for name in near}
+                apart.count(None in {mine, *theirs} or mine in theirs, f"{ing.name} / {near[0]}")
     return [apart]
 
 
