@@ -25,7 +25,7 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import AllergenScreenError
 from app.services.another_dish import (
-    may_come_back,
+    asks_for,
     same_dish,
     to_leave_out,
     wants_another,
@@ -115,7 +115,7 @@ async def test_the_foods_that_were_out_of_sight_and_came_back_are_asked_about_to
 
 
 async def test_a_slow_answer_is_not_asked_for_twice(model: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.services.meal_planner._TIME_FOR_ANOTHER", 0)
+    monkeypatch.setattr("app.services.meal_planner._TIME_FOR_ONE_DISH", 0)
     model.side_effect = [SAME]
     assert await _instead(HAD_IT) == SAME.meals[0].name
 
@@ -192,10 +192,33 @@ def test_two_animals_are_two_dishes() -> None:
     assert same_dish(dish("kuřecí prsa", "rýže", "mrkev", "paprika"), dish("kuřecí stehna", "jasmínová rýže", "mrkev", "cuketa"))
 
 
-@pytest.mark.parametrize(("said", "back"), [(None, False), ("něco jiného", False), ("potřebuju spotřebovat maso", False), ("rizoto", False),
-                                             ("kari s rýží", True), ("bez mrkve", True), ("chci ho zase", True)])
-def test_a_dish_they_ate_comes_back_only_when_asked_for(said: str | None, back: bool) -> None:
-    assert may_come_back(TriedDish(name="Kuřecí kari s rýží", foods=["kuřecí prsa", "rýže"]), said) is back
+@pytest.mark.parametrize("said", [
+    # Named by its food, or changed in one thing: the reader of 31 December had 36 of 50 changes and
+    # 15 of 25 named dishes sent back, and "něco rychlejšího" is what our own box suggests.
+    "kuře s rýží", "guláš", "ten guláš, co jsme měli minulý týden", "the chicken and rice we had on Tuesday", "svíčkovou jako dělala máma", "vyměň mrkev za něco jiného", "dej tam něco křupavého",
+    "přidej něco zeleného", "swap the carrots for something else", "I don't have spinach, use something else",
+])
+def test_a_named_dish_and_a_change_are_no_plain_no(said: str) -> None:
+    assert not wants_another(said, DISH)
+
+
+@pytest.mark.parametrize("said", ["I don't want this again", "please don't make this again", "nemám chuť dej něco jiného"])
+def test_not_again_is_a_no(said: str) -> None:
+    assert wants_another(said, DISH)
+
+
+@pytest.mark.parametrize(("earlier", "said", "another"), [
+    ("kuře", "něco rychlejšího", False), ("rizoto", None, False), ("něco s kuřetem", "něco rychlejšího", False),
+    ("kuře", "něco úplně jiného", True), ("spotřebuj maso", None, True), ("tohle nechci", None, True), ("kuskus nám nechutná", None, True), (None, "něco rychlejšího", True),
+])
+def test_what_they_asked_for_holds_until_they_want_something_else(earlier: str | None, said: str | None, another: bool) -> None:
+    assert wants_another(said, DISH, [TurnedDown(dish=DISH.name, said=earlier)]) is another
+
+
+@pytest.mark.parametrize(("said", "named"), [("guláš z toho otevřeného masa", True), ("spotřebuj maso, třeba s knedlíkem", True), ("spotřebuj maso", False)])
+def test_a_dish_named_with_the_food_to_use_up(said: str, named: bool) -> None:
+    assert asks_for(TriedDish(name="Hovězí guláš s knedlíkem", foods=["hovězí maso", "knedlík"]), said) is named
+
 
 
 async def test_a_favourite_cooked_this_week_counts_as_eaten(

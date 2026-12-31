@@ -41,7 +41,7 @@ from app.models.plan_models import (
     TriedDish,
 )
 from app.services.allergen_screen import screen_meals_for_allergens
-from app.services.another_dish import may_come_back, wants_another, wants_it_used_up
+from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
@@ -243,15 +243,15 @@ def _names(_: Sequence[Recording]) -> list[Number]:
 
 def _another(_: Sequence[Recording]) -> list[Number]:
     """What people answer to a dish they are shown, made up by an AI that did not know the rule."""
-    missed = Number("meal.again", "replies wanting another dish, where the same could come again")
-    wrong = Number("meal.again", "replies wanting this dish changed, where it would be refused")
+    missed = Number("meal.again", "replies wanting another dish and not read so, left to the AI")
+    wrong = Number("meal.again", "replies wanting this dish changed but read as another one")
     kept = Number("meal.again", "replies about food to use up and not read so")
     czech = TriedDish(name="Mleté maso s passatou a kuskusem", foods=["mleté hovězí maso", "passata", "kuskus", "mrkev"])
     english = TriedDish(name="Chicken curry with rice", foods=["chicken breast", "coconut milk", "rice", "spinach"])
     with REPLIES.open(encoding="utf-8", newline="") as file:
         for row in csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
             said, dish = row["reply"], english if row["language"] == "en" else czech
-            again = not wants_another(said, dish) and may_come_back(dish, said)
+            again = not wants_another(said, dish)
             if row["label"] == "another":
                 missed.count(again, said)
             elif row["label"] == "change":

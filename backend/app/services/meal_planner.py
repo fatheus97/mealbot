@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections import defaultdict
@@ -44,11 +45,11 @@ from app.services.allergen_screen import (
     screen_meals_for_allergens,
 )
 from app.services.another_dish import (
-    may_come_back,
+    asks_for,
     same_dish,
-    says_something_else,
     to_leave_out,
     wants_another,
+    wants_it_used_up,
 )
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import (
@@ -115,8 +116,10 @@ SYSTEM_PROMPT = "You are a careful and realistic meal planner. ALWAYS return ONL
 # avoidance, so a clean result is expected on the first try; the retries are the
 # safety net for the primary generator.
 _MAX_ALLERGEN_SCREEN_RETRIES = 2
-#: Seconds. A first answer that took longer leaves no time to ask for a dish they did not just have.
-_TIME_FOR_ANOTHER = 45
+#: Seconds for a dish and a second try at it: the web server gives up on a request after 120.
+_TIME_FOR_ONE_DISH = 90
+#: Less than this is no time for an answer, so none is paid for.
+_TIME_FOR_ONE_ANSWER = 15
 
 # The RAG path (``generate_single_day_with_rag``) gets NO retries — one attempt,
 # then it raises and ``generate_plan_days`` falls back to the standard pipeline,
@@ -645,12 +648,10 @@ async def generate_partial_day(
     kept = to_use_up if one_of_many or len(slots_to_generate) > 1 else set()
     refused = replaced_meals[-min(3, len(turned_down)):] if turned_down else []
     latest = turned_down[-1].said if turned_down else None
-    open_to_any = wants_another(latest, refused[-1] if refused else None)
-    # A no without words to the second risotto is not about the rice.
-    asked_before = any(turn.said and not wants_another(turn.said) for turn in turned_down[:-1]) and not says_something_else(latest)
+    open_to_any = wants_another(latest, refused[-1] if refused else None, turned_down[:-1])
 
     def without(dishes: Sequence[TriedDish]) -> list[str]:
-        return [] if asked_before else [
+        return [
             food for food in to_leave_out(dishes, replies if latest else [*replies, ""], lambda food: food_key(food) in to_use_up)
             if wish or not any(same_food(one, food) for one in asked)
         ]
@@ -739,24 +740,28 @@ async def generate_partial_day(
 
     if (turned_down or eaten) and len(response.meals) == 1 and not req.stock_only:
         made = made_as(response.meals[0], req.language)
-        # Fried eggs are what an omelette is made of, and "fried eggs" is what they said.
-        before = [] if may_come_back(made, latest) and not open_to_any else [*refused, *eaten]
-        again = next((dish for dish in before if same_dish(made, dish) and (open_to_any or not may_come_back(dish, latest))), None)
+        # A reply not read for sure is left to the model: sending back the dish they asked for is
+        # worse than cooking one they just had.
+        for_sure = open_to_any or wants_it_used_up(latest or "") and not asks_for(made, latest)
+        before = [*(refused if open_to_any else []), *(eaten if for_sure else [])]
+        again = next((dish for dish in before if same_dish(made, dish)), None)
         count_rule("dishes_offered")
         if again:
             count_rule("dishes_again")
-        # Two slow answers in a row would outlast the request.
-        if again and time.monotonic() - begun < _TIME_FOR_ANOTHER:
+        left = _TIME_FOR_ONE_DISH - (time.monotonic() - begun)
+        if again and left > _TIME_FOR_ONE_ANSWER:
             built_on = [*dict.fromkeys([*built_on, *without([*refused, again])])]
             req = out_of_sight(built_on)
             bought = to_buy()
             try:
-                other = await generate({}, 0, _same_again_note(made, again))
+                async with asyncio.timeout(left):
+                    other = await generate({}, 0, _same_again_note(made, again))
             except Exception as exc:
                 # The first dish passed every screen, so it stands.
                 logger.warning("The second try for another dish failed: %s", type(exc).__name__)
             else:
-                if len(other.meals) == 1 and not promised_by_name(other.meals[0], req.allergens, language=req.language):
+                if len(other.meals) == 1 and not promised_by_name(
+                    other.meals[0], with_diet_allergens(req.allergens, req.diet_types), language=req.language):
                     response = other
 
     if req.stock_only:

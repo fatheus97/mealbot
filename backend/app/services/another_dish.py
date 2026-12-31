@@ -16,7 +16,7 @@ from typing import Final
 
 from app.core.food_key import food_key
 from app.core.food_words import said_at
-from app.models.plan_models import TriedDish
+from app.models.plan_models import TriedDish, TurnedDown
 
 
 def _plain(text: str) -> str:
@@ -25,28 +25,38 @@ def _plain(text: str) -> str:
     return "".join(c for c in letters if not unicodedata.combining(c))
 
 
-#: "Something else", said outright, or "něco lehčího". Not the side of it ("místo kuskusu něco
-#: jiného", "něco jiného k tomu"), nor the same dish by another recipe ("jiný recept na palačinky").
+#: "Something else", said outright. Not the side of it ("místo kuskusu něco jiného", "něco
+#: jiného k tomu"), nor the same dish by another recipe ("jiný recept na palačinky").
 _ELSE: Final = re.compile("|".join((
     r"\b(?:neco|nieco|cokoli\w*|cokolvek|co|uplne|radsi|radsej) (?:\w+ )?(?:(?:jin|in)(?:eho|e|yho|y|aciho|si)|jinak)\b",
-    r"\b(?:neco|nieco) (?!podobn|stejn)(?:\w+(?:iho|eho|yho)|se?|zo?|ze|so) ",
-    r"\b(?:neco|nieco) (?!podobn|stejn)\w+(?:iho|eho|yho)$",
     r"\b(?:jin|in|dals)\w{1,3} (?:jid[le]\w*|jed[el]\w*|recept\w*|obed\w*|vecer\w*|snidan\w*|navrh\w*|napad\w*|variant\w*|moznost\w*|poliv\w*|polevk\w*)(?! na (?!obed|veceri|snidani|dnes))",
     r"\b(?:dej|daj)\w* (?:mi |nam )?(?:(?:jin|in)(?:y|e|eho|yho|ou|u|ej)|dalsi|neco|nieco)(?: z\b|\W*$)|\bzmenu\b|\bprekvap",
-    r"\b(?:some|any)thing (?!like\b|on\b|in\b|to\b|for\b|is\b|similar)\w+",
+    r"\b(?:some|any)thing (?:\w+ )?(?:else|different|new|other)\b",
     r"\b(?:another|different|new|other) (?:dish|meal|recipe|idea|option|suggestion|one|dinner|lunch|breakfast|soup)\b(?! for (?!lunch|dinner|today|tonight))",
     r"\bwhat else\b|\ba change\b(?! of)|\bsurprise me\b|\banything but\b",
+    r"\b(?:don't|dont|do not|never) (?:want|make|cook|suggest|give|eat|need) (?:\w+ ){1,3}again\b",
 )))
+#: "Něco lehčího", "něco s kuřetem": another dish too, but one that keeps to what they said before.
+_SOME: Final = re.compile("|".join((
+    r"\b(?:neco|nieco) (?!podobn|stejn)(?:\w+(?:iho|eho|yho)|se?|zo?|ze|so) ",
+    r"\b(?:neco|nieco) (?!podobn|stejn)\w+(?:iho|eho|yho)$",
+    r"\b(?:some|any)thing (?!like\b|on\b|in\b|to\b|for\b|is\b|similar)\w+",
+)))
+#: In the same breath, it is about a part of the dish: "dej tam něco křupavého".
+_IN_IT: Final = re.compile(
+    r"\b(?:dej\w* tam|dal\w* bych tam|pridej\w*|pridaj\w*|vymen\w*|nahrad\w*|nemam\w*(?! (?:chut|nalad|na|rad))|hod\w* tam|k tomu|add|swap|replace|put|use|don't have|with it)\b"
+)
 _BESIDE_IT: Final = re.compile(r"\b(?:k|ke|ku) \w+|\b(?:misto|miesto|namisto|namiesto|instead of|with it|on the side|as (?:a|the) side)\b")
 #: "Zase špagety, prosím", "make it like yesterday": they want it again.
 _AGAIN: Final = re.compile(
-    r"\b(?:udelej|uvar|sprav|priprav|nech|make|cook|do|keep)\w*\b(?<!don't)[^.!?]{0,20}\b(?:jako|jak|ako|co|stejne|as|the way|the same|again)\b"
+    r"\b(?:udelej|uvar|sprav|priprav|nech|make|cook|do|keep)\w*\b[^.!?]{0,20}\b(?:jako|jak|ako|co|stejne|as|the way|the same|again)\b"
     r"|\b(?:make|cook|do) (?:it|this|that) like\b|\b(?:chci|chceme|want|love|like|loved|have|chut na)\b[^.!?]*\b(?:znovu|znova|zase|again)\b(?! (?:to|tohle|this)\b)"
-    r"|\b(?:zase|zas|znovu|znova|opet)\b[^.!?]*\b(?:prosim|chci|bych|by)\b"
+    r"|\b(?:zase|zas|znovu|znova|opet)\b[^.,!?]*\b(?:prosim|chci|bych|by)\b"
 )
+_NOT_AGAIN: Final = re.compile(r"\b(?:don't|dont|do not|not|never|nechc\w*|ne|nie)\b")
 #: What somebody says who only does not want the dish: no word here asks for anything. A reply
 #: of just these is a plain no. Anything else in it is a wish, for the model to read.
-_COMPLAINT: Final = frozenset(["a", "aj", "ale", "ako", "alebo", "ani", "asi", "az", "bude", "budu", "budeme", "by", "byl", "byla", "bylo", "byly", "bola", "bolo", "ci", "cely", "co", "dal", "dala", "dali", "dalsi", "dame", "davam", "dej", "daj", "deti", "dite", "dcera", "syn", "manzel", "manzelka", "manzelovi", "rodina", "dik", "diky", "dekuji", "dekuju", "dakujem", "dnes", "dneska", "dokola", "dokolecka", "den", "dny", "dni", "dnem", "dnema", "dnech", "dlouho", "do", "fakt", "furt", "fuj", "hele", "ho", "hej", "hm", "hmm", "i", "jak", "jako", "je", "jeho", "jedl", "jedla", "jedli", "jedlo", "jeme", "jedol", "jen", "jenom", "jest", "ji", "jidlo", "jidla", "jim", "jime", "jist", "jo", "jsem", "jsme", "jsou", "kazdy", "kazdou", "kazde", "krkem", "leze", "lezie", "me", "mi", "mam", "mame", "mali", "mel", "mela", "meli", "mal", "mala", "minule", "minuly", "minulou", "mne", "moc", "mne", "my", "na", "nad", "nahodou", "nam", "nas", "nase", "nechat", "nechci", "nechce", "nechceme", "nechcem", "necheme", "nejak", "nejde", "nejedi", "nejedia", "nejem", "nejim", "nejime", "nemal", "nemam", "nemame", "nemusim", "nemusime", "nemuzu", "neni", "nerad", "nerada", "nechutna", "nechutnalo", "nechuti", "nechutia", "nebere", "nebavi", "nebavi", "neberu", "nelaka", "nelakaji", "nelibi", "nesedi", "nesnasim", "nesnasime", "nevypada", "nezaujalo", "nezaujala", "nic", "nikdo", "nie", "nieje", "nn", "ne", "no", "nope", "noo", "nuda", "nudi", "nudne", "obcas", "obed", "obedu", "od", "omrzelo", "omrzel", "opet", "opat", "pak", "plne", "plny", "zuby", "porad", "pondeli", "pondelok", "utery", "utorok", "streda", "stredu", "ctvrtek", "stvrtok", "patek", "piatok", "sobota", "sobotu", "nedele", "nedeli", "nedelu", "posledni", "poslednich", "posledne", "pred", "predevcirem", "predvcerem", "predevcerom", "prave", "preskoc", "pregeneruj", "pregenerovat", "prejedl", "prejedeny", "prejedene", "proste", "prosim", "prosimte", "radi", "rad", "rada", "recept", "rano", "s", "sa", "se", "si", "skoro", "skoda", "skutecne", "snad", "stale", "stejny", "stejna", "stejne", "stejneho", "rovnake", "rovnaky", "same", "samy", "sama", "jedno", "smutny", "som", "sme", "snidani", "snidane", "ta", "tady", "tak", "takhle", "takove", "takovy", "tahle", "ted", "ted", "ten", "tenhle", "tenhleto", "tento", "tento", "ti", "to", "toho", "tohohle", "tohle", "tohleto", "tomu", "toto", "totez", "tuhle", "tu", "ty", "tyden", "tydne", "tydnu", "tyzden", "tyzdni", "tydnem", "u", "uplne", "uplny", "urcite", "uz", "v", "vam", "varil", "varila", "varili", "varim", "varime", "uvaril", "uvarila", "uvarili", "delal", "delala", "delali", "robil", "robila", "robili", "vazne", "vcera", "vcerejsi", "vcerejsim", "vcerajsi", "vecer", "vecere", "veceri", "vecera", "veceru", "veru", "velmi", "vobec", "vubec", "vzdy", "vzdycky", "z", "za", "zadna", "zadne", "zase", "zas", "zasa", "zrovna", "ze", "zena", "znova", "znovu", "chut", "chute", "chuti", "naladu", "nalada", "trikrat", "dvakrat", "jednou", "krat", "treti", "treti", "druhy", "dve", "dva", "tri", "ctyri", "par", "a", "about", "again", "ago", "all", "already", "also", "am", "an", "and", "any", "appeal", "appeals", "appealing", "are", "ate", "at", "bad", "been", "before", "bit", "bland", "blah", "bored", "boring", "but", "can", "could", "couple", "day", "days", "did", "didnt", "dinner", "dinners", "do", "does", "doesn't", "doesnt", "don't", "dont", "eat", "eaten", "eating", "eats", "else", "enough", "every", "ever", "fancy", "fed", "feel", "feeling", "few", "for", "friday", "fun", "gross", "had", "hate", "hated", "hates", "have", "having", "he", "her", "him", "his", "i", "i'm", "im", "i've", "ive", "in", "is", "isn't", "isnt", "it", "it's", "its", "just", "keen", "keep", "keeps", "kid", "kids", "husband", "wife", "daughter", "son", "last", "lately", "lol", "mom", "mum", "mama", "babicky", "mamy", "praci", "skole", "skolce", "jidelne", "kantyne", "tejden", "minulej", "vikend", "sobotu", "blee", "ble", "ohrane", "nelaka", "zkus", "zkuste", "vymysli", "nabidni", "skus", "exactly", "basically", "name", "new", "thanks", "love", "like", "liked", "likes", "literally", "looks", "lunch", "made", "make", "many", "maybe", "me", "meal", "meh", "monday", "mood", "morning", "my", "nah", "never", "next", "night", "no", "nobody", "nope", "not", "ok", "of", "off", "often", "on", "once", "one", "ones", "other", "our", "ours", "pass", "please", "really", "recently", "same", "saturday", "she", "sick", "skip", "so", "some", "sorry", "still", "stuff", "suggest", "suggesting", "sunday", "thank", "thanks", "that", "that's", "thats", "the", "them", "these", "they", "thing", "this", "thrice", "thursday", "time", "times", "tired", "to", "today", "tonight", "too", "tuesday", "twice", "two", "three", "ugh", "up", "us", "very", "wait", "want", "was", "wasn't", "we", "we've", "weve", "wednesday", "week", "weeks", "were", "what", "what's", "why", "will", "with", "won't", "wont", "would", "yesterday", "yesterday's", "yuck", "ew", "you", "your", "boring", "dull", "repetitive", "dislike", "disliked", "similar", "family", "stand", "can't", "cant", "cannot", "regenerate"]) - {"s", "with", "for", "from", "make", "z"}
+_COMPLAINT: Final = frozenset(["a", "aj", "ale", "ako", "alebo", "ani", "asi", "az", "bude", "budu", "budeme", "by", "byl", "byla", "bylo", "byly", "bola", "bolo", "ci", "cely", "co", "dal", "dala", "dali", "dalsi", "dame", "davam", "dej", "daj", "deti", "dite", "dcera", "syn", "manzel", "manzelka", "manzelovi", "rodina", "dik", "diky", "dekuji", "dekuju", "dakujem", "dnes", "dneska", "mozna", "jindy", "omylem", "nechce", "wtf", "dokola", "dokolecka", "den", "dny", "dni", "dnem", "dnema", "dnech", "dlouho", "do", "fakt", "furt", "fuj", "hele", "ho", "hej", "hm", "hmm", "i", "jak", "jako", "je", "jeho", "jedl", "jedla", "jedli", "jedlo", "jeme", "jedol", "jen", "jenom", "jest", "ji", "jidlo", "jidla", "jim", "jime", "jist", "jo", "jsem", "jsme", "jsou", "kazdy", "kazdou", "kazde", "krkem", "leze", "lezie", "me", "mi", "mam", "mame", "mali", "mel", "mela", "meli", "mal", "mala", "minule", "minuly", "minulou", "mne", "moc", "mne", "my", "na", "nad", "nahodou", "nam", "nas", "nase", "nechat", "nechci", "nechce", "nechceme", "nechcem", "necheme", "nejak", "nejde", "nejedi", "nejedia", "nejem", "nejim", "nejime", "nemal", "nemam", "nemame", "nemusim", "nemusime", "nemuzu", "neni", "nerad", "nerada", "nechutna", "nechutnalo", "nechuti", "nechutia", "nebere", "nebavi", "nebavi", "neberu", "nelaka", "nelakaji", "nelibi", "nesedi", "nesnasim", "nesnasime", "nevypada", "nezaujalo", "nezaujala", "nic", "nikdo", "nie", "nieje", "nn", "ne", "no", "nope", "noo", "nuda", "nudi", "nudne", "obcas", "obed", "obedu", "od", "omrzelo", "omrzel", "opet", "opat", "pak", "plne", "plny", "zuby", "porad", "pondeli", "pondelok", "utery", "utorok", "streda", "stredu", "ctvrtek", "stvrtok", "patek", "piatok", "sobota", "sobotu", "nedele", "nedeli", "nedelu", "posledni", "poslednich", "posledne", "pred", "predevcirem", "predvcerem", "predevcerom", "prave", "preskoc", "pregeneruj", "pregenerovat", "prejedl", "prejedeny", "prejedene", "proste", "prosim", "prosimte", "radi", "rad", "rada", "recept", "rano", "s", "sa", "se", "si", "skoro", "skoda", "skutecne", "snad", "stale", "stejny", "stejna", "stejne", "stejneho", "rovnake", "rovnaky", "same", "samy", "sama", "jedno", "smutny", "som", "sme", "snidani", "snidane", "ta", "tady", "tak", "takhle", "takove", "takovy", "tahle", "ted", "ted", "ten", "tenhle", "tenhleto", "tento", "tento", "ti", "to", "toho", "tohohle", "tohle", "tohleto", "tomu", "toto", "totez", "tuhle", "tu", "ty", "tyden", "tydne", "tydnu", "tyzden", "tyzdni", "tydnem", "u", "uplne", "uplny", "urcite", "uz", "v", "vam", "varil", "varila", "varili", "varim", "varime", "uvaril", "uvarila", "uvarili", "delal", "delala", "delali", "robil", "robila", "robili", "vazne", "vcera", "vcerejsi", "vcerejsim", "vcerajsi", "vecer", "vecere", "veceri", "vecera", "veceru", "veru", "velmi", "vobec", "vubec", "vzdy", "vzdycky", "z", "za", "zadna", "zadne", "zase", "zas", "zasa", "zrovna", "ze", "zena", "znova", "znovu", "chut", "chute", "chuti", "naladu", "nalada", "trikrat", "dvakrat", "jednou", "krat", "treti", "treti", "druhy", "dve", "dva", "tri", "ctyri", "par", "a", "about", "again", "ago", "all", "already", "also", "am", "an", "and", "any", "appeal", "appeals", "appealing", "are", "ate", "at", "bad", "been", "before", "bit", "bland", "blah", "bored", "boring", "but", "can", "could", "couple", "day", "days", "did", "didnt", "dinner", "dinners", "do", "does", "doesn't", "doesnt", "don't", "dont", "eat", "eaten", "eating", "eats", "else", "enough", "every", "ever", "fancy", "fed", "feel", "feeling", "few", "for", "friday", "fun", "gross", "had", "hate", "hated", "hates", "have", "having", "he", "her", "him", "his", "i", "i'm", "im", "i've", "ive", "in", "is", "isn't", "isnt", "it", "it's", "its", "just", "keen", "keep", "keeps", "kid", "kids", "husband", "wife", "daughter", "son", "last", "lately", "lol", "mom", "mum", "mama", "babicky", "mamy", "praci", "skole", "skolce", "jidelne", "kantyne", "tejden", "minulej", "vikend", "sobotu", "blee", "ble", "ohrane", "nelaka", "zkus", "zkuste", "vymysli", "nabidni", "skus", "exactly", "basically", "name", "new", "thanks", "love", "like", "liked", "likes", "literally", "looks", "lunch", "made", "make", "many", "maybe", "me", "meal", "meh", "monday", "mood", "morning", "my", "nah", "never", "next", "night", "no", "nobody", "nope", "not", "ok", "of", "off", "often", "on", "once", "one", "ones", "other", "our", "ours", "pass", "please", "really", "recently", "same", "saturday", "she", "sick", "skip", "so", "some", "sorry", "still", "stuff", "suggest", "suggesting", "sunday", "thank", "thanks", "that", "that's", "thats", "the", "them", "these", "they", "thing", "this", "thrice", "thursday", "time", "times", "tired", "to", "today", "tonight", "too", "tuesday", "twice", "two", "three", "ugh", "up", "us", "very", "wait", "want", "was", "wasn't", "we", "we've", "weve", "wednesday", "week", "weeks", "were", "what", "what's", "why", "will", "with", "won't", "wont", "would", "yesterday", "yesterday's", "yuck", "ew", "you", "your", "boring", "dull", "repetitive", "dislike", "disliked", "similar", "family", "stand", "can't", "cant", "cannot", "regenerate"]) - {"s", "with", "for", "from", "make", "z"}
 _KNOWN: Final = _COMPLAINT | {word[:5] for word in _COMPLAINT if len(word) > 4}
 #: "Tohle jsme měli ve středu", "my mum made this on Sunday": they had it, and ask for nothing.
 _HAD: Final = re.compile(
@@ -56,6 +66,8 @@ _HAD: Final = re.compile(
 )
 _ASKS: Final = re.compile(
     r"\b(?:chci|chcem\w*|chtel\w*|bych|prosim|taky|tiez|dej (?!pokoj)\w*|daj|dajte|pridej|udelej\w*|uvar|make|cook|do that|add|use|want|also|please|i'd|let's|can|could|treba|napriklad|cook|kdyz)\b"
+    # "Ten guláš, co jsme měli v úterý", "the curry we had on Tuesday", "svíčkovou jako dělala máma".
+    r"|^(?:ten|tu|ta|ty|to|the|that|those) (?!sam|stejn|ist|same)\w+(?: \w+){0,3}?,? (?:co|ktery|kterou|jak|we|you|i) |\b(?:jako|like) (?:delal|varil|robil|my|mom|mum)"
 )
 _CLAUSE: Final = re.compile(r"[.,;:!?()]|\s-\s|\b(?:ale|tak|takze|but|so|radsi|radsej|rather)\b")
 #: A change of the very dish, how it is cooked included: then it may be made of the same food.
@@ -64,7 +76,7 @@ _CHANGE: Final = re.compile(
     r"(?:to same|to samy|to iste|stejn\w*|same)(?: \w+)?,? (?:ale|jen|jenom|akorat|len|but|just|only|with)|to jako|pro|porci|porce|less|more|without|add|no (?!tak\b|thanks?\b|way\b)|leave (?:\w+ )?out|take (?:\w+ )?out|the rest|skip|instead|swap|replace|make it|extra|servings?|portions?|people"
     r"|(?:by to|to by|to) (?:bylo|slo|jde|byla)|jde to|slo by|muze byt|moze byt|samou|priloh\w*|chybi|staci|hod|pre|jo|can i|could (?:you|i)|fine|love|keep|side|double|not (?:so|too)|use a"
     r"|rychlejsi|jednodussi|ostrejsi|jemnejsi|paliv\w*|spicy|spicier|quicker|simpler|minut\w*|min|mins|minutes|hodin\w*|skrat|zkrat"
-    r"|troub\w*|hrnc\w*|panv\w*|gril\w*|zap[ei]\w+|upe\w+|upi\w+|pect|pect|peceny|smaz\w*|oven|cooker|air ?fryer|bak(?:e|ed|ing)|fry|fried|frying|roast\w*|grill\w*|dej tam|k tomu|jinak)\b"
+    r"|troub\w*|hrnc\w*|panv\w*|gril\w*|zap[ei]\w+|upe\w+|upi\w+|pect|pect|peceny|smaz\w*|oven|cooker|air ?fryer|bak(?:e|ed|ing)|fry|fried|frying|roast\w*|grill\w*|tam|k tomu|jinak|osol\w*|longer|delsi|dele|celozrn\w*|wholegrain|vymen\w*|swap)\b"
 )
 #: "No spinach" keeps the dish.
 _LESS: Final = re.compile(r"\b(?:no|without|bez) (?!thanks\b|thank\b|way\b|more\b|please\b)\w")
@@ -90,7 +102,7 @@ _IN_EVERY_DISH: Final = re.compile(r"\b(?:cibul|onion|salotk|shallot|porek|porku
 #: Which cut, which colour, how it is sold.
 _NO_FOOD: Final = re.compile(
     r"\b(?:mas[oa]|maso|mas\w?|meat|filet\w*|fillets?|steak\w*|prs[ao]\w*|breasts?|stehn\w*|stehyn\w*|thighs?|kyt\w|plec\w*|panenk\w*|loin|tenderloin|bil\w{1,3}|white|cerven\w*|red|zelen[yae]\w*|zlut\w*|yellow"
-    r"|cerstv\w*|fresh|mrazen\w*|frozen|konzerv\w*|canned|tinned|v|ve|ke|a|of|in|platk\w*|kousk\w*|slic\w*|boneless|skinless|bez|kosti|kuze|cel\w|whole|baby|mal\w|velk\w)\b"
+    r"|cerstv\w*|fresh|mrazen\w*|frozen|konzerv\w*|canned|tinned|v|ve|ke|a|of|in|platk\w*|kousk\w*|slic\w*|boneless|skinless|bez|kosti|kuze|cel\w|uzen\w*|kysan\w*|cern\w*|hned\w{1,2}|green|smoked|black|brown|sour|whole|baby|mal\w|velk\w)\b"
 )
 _MINCED: Final = re.compile(r"\b(?:mlet\w*|minced?|ground)\b")
 #: Another food than what it is made of: rice noodles are no rice, chicken broth is no chicken.
@@ -121,41 +133,47 @@ def _is_complaint(clause: str, dishes: Sequence[TriedDish]) -> bool:
     return all(word in _KNOWN or word[:5] in _KNOWN or len(word) > 3 and word[:4] in known for word in _words(clause))
 
 
-def _says_else(said: str) -> bool:
-    return any(_ELSE.search(clause) and not _BESIDE_IT.search(clause) for clause in re.split(r"[.,;:!?()]", _plain(said)))
+def _says(kind: re.Pattern[str], said: str) -> bool:
+    return any(
+        kind.search(clause) and not _BESIDE_IT.search(clause) and not _IN_IT.search(clause) for clause in re.split(r"[.,;:!?()]", _plain(said))
+    )
 
 
-def says_something_else(said: str | None) -> bool:
-    return _says_else(said or "")
-
-
-def wants_another(said: str | None, dish: TriedDish | None = None) -> bool:
+def wants_another(said: str | None, dish: TriedDish | None = None, earlier: Sequence[TurnedDown] = ()) -> bool:
     """Whether a reply to ``dish`` asks for another one, and for nothing about this one. No words
-    is a plain no."""
+    is a plain no. After a wish ("rizoto", "kuře") a no is about how that turned out, unless it
+    says "something else". False is also the answer to a reply not understood: the model reads it."""
     text = _plain(said or "")
+    if _says(_ELSE, text) and not _wants_it_again(text):
+        return True
+    if any(
+        turn.said and (_says(_SOME, turn.said) or not wants_it_used_up(turn.said) and not wants_another(turn.said, TriedDish(name=turn.dish)))
+        for turn in earlier
+    ):
+        return False
     if not text.strip():
         return True
-    if _AGAIN.search(text):
+    if _wants_it_again(text):
         return False
-    return _says_else(text) or _is_complaint(text, [dish] if dish else []) or (
+    return _says(_SOME, text) or _is_complaint(text, [dish] if dish else []) or (
         _HAD.search(text) is not None and not _ASKS.search(text) and not _CHANGE.search(text.replace("jako", "").replace("as ", ""))
     )
+
+
+def _wants_it_again(text: str) -> bool:
+    return _AGAIN.search(text) is not None and not _NOT_AGAIN.search(text)
 
 
 def wants_it_used_up(said: str) -> bool:
     return _USE_UP.search(_plain(said)) is not None
 
 
-def may_come_back(dish: TriedDish, said: str | None) -> bool:
-    """Whether what they said lets ``dish`` be served again: they ask for it by its name, or for a
-    change of it."""
-    text = _plain(said or "")
-    if not text.strip() or _says_else(text):
-        return False
-    foods = " ".join(dish.foods)
-    names = [word for word in _words(_NO_FOOD.sub(" ", _plain(dish.name))) if len(word) > 3 and _named(foods, word) is None]
-    return _AGAIN.search(text) is not None or _CHANGE.search(text) is not None and not wants_it_used_up(text) or any(
-        one.startswith(word[:max(4, len(word) - 2)]) for word in names for one in _words(text)
+def asks_for(dish: TriedDish, said: str | None) -> bool:
+    """Whether they name ``dish`` or its side: "guláš z toho otevřeného masa"."""
+    said = said or ""
+    names = [word for word in _words(_NO_FOOD.sub(" ", _plain(dish.name))) if len(word) > 3 and all(_named(food, word) is None for food in dish.foods)]
+    return any(one.startswith(word[:max(4, len(word) - 2)]) for word in names for one in _words(_plain(said))) or any(
+        _SIDE.search(_PASTA.sub("pasta", _plain(food))) and _named(food, said) is not None for food in dish.foods[1:]
     )
 
 
@@ -223,7 +241,7 @@ def to_leave_out(dishes: Sequence[TriedDish], said: Sequence[str], stays: Callab
         for n, food in enumerate(_made_of(dish)):
             latest = _wanted(food, said[-1]) if said and said[-1] else None
             earlier = latest is None and any(wants_it_used_up(one) and _wanted(food, one) for one in said)
-            base = latest is None and n == 0 and stays(food) and sum(bool(d.foods) and _one_food(d.foods[0], food) for d in dishes) < 3
+            base = latest is None and (n == 0 or bool(said) and wants_it_used_up(said[-1])) and stays(food) and sum(bool(d.foods) and _one_food(d.foods[0], food) for d in dishes) < 3
             if not (latest or earlier or base):
                 out[food] = None
     return list(out)

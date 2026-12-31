@@ -99,7 +99,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- One meal ---------------------------------------------------------------------
     Measured("meal.write", _DEC20, "Rewritten meals that bring back a food the week already has", "7 of 7", "0 of 7", "breakfasts and dinners", 856),
     Measured("meal.write", _DEC29, "Later tries with the same main food as the dish turned down", "3 of 5", "0 of 5", f"five more tries of one meal, {_LITE}", 1116),
-    Measured("meal.again", _DEC31, "Replies wanting another dish, where the same foods could come again", "65 of 65", "7 of 65", "written by an AI that did not know the rule, no answer asked for"),
+    Measured("meal.again", _DEC31, "Replies wanting another dish, where the same foods could come again", "65 of 65", "27 of 65", "written by an AI that did not know the rule, at first sight, no answer asked for"),
     Measured("meal.offered", _DEC30, "Rounds where the AI forgets the food named first", None, "1 of 5, a known weakness", "“chicken”, then “something quicker”", 1153),
     Measured("now.write", _DEC28, "The dish somebody typed is the dish they get", "1 of 12", "14 of 16", f"pizza, noodles, something sweet, fried rice, {_LITE}", 1063),
     Measured("now.write", _DEC28, "Meat or fish when little is at home", "0 of 14", "12 of 12", "single recipes for two", 1079),
