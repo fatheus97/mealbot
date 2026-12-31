@@ -31,6 +31,7 @@ Asking a model costs money, so an answer is asked for once and kept in `recordin
 - **A new measure** works on the old answers too. Add a function to `STEPS`.
 - **What a typed wish leaves out** (`recordings/wishes.tsv`): a line for each wish, with a food the dish must not have then and one it still may. A wish that was read wrongly goes in there first, then the rule in `app/services/left_out.py` is changed.
 - **What a food on the list to avoid hides in the fridge** (`recordings/avoid.tsv`): 105 foods people do not eat, each with the names of our fridge that belong to it (`gone`) and those two people would argue about (`either`). A name that belongs to a food without saying it ("brie" to "sýr") goes into `data/names/kinds.csv`.
+- **What a diet or a child does not get to see of the fridge** (`recordings/diets.tsv`): the same for each diet read by name and for three ages. What the children's rules hide on purpose as sweet or salty was moved to `either` afterwards.
 - **A change of the prompt or of the model** needs new answers, but only for the questions that changed: `evals.run` takes an answer from the recordings when the same model was asked the same thing. `--count` says how many calls are left to pay for, `--record` keeps the new answers, `--fresh` asks everything again.
 
 The answers from before 30 December 2026 were kept without what was asked. They measure our rules, but `evals.run` does not reuse them. Those of the cases named `week-...` had been through the rules of 27 December already, so they count only for names and nutrition.
