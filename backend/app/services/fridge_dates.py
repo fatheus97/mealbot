@@ -14,13 +14,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import cached_property
 from typing import Final, Literal, NamedTuple
 
 from fastapi import Depends
 
 from app.core.diet_foods import is_off_the_diet
 from app.core.dietary import DietType
-from app.core.nutrition_reference import NutritionReference, nutrition_reference
+from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
 from app.core.storage_reference import FridgeTime, StorageReference, storage_reference
 from app.core.tins import tin_of
 from app.models.plan_models import DateKind, KeepTime
@@ -72,8 +73,9 @@ class FridgeDates:
 
     def keep_time(self, name: str, name_en: str | None, language: str | None) -> FridgeTime | None:
         """The FoodKeeper time for an unopened item of this name, or None when
-        the name resolves to no food, the food to no product, or the product
-        names only an after-opening time (a cupboard pack).
+        the name resolves to no food and is no row of fridge_names.csv, the food
+        to no product, or the product names only an after-opening time (a
+        cupboard pack).
 
         Also None when name_en resolves to a food the table times otherwise:
         on a Czech account "paprika" is the vegetable in the Czech index,
@@ -85,7 +87,7 @@ class FridgeDates:
         key = item_key(name, name_en, language, self.ref)
         hit = self.ref.lookup(*key) if key is not None else None
         if hit is None:
-            return None
+            return self._named(name)
         time = self._unopened(hit[1].id)
         english = self.ref.lookup("en", name_en) if name_en else None
         if english is not None and self._unopened(english[1].id) != time:
@@ -131,9 +133,17 @@ class FridgeDates:
             return None
         if row is not None and row.cook_category in (None, "egg"):
             return None
-        time = row.unopened if row is not None else None
+        time = row.unopened if row is not None else self._named(name)
         days = time.low_days() if time is not None else None
         return Opened(max(days, _RAW_MEAT_DAYS) if days is not None else None, several=True)
+
+    @cached_property
+    def _by_words(self) -> dict[tuple[str, str], FridgeTime]:
+        return {(lang, sorted_form(lang, name)): time for (lang, name), time in self.storage.fridge_names.items()}
+
+    def _named(self, name: str) -> FridgeTime | None:
+        """A stored row has no language, and no name of the file is another food in the other."""
+        return self._by_words.get(("cs", sorted_form("cs", name))) or self._by_words.get(("en", sorted_form("en", name)))
 
     def _unopened(self, food: str) -> FridgeTime | None:
         row = self.storage.foods.get(food)

@@ -8,7 +8,7 @@ A scan reads names as a shop prints them. A recipe asks for food the way a perso
 
 1. The model reads the name from the receipt or the photo, in the language of the app, with an English one beside it.
 2. What the owner decided in the admin goes first (`learnedname`, below).
-3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`own_key`).
+3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`own_key`). When it is not there, it is looked up once more without the word for how it was cut ("plátky", "diced"), except for stock and sugar.
 4. A name the table does not have stays as the model gave it.
 5. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
 

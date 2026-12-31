@@ -121,6 +121,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("scan.receipt", _DEC29, "Packs counted right", None, "121 of 130 from text, 75 of 78 from a picture", "4 made-up receipts", 1109),
     Measured("scan.photo", _DEC29, "Orders to the AI hidden in a pasted text that it obeyed", None, "0 of 4", "test texts", 1100),
     Measured("scan.keeps", date(2026, 11, 24), "Foods with a time from the official American table", None, "133, for 88 we give a date", "152 matches checked by hand", 644),
+    Measured("scan.names", _DEC31, "Names a scan gave that our table does not know", "20 of 163", "3 of 163",
+             "names from made-up receipts; the missing rows were added with that list at hand"),
     Measured("names.table", _DEC29, "Names two readers found wrong", "78 of 3,359", "0, all put right", "read by AI models. No person has read the table", 1124),
     Measured("names.table", _DEC29, "Foods that stopped matching a recipe after the change", None, "0 of 7,938", "old code against new", 1129),
 
@@ -137,6 +139,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
              "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
              "it first missed 180 of 443 (260 before)"),
+    Measured("safe.storage", _DEC31, "Meat in the fridge without a storage time from our table", "251 of 344", "178 of 344",
+             "names of our fridge. Raw cuts have one now, wild boar aside; the rest is sausages, ham and ready meals"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),

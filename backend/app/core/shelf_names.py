@@ -7,6 +7,7 @@ data/names/shelf.csv says what a known one is called here. A name the table does
 not have stays as the model gave it. How the table is kept: docs/food-names.md.
 """
 
+import re
 from collections.abc import Mapping
 from functools import lru_cache
 from typing import Final
@@ -17,6 +18,9 @@ from app.core.tins import tin_of
 
 LANGUAGE_CODE: Final = {"Czech": "cs", "English": "en"}
 _MAX: Final = 100  # characters, ScannedReceiptItem.name
+#: How it was cut is not what it is. A stock cube is not stock, so not of those.
+_CUT: Final = re.compile(r"[ ,]+(?:na |v )?(?:kostky|kostičky|kostkách|plátky|plátkách|kousky|krájen\w+|slices|cubes|chunks|sliced|diced)$|^(?:diced|cubed|sliced) ", re.IGNORECASE)
+_COMES_IN_CUBES: Final = re.compile(r"vývar|bujón|bouillon|stock|broth|cukr|sugar|\bled\b|\bice\b", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)
@@ -50,5 +54,13 @@ def shelf_name(name: str, name_en: str | None, language: str, decided: Mapping[s
         # brine, which are cooked nothing like dried ones.
         tinned = f"{name} v konzervě" if lang == "cs" else f"canned {name}"
         name = tinned if len(tinned) <= _MAX else name
+    if found := _looked_up(name, lang, decided or {}):
+        return found
+    if (whole := _CUT.sub("", name)) != name and not _COMES_IN_CUBES.search(name) and (found := _looked_up(whole, lang, decided or {})):
+        return found
+    return name
+
+
+def _looked_up(name: str, lang: str, decided: Mapping[str, str]) -> str | None:
     key = own_key(name)
-    return (decided or {}).get(key) or _by_key().get((lang, key), name)
+    return decided.get(key) or _by_key().get((lang, key))

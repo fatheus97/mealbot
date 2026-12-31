@@ -874,6 +874,8 @@ class TestImporters:
         }
         assert importers == {
             "app/api/fridge.py", "app/api/recipe.py", "app/services/opened_packs.py", "app/services/plan_service.py",
+            # Counts the meats without a time. Nothing of the app reads evals.
+            "evals/replay.py",
         }
 
     def test_food_key_reads_no_figure(self) -> None:
