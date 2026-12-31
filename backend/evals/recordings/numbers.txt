@@ -22,7 +22,8 @@ safe.children    foods not for a child that stay in sight                       
 safe.children    foods hidden from a child that need not be                            1 of 997    0 %
 safe.allergens   allergens in a food by its name that the lists do not see            49 of 2189   2 %
 safe.allergens   allergens the lists see in a food that has none of them              21 of 2322   1 %
-safe.storage     fridge names of meat our table has no storage time for              185 of 351   53 %
+safe.storage     fridge names of meat and fish our table has no storage time for     298 of 506   59 %
+cook.list        foods of two meals the shopping list would show on two lines          3 of 1241   0 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %
