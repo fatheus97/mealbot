@@ -333,6 +333,24 @@ async def test_the_answer_is_about_the_meal_that_was_moved_meanwhile(
     assert {i["name"]: i["name_en"] for i in meal["ingredients"]}["citron"] == "lemon"
 
 
+async def test_the_steps_follow_a_list_edited_by_hand(client: AsyncClient) -> None:
+    """The owner made it 300 g of oat drink and added flour, and the steps went on saying 600 ml and no flour."""
+    plan_id = await _plan(client)
+    place = f"/api/plan/{plan_id}/days/0/meals/0"
+    seen = (await client.get(f"/api/plan/{plan_id}")).json()["days"][0]["meals"][0]
+    [pumpkin, *rest] = seen["ingredients"]
+    body = {key: seen[key] for key in ("name", "steps", "total_time_minutes")} | {"seen": seen, "ingredients": [
+        pumpkin | {"quantity_grams": 400}, *rest, {"name": "zázvor", "quantity_grams": 10},
+    ]}
+    # Twice, as when the first answer got lost on the way.
+    for _ in range(2):
+        saved = await client.patch(place, headers=CZECH, json=body)
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["steps"] == [
+            "Uvařte 400 g dýně.", "Vmíchejte 150 g smetany a šťávu z 1 limetky. Přidejte i: zázvor (10 g).",
+        ]
+
+
 async def test_cook_now_is_told_of_food_the_plans_count_on(client: AsyncClient, model: AsyncMock) -> None:
     # Tomorrow's meal needs all the limes on the list, and there are none.
     await _fridge(client, ("limetka", 60))
