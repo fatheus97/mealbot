@@ -240,12 +240,15 @@ def needs_soaking(name: str) -> bool:
     return bool(_SOAKED.search(name.lower())) and bool(dried_pulses([name]))
 
 
+_SOAKED_IN: Final = re.compile(r"\b(?:vod[auy]|sůl|soda|water|salt|baking soda)\b", re.IGNORECASE)
+
+
 def is_soaked(name: str, meal: PlannedMeal) -> bool:
-    """Whether a step soaks ``name``: not one that soaks the rice, or leaves the chicken overnight."""
-    others = [ing.name for ing in meal.ingredients if ing.name != name]
+    """Whether the recipe soaks ``name``: not where it soaks the rice, or leaves the chicken overnight."""
+    others = [ing.name for ing in meal.ingredients if ing.name != name and not _SOAKED_IN.search(ing.name)]
     return any(
-        SOAKS.search(step) and (said_at(name, step) is not None or not any(said_at(o, step) is not None for o in others))
-        for step in meal.steps
+        SOAKS.search(said) and (said_at(name, said) is not None or not any(said_at(o, said, listed=True) is not None for o in others))
+        for step in meal.steps for said in re.split(r"(?<=[.!?]) ", step)
     )
 
 

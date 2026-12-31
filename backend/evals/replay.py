@@ -44,7 +44,7 @@ from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.nutrition import day_nutrition, missing_key
 from app.services.recipe_wording import (
-    SOAKS,
+    is_soaked,
     mend_letters,
     needs_soaking,
     say_how_pulses_come,
@@ -191,7 +191,7 @@ _BEANS = re.compile(r"\b(?:beans?|chickpeas?|garbanzos?|fazole|cizrna)\b", re.I)
 
 
 def _unsaid(meal: PlannedMeal) -> bool:
-    return any(needs_soaking(i.name) for i in meal.ingredients) and not SOAKS.search(" ".join(meal.steps))
+    return any(needs_soaking(i.name) and not is_soaked(i.name, meal) for i in meal.ingredients)
 
 
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:

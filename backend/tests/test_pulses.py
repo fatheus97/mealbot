@@ -93,6 +93,38 @@ def test_a_recipe_that_soaks_stays_as_it_is(step: str) -> None:
     assert (meal.ingredients[0].name, meal.steps) == ("cizrna", [step])
 
 
+def _with(*foods: str, steps: list[str]) -> PlannedMeal:
+    meal = _recipe(foods[0], *steps)
+    meal.ingredients += [IngredientAmount(name=food, quantity_grams=100) for food in foods[1:]]
+    return meal
+
+
+@pytest.mark.parametrize("step", [
+    "Marinate the chicken overnight.", "Soak the rice for 20 minutes.", "Soak the rice. Add the black beans.",
+])
+def test_what_else_is_soaked_does_not_count(step: str) -> None:
+    meal = _with("black beans", "chicken thighs", "rice", steps=[step])
+    say_how_pulses_come([meal], home=[])
+    assert (meal.ingredients[0].name, meal.steps) == ("canned black beans", [step])
+    dry = _with("black beans", "chicken thighs", "rice", steps=[step])
+    say_how_pulses_come([dry], home=["black beans"])
+    assert dry.steps[0].startswith("The day before, soak in cold water: black beans.")
+    assert dry.steps[1:] == [step]
+
+
+@pytest.mark.parametrize("step", ["Soak the beans overnight.", "Soak in water with the salt overnight."])
+def test_soaking_the_beans_counts_beside_other_food(step: str) -> None:
+    meal = _with("black beans", "water", "salt", "rice", steps=[step])
+    say_how_pulses_come([meal], home=["black beans"])
+    assert (meal.ingredients[0].name, meal.steps) == ("black beans", [step])
+
+
+def test_each_pulse_is_asked_for_on_its_own() -> None:
+    meal = _with("chickpeas", "black beans", steps=["Soak the chickpeas overnight."])
+    say_how_pulses_come([meal], home=[])
+    assert [i.name for i in meal.ingredients] == ["chickpeas", "canned black beans"]
+
+
 @pytest.mark.parametrize(("name", "home", "tins", "first"), [
     ("cizrna", ["Cizrna"], True, "Den předem namočte do studené vody: cizrna."),
     ("cizrna", [], False, "Den předem namočte do studené vody: cizrna."),  # a baby gets no tin
