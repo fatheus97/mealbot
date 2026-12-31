@@ -48,11 +48,11 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 6212,40,DOP_Refrigerate,whole_cut,curated,
 6231,41,DOP_Refrigerate,whole_cut,curated,
 6240,41,DOP_Refrigerate,whole_cut,curated,
-6252,,,minced,curated,
+6252,43,DOP_Refrigerate,minced,curated,
 6254,43,DOP_Refrigerate,minced,curated,
 6256,43,DOP_Refrigerate,minced,curated,
 6270,39,DOP_Refrigerate,whole_cut,curated,
-6521,,,whole_cut,curated,
+6521,57,DOP_Refrigerate,whole_cut,curated,
 6536,59,DOP_Refrigerate,minced,curated,
 6583,,,whole_cut,curated,
 7000,,,none,curated,Kept at room temperature. FoodKeeper's bread figure is for US packaged bread.
@@ -137,7 +137,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 9874,,,none,curated,
 9900,,,none,curated,
 9902,,,none,curated,
-10001,,,fish,curated,
+10001,152,DOP_Refrigerate,fish,curated,
 10002,,,fish,curated,"Breaded squid, sold raw or only fried on the outside."
 10005,372,Refrigerate_After_Opening,none,curated,"Canned crab, heat-treated."
 10007,,,none,curated,Boiled shrimp: every alias of it is the cooked state.
@@ -325,7 +325,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 13734,,,none,curated,
 13996,,,none,curated,
 14002,,,pork,curated,A wild pig: the pork line.
-14005,,,whole_cut,curated,
+14005,76,DOP_Refrigerate,whole_cut,curated,
 14006,76,DOP_Refrigerate,whole_cut,curated,
 15000,,,none,curated,
 15001,,,none,curated,
@@ -551,7 +551,7 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 20915,,,none,curated,
 20916,169,DOP_Refrigerate,none,curated,
 20917,,,none,curated,
-21504,,,whole_cut,curated,
+21504,48,DOP_Refrigerate,whole_cut,curated,
 22000,21,DOP_Refrigerate,egg,curated,
 22001,,,egg,curated,
 22002,22,Refrigerate,egg,curated,
@@ -592,9 +592,9 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 25993,166,DOP_Refrigerate,none,curated,"Smoked salmon, sold ready to eat."
 25998,,,none,curated,"Smoked herring, sold ready to eat."
 26006,,,fish,curated,
-26009,,,fish,curated,
+26009,144,DOP_Refrigerate,fish,curated,
 26010,,,none,curated,"Marinated herring, sold ready to eat."
-26011,,,fish,curated,
+26011,146,DOP_Refrigerate,fish,curated,
 26029,,,fish,curated,
 26034,,,none,curated,"Canned sardines, heat-treated."
 26035,,,none,curated,"Canned sardines, heat-treated."
@@ -603,39 +603,39 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 26039,372,Refrigerate_After_Opening,none,curated,"Canned tuna, heat-treated."
 26040,,,none,curated,"Canned sardines, heat-treated."
 26043,144,DOP_Refrigerate,fish,curated,
-26044,,,fish,curated,
+26044,144,DOP_Refrigerate,fish,curated,
 26046,,,none,curated,"Surimi, cooked and sold ready to eat."
-26051,,,fish,curated,
-26053,,,fish,curated,
+26051,146,DOP_Refrigerate,fish,curated,
+26053,146,DOP_Refrigerate,fish,curated,
 26055,144,DOP_Refrigerate,fish,curated,
 26065,146,DOP_Refrigerate,fish,curated,
 26082,,,fish,curated,
 26087,,,none,curated,"Smoked mackerel, sold ready to eat."
-26088,,,fish,curated,
+26088,144,DOP_Refrigerate,fish,curated,
 26090,,,none,curated,"Smoked haddock, sold raw: FoodKeeper has no time for it."
 26119,372,Refrigerate_After_Opening,none,curated,"Canned salmon, heat-treated."
-26122,,,fish,curated,
-26134,,,fish,curated,
-26146,,,fish,curated,
+26122,144,DOP_Refrigerate,fish,curated,
+26134,145,DOP_Refrigerate,fish,curated,
+26146,144,DOP_Refrigerate,fish,curated,
 26154,146,DOP_Refrigerate,fish,curated,
 26177,,,none,curated,"Salted anchovies in oil, sold ready to eat."
 26180,372,Refrigerate_After_Opening,none,curated,"Canned tuna, heat-treated."
-26206,,,fish,curated,
+26206,144,DOP_Refrigerate,fish,curated,
 26223,146,DOP_Refrigerate,fish,curated,
 26264,,,none,curated,
 26275,147,DOP_Refrigerate,none,curated,"Salted roe, sold ready to eat."
-27003,,,fish,curated,
-27008,,,fish,curated,
-27011,,,fish,curated,
-27019,,,fish,curated,
-27024,,,fish,curated,
+27003,146,DOP_Refrigerate,fish,curated,
+27008,146,DOP_Refrigerate,fish,curated,
+27011,144,DOP_Refrigerate,fish,curated,
+27019,144,DOP_Refrigerate,fish,curated,
+27024,144,DOP_Refrigerate,fish,curated,
 27029,,,none,curated,"Smoked trout, sold ready to eat."
 28001,74,DOP_Refrigerate,pork,curated,
-28002,,,pork,curated,
-28100,,,pork,curated,
-28204,,,pork,curated,
-28302,,,pork,curated,
-28460,,,pork,curated,
+28002,74,DOP_Refrigerate,pork,curated,
+28100,64,DOP_Refrigerate,pork,curated,
+28204,67,DOP_Refrigerate,pork,curated,
+28302,74,DOP_Refrigerate,pork,curated,
+28460,677,Refrigerate,pork,curated,
 28473,677,Refrigerate,pork,curated,
 28476,73,DOP_Refrigerate,minced,curated,
 28480,61,DOP_Refrigerate,pork,curated,
@@ -694,16 +694,16 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 32141,,,none,curated,
 32145,,,none,curated,
 36002,118,DOP_Refrigerate,poultry,curated,
-36003,,,poultry,curated,
+36003,117,DOP_Refrigerate,poultry,curated,
 36017,117,DOP_Refrigerate,poultry,curated,
 36018,,,none,curated,Grilled chicken breast: every alias of it is the cooked state.
 36019,118,DOP_Refrigerate,poultry,curated,
 36027,,,poultry,curated,"Breaded chicken, sold raw or only fried on the outside."
 36029,117,DOP_Refrigerate,poultry,curated,
-36206,,,poultry,curated,
-36301,,,poultry,curated,
+36206,123,DOP_Refrigerate,poultry,curated,
+36301,120,DOP_Refrigerate,poultry,curated,
 36304,120,DOP_Refrigerate,poultry,curated,
-36307,,,poultry,curated,
+36307,121,DOP_Refrigerate,poultry,curated,
 36308,,,none,curated,Roasted turkey escalope: every alias of it is the cooked state.
 37001,,,none,curated,
 38107,,,none,curated,
@@ -714,10 +714,10 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 39517,,,none,curated,
 39524,,,none,curated,
 40054,130,DOP_Refrigerate,poultry,curated,
-40104,,,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked thoroughly."
+40104,77,DOP_Refrigerate,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked thoroughly."
 40106,77,DOP_Refrigerate,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
-40111,,,poultry,curated,
-40119,,,pork,curated,
+40111,130,DOP_Refrigerate,poultry,curated,
+40119,77,DOP_Refrigerate,pork,curated,
 40404,77,DOP_Refrigerate,pork,curated,
 40502,77,DOP_Refrigerate,minced,curated,"Offal: the FSA lists liver with minced meat, to be cooked through."
 40700,130,DOP_Refrigerate,poultry,curated,

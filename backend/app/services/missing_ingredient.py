@@ -335,13 +335,13 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
     # As an ingredient, which is read with more words than a step ("beer").
     said = PlannedMeal(name="-", meal_type=MealType.MAIN_COURSE, ingredients=[], steps=[])
     said.ingredients = [IngredientAmount.model_construct(name=note)]
-    if foods_off_the_diet([said], req.diet_types, language=req.language) or is_not_for_the_age(note, req.youngest):
+    if foods_off_the_diet([said], req.diet_types, language=req.language, prose=True) or is_not_for_the_age(note, req.youngest):
         return ""
     if is_english_language(req.language) and screen_meals_for_infant(
         [said], language=req.language, youngest=req.youngest,
     ):
         return ""
-    return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types)) else note
+    return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types), prose=True) else note
 
 
 def mark_listed(

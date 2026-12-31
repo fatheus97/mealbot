@@ -88,7 +88,10 @@ def test_minced_meat_is_still_a_meat_loaf() -> None:
 
 def test_two_foods_with_a_slash_between_them_are_two() -> None:
     assert _seen("cibule/česnek", "cibule", "česnek", "mrkev") == ["mrkev"]
-    assert MealPlanRequest(avoid_ingredients=["M&Ms"]).avoid_ingredients == ["MMs"]
+    # Neither is in our tables: each is still read on its own.
+    assert _seen("fenykl / jackfruit", "fenykl", "jackfruit", "mrkev") == ["mrkev"]
+    req = MealPlanRequest(avoid_ingredients=["M&Ms", "salt & vinegar", "x" * 51], taste_preferences=["salt & pepper"])
+    assert (req.avoid_ingredients, req.taste_preferences) == (["MMs", "salt", "vinegar"], ["salt  pepper"])
 
 
 @pytest.mark.parametrize(("food", "wish", "days"), [

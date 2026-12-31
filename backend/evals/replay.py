@@ -28,11 +28,12 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app.core.ages import AgeBand
-from app.core.diet_foods import with_diet_allergens
-from app.core.dietary import DietType
+from app.core.diet_foods import is_off_the_diet, with_diet_allergens
+from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
+from app.core.shelf_names import in_table, shelf_name
 from app.core.tins import tin_of
 from app.models.plan_models import (
     GRAMS_BASIS,
@@ -47,6 +48,7 @@ from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
+from app.services.fridge_dates import shipped_dates
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out
 from app.services.nutrition import day_nutrition, missing_key
@@ -322,6 +324,24 @@ def _diets(_: Sequence[Recording]) -> list[Number]:
                         wrong.count(True, f"{who}: {row['food']}")
         out += [left, wrong]
     return out
+def _products(_: Sequence[Recording]) -> list[Number]:
+    """``products.tsv``: the names of our fridge with the allergens each holds and may hold.
+    Written by an AI that had the names and not the lists."""
+    missed = Number("safe.allergens", "allergens in a food by its name that the lists do not see")
+    wrong = Number("safe.allergens", "allergens the lists see in a food that has none of them")
+    screened = [allergen for allergen in Allergen if allergen != Allergen.SULPHITES]
+    with (FOLDER / "products.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            name = row["name"]
+            dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, steps=[], ingredients=[IngredientAmount(name=name, name_en=name, quantity_grams=100)])
+            language = "Czech" if row["language"] == "cs" else "English"
+            seen = {hit.allergen.value for hit in screen_meals_for_allergens([dish], screened, language=language)}
+            holds, may = ({*row[column].split(";")} - {"-"} for column in ("contains", "may"))
+            for allergen in sorted(holds):
+                missed.count(allergen not in seen, f"{name}: {allergen}")
+            for allergen in sorted(seen):
+                wrong.count(allergen not in holds | may, f"{name}: {allergen}")
+    return [missed, wrong]
 
 
 def _refused(food: str, req: MealPlanRequest) -> bool:
@@ -329,6 +349,28 @@ def _refused(food: str, req: MealPlanRequest) -> bool:
     ing = IngredientAmount(name=name or english, name_en=english or None, quantity_grams=100)
     dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, ingredients=[ing], steps=[])
     return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
+
+
+def _storage(_: Sequence[Recording]) -> list[Number]:
+    """Raw meat first: a wrong guess of the AI matters most there."""
+    guessed = Number("safe.storage", "fridge names of meat our table has no storage time for")
+    dates = shipped_dates()
+    for lang, language in (("cs", "Czech"), ("en", "English")):
+        for name in sorted({shelf for other, _, shelf in shelf_rows() if other == lang}):
+            if is_off_the_diet(name, [DietType.VEGETARIAN]):
+                time = dates.keep_time(name, None, language)
+                guessed.count(time is None or time.low_days() is None, name)
+    return [guessed]
+
+
+def _scanned(_: Sequence[Recording]) -> list[Number]:
+    """``scanned.tsv``: names the AI gave to foods of made-up receipts."""
+    unknown = Number("scan.names", "names a scan gave a food that our table does not know")
+    with (FOLDER / "scanned.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            kept = shelf_name(row["name"], row["name_en"], row["language"])
+            unknown.count(not in_table(kept, row["language"]), row["name"])
+    return [unknown]
 
 
 def _another(_: Sequence[Recording]) -> list[Number]:
@@ -351,7 +393,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _hidden, _diets, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _another, _wishes)
 
 
 @cache

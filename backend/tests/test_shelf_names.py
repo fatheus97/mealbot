@@ -37,7 +37,7 @@ LANGUAGE = {"cs": "Czech", "en": "English"}
 RENAMED = [row for row in shelf_rows() if row[1] != row[2]]
 _DIETS = (DietType.VEGETARIAN, DietType.VEGAN, DietType.PESCATARIAN, DietType.HALAL, DietType.KOSHER)
 #: Names the diet lists read wrong, or whose new name says it in another word.
-_NO_MEAT_IN_IT = {"beyond burger", "maso ze slávek", "mussel meat", "zlatý klas pudink"}
+_NO_MEAT_IN_IT = {"beyond burger", "maso ze slávek", "mussel meat"}
 
 
 def test_the_table_is_large() -> None:
@@ -140,6 +140,15 @@ def test_only_the_very_words_are_given_up() -> None:
     ("bílé fazole v nálevu", "canned white beans", "Czech", "bílé fazole v konzervě"),
     ("krájená rajčata v plechovce", "canned chopped tomatoes", "Czech", "rajčata v konzervě"),
     ("Jamón Serrano", "serrano ham", "Czech", "sušená šunka"),
+    # Cut or not, it is the same food. Stock and sugar in cubes are not.
+    ("Uzený losos plátky", "smoked salmon slices", "Czech", "uzený losos"),
+    ("pancetta kostky", "diced pancetta", "Czech", "pancetta"),
+    ("diced pancetta", None, "English", "pancetta"),
+    ("mozzarella na kostky", None, "Czech", "mozzarella"),
+    ("pickled cucumber slices", None, "English", "gherkins"),
+    ("vývar kostky", "stock cubes", "Czech", "vývar kostky"),
+    ("beef stock cubes", None, "English", "beef stock cubes"),
+    ("něco neznámého plátky", None, "Czech", "něco neznámého plátky"),
     ("eidam 30 %", "edam", "Czech", "eidam 30 %"),
     ("něco, co tabulka nezná", None, "Czech", "něco, co tabulka nezná"),
     ("kokosové mléko", "canned coconut milk", "Czech", "kokosové mléko"),

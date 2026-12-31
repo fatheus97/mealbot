@@ -89,8 +89,9 @@ class TestWhatIsLeftOpen:
         [
             ("mleté vepřové a hovězí maso", 2), ("ground pork and beef", 2), ("libové mleté hovězí maso", 2), ("kuřecí prsa", 2),
             ("losos", 2), ("treska", 2), ("vepřová kýta", 3), ("hovězí maso na guláš", 3),
+            ("hovězí maso", 3), ("kuřecí křídla", 2), ("pstruh", 2),
             # Meat with no figure: to be used soon, by the date it has.
-            ("hovězí maso", 0), ("kuřecí křídla", 0), ("klobása", 0), ("pstruh", 0),
+            ("klobása", 0), ("sekaná", 0),
             # No pack that goes off, and what is no meat at all.
             ("kuřecí bujón v kostce", None), ("vepřové sádlo", None), ("mražená kuřecí prsa", None), ("sušené hovězí maso", None),
             ("želatina", None), ("mletá paprika", None), ("mleté mandle", None),

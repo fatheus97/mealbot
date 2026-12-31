@@ -281,6 +281,7 @@ cs,bílé fazole,bílé fazole
 cs,bílé fazole v konzervě,bílé fazole v konzervě
 cs,bílé hořčičné semínko,hořčičná semínka
 cs,bílé hroznové víno,hroznové víno
+cs,bílé pečivo rohlík,rohlíky
 cs,bílé tofu,tofu
 cs,bílé víno,bílé víno
 cs,bílé zelí,bílé zelí
@@ -350,6 +351,7 @@ cs,celozrnné špagety,celozrnné špagety
 cs,celozrnný chléb,celozrnný chléb
 cs,celozrnný chléb krájený,celozrnný chléb
 cs,celozrnný kuskus,celozrnný kuskus
+cs,celozrnný tostový chléb,celozrnný toustový chléb
 cs,celozrnný toustový chléb,celozrnný toustový chléb
 cs,celozrnný wrap,celozrnné tortilly
 cs,celozrnný žitný chléb,celozrnný žitný chléb
@@ -1163,6 +1165,7 @@ cs,klobása salsiccia,salsiccia
 cs,klobása se sýrem,klobása se sýrem
 cs,kmín,kmín
 cs,kmínový chléb,kmínový chléb
+cs,knackebrot,knäckebrot
 cs,knedlíky plněné uzeným,bramborové knedlíky plněné uzeným masem
 cs,knäckebrot,knäckebrot
 cs,kobliha,kobliha
@@ -2352,6 +2355,7 @@ cs,polohrubá mouka,polohrubá mouka
 cs,polomáčené sušenky,čokoládové sušenky
 cs,polosladké bílé víno,polosladké bílé víno
 cs,polotmavé pivo,polotmavé pivo
+cs,"polotučné mléko 1,5%",mléko
 cs,polotučné mléko bez laktózy,mléko bez laktózy
 cs,polotvrdý sýr,polotvrdý sýr
 cs,polská klobása,klobása
@@ -2494,6 +2498,7 @@ cs,přírodní tofu,tofu
 cs,přírodní třtinový cukr,třtinový cukr
 cs,přírodní vanilkový extrakt,vanilkový extrakt
 cs,pšenično-žitný chléb,chléb
+cs,pšenično-žitný kváskový chléb,kváskový chléb
 cs,pšeničná chlebová mouka,chlebová mouka
 cs,pšeničná tortilla wrap,pšeničné tortilly
 cs,pšeničné klíčky,pšeničné klíčky
@@ -2503,6 +2508,7 @@ cs,pšeničné pivo,pšeničné pivo
 cs,pšeničné tortilly,pšeničné tortilly
 cs,pšeničný chléb,bílý chléb
 cs,pšeničný lepek,pšeničný lepek
+cs,pšeničný rohlík,rohlíky
 cs,pšeničný seitan,seitan
 cs,půlená červená čočka,červená čočka
 cs,půlený hrách,půlený hrách
@@ -3025,6 +3031,7 @@ cs,světlá tlačenka,tlačenka
 cs,světlé pivo,pivo
 cs,světlé výčepní pivo,pivo
 cs,světlý ležák,pivo
+cs,světlý tostový chléb,toustový chléb
 cs,světlý toustový chléb,toustový chléb
 cs,sweet chilli omáčka,sladká chilli omáčka
 cs,sypané müsli,müsli
@@ -3176,6 +3183,7 @@ cs,tortellini sýrové,tortellini se sýrem
 cs,tortellini špenát a ricotta,tortellini s ricottou a špenátem
 cs,tortellini šunkové,tortellini se šunkou
 cs,tortilla chipsy,tortilla chipsy
+cs,tostový chléb,toustový chléb
 cs,toustový chléb,toustový chléb
 cs,toustový chléb pšeničný,toustový chléb
 cs,točený salám,točený salám
@@ -3410,7 +3418,7 @@ cs,veganský sýr,veganský sýr
 cs,veganský sýr na pizzu,strouhaný veganský sýr
 cs,veganský sýr v plátcích,veganský sýr
 cs,veganský čerstvý sýr,veganský čerstvý sýr
-cs,vegeta,zeleninový bujón v prášku
+cs,vegeta,vegeta
 cs,vegetariánské párky,vegetariánské párky
 cs,vegetariánský burger,vegetariánský burger
 cs,vejce,vejce
@@ -3874,6 +3882,7 @@ cs,žitná mouka,žitná mouka
 cs,žitná výražková mouka,hladká žitná mouka
 cs,žitné vločky,žitné vločky
 cs,žitný chléb,žitný chléb
+cs,žitný knackebrot,knäckebrot
 cs,žitný knäckebrot,knäckebrot
 cs,žloutky,žloutky
 cs,žlutá kari pasta,žlutá kari pasta
@@ -4513,7 +4522,9 @@ en,drinking chocolate,drinking chocolate
 en,drinking yogurt,yogurt drink
 en,dry cider,cider
 en,dry sherry,sherry
+en,dry-cured black forest ham,dry-cured ham
 en,dry-cured ham,dry-cured ham
+en,dry-cured serrano ham,dry-cured ham
 en,duck,duck
 en,duck breast,duck breast
 en,duck fat,duck fat
@@ -5378,6 +5389,7 @@ en,powdered gelatin,powdered gelatin
 en,powdered gelatine,powdered gelatine
 en,powdered milk,powdered milk
 en,powdered sugar,icing sugar
+en,prague ham,ham
 en,prawn crackers,prawn crackers
 en,prawns,prawns
 en,pressed apple juice,apple juice
@@ -6025,6 +6037,7 @@ en,whole duck,whole duck
 en,whole grain flour,wholemeal flour
 en,whole grain mustard,wholegrain mustard
 en,whole grain rye bread,whole grain rye bread
+en,whole grain toast bread,wholemeal bread
 en,whole milk,whole milk
 en,whole nutmeg,nutmeg
 en,whole turkey,whole turkey
@@ -6035,6 +6048,7 @@ en,whole wheat fusilli,whole wheat fusilli
 en,whole wheat pasta,whole wheat pasta
 en,whole wheat penne,whole wheat penne
 en,whole wheat spaghetti,whole wheat spaghetti
+en,whole wheat toast bread,wholemeal bread
 en,whole wheat tortillas,wholemeal tortillas
 en,wholegrain basmati rice,brown basmati rice
 en,wholegrain bread,wholemeal bread

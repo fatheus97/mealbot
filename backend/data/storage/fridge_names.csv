@@ -1,0 +1,46 @@
+lang,name,fk_id,fk_field
+cs,celá husa,125,DOP_Refrigerate
+cs,celá kachna,123,DOP_Refrigerate
+cs,celá krůta,114,DOP_Refrigerate
+cs,celá slepice,113,DOP_Refrigerate
+cs,celé kuře,113,DOP_Refrigerate
+cs,celá ryba,144,DOP_Refrigerate
+cs,čevapčiči,102,DOP_Refrigerate
+cs,hovězí maso,39,DOP_Refrigerate
+cs,hovězí nudličky,41,DOP_Refrigerate
+cs,hovězí oháňka,42,DOP_Refrigerate
+cs,hovězí tatarák,43,DOP_Refrigerate
+cs,hovězí žebra,42,DOP_Refrigerate
+cs,husí stehna,125,DOP_Refrigerate
+cs,jehněčí kotletky,51,DOP_Refrigerate
+cs,jehněčí kýta,44,DOP_Refrigerate
+cs,jehněčí maso,53,DOP_Refrigerate
+cs,jehněčí plec,48,DOP_Refrigerate
+cs,kachní stehna,123,DOP_Refrigerate
+cs,krůtí paličky,121,DOP_Refrigerate
+cs,krůtí stehna,121,DOP_Refrigerate
+cs,kuřecí horní stehna,118,DOP_Refrigerate
+cs,kuřecí křídla,118,DOP_Refrigerate
+cs,kuřecí paličky,118,DOP_Refrigerate
+cs,kuřecí stehna s kostí,118,DOP_Refrigerate
+cs,marinovaná kuřecí křídla,118,DOP_Refrigerate
+cs,marinovaná vepřová krkovice,74,DOP_Refrigerate
+cs,vepřová kotleta s kostí,63,DOP_Refrigerate
+cs,vepřová žebra,72,DOP_Refrigerate
+cs,vepřové koleno,74,DOP_Refrigerate
+cs,vepřové maso,74,DOP_Refrigerate
+cs,vepřové nudličky,75,DOP_Refrigerate
+en,beef short ribs,42,DOP_Refrigerate
+en,bone-in chicken thighs,118,DOP_Refrigerate
+en,chicken drumsticks,118,DOP_Refrigerate
+en,chicken wings,118,DOP_Refrigerate
+en,diced pork,75,DOP_Refrigerate
+en,duck,123,DOP_Refrigerate
+en,lamb chops,51,DOP_Refrigerate
+en,lamb shoulder,48,DOP_Refrigerate
+en,lean ground pork,73,DOP_Refrigerate
+en,leg of lamb,44,DOP_Refrigerate
+en,pork ribs,72,DOP_Refrigerate
+en,whole chicken,113,DOP_Refrigerate
+en,whole duck,123,DOP_Refrigerate
+en,whole turkey,114,DOP_Refrigerate
