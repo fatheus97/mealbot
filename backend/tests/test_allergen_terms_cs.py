@@ -373,6 +373,8 @@ def test_a_word_repeated_does_not_hold_the_server_up(word: str) -> None:
     assert time.process_time() - started < 2
 
 
-def test_several_foods_without_milk_are_still_clear() -> None:
-    assert "milk" not in _warned("sýr a máslo bez mléka".replace(" a ", " "))
+def test_up_to_four_foods_without_milk_are_clear() -> None:
+    assert "milk" not in _warned("sýr máslo bez mléka")
+    assert "milk" not in _warned("sýr máslo smetana jogurt bez mléka")
+    assert "milk" in _warned("tvaroh sýr máslo smetana jogurt bez mléka")
     assert "milk" in _warned("sýr máslo")
