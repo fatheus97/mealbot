@@ -26,7 +26,7 @@ _PIG: Final = (
     r"prosciut\w*|pancett\w*|pršut\w*|jitrnic\w*|jaternic\w*|jel[ií]t\w*|krvavni\w*|tlačen\w*|brawn|(?:black|white) pudding|coppa|"
     r"šunkov\w* (?:rohlík|bulk|housk|šátečk|táč)\w*|sausage rolls?|kie[lł]bas\w*|vysočin\w*|poličan\w*|jam[oó]n|head cheese|krkovi\w*|prejt|sulc|huspenin\w*|kan(?:čí|ec|ce)|divočák\w*|"
     r"(?:wild )?boar|lardo|capicola|soppressata|andouille|crackling|carnitas|prase\w*|praseč\w*|selátk\w*|selečí|"
-    r"diviač\w*|diviak\w*|holandsk\w* říz\w*|"
+    r"diviač\w*|diviak\w*|čajovk\w*|moravsk\w* vrab\w*|"
     # "Anglická" alone is bacon; the mustard and the frozen vegetables are not.
     r"anglická(?! (?:hořčic|zelenin|směs|omáčk|marmelád|okurk))"
 )
@@ -34,7 +34,7 @@ _PIG: Final = (
 _PORK_SHAPED: Final = (
     r"slanin\w*|bacon|bekon|speck|sádl\w*|masť|šun(?:k|ek)\w*|hams?|klobás\w*|sal[áa]m\w*|chorizo|salsicci\w*|sausages?|\w*wurst|"
     r"párk\w*|párek|párečk\w*|špekáč\w*|frankfurt\w*|debrecín\w*|hot ?dogs?|wieners?|pepperoni|v[uú]řt\w*|buřt\w*|uzenin\w*|"
-    r"uzenk\w*|údenin\w*|utopen(?:ec|c\w*)|sekan[áou]+(?=$| (?:se?|na|peč\w*)\b)|paštik\w*|paštét\w*|gelatine?|želatin\w*|aspik|mortadell\w*|panenk\w*|tenderloins?|kolen[oa]|lančmít\w*|luncheon meat|cold cuts|charcuterie|spam|kabanos\w*|"
+    r"uzenk\w*|údenin\w*|utopen(?:ec|c\w*)|holandsk\w* říz\w*|(?:^|(?<=\bse )|(?<=\bs )|(?<=domácí )|(?<=pečená )|(?<=pečenou )|(?<=mražená )|(?<=[ds]ká )|(?<=ová )|(?<=ecí ))sekan[áou]+(?=$| (?:se?|na|peč\w*$)\b)|paštik\w*|paštét\w*|gelatine?|želatin\w*|aspik|mortadell\w*|panenk\w*|tenderloins?|kolen[oa]|lančmít\w*|luncheon meat|cold cuts|charcuterie|spam|kabanos\w*|"
     r"uzen\w+ mas(?:o|em|a)|smoked meat|spare ?ribs|marshmallow\w*"  # the last is gelatine
 )
 _BEAST: Final = (
@@ -63,7 +63,12 @@ _AN_ANIMAL: Final = _words(_PIG, _BEAST)
 _A_PIG: Final = _words(_PIG)
 _SHAPED: Final = _words(_PORK_SHAPED, _MEAT_SHAPED, alone=True)
 _SHAPED_AS_PORK: Final = _words(_PORK_SHAPED)
-_NOT_OF_PORK: Final = _words(_BEAST, r"zeleninov\w*|houbov\w*|čočkov\w*|cizrnov\w*|fazolov\w*|halal|k[oó]šer\w*|kosher|ryb\w*|fish|losos\w*|salmon")
+_PLANT_OR_FISH_PATE: Final = (
+    r"(?:zeleninov|čočkov|cizrnov|fazolov|květákov)\w* (?:paštik|paštét|sekan|klobás|salám|párk|párek|holandsk)\w*|"
+    r"(?:houbov|žampionov|hráškov|dýňov|řepov|mrkvov|lilkov|olivov|rajčatov|mandlov|drožďov|tuňákov|sardinkov|makrelov|sleďov|tresč)\w* (?:paštik|paštét)\w*|"
+    r"(?:paštik|paštét)\w* (?:ze? (?:\w+ )?|\()(?:zelenin|hub|houb|žampion|hrášk|dýn|řep|mrkv|lilk|oliv|rajčat|čočk|cizrn|fazol|tuňák|sardin|makrel|sleď|tres[ck])\w*"
+)
+_NOT_OF_PORK: Final = _words(_BEAST, _PLANT_OR_FISH_PATE, r"halal|k[oó]šer\w*|kosher|ryb\w*|fish|losos\w*|salmon")
 
 #: Fish the allergen lists do not name.
 _MORE_FISH: Final = _words(r"skate|bottarga|lox|mullet|char|brill|dorade|rockfish|pollack|escolar|sea urchin")
@@ -93,11 +98,11 @@ _WITH_MINCE: Final = _words(r"(?<!na )boloňsk\w*(?! omáčk\w* v prášku)|(?<!
 _MEATBALLS: Final = _words(r"meatballs?|masov\w*|mas(?:em|o)")
 #: Animals that do not chew the cud, fish without scales. Pork and shellfish are read elsewhere.
 _NOT_KOSHER: Final = _words(
-    r"král[ií]\w*|rabbits?|zajíc\w*|zaječ\w*|hares?|sum(?:ec|c)\w*|catfish|pangas\w*|basa|(?<!lososový )kaviár\w*|(?<!salmon )caviar|úhoř\w*|eels?|žralo\w*|shark|monkfish|mečoun\w*|swordfish"
+    r"král[ií]\w*|rabbits?|zajíc\w*|zaječ\w*|hares?|sum(?:ec|c)\w*|catfish|pangas\w*|basa|(?<!lososový )(?<!lososí )(?<!pstruhový )(?<!lilkový )(?<!cuketový )kaviár\w*(?! z (?:lilk|cuket|losos|pstruh|(?:mořsk\w* )?řas))|(?<!salmon )(?<!trout )(?<!eggplant )(?<!aubergine )(?<!vegan )(?<!seaweed )caviar(?! lime)|úhoř\w*|eels?|žralo\w*|shark|monkfish|mořsk\w* ď\w*|mečoun\w*|swordfish"
 )
 _PLANT_MEAT: Final = re.compile(
     r"\b(?:veg[aá]n\w*|vegán\w*|vege|veggie\w*|vegetari\w*|vegetarián\w*|rostlinn\w*|rastlinn\w*|sój\w*|soya?(?![- ](?:glazed|marinated|braised))|bezmas\w*|"
-    r"plant(?:[- ]based)?|meat(?:[- ]free|less)|tofu|temp(?:eh\w*|e)|seitan\w*|robi|quorn)\b",
+    r"plant(?:[- ]based)?|meat(?:[- ]free|less)|bez masa|tofu|temp(?:eh\w*|e)|seitan\w*|robi|quorn)\b",
     re.IGNORECASE,
 )
 # "Ham (contains soya)", "chicken with tofu": what comes after these is no word for what the food is.
@@ -108,46 +113,46 @@ _ONE_SAUSAGE: Final = re.compile(r"^(\w+) and \w+ (?=(?:sausages?|burgers?|meatb
 #: "Klobása (halal)", "šunka (krůtí)": the kind, said after the name.
 _KIND_AFTER: Final = re.compile(
     r"^([^(]+?)\s*\(((?:\d+ ?% )?(?:halal|k[oó]šer|kosher|beef|chicken|turkey|lamb|veal|duck|hověz|telec|kuřec|krůt|jehně|kach|"
-    r"veg[aá]n|vege|vegetari[aá]|rostlinn|sójov|soy|plant|tofu|seitan|tempeh|nealko|non-alcoholic|alcohol-free)[\w-]*)(?:,[^)]*)?\)$",
+    r"veg[aá]n|vege|vegetari[aá]|rostlinn|sójov|soy|plant|tofu|seitan|tempeh|houbov|čočkov|cizrnov|zeleninov|mushroom|lentil|meat-?free|meatless|nealko|non-alcoholic|alcohol-free)[\w-]*)(?:,[^)]*)?\)$",
     re.IGNORECASE,
 )
 _ALCOHOL: Final = re.compile(
     r"\b(?:vín(?:o|a|u|em|ě)|wines?|piv(?:o|a|u|em|ě)|beers?|ale|lager|stout|ležák\w*|cider|rum|tuzemák|vodk\w*|whisk\w*|brandy|"
     r"koňak\w*|cognac|likér\w*|liqueurs?|sherry|marsala|port wine|portsk\w*|vermouth|vermut\w*|martini|mirin|sak[eé]|gin|tequila|"
-    r"amaretto|bourbon|calvados|madeira|limoncello|grappa|ouzo|triple sec|kirsch|absinthe?|aperol|campari|sangria|cointreau|baileys|(?:ruby|tawny) port|prosecco|champagne|šampaňsk\w*|sekt|slivovic\w*|becherovk\w*|fernet|griotk\w*|burčák\w*|grand marnier|kahl[uú]a|guinness|irish cream|pastis|"
+    r"amaretto|bourbon|calvados|madeira|limoncello|grappa|ouzo|triple sec|kirsch|absinthe?|aperol|campari|sangria|cointreau|baileys|(?:ruby|tawny) port|prosecco|champagne|šampaňsk\w*|sekt|slivovic\w*|becherovk\w*|fernet|griotk\w*|burčák\w*|vaječň[aá]k\w*|medovin\w*|plzeň|cava|absint|grand marnier|kahl[uú]a|guinness|irish cream|pastis|"
     r"pernod)\b(?! (?:vinegar|leaves|extract|essence|flavou?ring))",
     re.IGNORECASE,
 )
 #: "Nealkoholické bílé víno", "ocet z bílého vína", "víno bez alkoholu": taken out before looking for alcohol.
 _NO_ALCOHOL: Final = re.compile(
-    r"\b(?:(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|dealcoholi[sz]ed) (?:\w+ )?\w+|\w+ \(?(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|bez alkoholu)|"
-    r"(?:ocet|oct[aue]m?) (?:z \w+ )?\w+|bourbon\w* vanil\w*|vanil\w* (?:cuk\w+ |pod\w+ |sugar )?bourbon\w*)\b", re.IGNORECASE,
+    r"\b(?:dětsk\w* šampaňsk\w*|(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|dealcoholi[sz]ed) (?:\w+ )?\w+|\w+ \(?(?:nealko\w*|non[- ]alcoholic|alcohol[- ]free|bez alkoholu)|"
+    r"(?:ocet|oct[aue]m?) (?:z \w+ )?\w+|bourbon\w* vanil\w*|vanil\w* (?:cuk\w+ |pod\w+ |lus\w+ |extra\w+ |past\w+ |beans? |sugar )?bourbon\w*|vinegar[,(]? \(?(?:\w+ )?(?:wine|cider|sherry|champagne))\b", re.IGNORECASE,
 )
 #: "Tea and coffee are not suitable for babies or young children" (NHS, "Drinks and cups for babies
 #: and young children"). Herbs and fruit are no tea here, nor is what goes into a coffee.
 _CAFFEINE: Final = re.compile(
-    r"(?<!do )(?<!cikorková )(?<!obilná )(?<!bezkofeinová )(?<!decaf )(?<!decaffeinated )\b(?:káv(?:a|y|u|ou|ě|ov(?!in)\w*)(?! bez kofeinu)|coffee(?! (?:creamer|cream|whitener))|espress\w*|cappuccin\w*|latte|"
-    r"(?:černý|zelený|bílý|ledový|earl grey|instantní) čaj|(?:black|green|white|iced|earl grey|english breakfast) tea|matcha)\b",
+    r"(?<!do )(?<!cikorková )(?<!obilná )(?<!bezkofeinová )(?<!decaf )(?<!decaffeinated )(?<!žitná )(?<!špaldová )(?<!ječná )(?<!chicory )(?<!barley )(?<!di )\b(?:káv(?:a|y|u|ou|ě|ov(?!in)\w*)(?! bez kofeinu| bezkofein| obiln| cikork| z cikork)(?<!kávová(?= smetan))(?<!kávové(?= mlék))|kafe|nescaf[eé]|kapu[cč][ií]no|čaj (?:černý|zelený|bílý|english breakfast)|coffee(?! (?:creamer|cream|whitener)|, decaf)|espress\w*|cappuccin\w*|latte|"
+    r"(?:černý|zelený|bílý|ledový|earl grey|instantní) čaj|(?:black|green|white|iced|earl grey|english breakfast) tea|matcha|cold brew)\b",
     re.IGNORECASE,
 )
-_ENERGY_DRINK: Final = re.compile(r"\b(?:energetick\w* nápoj\w*|energy drinks?)\b", re.IGNORECASE)
-_HONEY: Final = re.compile(r"\b(?:med|medu|medy|medov\w*(?! melou)|včelí\w*|honey)\b", re.IGNORECASE)
+_ENERGY_DRINK: Final = re.compile(r"\b(?:energetick\w* nápoj\w*|energeťák\w*|energy drinks?)\b", re.IGNORECASE)
+_HONEY: Final = re.compile(r"\b(?:med|medu|medem|medy|medov\w*(?! melou)|včelí\w*|honey)\b", re.IGNORECASE)
 #: Foods whose name borrows one of the words above.
 _NO_SUCH_THING: Final = re.compile(
     r"\b(?:(?:slepič|slepač|kuřec|kurac|křepel|prepel|kach|kač|hus|krůt|pštros)\w* (?:vejc|vajec|vajíč|vajc)\w*|(?:vejc|vajec|vajíč|vajc)\w* (?:slepič|kuřec|křepelč|kach|kač|hus|od )\w*|"
     r"(?:hen|chicken|duck|goose|quail|turkey)(?:'?s'?)? eggs?|"
-    r"fazol\w* (?:\w+ )?ledvin\w*|ledvin\w* fazol\w*|fazuľ\w* (?:\w+ )?obličk\w*|kidney beans?|kuřátk\w* \(?hou\w*|"
+    r"fazol\w* (?:\w+ )?ledvin\w*|ledvin\w* fazol\w*|fazuľ\w* (?:\w+ )?obličk\w*|kidney beans?|kuřátk\w* (?:z |\()?h(?:ou|ub)\w*|"
     r"(?:masit|masov|mäsit)\w* (?:rajč|paradaj)\w*|rajč\w* masit\w*|beef(?:steak)? tomato\w*|masa harina|"
     r"pigeon peas?|lambs?['’]?s? lettuce|baran\w* roh\w*|beran\w* roh\w*|"
     r"(?:tapiok|cukrov)\w* perličk\w*|perličk\w* (?:tapiok|cukrov)\w*|perličkov\w* cibul\w*|cibul\w* perličk\w*|"
-    r"(?:pod|na) svíčkov\w*|rajč\w* beefsteak\w*|char[- ]?grilled|corn masa|masa (?:flour|dough)|chicken of the woods|(?:na|for) (?:hot ?dog|pár[ek]|klobás|hamburger|burger|kuře|kuřat|maso|steak)\w*|"
+    r"(?:pod|na) svíčkovou|rajč\w* beefsteak\w*|char[- ]?grilled|corn masa|masa (?:flour|dough)|chicken of the woods|(?:na|for) (?:hot ?dog|pár[ek]|klobás|hamburger|burger|kuře|kuřat|maso|steak)\w*|"
     r"hroznov\w* vín\w*|(?:ginger|root) (?:beer|ale)|zázvorov\w* piv\w*|"
-    r"pampeliškov\w* med\w*|dandelion honey)\b",
+    r"meloun\w* (?:\w+ )?medov\w*|vín\w* hroznov\w*|vín\w* \(hroznov\w*|pampeliškov\w* med\w*|dandelion honey)\b",
     re.IGNORECASE,
 )
 # The screen for infants reads English; these are the ones the nutrition table has no English name for.
 _NOT_FOR_INFANTS: Final = re.compile(
-    r"\b(?:med|medu|medov\w*(?! melou)|uzen\w*(?! paprik)|úden\w*|sal[áa]m\w*|klobás\w*|šun(?:k|ek)\w*|slanin\w*|"
+    r"\b(?:med|medu|medem|medov\w*(?! melou)|uzen\w*(?! paprik)|úden\w*|sal[áa]m\w*|klobás\w*|šun(?:k|ek)\w*|slanin\w*|"
     r"solen\w*|slan\w*|nakládan\w*|cukr\w*|čokolád\w*|sirup\w*|bujón\w*)\b",
     re.IGNORECASE,
 )
@@ -170,7 +175,7 @@ _MERCURY_FISH: Final = re.compile(r"\b(?:žralo[kč]\w*|mečoun\w*|marlín\w*)\b
 _WITH_PIECES: Final = re.compile(r"\b(?:křup|kousk|nahrub|hrub)\w*\b", re.IGNORECASE)
 #: Smooth or ground, nuts are wanted from six months on (prompts/_children.jinja).
 _FOR_INFANTS: Final = re.compile(
-    r"\b(?:(?:arašíd|mandl|kešu|ořech|lísk|orech|pistáci)\w* (?:másl|masl|past|krém|olej|mlék|mliek|nápoj|smetan|omáčk|arom)\w*|"
+    r"\b(?:medov\w* meloun\w*|meloun\w* (?:\w+ )?medov\w*|(?:arašíd|mandl|kešu|ořech|lísk|orech|pistáci)\w* (?:másl|masl|past|krém|olej|mlék|mliek|nápoj|smetan|omáčk|arom)\w*|"
     r"(?:másl|past|olej)\w* z (?:\w+ )?(?:arašíd|mandl|kešu|ořech|pistáci)\w*|kokosov\w* (?:ořech|oříš)\w*|"
     r"(?:(?:na|u|po)?mlet|drcen)\w* (?:\w+ )?(?:mandl|ořech|orech|arašíd|kešu)\w*|mandl\w* (?:na|u|po)?mlet\w*|mandlov\w* mou[kč]\w*|"
     r"cukrov\w* (?:kukuř|hráš|melou|lusk)\w*|(?:kukuř|hráš)\w* cukrov\w*|muškátov\w* (?:ořech|oříš)\w*|"
@@ -239,6 +244,7 @@ def is_better_not_offered(name: str, youngest: AgeBand | None) -> bool:
     model that is shown the honey cooks with it (docs/who-we-cook-for.md, "Age")."""
     if youngest is None:
         return False
+    name = " ".join(name.split())
     if _ALCOHOL.search(_NO_ALCOHOL.sub(" ", _NO_SUCH_THING.sub("-", name))) and not _A_SPICE.search(name):
         return True
     if _ENERGY_DRINK.search(name):

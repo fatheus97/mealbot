@@ -15,10 +15,10 @@ nutrition.table  Czech names of our fridge without figures                      
 nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
 plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1420   1 %
 plan.fridge      fridge names hidden for a food they are not                           3 of 1751   0 %
-safe.diets       fridge names not for a diet that stay in sight                       41 of 2138   2 %
-safe.diets       fridge names hidden from a diet that need not be                     12 of 2192   1 %
-safe.children    fridge names not for a child that stay in sight                       0 of 335    0 %
-safe.children    fridge names hidden from a child that need not be                     0 of 996    0 %
+safe.diets       foods not for a diet that stay in sight                              42 of 2357   2 %
+safe.diets       foods hidden from a diet that need not be                            15 of 2195   1 %
+safe.children    foods not for a child that stay in sight                              1 of 421    0 %
+safe.children    foods hidden from a child that need not be                            1 of 997    0 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %

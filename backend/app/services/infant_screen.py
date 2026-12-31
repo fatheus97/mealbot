@@ -297,7 +297,7 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
         # "-" is not a word character.
         "butter-nut",
         # The roll, not what goes into it.
-        "burger/hotdog", "hot dog bun", "hot dog roll", "hotdog bun", "hotdog roll",
+        "for burger/hotdog", "hot dog bun", "hot dog roll", "hotdog bun", "hotdog roll",
         # The prepared forms the prompt asks for.
         "quartered grape", "quartered cherry tomato", "grape seed oil",
     }) | _FINE_NUTS,
@@ -306,7 +306,7 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
     # _find_violation_term already handle them.
     InfantRule.ADDED_SALT: frozenset({
         "no added salt", "no salt added", "no-salt", "un-salted",
-        "olive oil", "olive-oil", "ham escalope",  # raw pork
+        "olive oil", "olive-oil", "pork, ham escalope",  # raw
     }),
     # "sugar snap peas" is a soft-cooked vegetable that bare `sugar` matches.
     InfantRule.ADDED_SUGAR: frozenset({

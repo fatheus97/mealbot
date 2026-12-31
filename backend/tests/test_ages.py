@@ -122,13 +122,16 @@ def test_what_is_only_asked_for_is_not_offered_either(
 
 @pytest.mark.parametrize("youngest", [BABY, THREE, SCHOOL, None])
 def test_a_model_that_must_not_cook_with_wine_is_not_shown_any(youngest: AgeBand | None) -> None:
-    alcohol = ["červené víno", "pivo", "rum", "white wine", "energetický nápoj"]
-    caffeine = ["káva", "instantní káva", "zelený čaj", "black tea"]
-    fine = ["vinný ocet", "nealkoholické pivo", "hroznové víno", "zázvorové pivo", "vanilkový cukr bourbon", "obilná káva", "smetana do kávy", "heřmánkový čaj", "decaf coffee"]
+    alcohol = ["červené víno", "pivo", "rum", "white wine", "medovina", "energetický nápoj"]
+    caffeine = ["káva", "instantní káva", "zelený čaj", "čaj černý", "nescafé", "black tea"]
+    fine = [
+        "vinný ocet", "nealkoholické pivo", "hroznové víno", "víno hroznové bílé", "zázvorové pivo", "vanilkový cukr bourbon", "vanilkové lusky Bourbon", "obilná káva", "káva z cikorky",
+        "smetana do kávy", "kávová smetana", "heřmánkový čaj", "decaf coffee",
+    ]
     if youngest in (BABY, THREE):  # these are sweet
         fine = [food for food in fine if food not in ("vanilkový cukr bourbon", "nealkoholické pivo")]
     if youngest == BABY:
-        fine.remove("hroznové víno")
+        fine = [food for food in fine if "hroznové" not in food]
     stock = [StockItemDTO(name=name, quantity_grams=100) for name in (*fine, *alcohol, *caffeine)]
     seen = [item.name for item in eatable(stock, MealPlanRequest(language="Czech", child_age=youngest))]
     assert seen == [*fine, *(alcohol if youngest is None else ()), *(caffeine if youngest in (SCHOOL, None) else ())]

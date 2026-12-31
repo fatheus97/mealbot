@@ -287,28 +287,39 @@ _CHILDREN = {"baby": AgeBand.BABY, "toddler": AgeBand.THREE_AND_FOUR, "school": 
 
 def _diets(_: Sequence[Recording]) -> list[Number]:
     """``diets.tsv``: which names of our fridge a diet or a child does not get, written like
-    ``avoid.tsv``. What the AI is shown is measured, so ``eatable`` with all it asks."""
+    ``avoid.tsv``. What the AI is shown is measured, so ``eatable`` with all it asks.
+    ``diets-more.tsv`` is what a second AI made up to break the rule."""
+    def _of(row: dict[str, str]) -> MealPlanRequest:
+        age = _CHILDREN.get(row["who"])
+        return MealPlanRequest(
+            language="Czech" if row["language"] == "cs" else "English", child_age=age, diet_types=[] if age else [DietType(row["who"])],
+        )
+
     out = []
     shelf = {lang: sorted({name for other, _, name in shelf_rows() if other == lang}) for lang in ("cs", "en")}
     with (FOLDER / "diets.tsv").open(encoding="utf-8", newline="") as file:
         rows = list(csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE))
     for step, of_children, whom in (("safe.diets", False, "a diet"), ("safe.children", True, "a child")):
-        left = Number(step, f"fridge names not for {whom} that stay in sight")
-        wrong = Number(step, f"fridge names hidden from {whom} that need not be")
+        left = Number(step, f"foods not for {whom} that stay in sight")
+        wrong = Number(step, f"foods hidden from {whom} that need not be")
         for row in rows:
             if ((who := row["who"]) in _CHILDREN) is not of_children:
                 continue
-            req = MealPlanRequest(
-                language="Czech" if row["language"] == "cs" else "English", child_age=_CHILDREN.get(who),
-                diet_types=[] if of_children else [DietType(who)],
-            )
-            seen = {item.name for item in eatable([StockItemDTO(name=name, quantity_grams=1) for name in shelf[row["language"]]], req)}
+            seen = {item.name for item in eatable([StockItemDTO(name=name, quantity_grams=1) for name in shelf[row["language"]]], _of(row))}
             gone, either = ({*row[column].split(";")} - {"-"} for column in ("gone", "either"))
             for name in sorted(gone):
                 left.count(name in seen, f"{who}: {name}")
             for name in shelf[row["language"]]:
                 if name not in seen:
                     wrong.count(name not in gone | either, f"{who}: {name}")
+        with (FOLDER / "diets-more.tsv").open(encoding="utf-8", newline="") as file:
+            for row in csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
+                if ((who := row["who"]) in _CHILDREN) is of_children:
+                    shown = eatable([StockItemDTO(name=row["food"], quantity_grams=1)], _of(row))
+                    if row["label"] == "H":
+                        left.count(bool(shown), f"{who}: {row['food']}")
+                    elif not shown:
+                        wrong.count(True, f"{who}: {row['food']}")
         out += [left, wrong]
     return out
 
