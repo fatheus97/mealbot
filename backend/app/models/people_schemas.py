@@ -50,6 +50,8 @@ class PersonRead(BaseModel):
     id: int
     name: str
     born: date | None
+    # What they eat of a dish, as a part of a grown-up's portion (core/ages.py).
+    portion: float
     # None while nobody has said what they must avoid, or while diet_hidden.
     diet: DietaryProfileRead | None
     # Something is saved, but whoever saved it has no current consent, so it may

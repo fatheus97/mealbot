@@ -319,6 +319,13 @@ class TestWithheld:
 
 
 class TestLeftoversAndDays:
+    def test_children_get_a_smaller_share(self) -> None:
+        # Two adults and a one-year-old: 1,030 kcal by 2.33, not by 3.
+        meal = day_nutrition(
+            _days([_meal(RICE, CHICKEN)]), language="English", people_count=3, portions=2.33, ref=REF,
+        )[0].meals[0]
+        assert meal.by_age and meal.per_serving is not None and meal.per_serving.kcal == pytest.approx(1030 / 2.33)
+
     def test_a_leftover_takes_its_source_per_serving(self) -> None:
         days = _days([_meal(RICE, CHICKEN, name="Batch")],
                      [_meal(name="Leftovers", leftover_of={"day_index": 0, "meal_index": 0})])

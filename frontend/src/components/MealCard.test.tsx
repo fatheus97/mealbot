@@ -102,6 +102,15 @@ describe("MealCard", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
+  it("says for how many people the amounts are, and portions when they feed leftovers too", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const { unmount } = renderCard({ meal: MEAL_CS, people: 2 });
+    expect(screen.getByText("· 2 osoby")).toBeInTheDocument();
+    unmount();
+    renderCard({ meal: MEAL_CS, people: 2, meals: 2 });
+    expect(screen.getByText("· 4 porce")).toBeInTheDocument();
+  });
+
   it("offers Something's missing only while the recipe can still change", async () => {
     const onMissing = vi.fn();
     const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
@@ -623,6 +632,7 @@ describe("MealCard nutrition", () => {
     expect(panel.getByRole("cell", { name: "121 g" })).toBeInTheDocument();
     expect(text).toContain("The dish is split into 4 equal servings.");
     expect(text).toContain("not what any one person eats");
+    expect(text).not.toContain("adult");
     // Provenance: Ciqual name and code, whole kcal so the sum can be redone.
     expect(panel.getByRole("cell", { name: "Chicken, breast, raw (36018)" })).toBeInTheDocument();
     expect(panel.getByRole("cell", { name: "484" })).toBeInTheDocument();

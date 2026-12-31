@@ -298,7 +298,7 @@ export function NutritionPanel({
         <>
           <PerServing values={figure.per_serving} complete={figure.complete} />
           <p className={styles.muted}>
-            {tn("nutrition.servings", figure.servings)} {t("nutrition.servingNote")}
+            {figure.by_age ? t("nutrition.servingByAge") : `${tn("nutrition.servings", figure.servings)} ${t("nutrition.servingNote")}`}
           </p>
         </>
       ) : (

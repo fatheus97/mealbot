@@ -495,6 +495,7 @@ export function CookNowForm() {
             <p className={card.meta}>
               <span>{mealTypeLabel(recipe.meal_type, recipe.meal_type_label)}</span>
               {recipe.total_time_minutes != null && <span>· {formatDuration(recipe.total_time_minutes)}</span>}
+              {pendingRequest && <span>· {tn("meal.people", pendingRequest.people_count)}</span>}
             </p>
             <div className={card.titleRow}>
               <h3 ref={titleRef} tabIndex={-1} className={isMobile ? card.title : `${card.title} ${card.titleWide}`}>{recipe.name}</h3>

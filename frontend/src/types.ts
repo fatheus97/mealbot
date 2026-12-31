@@ -184,6 +184,8 @@ export interface MealNutrition {
   per_serving: NutrientValues | null;
   withheld_reason: MealWithheldReason | null;
   servings: number;
+  // Children eat less of it: the figure is an adult's serving.
+  by_age?: boolean;
   // Nothing was left out; false means the figure is an "at least".
   complete: boolean;
   coverage: number;
@@ -231,6 +233,8 @@ export interface MealPlanResponse {
   // Confirmed on the server (shopped for, its meals cookable). A plan opened
   // from a list is; a repeated copy is not until it is confirmed.
   confirmed: boolean;
+  /** For how many people its amounts are; missing from a server before a deploy. */
+  people_count?: number | null;
   // When it was finished (null = it was not).
   finished_at?: string | null;
   // Which version of the meals this is. Regenerate and Confirm send it back:
@@ -1540,6 +1544,8 @@ export interface HouseholdPerson {
   name: string;
   /** The first day of a child's month of birth; null for an adult. */
   born: string | null;
+  /** What they eat of a dish, as a part of an adult's portion. */
+  portion?: number;
   /** What they must avoid. Null while nobody has said, or while diet_hidden. */
   diet: DietaryProfile | null;
   /** Something is saved, but whoever saved it has no current consent. */

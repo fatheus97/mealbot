@@ -1059,6 +1059,8 @@ export const en = {
   "meal.freezeTitle": "Lock this meal",
   "meal.unfreezeTitle": "Unlock this meal",
   "meal.lockedWithSource": "Locked with the original meal",
+  "meal.people_one": "{count} person",
+  "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
   "meal.notCooked": "Not cooked",
   "meal.markCooked": "Mark as cooked",
@@ -1273,6 +1275,8 @@ export const en = {
   "nutrition.servings_one": "The dish is one serving.",
   "nutrition.servings_other": "The dish is split into {count} equal servings.",
   "nutrition.servingNote": "A serving is an equal share of the dish, not what any one person eats.",
+  "nutrition.servingByAge":
+    "These figures are for an adult's serving. Children eat with you, so they get a smaller share of the dish, by how much energy they need at their age.",
   "nutrition.notEnoughData":
     "Too few of this meal's ingredients could be counted to give a figure.",
   "nutrition.leftoverNote":
@@ -1297,7 +1301,7 @@ export const en = {
   "nutrition.matchedByAiHint":
     "* AI chose this row for the ingredient, and nobody has checked it. The values themselves come from the table.",
   "nutrition.captionCalculated":
-    "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split evenly between the servings.",
+    "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split between the servings.",
   // An Open Food Facts row (docs/nutrition-design.md, "Open Food Facts label
   // rows"): its confidence cell names how many products the median is of.
   "nutrition.labelMedian_one": "label median, {count} product",

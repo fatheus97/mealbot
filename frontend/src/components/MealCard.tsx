@@ -60,6 +60,9 @@ interface MealCardProps {
   nutritionPending?: boolean;
   // The plan's traces (TracesNote).
   traces?: string[];
+  /** For how many people the amounts are, and for how many meals: with leftovers more than one. */
+  people?: number | null;
+  meals?: number;
 
   // Deliberately two flags, not one: the Cook/Cooked toggle disables while
   // EITHER direction is in flight, but cook-mode's "Mark as cooked" button
@@ -111,6 +114,8 @@ export function MealCard({
   nutritionSource = null,
   nutritionPending = false,
   traces,
+  people,
+  meals = 1,
   cookTogglePending,
   cookPending,
   favoritePending,
@@ -133,7 +138,7 @@ export function MealCard({
   onFinishCooking,
   onFavoriteToggle,
 }: MealCardProps) {
-  const { t } = useI18n();
+  const { t, tn } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
   // A leftover is identified by the LINK, never by an empty ingredient list —
   // an ordinary meal could legitimately have no ingredients.
@@ -179,6 +184,8 @@ export function MealCard({
         {meal.total_time_minutes != null && (
           <span>· {formatDuration(meal.total_time_minutes)}</span>
         )}
+        {/* A dish that feeds leftovers too has the amounts of all its portions. */}
+        {!!people && <span>· {meals > 1 ? tn("rests.portions", people * meals) : tn("meal.people", people)}</span>}
         {isLeftover && (
           // Short form on a phone: the full label eats a whole line at 375px.
           <span

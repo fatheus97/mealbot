@@ -190,7 +190,7 @@ Learned = Mapping[tuple[str, str], Food]
 
 
 def _ingredient(
-    ing: IngredientAmount, *, servings: int, lang: _Language, ref: NutritionReference, learned: Learned,
+    ing: IngredientAmount, *, servings: float, lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> IngredientNutrition:
     key = lang.key(ing, ref)
     base = IngredientNutrition(name=ing.name, grams=ing.quantity_grams, status="not_counted")
@@ -305,7 +305,7 @@ def reads_czech_first(language: str | None) -> bool:
 
 
 def _dish(
-    meal: PlannedMeal, *, day_index: int, meal_index: int, servings: int,
+    meal: PlannedMeal, *, day_index: int, meal_index: int, servings: float, by_age: bool,
     lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> MealNutrition:
     rows = [_ingredient(ing, servings=servings, lang=lang, ref=ref, learned=learned) for ing in meal.ingredients]
@@ -334,6 +334,7 @@ def _dish(
         per_serving=per_serving,
         withheld_reason=withheld,
         servings=servings,
+        by_age=by_age,
         complete=complete,
         coverage=coverage,
         ingredients=rows,
@@ -342,13 +343,14 @@ def _dish(
 
 
 def day_nutrition(
-    days: Sequence[SingleDayResponse], *, language: str | None, people_count: int,
+    days: Sequence[SingleDayResponse], *, language: str | None, people_count: int, portions: float | None = None,
     ref: NutritionReference, learned: Learned = MappingProxyType({}),
 ) -> list[DayNutrition]:
     """Per-meal and per-day figures for a plan's days, leftovers credited from
     their source so the batch day is not over-counted and the leftover day not
-    shown as zero."""
+    shown as zero. ``portions``: MealPlanRequest.portions, when children eat too."""
     lang = _Language.of(language)
+    eaten = portions or max(1, people_count)
     # How many leftover meals each dish also feeds: the batch the prompt sized.
     feeds: dict[tuple[int, int], int] = {}
     for meal in (m for day in days for m in day.meals):
@@ -361,7 +363,7 @@ def day_nutrition(
             if meal.leftover_of is None:
                 dishes[(d, m)] = _dish(
                     meal, day_index=d, meal_index=m,
-                    servings=max(1, people_count) * (1 + feeds.get((d, m), 0)),
+                    servings=eaten * (1 + feeds.get((d, m), 0)), by_age=portions is not None,
                     lang=lang, ref=ref, learned=learned,
                 )
     out: list[DayNutrition] = []
@@ -375,7 +377,7 @@ def day_nutrition(
             if source is None:
                 meals.append(MealNutrition(
                     day_index=d, meal_index=m, per_serving=None,
-                    withheld_reason="leftover_unresolved", servings=max(1, people_count),
+                    withheld_reason="leftover_unresolved", servings=eaten,
                     complete=False, coverage=0.0, ingredients=[], leftover_of=meal.leftover_of,
                 ))
                 continue
@@ -417,6 +419,8 @@ def plan_nutrition(
         return unavailable("infant")
     return PlanNutrition(
         available=True,
-        days=day_nutrition(days, language=request.language, people_count=people_count, ref=ref, learned=learned),
+        days=day_nutrition(
+            days, language=request.language, people_count=people_count, portions=request.portions, ref=ref, learned=learned,
+        ),
         source=_source(),
     )

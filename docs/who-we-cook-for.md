@@ -162,10 +162,19 @@ Czech guidance, read on 2026-12-28:
 
 ## Portions
 
-The number of people follows from the ticks and can be changed by hand, as today: under 1 year counts as nothing
-(a few spoons from the others' food), 1 to 6 years as half, 7 and more as one. The sum is rounded up and is at
-least 1. These are our starting estimates, not figures from a source. Nutrition stays per equal serving and says
-so already.
+A child eats a part of an adult's portion: 0.33 at 1 year, 0.46 at 2 and 3, 0.64 from 4 to 6, 0.78 from 7 to 10, and
+one from 11 on. Under 1 year it is nothing (a few spoons from the others' food). These are the energy recommended for
+a day at that age, the mean of boys and girls, over that of an adult (2,250 kcal, the mean of 2,500 and 2,000). Source:
+Public Health England, "Government Dietary Recommendations", August 2016, tables 1 and 2 (Open Government Licence
+v3.0). The code is in `backend/app/core/ages.py`, and the app gets each person's part from the server.
+
+- **The number of people** follows from the ticks and can be changed by hand. It is the sum of the parts, rounded up
+  and at least 1; a tenth of a portion over does not count as another person.
+- **The nutrition figures** divide a dish by the sum itself, `MealPlanRequest.portions`, so with a child at the table
+  they are an adult's serving, and that is what goes to Apple Health and Health Connect. Two adults and a one-year-old
+  share a dish by 2.33, not by 3. More people set by hand count as guests; fewer is taken as said, and then the split
+  is equal. A plan keeps the parts it was made with, and a repeated one gets those of today.
+- Without a child nothing changes: equal servings, and the app says so.
 
 ## How strict
 
@@ -272,6 +281,6 @@ App Store Connect again (a child's nickname and month of birth are new).
 ## What we do not build
 
 - Weight, height, calories for one person, or a child's growth.
-- A portion size for each person. The number of people can be changed by hand.
+- A portion size for each adult. The number of people can be changed by hand.
 - Who eats which meal of the plan. It is the next wish, and the pick for the whole plan comes first.
 - Roles, or a child's own account. Nobody under 18 has one.
