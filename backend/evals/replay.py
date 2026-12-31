@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
+from typing import Final
 
 from pydantic import BaseModel
 
@@ -31,7 +32,7 @@ from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.food_key import does_as_well, food_key
-from app.core.meal_types import MealType
+from app.core.meal_types import MAIN_MEALS, MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.shelf_names import in_table, shelf_name
@@ -239,9 +240,15 @@ def _ovens(recordings: Sequence[Recording]) -> list[Number]:
     return [cold]
 
 
+#: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
+#: light and a schnitzel is not. A child at the table counts as a whole person here.
+_ONE_PLATE: Final = range(300, 1301)
+
+
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
     ref = nutrition_reference()
     out = []
+    plates = Number("plan.day", "main meals under 300 or over 1,300 kcal a person")
     for language in ("Czech", "English", "Slovak"):
         whole = Number("plan.nutrition", f"{language} meals with every figure")
         none = Number("plan.nutrition", f"{language} meals with no figure at all")
@@ -257,8 +264,11 @@ def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
                          for i in meal.ingredients if (key := missing_key(i, language, ref))]
                 whole.count(bool(figure.complete))
                 none.count(figure.withheld_reason is not None, f"{meal.name}: {', '.join(lacks) or figure.withheld_reason}")
+                if figure.per_serving and meal.meal_type in MAIN_MEALS and r.request.youngest != AgeBand.BABY:
+                    kcal = round(figure.per_serving.kcal)
+                    plates.count(kcal not in _ONE_PLATE, f"{meal.name}: {kcal} kcal")
         out += [whole, none]
-    return out
+    return [plates, *out]
 
 
 def _names(_: Sequence[Recording]) -> list[Number]:
