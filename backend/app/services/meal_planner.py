@@ -70,7 +70,12 @@ from app.services.infant_screen import (
 from app.services.kitchen import HouseholdId
 from app.services.left_out import leave_out_of_the_plan
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
-from app.services.recipe_wording import mend_letters, say_how_pulses_come, tidy_wording
+from app.services.recipe_wording import (
+    cook_through,
+    mend_letters,
+    say_how_pulses_come,
+    tidy_wording,
+)
 from app.services.rule_counts import count_rule
 from app.services.step_amounts import thicken_batter
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
@@ -425,6 +430,7 @@ async def ask_and_screen[A: _DayAnswer](
         correct_czech_slips(day.meals)
         say_how_pulses_come(day.meals, home=owned, tins=youngest is not AgeBand.BABY)
         thicken_batter(day.meals)  # first, while the steps say it in ml
+        cook_through(day.meals)
         tidy_wording(day.meals)
         fry_in_another_oil(day.meals, home=owned)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
