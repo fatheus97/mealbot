@@ -199,6 +199,10 @@ class TestKeys:
         ("unsalted butter, cold and cut into small cubes", "unsalted butter"),
         ("granulated sugar for topping", "granulated sugar"),
         ("spaghetti, dried", "spaghetti"),
+        ("blueberries (fresh or frozen)", "blueberries"),
+        ("all-purpose flour, plus extra for dusting", "all-purpose flour"),
+        ("dried chilli flakes", "chili flakes"),  # a spice row
+        ("black pepper, freshly ground", "ground black pepper"),
     ])
     def test_how_a_food_is_cut_or_comes_does_not_hide_it(self, name: str, row: str | None) -> None:
         ref = load_reference()
