@@ -150,7 +150,7 @@ _ONE_MEAL: Final = Flow(
     (
         (Step("meal.asked", "Says what they want", "Nothing, or in their own words, typed or dictated.",
               PERSON, "frontend/src/components/AddMeal.tsx"),),
-        (Step("meal.wish", "What the words leave out", "“Without meat”, “no onion” or “gluten-free” becomes a real rule for this dish.",
+        (Step("meal.wish", "What the words leave out", "“Without meat”, “no onion” or “gluten-free” becomes a real rule for this dish. In Czech, Slovak and English.",
               RULE, "app/services/left_out.py:leave_out"),),
         (Step("meal.write", "One recipe", "Knows the rest of the week and every dish turned down so far.",
               AI, "app/services/meal_planner.py:generate_partial_day"),),
@@ -173,7 +173,7 @@ _COOK_NOW: Final = Flow(
     (
         (Step("now.asked", "Asks for a dish", "For whom, what kind of meal, a wish, only from home or not.",
               PERSON, "frontend/src/components/CookNowForm.tsx"),),
-        (Step("now.wish", "What the words leave out", "“No onion” or “gluten-free” becomes a real rule for this dish.",
+        (Step("now.wish", "What the words leave out", "“No onion” or “gluten-free” becomes a real rule for this dish. In Czech, Slovak and English.",
               RULE, "app/services/left_out.py:leave_out"),),
         (Step("now.write", "One recipe", "From what is at home first.", AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, when the wish leaves some out.",

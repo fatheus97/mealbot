@@ -274,3 +274,8 @@ def is_off_the_diet(name: str, diets: Iterable[DietType]) -> bool:
             for part in ((beside,) if of_plants or (_BESIDE_MEAT.search(itself) and not _A_PIG.search(itself)) else (itself, beside))
         )
     return False
+
+
+def holds_pork(name: str) -> bool:
+    """For who eats no pork without a diet: ham and most sausages are pork too."""
+    return is_off_the_diet(_ALCOHOL.sub(" ", name), [DietType.HALAL])
