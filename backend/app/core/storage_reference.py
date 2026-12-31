@@ -18,6 +18,8 @@ README.md):
   out of aliases.csv, with their cook category: whole birds and fish and
   bone-in pieces. Written as a recipe would write them; the endpoint
   matches their words in any order (nutrition_reference.sorted_form).
+* ``fridge_names.csv``: names of raw meat no nutrition food stands for (a
+  whole bird, wings, plain "hovězí maso"), each with its FoodKeeper product.
 * ``foodkeeper_en_v128.json``: USDA FSIS FoodKeeper v128, committed verbatim
   and pinned by its sha256 in the tests. Only its fridge fields are read.
 
@@ -69,6 +71,7 @@ RULE_COLUMNS: Final = (
 MAP_COLUMNS: Final = ("food", "fk_id", "fk_field", "cook_category", "confidence", "override_note")
 OPENED_COLUMNS: Final = ("food", "fk_id", "note")
 COOK_KEY_COLUMNS: Final = ("lang", "key", "cook_category")
+FRIDGE_NAME_COLUMNS: Final = ("lang", "name", "fk_id", "fk_field")
 # The nutrition indexes a key can come from (nutrition_reference.Lang).
 KEY_LANGS: Final = ("en", "cs")
 
@@ -153,6 +156,7 @@ class StorageReference:
     # A food whose pack goes off sooner once it is opened, and how soon. None:
     # it does, but FoodKeeper has no usable figure for it.
     opened: Mapping[str, FridgeTime | None]
+    fridge_names: Mapping[tuple[str, str], FridgeTime]  # (lang, name) as written
 
     def cook_rules(self, categories: Iterable[CookCategory | None]) -> list[CookRule]:
         """The rules for these categories, each once and in rules.csv order."""
@@ -325,6 +329,20 @@ def _opened_rows(
     return opened
 
 
+def _fridge_name_rows(path: Path, fridge_times: Mapping[tuple[str, str], FridgeTime]) -> dict[tuple[str, str], FridgeTime]:
+    names: dict[tuple[str, str], FridgeTime] = {}
+    for row in _rows(path, FRIDGE_NAME_COLUMNS):
+        where = f"fridge_names.csv {row['lang']},{row['name']}"
+        key = (_one_of(row["lang"], KEY_LANGS, f"{where} lang"), row["name"])
+        if not row["name"] or key in names:
+            raise StorageDataError(f"{where}: empty or repeated name")
+        time = fridge_times.get((row["fk_id"], row["fk_field"])) if row["fk_field"] != AFTER_OPENING else None
+        if time is None or time.low_days() is None:
+            raise StorageDataError(f"{where}: product {row['fk_id']} has no days or weeks in {row['fk_field']}")
+        names[key] = time
+    return names
+
+
 def _cook_key_rows(path: Path) -> dict[tuple[str, str], CookCategory]:
     keys: dict[tuple[str, str], CookCategory] = {}
     for row in _rows(path, COOK_KEY_COLUMNS):
@@ -345,7 +363,8 @@ def load_storage(data_dir: Path = DATA_DIR) -> StorageReference:
     if unruled := named - set(rules):
         raise StorageDataError(f"map.csv or cook_keys.csv names categories rules.csv lacks: {sorted(unruled)}")
     opened = _opened_rows(data_dir / "opened.csv", foods, fridge_times)
-    return StorageReference(rules=rules, foods=foods, cook_keys=cook_keys, opened=opened)
+    fridge_names = _fridge_name_rows(data_dir / "fridge_names.csv", fridge_times)
+    return StorageReference(rules=rules, foods=foods, cook_keys=cook_keys, opened=opened, fridge_names=fridge_names)
 
 
 @lru_cache(maxsize=1)

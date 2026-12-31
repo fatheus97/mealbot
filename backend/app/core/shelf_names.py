@@ -20,7 +20,7 @@ LANGUAGE_CODE: Final = {"Czech": "cs", "English": "en"}
 _MAX: Final = 100  # characters, ScannedReceiptItem.name
 #: How it was cut is not what it is. A stock cube is not stock, so not of those.
 _CUT: Final = re.compile(r"[ ,]+(?:na |v )?(?:kostky|kostičky|kostkách|plátky|plátkách|kousky|krájen\w+|slices|cubes|chunks|sliced|diced)$|^(?:diced|cubed|sliced) ", re.IGNORECASE)
-_COMES_IN_CUBES: Final = re.compile(r"vývar|bujón|bouillon|stock|broth|cukr|sugar|led\b|ice\b", re.IGNORECASE)
+_COMES_IN_CUBES: Final = re.compile(r"vývar|bujón|bouillon|stock|broth|cukr|sugar|\bled\b|\bice\b", re.IGNORECASE)
 
 
 @lru_cache(maxsize=1)

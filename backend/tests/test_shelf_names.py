@@ -144,6 +144,8 @@ def test_only_the_very_words_are_given_up() -> None:
     ("Uzený losos plátky", "smoked salmon slices", "Czech", "uzený losos"),
     ("pancetta kostky", "diced pancetta", "Czech", "pancetta"),
     ("diced pancetta", None, "English", "pancetta"),
+    ("mozzarella na kostky", None, "Czech", "mozzarella"),
+    ("pickled cucumber slices", None, "English", "gherkins"),
     ("vývar kostky", "stock cubes", "Czech", "vývar kostky"),
     ("beef stock cubes", None, "English", "beef stock cubes"),
     ("něco neznámého plátky", None, "Czech", "něco neznámého plátky"),
