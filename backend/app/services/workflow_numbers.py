@@ -301,16 +301,45 @@ async def _knowledge(session: AsyncSession, out: Numbers) -> None:
     out["safe.opened"].append(Live(label="Foods that go off sooner once opened", value=len(storage.opened), ever=True))
 
 
+def _came_by(source: str, campaign: str, page: str) -> str:
+    """Only our ads carry a campaign, and ChatGPT tags its links itself. A page made
+    for searching names itself (countStep.ts), the front page does not."""
+    if campaign:
+        return "ad"
+    if source in {"facebook", "instagram", "meta"}:
+        return "post"
+    if source == "chatgpt.com":
+        return "chat"
+    return "page" if page and not source else ""
+
+
 async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> None:
-    steps = dict((await session.execute(
-        select(col(PageStepCount.step), func.sum(col(PageStepCount.count)))
-        .where(col(PageStepCount.day) >= since.date()).group_by(col(PageStepCount.step))
-    )).tuples().all())
-    visits = steps.get("landing", 0)
+    steps: Counter[str] = Counter()
+    came: Counter[str] = Counter()
+    for step, source, campaign, page, count in (await session.execute(
+        select(
+            col(PageStepCount.step), col(PageStepCount.utm_source), col(PageStepCount.utm_campaign),
+            col(PageStepCount.utm_content), func.sum(col(PageStepCount.count)),
+        ).where(col(PageStepCount.day) >= since.date()).group_by(
+            col(PageStepCount.step), col(PageStepCount.utm_source), col(PageStepCount.utm_campaign), col(PageStepCount.utm_content),
+        )
+    )).tuples():
+        steps[step] += count
+        if step == "landing":
+            came[_came_by(source, campaign, page)] += count
+    visits = steps["landing"]
     out["customer.page"].append(Live(label="Visits", value=visits))
+    for step, label, way in (
+        ("customer.ads", "Visits through an ad", "ad"),
+        ("customer.posts", "Visits through a link on our Facebook or Instagram", "post"),
+        ("customer.search", "Visits that began on a page made for searching", "page"),
+        ("customer.search", "Visits from ChatGPT", "chat"),
+        ("customer.page", "Of them nobody knows from where", ""),
+    ):
+        out[step].append(Live(label=label, value=came[way], of=visits))
     out["customer.signup"] += [
-        Live(label="Opened the form", value=min(visits, steps.get("register_open", 0)), of=visits),
-        Live(label="Made an account", value=min(visits, steps.get("register_sent", 0)), of=visits),
+        Live(label="Opened the form", value=min(visits, steps["register_open"]), of=visits),
+        Live(label="Made an account", value=min(visits, steps["register_sent"]), of=visits),
     ]
     # Us and the people we let in for free are no customers.
     new = (col(User.created_at) >= since, ~col(User.is_admin), ~col(User.is_comped))
@@ -325,8 +354,9 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
     out["customer.sale"].append(Live(label="Payments", value=await _count(session, SaleRecord, col(SaleRecord.occurred_at) >= since)))
 
 
-#: The first day anything in RuleCount is from.
+#: The first day anything in RuleCount is from, and the first whole day of its later rows.
 _RULES_FROM: Final = date(2026, 12, 30)
+_STEPS_FROM: Final = date(2027, 1, 1)
 
 
 async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
@@ -334,7 +364,7 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
     n = Counter(dict((await session.execute(
         select(col(RuleCount.rule), func.sum(col(RuleCount.count))).where(col(RuleCount.day) >= since).group_by(col(RuleCount.rule))
     )).tuples().all()))
-    begun = f", counted since {_RULES_FROM:%d %B %Y}" if since < _RULES_FROM else ""
+    begun, later = (f", counted since {day:%d %B %Y}" if since < day else "" for day in (_RULES_FROM, _STEPS_FROM))
     for step, label, rule, of in (
         ("plan.menu", "Not usable, or too late", "menus_failed", "menus_asked"),
         ("plan.settle", "Dishes taken out for what somebody must not eat", "titles_excluded", "titles_read"),
@@ -350,6 +380,11 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
         col(MachineGeneration.created_at) >= datetime.combine(max(since, _RULES_FROM), time(), UTC),
     )
     out["meal.offered"].append(Live(label="Said yes to" + begun, value=min(added, n["dishes_offered"]), of=n["dishes_offered"]))
+    out["scan.question"] += [
+        Live(label="Questions asked" + later, value=n["names_asked"]),
+        Live(label="Answered" + later, value=min(n["names_answered"], n["names_asked"]), of=n["names_asked"]),
+    ]
+    out["cook.moved"].append(Live(label="Meals moved to another day" + later, value=n["meals_moved"]))
     out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
     out["plan.diets"].append(Live(label="Dishes served although off the diet" + begun, value=n["served_off_diet"]))

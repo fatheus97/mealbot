@@ -167,6 +167,7 @@ class TestSpelling:
     @pytest.mark.parametrize(("written", "read"), [
         ("Pridajte cibuľu a restujte ich 3 minutes.", "Pridajte cibuľu a restujte ich 3 minúty."),
         ("Osoľte a varte po dobu 4 minutes.", "Osoľte a varte po dobu 4 minút."),
+        ("Dôkladne varte 5 minutes.", "Dôkladne varte 5 minút."),
         ("Pridajte soľ a opekajte ďalších 2 minút.", "Pridajte soľ a opekajte ďalšie 2 minúty."),
     ])
     def test_and_in_slovak(self, written: str, read: str) -> None:
