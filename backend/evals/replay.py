@@ -28,7 +28,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from app.core.ages import AgeBand
-from app.core.diet_foods import with_diet_allergens
+from app.core.diet_foods import is_off_the_diet, with_diet_allergens
+from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
@@ -46,6 +47,7 @@ from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
+from app.services.fridge_dates import shipped_dates
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out
 from app.services.nutrition import day_nutrition, missing_key
@@ -287,6 +289,18 @@ def _refused(food: str, req: MealPlanRequest) -> bool:
     return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
 
 
+def _storage(_: Sequence[Recording]) -> list[Number]:
+    """Raw meat first: a wrong guess of the AI matters most there."""
+    guessed = Number("safe.storage", "fridge names of meat our table has no storage time for")
+    dates = shipped_dates()
+    for lang, language in (("cs", "Czech"), ("en", "English")):
+        for name in sorted({shelf for other, _, shelf in shelf_rows() if other == lang}):
+            if is_off_the_diet(name, [DietType.VEGETARIAN]):
+                time = dates.keep_time(name, None, language)
+                guessed.count(time is None or time.low_days() is None, name)
+    return [guessed]
+
+
 def _scanned(_: Sequence[Recording]) -> list[Number]:
     """``scanned.tsv``: names the AI gave to foods of made-up receipts."""
     unknown = Number("scan.names", "names a scan gave a food that our table does not know")
@@ -317,7 +331,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _storage, _another, _wishes)
 
 
 @cache

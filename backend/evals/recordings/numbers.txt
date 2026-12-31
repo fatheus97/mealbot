@@ -16,6 +16,7 @@ nutrition.table  English names of our fridge without figures                    
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
 plan.fridge      fridge names of a food they do not eat that stay in sight            11 of 1420   1 %
 plan.fridge      fridge names hidden for a food they are not                           3 of 1743   0 %
+safe.storage     fridge names of meat our table has no storage time for              178 of 344   52 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %
