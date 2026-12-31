@@ -97,6 +97,11 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
 
     # --- One meal ---------------------------------------------------------------------
+    Measured("plan.fridge", _DEC31, "Names in the fridge of a food somebody does not eat that the AI still saw", "725 of 1,419", "412 of 1,419",
+             "105 foods and what belongs to them, by an AI that had not seen the rule, at first sight"),
+    Measured("plan.fridge", _DEC31, "Foods hidden for a food they are not, like chicken for chickpeas", "97 of 908", "19 of 1,275", "the same 105 foods"),
+    Measured("plan.day", _DEC31, "Meals with a food somebody always avoids, though only the AI is asked", None, "0 of 294",
+             "recorded Czech weeks of December, without mushrooms and coriander"),
     Measured("meal.wish", _DEC31, "Typed refusals of a food that only the AI keeps to", "144 of 144", "89 of 144", "wishes by an AI that did not know the rule, no answer asked for"),
     Measured("meal.wish", _DEC31, "Typed wishes where our check would refuse a food nobody turned down", None, "3 of 240", "the same wishes"),
     Measured("meal.write", _DEC20, "Rewritten meals that bring back a food the week already has", "7 of 7", "0 of 7", "breakfasts and dinners", 856),

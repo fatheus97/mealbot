@@ -13,10 +13,12 @@ import re
 import unicodedata
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Final
 
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
+from app.core.names_table import kinds
 from app.models.plan_models import IngredientAmount, MealPlanRequest, PlannedMeal
 from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.amount_case import genitives
@@ -44,8 +46,10 @@ _CZECH: Final = (
     _Food("kokosov[ey]ho ml[ei]ka", "kokosov[ey] ml[ei]ko", ("kokosové mléko",)),
     _GLUTEN,
     _Food(
-        r"(?:kravskeho )?ml[ei]ka|mlecnych (?:vyrobku|produktu|veci)|(?:kravskeho )?mlieka|mliecnych vyrobkov",
-        r"(?:kravske )?ml[ei]ko|mlecn[ey] (?:vyrobky|produkty|veci)|mlecneho|mlieko|mliecne vyrobky|mlekem", ("mléko", "mlieko"), (_A.MILK,),
+        r"(?:kravskeho )?ml[ei]ka|(?:kravskeho )?mlieka", r"(?:kravske )?ml[ei]ko|mlecneho|mlieko|mlekem", ("mléko", "mlieko"), (_A.MILK,),
+    ),
+    _Food(
+        "mlecnych (?:vyrobku|produktu|veci)|mliecnych vyrobkov", "mlecn[ey] (?:vyrobky|produkty|veci)|mliecne vyrobky", hidden=(_A.MILK,), kind=True,
     ),
     _Food("vajec|vajicek|vajicok", "vejce|vajicka|vajcia|vejci|vajickem|vajicky", ("vejce", "vajíčka", "vajcia"), (_A.EGGS,)),
     _Food("orechu|orisku|orechov", "orechy|orisky", ("ořechy", "orechy"), (_A.TREE_NUTS, _A.PEANUTS), True),
@@ -59,6 +63,7 @@ _CZECH: Final = (
     _Food("mandli", "mandle", ("mandle",)),
     _Food("soji|soje", "soju|soja", ("sója", "sójová"), (_A.SOYBEANS,)),
     _Food("sezamu|sezamovych seminek", "sezam|sezamova seminka", ("sezam",), (_A.SESAME,)),
+    _Food("plisnoveho syra|plisnovych syru|syra s plisni", "plisnovy syr|plisnove syry|syr s plisni", ("plísňový sýr",)),
     _Food("syra|syru|syrov", "syr|syry", (
         "sýr", "eidam", "gouda", "čedar", "parmazán", "parmezán", "mozzarella", "feta", "hermelín", "niva", "ricotta", "syr",
     )),
@@ -66,7 +71,7 @@ _CZECH: Final = (
     _Food("testovin|spaget|nudli|cestovin", "testoviny|spagety|nudle|cestoviny", (
         "těstoviny", "špagety", "nudle", "penne", "fusilli", "makaróny", "cestoviny",
     )),
-    _Food("lustenin|strukovin", "lusteniny|strukoviny", ("fazole", "cizrna", "čočka", "hrách", "fazuľa", "šošovica")),
+    _Food("lustenin|strukovin", "lusteniny|strukoviny", ("luštěniny", "fazole", "cizrna", "čočka", "hrách", "fazuľa", "šošovica")),
     _Food("rajcat|rajcete|paradajok", "rajcata|rajce|paradajky", ("rajče", "rajčata", "paradajky")),
     _Food("kurete|kureciho(?: masa)?|kurata", "kure|kureci(?: maso)?|kurca|kura|kuracie(?: maso)?", ("kuře", "kuřecí", "kuracie")),
     _Food("veproveho(?: masa)?", "veprov[ey](?: maso)?", ("vepřové", "vepřová")),
@@ -89,7 +94,12 @@ _CZECH: Final = (
     _Food("cokolady", "cokoladu", ("čokoláda",)),
     _Food("cervene repy|repy", "cervenou repu|repu", ("řepa",)),
     _Food("majky|mayo", "majku|mayo", ("majonéza",)),
-    _Food("chilli|cili", "", ("chilli", "čili")),
+    _Food("(?:chilli|cili|feferonek)(?: papricek)?|palivych papricek", "(?:chilli|cili)(?: papricky)?|(?:palive )?papricky|feferonky", ("chilli", "čili")),
+    _Food("uzenin", "uzeniny", ("uzeniny",)),
+    _Food("vnitrnosti", names=("vnitřnosti",)),
+    _Food("citrusu", "citrusy", ("citrusy",)),
+    _Food("zveriny", "zverinu|zverina", ("zvěřina",)),
+    _Food("suseneho ovoce", "susene ovoce", ("sušené ovoce",)),
     *(_Food(gone, wanted, (name,)) for name, gone, wanted in genitives()),
 )
 
@@ -104,9 +114,14 @@ _ENGLISH: Final = (
     _Food("egg noodles", names=("egg noodles",)),
     _Food("coconut milk", names=("coconut milk",)),
     _Food("peanut butter", names=("peanut butter",)),
-    _Food("ice cream", names=("ice cream",)),
+    *(_Food(name, names=(name,)) for name in ("ice cream", "blue cheese", "cottage cheese", "cream cheese", "sour cream")),
+    _Food("dried fruits?", names=("dried fruit",)),
+    _Food("(?:minced|ground) beef|beef mince", names=("minced beef",)),
+    _Food("(?:minced|ground) meat|mince", names=("minced meat",)),
+    _Food("sweet potato(?:es)?", names=("sweet potato", "sweet potatoes")),
     _Food(r"gluten|wheat", hidden=(_A.CEREALS_WITH_GLUTEN,), kind=True),
-    _Food(r"dairy(?: products?)?|(?:cow'?s )?milk|milk products?", names=("milk",), hidden=(_A.MILK,)),
+    _Food(r"dairy(?: products?)?|milk products?", names=("milk",), hidden=(_A.MILK,), kind=True),
+    _Food(r"(?:cow'?s )?milk", names=("milk",), hidden=(_A.MILK,)),
     _Food("eggs?", names=("egg", "eggs"), hidden=(_A.EGGS,)),
     _Food("(?:tree )?nuts?(?: of any kind)?", names=("nuts",), hidden=(_A.TREE_NUTS, _A.PEANUTS), kind=True),
     _Food("peanuts?", names=("peanut", "peanuts"), hidden=(_A.PEANUTS,)),
@@ -118,19 +133,22 @@ _ENGLISH: Final = (
     _Food("cheese", names=("cheese", "cheddar", "parmesan", "mozzarella", "feta", "gouda", "ricotta")),
     _Food("mushrooms?", names=("mushroom", "mushrooms")),
     _Food("pasta|noodles|spaghetti", names=("pasta", "spaghetti", "noodles", "macaroni", "penne")),
-    _Food("legumes?|pulses?", names=("beans", "chickpeas", "lentils")),
+    _Food("legumes?|pulses?", names=("legumes", "beans", "chickpeas", "lentils")),
     _Food("tomato(?:es)?", names=("tomato", "tomatoes")),
     _Food("potato(?:es)?", names=("potato", "potatoes")),
     _Food("mayo(?:nnaise)?", names=("mayonnaise", "mayo")),
+    _Food("(?:hot )?chill?i(?:e?s)?(?: peppers?)?|hot peppers", names=("chili", "chilli")),
     _Food("bell peppers?|peppers", names=("bell pepper", "peppers")),
+    _Food("yogh?urts?", names=("yogurt", "yoghurt")),
+    _Food("berries", names=("berries",)), _Food("citrus(?: fruits?)?", names=("citrus",)), _Food("offal", names=("offal",)),
     *(_Food(_plural(name), names=(name,)) for name in (
-        "onion", "garlic", "rice", "bread", "couscous", "quinoa", "bulgur", "tofu", "butter", "cream", "yogurt", "carrot", "celery",
+        "onion", "garlic", "rice", "bread", "couscous", "quinoa", "bulgur", "tofu", "butter", "cream", "carrot", "celery",
         "cucumber", "zucchini", "courgette", "eggplant", "aubergine", "broccoli", "cauliflower", "cabbage", "spinach", "kale",
         "leek", "asparagus", "corn", "pumpkin", "avocado", "olive", "caper", "pea", "bean", "lentil", "chickpea", "cilantro",
-        "coriander", "parsley", "dill", "basil", "mint", "ginger", "cumin", "chili", "mustard", "ketchup", "honey", "sugar",
+        "coriander", "parsley", "dill", "basil", "mint", "ginger", "cumin", "mustard", "ketchup", "honey", "sugar",
         "chocolate", "cinnamon", "coconut", "raisin", "banana", "apple", "strawberry", "pineapple", "lemon", "tuna", "salmon",
         "shrimp", "anchovy", "chicken", "turkey", "duck", "pork", "beef", "lamb", "bacon", "ham", "sausage", "liver", "beet",
-        "beetroot", "prawn", "squid", "sweetcorn", "fennel", "brussels sprout", "butternut squash", "blue cheese", "sweet potato", "sour cream", "cottage cheese", "cream cheese", "soy sauce",
+        "beetroot", "prawn", "squid", "sweetcorn", "fennel", "brussels sprout", "butternut squash", "soy sauce",
     )),
 )
 
@@ -241,6 +259,29 @@ _READ: Final = tuple(_compiled())
 _EACH: Final = {
     foods: tuple((re.compile(rf"\b(?:{'|'.join(filter(None, (f.said, f.also)))})\b"), f) for f in foods) for foods in (_CZECH, _ENGLISH)
 }
+
+
+def _known(avoided: str) -> list[_Food]:
+    """In either language: "chilli" is both. "Ryby a mořské plody" are two foods, where both are known."""
+    def known(said: str) -> list[_Food]:
+        return [food for foods in _EACH.values() for words, food in foods if words.fullmatch(said)]
+
+    plain = _plain(avoided).strip()
+    parts = [known(part.strip()) for part in re.split(r"\b(?:a|i|and|or|nebo)\b|[,/+&]", plain)]
+    return known(plain) or ([food for part in parts for food in part] if all(parts) else [])
+
+
+@lru_cache(maxsize=1024)
+def names_of(avoided: str) -> tuple[str, ...]:
+    """Other names of a food on somebody's list to avoid: "houby" are "žampiony" too."""
+    names = [name for food in _known(avoided) for name in food.names]
+    return tuple(dict.fromkeys([*names, *(also for name in (*names, avoided.strip().casefold()) for also in kinds().get(name, ()))]))
+
+
+@lru_cache(maxsize=1024)
+def groups_of(avoided: str) -> tuple[Allergen, ...]:
+    """And the group, where no list of names would do: "ryby"."""
+    return tuple(group for food in _known(avoided) if food.kind for group in food.hidden)
 
 
 def _list(said: str, foods: tuple[_Food, ...], strict: bool) -> str:
