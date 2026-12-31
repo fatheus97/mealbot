@@ -29,6 +29,7 @@ Asking a model costs money, so an answer is asked for once and kept in `recordin
 
 - **A change of our own rules** (screens, wording, names, nutrition) is measured on the recorded answers, for nothing: `python -m evals.replay --examples 10`. The numbers are kept in `recordings/numbers.txt` and a test compares them, so such a change shows in its pull request. When they changed on purpose: `python -m evals.replay --write`.
 - **A new measure** works on the old answers too. Add a function to `STEPS`.
+- **What the tastes of a plan leave out** (`recordings/plan-wishes.tsv`): the same for a wish typed for a whole plan, where "pizza bez hub" or "syn nejí ryby" is about a part of it and must hide nothing.
 - **What a typed wish leaves out** (`recordings/wishes.tsv`): a line for each wish, with a food the dish must not have then and one it still may. A wish that was read wrongly goes in there first, then the rule in `app/services/left_out.py` is changed.
 - **Meat our table has no storage time for** (`safe.storage`): read from the names of the fridge, no list of its own. A missing raw cut gets a product in `data/storage/map.csv`, or in `fridge_names.csv` when the nutrition table has no such food.
 - **Names a scan gave that our table does not know** (`recordings/scanned.tsv`): 163 names the AI gave to foods of made-up receipts. A missing one gets a row in `data/names/shelf.csv`.

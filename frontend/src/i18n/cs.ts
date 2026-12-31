@@ -870,7 +870,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
-    "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. Použije se prvních 20.",
+    "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. „Bez hub“ platí jako surovina, které se vyhnout. Použije se prvních 20.",
 
   "planner.customizeDaysHint":
     "Vypnuto: použije se vaše uložené výchozí rozvržení, a pokud žádné nemáte, počet z „Jídel denně“ · Zapnuto: přepíše se po dnech",

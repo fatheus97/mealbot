@@ -254,7 +254,7 @@ CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
     ),
     Allergen.MILK: (
         (rf"{_VEGAN}|nemlecn|bezmlecn", None),
-        (_PLANT_MILK, r"ml(?:e|i)k|smetan|slehack"),
+        (_PLANT_MILK, r"ml(?:ie|e|i)k|smetan|slehack"),
         (r"rostlinn", r"ml(?:e|i)k|smetan|masl"),
         (
             _PLANT_MILK + r"|arasidov|burakov|kakaov|bambuck|slunecnicov|sezamov"

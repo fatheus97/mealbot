@@ -67,7 +67,7 @@ from app.services.infant_screen import (
     screen_meals_for_infant,
 )
 from app.services.kitchen import HouseholdId
-from app.services.left_out import leave_out
+from app.services.left_out import leave_out_of_the_plan
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, say_how_pulses_come, tidy_wording
 from app.services.rule_counts import count_rule
@@ -634,6 +634,7 @@ async def generate_partial_day(
 
     ``note`` is what somebody typed for the one dish of Cook Now. It is in
     ``req.taste_preferences`` too, here only for what it leaves out ("bez cibule").
+    What the other wishes there turn down for every dish is left out too.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
@@ -656,9 +657,10 @@ async def generate_partial_day(
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
     # "Bez cibule" is checked in the finished dish, as what they always avoid is. An allergy
     # said before "nemusí to být bez masa" still counts.
-    req = leave_out(req, replies or words)
+    req = leave_out_of_the_plan(req, replies or words)
     if req is not as_asked:
-        checked = True
+        # Of several dishes at once the best answer is served, as in a whole plan.
+        checked = checked or len(slots_to_generate) == 1
         req.stock_items = eatable(req.stock_items, req)
         req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
         staples = [name for name in staples if may_be_eaten(name, req)]

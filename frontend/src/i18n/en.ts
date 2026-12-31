@@ -947,7 +947,7 @@ export const en = {
     "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
-    "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. Only the first 20 are used.",
+    "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. “No mushrooms” counts like an ingredient to avoid. Only the first 20 are used.",
 
   // "Off" is NOT simply "uses the count": with a saved default layout in
   // Settings the count is ignored either way (plan_service._resolve_layout).

@@ -79,6 +79,10 @@ _PLAN: Final = Flow(
                  "Puts together the allergies, diets and ages of everybody the plan is for. "
                  "Without their consent to health data it stops here.",
                  RULE, "app/services/health_consent.py:resolve_eaters"),
+            Step("plan.wish", "What the wishes leave out",
+                 "“No mushrooms” typed among the tastes holds for every dish, like a food to avoid. "
+                 "“Dinners without meat” or “our son eats no fish” is left to the AI.",
+                 RULE, "app/services/left_out.py:leave_out_of_the_plan"),
             Step("plan.fridge", "What is at home",
                  "The fridge without food that is out of date, that confirmed plans still need or that "
                  "somebody must not eat, and with what spoils first marked.",
