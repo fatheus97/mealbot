@@ -68,7 +68,7 @@ asyncio.run(main())
 `;
 
 const iphone = process.env.ENGINE === "webkit";
-// BROWSER_AT: a browser in a container, started with `playwright-core run-server`.
+// BROWSER_AT: Safari's engine in a container, started with `playwright-core run-server` (ci.yml).
 const engine = iphone ? webkit : chromium;
 const browser = await (process.env.BROWSER_AT ? engine.connect(process.env.BROWSER_AT) : engine.launch(iphone ? {} : { channel: "chrome" }));
 const errors = [];

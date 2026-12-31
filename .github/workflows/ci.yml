@@ -443,11 +443,11 @@ jobs:
           node e2e/signup.mjs
           # The walk ends by stopping the frontend and starting it again.
           curl -sf -o /dev/null --retry 20 --retry-delay 1 --retry-all-errors http://localhost:5173/
-          ENGINE=webkit BROWSER_AT=ws://localhost:3001/ node e2e/signup.mjs
+          ENGINE=webkit BROWSER_AT=ws://127.0.0.1:3001/ node e2e/signup.mjs
 
       - name: Dump the stack's logs on failure
         if: failure()
-        run: docker compose -f docker-compose.yml logs --tail=100 || true
+        run: docker logs webkit || true; docker compose -f docker-compose.yml logs --tail=100 || true
 
       - name: Dump nginx and Caddy logs on failure
         if: failure()
