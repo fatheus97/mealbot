@@ -38,9 +38,12 @@ _POWDER: Final = _Kind(2.7, 8, most=24)
 _BAKING: Final = _Kind(4, 12, most=24)
 _SEEDS: Final = _Kind(3.3, 10, most=30)
 _SAFFRON: Final = _Kind(0.7, 2, most=1, pinch=1)
-#: Leaves, chopped: half an ounce of parsley fills three tablespoons (America's Test Kitchen).
+#: Fresh leaves, chopped: 14 g fills three tablespoons, of thyme and rosemary two to two and a half
+#: (https://www.americastestkitchen.com/how-tos/5537-sizing-up-herbs).
 _HERB: Final = _Kind(1.6, 4.7, most=20)
-#: And from here up to ``most`` a handful. A bunch from the shop has about 30 g with its stems (Nigella Lawson's site).
+_WOODY: Final = _Kind(2.1, 6.3, most=20)
+#: And from here up to ``most`` a handful, our own measure: a bunch from the shop has about 30 g with
+#: its stems (https://nigella.com/ask/how-big-is-a-bunch-of-herbs).
 _HANDFUL: Final = 8
 _CLOVE_GRAMS: Final = 5
 _MOST_CLOVES: Final = 6
@@ -48,14 +51,14 @@ _GINGER_GRAMS: Final = 5  # one centimetre of the root
 _MOST_GINGER: Final = 6
 
 # What the noun and its adjectives have to look like. The first that fits counts.
-# A red pepper goes by the piece. A spoon of thyme or
-# rosemary leaves weighs the same dried and fresh, so their bare name is enough.
+# A red pepper goes by the piece. Thyme and rosemary without a word more are the dried ones.
 # "Petržel" is the root as well and bare "bazalka" may be a dried one, so those have to be called fresh or chopped.
 # Dried yeast stays in grams: 7 g is what a sachet says.
 _CZECH_FOODS: Final = (
     (re.compile(r"(?!.*čerstv)(?:.*sušen\w+ )(?:majoránky|oregana|tymiánu|bazalky|rozmarýnu|petržele|petrželky|kopru|máty|libečku)|majoránky|oregana|tymiánu|rozmarýnu"), _DRIED),
     (re.compile(r".*(?:mlet|uzen|drcen|pálivé|sušen)\w* (?:\w+ )*(?:papriky|koriandru|zázvoru|česneku|chilli|hřebíčku|anýzu)|(?:.* )?(?:pepře|kmínu|cuminu|skořice|kurkumy|kari|koření|muškátového oříšku)|(?:.* )?(?:citronové|citrónové|limetkové|pomerančové) kůry|(?:rozpustné|instantní) kávy|(?:strouhaného|nastrouhaného) (?:\w+ )?zázvoru"), _SPICE),
     (re.compile(r"(?!.*sušen)(?:(?:.* )?(?:pažitky|petrželky|máty|kopru|petrželové natě)|(?=.*(?:čerstv|sekan|trhan)).* (?:petržele|bazalky|koriandru))"), _HERB),
+    (re.compile(r"(?!.*sušen)(?=.*čerstv).* (?:tymiánu|rozmarýnu)"), _WOODY),
     (re.compile(r"šafránu"), _SAFFRON),
     (re.compile(r"(?:.* )?(?:chia|sezamových|sezamového|lněných|slunečnicových|dýňových|makových) (?:semínek|semínka|semen)|(?:.* )?sezamu"), _SEEDS),
     (re.compile(r"(?:.* )?soli"), _SALT),
@@ -69,6 +72,7 @@ _ENGLISH_FOODS: Final = (
     (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano|(?:(?:finely )?chopped )?(?:thyme|rosemary)(?: leaves)?"), _DRIED),
     (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes|pepper flakes|garam masala|(?:five spice|pepper|turmeric) powder|(?:cajun|italian|taco) (?:seasoning|spice)|(?:lemon|lime|orange) zest|(?:grated|minced) (?:fresh )?ginger|caraway seeds?|cumin seeds?)"), _SPICE),
     (re.compile(r"(?!.*dried)(?:(?:.* )?(?:parsley|cilantro|chives|mint)|(?=.*(?:fresh|chopped|torn)).* (?:basil|coriander|dill))(?: leaves)?"), _HERB),
+    (re.compile(r"(?!.*dried)(?=.*fresh).* (?:thyme|rosemary)(?: leaves)?"), _WOODY),
     (re.compile(r"saffron(?: threads?)?"), _SAFFRON),
     (re.compile(r"(?:.* )?(?:sesame|chia|poppy|flax|sunflower|pumpkin) seeds?"), _SEEDS),
     (re.compile(r"(?:.* )?salt"), _SALT),

@@ -162,7 +162,7 @@ EVALS: Final[tuple[Measured, ...]] = (
              "it first missed 180 of 443 (260 before)"),
     Measured("plan.wording", _DEC31, "Recipes that bake and never say to heat the oven", "391 of 1,362", "0 of 1,362",
              "every recipe we have recorded that uses the oven. 76 of them named no temperature either"),
-    Measured("plan.wording", _DEC31, "Recipes that still ask for 15 g or less of something on the scale", "58 of 1,110", "40 of 1,110",
+    Measured("plan.wording", _DEC31, "Recipes that still ask for 15 g or less of something on the scale", "58 of 1,110", "33 of 1,110",
              "recorded test recipes. Fresh herbs go by the handful now"),
     Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),

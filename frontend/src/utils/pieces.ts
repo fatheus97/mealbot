@@ -153,6 +153,7 @@ const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
   [/(?:^| )(?:honey|syrup|molasses|treacle)$/, 21],
   [/(?:^| )sugar$/, 12.6],
   [HERB, 4.7],
+  [/^(?!.*dried)(?=.*fresh).* (?:thyme|rosemary)(?: lea(?:f|ves))?$/, 6.3],
 ];
 // The same sizes, and the same way to the nearest, as app/services/spoons.py.
 const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 1.5], ["tea", 2], ["tea", 2.5], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;

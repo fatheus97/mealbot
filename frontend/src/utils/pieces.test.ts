@@ -165,6 +165,7 @@ describe('formatRecipeAmount', () => {
     [10, 'fresh basil', 'hrst (10 g)'],
     [20, 'flat-leaf parsley', 'hrst (20 g)'],
     [5, 'chives', '1 lžíce (5 g)'],
+    [10, 'fresh rosemary', '1,5 lžíce (10 g)'],
   ])('says %d g of %s by the spoon', (grams, name, expected) => {
     expect(text(grams, name)).toBe(expected);
   });
