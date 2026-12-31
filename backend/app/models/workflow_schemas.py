@@ -16,7 +16,7 @@ class Live(BaseModel):
     value: float
     #: "value of so many": shown with its share.
     of: int | None = None
-    unit: Literal["count", "czk"] = "count"
+    unit: Literal["count", "czk", "seconds"] = "count"
     #: As it is today, whatever days were asked for.
     ever: bool = False
 
