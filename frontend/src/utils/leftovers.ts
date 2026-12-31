@@ -91,6 +91,13 @@ export function leftoverStorageOf(
   return null;
 }
 
+/** For how many meals the dish at (dayIndex, mealIndex) is cooked: its own and its leftovers. */
+export function mealsCookedFor(plan: MealPlanResponse, dayIndex: number, mealIndex: number): number {
+  return 1 + plan.days.flatMap((day) => day.meals).filter(
+    ({ leftover_of: ref }) => ref?.day_index === dayIndex && ref.meal_index === mealIndex,
+  ).length;
+}
+
 /**
  * The meals a regenerate keeps, keyed "day-meal": the locked ones plus every
  * meal linked by a leftover to one of them. Mirrors the server's
