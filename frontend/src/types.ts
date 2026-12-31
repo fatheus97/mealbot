@@ -131,8 +131,9 @@ export type NutritionIngredientStatus = "counted" | "seasoning" | "water" | "not
 export type NotCountedReason = "not_recognised" | "not_in_table" | "amount_not_given" | "frying_fat";
 export type MealWithheldReason = "legacy" | "coverage" | "leftover_unresolved";
 export type PlanNutritionUnavailableReason = "cook_now" | "infant" | "health_data_removed";
-// The table a provenance row comes from: Ciqual 2025, an Open Food Facts label median or USDA FoodData Central.
-export type NutritionFoodSource = "ciqual" | "off" | "usda";
+// The table a provenance row comes from: Ciqual 2025, an Open Food Facts label median, USDA FoodData Central
+// or the Norwegian Matvaretabellen.
+export type NutritionFoodSource = "ciqual" | "off" | "usda" | "mvt";
 
 // POST /plan/cook-temperatures (backend CookTemperatures). Only categories
 // with a figure come back, so whole cuts of beef never do. The CI job
@@ -157,10 +158,11 @@ export interface IngredientNutrition {
   status: NutritionIngredientStatus;
   reason: NotCountedReason | null;
   // Which of the ids is set says the source. A server from before a deploy
-  // sends no usda_id.
+  // sends no mvt_id.
   alim_code: number | null;
   off_id: string | null;
   usda_id?: string | null;
+  mvt_id?: string | null;
   // Open Food Facts only: how many labels the medians are of.
   label_products: number | null;
   // The matched row's English name, shown as provenance: the table's own, or

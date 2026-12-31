@@ -1221,6 +1221,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
   "nutrition.offRows.folderLink": "v našem veřejném repozitáři",
   "nutrition.usdaNotice": "Hodnoty některých potravin, které v\u00a0tabulce Ciqual nejsou, bereme z\u00a0americké tabulky {usda} a\u00a0přepočítáváme je podle evropských pravidel.",
+  "nutrition.mvtNotice": "Hodnoty několika potravin, třeba kořenové petržele, bereme beze změny z\u00a0tabulky {mvt} norského úřadu pro bezpečnost potravin ({licence}).",
   "nutrition.unavailable": "U tohoto jídelníčku se výživové hodnoty nezobrazují.",
   "nutrition.unavailableHintLabel": "Proč tu hodnoty nejsou",
   "nutrition.unavailableInfantHint":

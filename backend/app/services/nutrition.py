@@ -211,6 +211,7 @@ def _ingredient(
         "alim_code": food.alim_code,
         "off_id": food.id if food.source == "off" else None,
         "usda_id": food.id if food.source == "usda" else None,
+        "mvt_id": food.id if food.source == "mvt" else None,
         "label_products": food.products,
         "source_name": food.name,
         "state": state,
@@ -233,6 +234,8 @@ def _ingredient(
 def _row_source(row: IngredientNutrition) -> FoodSource:
     if row.usda_id is not None:
         return "usda"
+    if row.mvt_id is not None:
+        return "mvt"
     return "off" if row.off_id is not None else "ciqual"
 
 
