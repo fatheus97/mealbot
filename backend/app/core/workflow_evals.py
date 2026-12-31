@@ -34,6 +34,7 @@ _LITE: Final = "gemini-3.5-flash-lite"
 #: A step that runs the very rule of another one, and shows what was measured there.
 SAME_RULE: Final = {
     "now.wish": "meal.wish", "meal.screens": "plan.allergens", "now.screens": "plan.allergens", "night.lookup": "nutrition.choose",
+    "meal.in": "cook.list",
 }
 
 EVALS: Final[tuple[Measured, ...]] = (
@@ -175,5 +176,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Running it -----------------------------------------------------------------------
     Measured("release.walk", date(2026, 12, 23), "From the front page to the first plan in a real browser", None, "40 s in Safari's engine, 31 s in Chrome", "a made-up AI", 922),
     Measured("release.walk", date(2026, 12, 23), "Unreadable text planted to see whether the scan finds it", None, "2 of 2 found", "26 screens, light and dark", 921),
+    Measured("release.tests", _DEC31, "Changes that came with a failing test", None, "2 of 200", "changes since 24 December. The tests run once before a change is sent, too"),
+    Measured("release.review", _DEC31, "Changes the second model stopped", None, "7 of 193", "the newest 193 changes it gave a verdict on"),
+    Measured("release.secrets", _DEC31, "Times it found something like a key", None, "3 of 500", "runs since 22 December"),
+    Measured("release.deploy", _DEC31, "Releases that went live without an error", None, "500 of 500", "since 28 November"),
+    Measured("release.alive", _DEC31, "Times the site did not answer", None, "1 of 65", "since 16 December. GitHub runs it every few hours, not as often as we ask"),
     Measured("night.backup", date(2026, 12, 22), "A lost database brought back from a backup", None, "every row, all 457 columns", "one rehearsal with a made-up account", 900),
 )

@@ -168,7 +168,7 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         PageStepCount(day=now.date(), step="landing", locale="cs", utm_source="", utm_campaign="", utm_content="", count=10),
         PageStepCount(day=now.date(), step="register_open", locale="cs", utm_source="", utm_campaign="", utm_content="", count=2),
         FeedbackReport(user_id=user_id, kind="bug", message="A made-up report", status="accepted"),
-        FeedbackReport(user_id=user_id, kind="bug", message="Another one"),
+        FeedbackReport(user_id=user_id, kind="bug", message="Another one", status="spam"),
         *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
             (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
             (0, "dishes_offered", 4), (0, "cap_reached", 3),
@@ -221,6 +221,7 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
     assert week["feedback.owner", "Taken"] == (1, 2)
+    assert week["feedback.rules", "Turned down or spam"] == (1, 2)
     caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
     assert caught == {"plan.allergens": (2, 10), "plan.infants": (0, 10), "plan.diets": (0, 10)}
 

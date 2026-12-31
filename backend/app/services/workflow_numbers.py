@@ -276,6 +276,7 @@ async def _knowledge(session: AsyncSession, out: Numbers) -> None:
         Live(label="Foods", value=len(ref.foods), ever=True), Live(label="Names for them", value=len(ref.aliases), ever=True),
     ]
     settled, both = col(LearnedFood.food).is_not(None), col(LearnedFood.other_food).is_not(None)
+    out["nutrition.missing"].append(Live(label="Names looked at so far", value=await _count(session, LearnedFood), ever=True))
     out["nutrition.agree"].append(Live(label="Foods added by the nightly job", value=await _count(session, LearnedFood, settled, ~both), ever=True))
     out["nutrition.asks"].append(Live(label="Waiting for a decision", value=await _count(session, LearnedFood, both), ever=True))
     out["names.table"] += [
@@ -359,6 +360,7 @@ async def _running(session: AsyncSession, since: datetime, out: Numbers) -> None
     reports = await _count(session, FeedbackReport, recent)
     out["feedback.sent"].append(Live(label="Reports", value=reports))
     for step, label, reached in (
+        ("feedback.rules", "Turned down or spam", col(FeedbackReport.status).in_(("rejected", "spam"))),
         ("feedback.triage", "Sorted", col(FeedbackReport.triage_type).is_not(None)),
         ("feedback.owner", "Taken", col(FeedbackReport.status) == "accepted"),
         ("feedback.ticket", "With a ticket", col(FeedbackReport.ticket_url).is_not(None)),
