@@ -36,17 +36,13 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
     return [_AMOUNT.sub(written, step) for step in steps], said
 
 
-#: What a short word ends in: "cukrem", "rybou", "kuřete", and not "cuketa" or "rybíz".
-_ENDING: Final = re.compile(r"(?:[aeiouyáéíóúůýě]{0,2}(?:m|mi|ch|s)?|et[eiy]|etem)$")
-_VOWELS: Final = "aeiouyáéíóúůýě"
-
-
 def _same_word(name: str, word: str) -> bool:
-    """In any form: "mléko" and "mléka", "vločky" and "vloček"."""
-    if len(name) > 5:
-        return word.startswith(name[:-2])
-    stem = name[:-1] if len(name) > 3 and name[-1] in _VOWELS else name
-    return word.startswith(stem) and _ENDING.match(word[len(stem):]) is not None
+    """In any form: "mléko" and "mléka", "vločky" and "vloček". Not "cukr" and "cuketa", nor
+    "ryba" and "rybíz"."""
+    name, word = name.removesuffix("s"), word.removesuffix("s")
+    if len(name) < 6 and name[-1:] not in "aeiouyáéíóúůýě":
+        return word.startswith(name)
+    return word.startswith(name[:max(3, len(name) - (1 if len(name) < 6 else 2))]) and word[:5] != "rybíz"
 
 
 #: What a step says about food somebody added to the list and to no step.

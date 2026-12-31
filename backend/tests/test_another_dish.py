@@ -24,7 +24,13 @@ from app.models.plan_models import (
     TurnedDown,
 )
 from app.services.allergen_screen import AllergenScreenError
-from app.services.another_dish import same_dish, to_leave_out, wants_another, wants_it_used_up
+from app.services.another_dish import (
+    may_come_back,
+    same_dish,
+    to_leave_out,
+    wants_another,
+    wants_it_used_up,
+)
 from app.services.meal_planner import generate_partial_day
 from app.services.rule_counts import capture_rules
 from tests.test_add_meal import _offer, _plan
@@ -43,6 +49,7 @@ def _dish(name: str, *foods: str) -> LlmDayResponse:
 
 SAME = _dish("Mleté maso s orestovanou cibulkou, pasatou a kuskusem", MINCE, PASSATA, COUSCOUS, ONION)
 OTHER = _dish("Karbanátky s bramborem", MINCE, "brambory")
+OTHER_DISH = TriedDish(name="Karbanátky s bramborem", foods=[MINCE, "brambory"])
 
 
 @pytest.fixture
@@ -94,8 +101,31 @@ async def test_the_same_dish_under_another_name_is_asked_for_once_more(model: As
     model.side_effect = [SAME, SAME]
     assert await _instead(None, eaten=(DISH,), first=pork) == SAME.meals[0].name
     # Nor is the first one lost when the second must not be served.
-    model.side_effect = [SAME, AllergenScreenError([])]
-    assert await _instead(None, eaten=(DISH,), first=pork) == SAME.meals[0].name
+    for fault in (AllergenScreenError([]), RuntimeError("All models failed"), LlmDayResponse(meals=[])):
+        model.side_effect = [SAME, fault]
+        assert await _instead(None, eaten=(DISH,), first=pork) == SAME.meals[0].name
+
+
+async def test_the_foods_that_were_out_of_sight_and_came_back_are_asked_about_too(model: AsyncMock) -> None:
+    """The model writes them although the fridge it reads has none."""
+    model.side_effect = [SAME, OTHER]
+    assert await _instead(HAD_IT) == "Karbanátky s bramborem"
+    note = str(model.await_args_list[1].kwargs["user_prompt"]).rsplit("An earlier answer was refused", 1)[1]
+    assert SAME.meals[0].name in note and DISH.name in note
+
+
+async def test_a_slow_answer_is_not_asked_for_twice(model: AsyncMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.meal_planner._TIME_FOR_ANOTHER", 0)
+    model.side_effect = [SAME]
+    assert await _instead(HAD_IT) == SAME.meals[0].name
+
+
+async def test_a_no_to_the_dish_they_asked_for_keeps_its_food(model: AsyncMock) -> None:
+    model.side_effect = [OTHER]
+    await generate_partial_day(_home(), [], ["lunch"], replaced_meals=[OTHER_DISH, DISH], turned_down=[
+        TurnedDown(dish="Karbanátky", said="kuskus s masem"), TurnedDown(dish=DISH.name),
+    ])
+    assert _seen(model, 0) == [MINCE, PASSATA, COUSCOUS, "brambory"]
 
 
 @pytest.mark.parametrize("said", ["bez cibule", "míň pálivé", "karbanátky", "udělej to jako předevčírem, jen bez cibule"])
@@ -110,21 +140,26 @@ async def test_a_dish_or_a_change_they_ask_for_may_be_of_the_same_food(model: As
     ("něco jiného s passatou", [COUSCOUS]),
     ("zase kuskus? něco jiného", [PASSATA, COUSCOUS]),
     ("predevcirem jsme meli kuskus, dej jine jidlo z passaty", [COUSCOUS]),
+    # The food they are tired of goes, also when it is open.
+    ("mleté maso jsme měli včera, dej něco jiného", [MINCE, PASSATA, COUSCOUS]),
+    ("něco jiného než kuskus", [PASSATA, COUSCOUS]), ("kuskus klidně, ale něco jiného", [PASSATA]),
 ])
 def test_what_they_ask_for_stays(said: str, out: list[str]) -> None:
-    assert to_leave_out([DISH], said, lambda food: food == MINCE) == out
+    assert to_leave_out([DISH], [said], lambda food: food == MINCE) == out
 
 
 def test_food_to_use_up_is_let_go_after_three_dishes_of_it() -> None:
     more = [TriedDish(name=f"Mleté {n}", foods=[MINCE, side]) for n, side in enumerate(("rýže", "brambory"))]
-    assert to_leave_out([DISH, more[0]], "", lambda _: True) == [PASSATA, COUSCOUS, "rýže"]
-    assert to_leave_out([DISH, *more], "", lambda _: True) == [MINCE, PASSATA, COUSCOUS, "rýže", "brambory"]
-    assert to_leave_out([DISH], "", lambda _: False)[0] == MINCE
+    assert to_leave_out([DISH, more[0]], [""], lambda _: True) == [PASSATA, COUSCOUS, "rýže"]
+    assert to_leave_out([DISH, *more], [""], lambda _: True) == [MINCE, PASSATA, COUSCOUS, "rýže", "brambory"]
+    assert to_leave_out([DISH], [""], lambda _: False)[0] == MINCE
+    # Said once, "use up the mince" holds for the next offers.
+    assert to_leave_out([DISH], ["spotřebovat mleté maso", "něco jiného"], lambda _: False) == [PASSATA, COUSCOUS]
 
 
 @pytest.mark.parametrize(("foods", "same"), [
     ([MINCE, PASSATA, COUSCOUS, "mrkev"], True),   # the carrot was all that was new
-    ([MINCE, COUSCOUS, PASSATA], True),
+    ([MINCE, PASSATA, "bulgur", "mrkev"], False), ([MINCE, COUSCOUS, PASSATA], True),
     (["mleté vepřové a hovězí maso", PASSATA, COUSCOUS], True),
     ([MINCE, "brambory"], False),
     ([MINCE, PASSATA, "špagety"], False),
@@ -138,10 +173,29 @@ def test_a_dish_is_known_by_its_foods(foods: list[str], same: bool) -> None:
     (None, True, False), ("  ", True, False), (HAD_IT, True, False), ("neco jineho", True, False), ("Zase kuskus?", True, False),
     ("I don’t want this", True, False), ("we had this on Tuesday", True, False), ("not couscous again", True, False),
     ("měl bych chuť na rizoto", False, False), ("dej tam zase cibuli", False, False), ("volská oka", False, False),
-    ("make it like yesterday but without garlic", False, False), ("spotřebovat otevřenou smetanu", False, True), ("use up the ham", False, True),
+    ("make it like yesterday but without garlic", False, False), ("mleté maso jsme měli včera", True, False), ("to nejím", True, False),
+    ("the kids won't eat that", True, False), ("něco lehčího", True, False), ("něco s kuřetem", True, False), ("jiný recept na palačinky", False, False),
+    ("místo kuskusu něco jiného", False, False), ("I made pancakes yesterday and want them again", False, False),
+    ("spěchám, udělej to rychlejší", False, False), ("načatá šunka", False, True), ("spotřebovat otevřenou smetanu", False, True), ("use up the ham", False, True),
 ])
 def test_what_a_reply_asks_for(said: str | None, another: bool, use_up: bool) -> None:
-    assert (wants_another(said), wants_it_used_up(said)) == (another, use_up)
+    assert (wants_another(said, DISH), wants_it_used_up(said or "")) == (another, use_up)
+
+
+def test_two_animals_are_two_dishes() -> None:
+    def dish(*foods: str) -> TriedDish:
+        return TriedDish(name="Jídlo", foods=[*foods])
+
+    assert not same_dish(dish("lososový filet", "brambory"), dish("tresčí filet", "brambory"))
+    assert not same_dish(dish("kuřecí prsa", "rýže", "mrkev"), dish("krůtí prsa", "rýže", "mrkev"))
+    assert not same_dish(dish("krevety", "rýže"), dish("krevety", "rýžové nudle"))
+    assert same_dish(dish("kuřecí prsa", "rýže", "mrkev", "paprika"), dish("kuřecí stehna", "jasmínová rýže", "mrkev", "cuketa"))
+
+
+@pytest.mark.parametrize(("said", "back"), [(None, False), ("něco jiného", False), ("potřebuju spotřebovat maso", False), ("rizoto", False),
+                                             ("kari s rýží", True), ("bez mrkve", True), ("chci ho zase", True)])
+def test_a_dish_they_ate_comes_back_only_when_asked_for(said: str | None, back: bool) -> None:
+    assert may_come_back(TriedDish(name="Kuřecí kari s rýží", foods=["kuřecí prsa", "rýže"]), said) is back
 
 
 async def test_a_favourite_cooked_this_week_counts_as_eaten(
