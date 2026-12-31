@@ -50,12 +50,17 @@ from app.services.spoons import czech_spoons, english_spoons
     # After a preposition, which grows an e before "dvě" and "tři".
     ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh s 1,5 lžíce medu a půl lžičkou skořice."),
     ("Cibuli orestujte na 30 g oleje.", "Cibuli orestujte na 2 lžících oleje."),
-    ("Z 30 g másla a 20 g hladké mouky připravte jíšku.", "Ze 2 lžic másla a 20 g hladké mouky připravte jíšku."),
+    ("Z 30 g másla a 20 g hladké mouky připravte jíšku.", "Ze 2 lžic másla a 2,5 lžíce hladké mouky připravte jíšku."),
     ("Vařte ve vodě s 1 g soli.", "Vařte ve vodě se špetkou soli."),
     ("Namažte rohlík pomocí 30 g másla.", "Namažte rohlík pomocí 2 lžic másla."),
     # "The remaining" goes by the number.
     ("Vmíchejte zbylých 15 g másla.", "Vmíchejte zbývající 1 lžíci másla."),
     ("Promíchejte se zbývajícími 30 g másla.", "Promíchejte se zbývajícími 2 lžícemi másla."),
+    ("Rozehřejte dalších 15 g oleje.", "Rozehřejte další 1 lžíci oleje."),
+    ("Opečte na dalších 30 g oleje.", "Opečte na dalších 2 lžících oleje."),
+    # Joined by "a" it is still the same list, whatever its case.
+    ("Ochuťte maso pomocí půl lžičky soli a 3 g mletého pepře.", "Ochuťte maso pomocí půl lžičky soli a 1,5 lžičky mletého pepře."),
+    ("Osmahněte cibuli na 30 g oleje a 10 g másla.", "Osmahněte cibuli na 2 lžících oleje a 2 lžičkách másla."),
     ("Opečte na zbývajících 10 g oleje.", "Opečte na zbývajících 2 lžičkách oleje."),
     # Garlic by the clove, and a count that stood beside the grams goes.
     ("Prolisujte 10 g česneku.", "Prolisujte 2 stroužky česneku."),
@@ -80,7 +85,7 @@ def test_czech_steps(written: str, read: str) -> None:
     "Ze 100 g mouky odeberte 5 lžic.", "Přidejte sůl z 1 lžíce mořské soli.",
     "Stačí 1 lžíce oleje.", "Přidejte olej (1 lžíce).", "Přidejte 1-1 lžíce oleje.",  # no verb that asks for a case, or no whole number
     "Přidejte 60 g másla.", "Přilijte 500 ml vody.",  # for the scale and the jug
-    "Nakrájejte 40 g červené papriky.", "Nakrájejte 20 g petržele.", "Přidejte 10 g bazalky.", "Nasekejte 30 g čerstvé petržele.", "Nastrouhejte 40 g čerstvého zázvoru.",
+    "Nakrájejte 40 g červené papriky.", "Nakrájejte 20 g petržele.", "Přidejte 10 g bazalky.", "Zalijte 4 g černého čaje vodou.", "Nasekejte 30 g čerstvé petržele.", "Nastrouhejte 40 g čerstvého zázvoru.",
     "Přidejte 7 g sušeného droždí a 40 g strouhanky.", "Obalte maso v 40 g hladké mouky.",
     "Přidejte 30 g máslových sušenek.",
     # Only the end of a range.
@@ -111,6 +116,9 @@ def test_czech_steps_left_as_written(step: str) -> None:
     ("Stir in the remaining 15 g chopped parsley.", "Stir in the remaining handful of chopped parsley."),
     ("Add 5 g fresh thyme and 1 g thyme.", "Add 2.5 teaspoons of fresh thyme and 1 teaspoon of thyme."),
     ("Chop 5 g of fresh chives.", "Chop 1 tablespoon of fresh chives."),
+    ("Whisk in 10 g Dijon mustard and 2 g cumin powder.", "Whisk in 2 teaspoons of Dijon mustard and 1 teaspoon of cumin powder."),
+    ("Dust 2 g cinnamon lightly over the apple.", "Dust 1 teaspoon of cinnamon lightly over the apple."),
+    ("Steep 4 g black tea leaves for 5 minutes.", "Steep 2 teaspoons of black tea leaves for 5 minutes."),
     ("Add 4 g ground ginger.", "Add 2 teaspoons of ground ginger."),
     ("Whisk in 12 g sugar and 8 g cocoa powder.", "Whisk in 1 tablespoon of sugar and 1 tablespoon of cocoa powder."),
 ])
@@ -119,7 +127,7 @@ def test_english_steps(written: str, read: str) -> None:
 
 
 @pytest.mark.parametrize("step", [
-    "Add 40 g butter beans.", "Slice 40 g red pepper.", "Add 40 g butter lettuce leaves.", "Add 10 g basil.", "Add 2 g dried chives.", "Add 10 g mint chocolate.", "Add 30 g fresh mint.",
+    "Add 40 g butter beans.", "Slice 40 g red pepper.", "Add 40 g butter lettuce leaves.", "Add 10 g basil.", "Pour water over 4 g black tea bag.", "Add 2 g dried chives.", "Add 10 g mint chocolate.", "Add 30 g fresh mint.",
     "Add 60 g butter.", "Add 2 tbsp olive oil.", "Pour in 200 ml milk.", "Toast 40 g salted peanuts.",
     "Pour in 10 g ginger ale.", "Add 7 g dried yeast.", "Add 5 to 10 g of salt.", "Add 10–15 g oil.", "Add 5 – 10 g salt.", "Mince 5 or 10 g garlic.",
 ])

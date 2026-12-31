@@ -70,7 +70,7 @@ _CZECH_FOODS: Final = (
 )
 _ENGLISH_FOODS: Final = (
     (re.compile(r".*dried (?:\w+ )?(?:marjoram|oregano|thyme|basil|rosemary|parsley|dill|mint|sage|herbs)|oregano|(?:(?:finely )?chopped )?(?:thyme|rosemary)(?: leaves)?"), _DRIED),
-    (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes|pepper flakes|garam masala|(?:five spice|pepper|turmeric) powder|(?:cajun|italian|taco) (?:seasoning|spice)|(?:lemon|lime|orange) zest|(?:grated|minced) (?:fresh )?ginger|caraway seeds?|cumin seeds?)"), _SPICE),
+    (re.compile(r".*(?:ground|smoked|dried|cayenne|white|black|hot) (?:\w+ )*(?:pepper|coriander|ginger|allspice|cloves|paprika)|(?:.* )?(?:cumin|cinnamon|turmeric|paprika|nutmeg|curry powder|garlic powder|onion powder|chilli powder|chili powder|chilli flakes|chili flakes|pepper flakes|garam masala|(?:five spice|pepper|turmeric|cumin|coriander|ginger|paprika|cinnamon) powder|(?:cajun|italian|taco) (?:seasoning|spice)|(?:lemon|lime|orange) zest|(?:grated|minced) (?:fresh )?ginger|caraway seeds?|cumin seeds?|(?:black|green|loose) tea(?: leaves)?)"), _SPICE),
     (re.compile(r"(?!.*dried)(?:(?:.* )?(?:parsley|cilantro|chives|mint)|(?=.*(?:fresh|chopped|torn)).* (?:basil|coriander|dill))(?: leaves)?"), _HERB),
     (re.compile(r"(?!.*dried)(?=.*fresh).* (?:thyme|rosemary)(?: leaves)?"), _WOODY),
     (re.compile(r"saffron(?: threads?)?"), _SAFFRON),
@@ -94,8 +94,8 @@ _CZECH: Final = re.compile(
     r"(?P<aside> \([^()]*(?:lž[ií][cč]|strouž)[^()]*\))?"
 )
 _ENGLISH: Final = re.compile(
-    _GRAMS + r"(?:of )?(?P<food>[a-zé]+(?: [a-zé]+){0,4}?)(?P<aside> \([^()]*(?:spoon|clove)[^()]*\))?"
-    r"(?=[.,;:)]|$| (?:and|or|in|into|to|on|onto|over|with|for|until|then|from|at|per|evenly|together|across|around|while|as|before|a|the)\b)"
+    _GRAMS + r"(?:of )?(?P<food>[A-Za-zé]+(?: [A-Za-zé]+){0,4}?)(?P<aside> \([^()]*(?:spoon|clove)[^()]*\))?"
+    r"(?=[.,;:)]|$| (?:and|or|in|into|to|on|onto|over|with|for|until|then|from|at|per|evenly|together|across|around|while|as|before|lightly|right|a|the)\b)"
 )
 
 # n spoons: accusative, genitive, dative, locative, instrumental.
@@ -135,8 +135,8 @@ _CASE_AFTER: Final = {
     **dict.fromkeys(("k", "ke"), _DATIVE), **dict.fromkeys(("na", "v", "ve", "po"), _LOCATIVE),
     **dict.fromkeys(("s", "se"), _INSTRUMENTAL),
 }
-# "Zbývajících 15 g oleje": the word before the amount goes by the number too.
-_REST: Final = re.compile(r"\b([Zz])b(?:ýva|yl|ýv)\w+ $")
+# "Zbývajících 15 g oleje", "dalších 15 g": the word before the amount goes by the number too.
+_REST: Final = re.compile(r"\b(?:([Zz])b(?:ýva|yl|ýv)\w+|([Dd]alší)(?:ch|mi)) $")
 _ADJECTIVE_BEFORE: Final = re.compile(r"(?:ých|ích|ým|ím|ými|ími|ém) $")
 _VERB: Final = re.compile(r"\b(?!(?:rajčete|kuřete|jehněte|telete|selete|jste)\b)\w{2,}(?:te|me)\b")
 # "Potřete čím", where a "přidejte" asks "co".
@@ -192,8 +192,9 @@ def _case(sentence: str, start: int, last: tuple[int, int | None]) -> int | None
     verb = max((m for m in _VERB.finditer(before)), key=lambda m: m.start(), default=None)
     if last[0] and (verb is None or verb.start() < last[0]):
         # A list goes on in its case. After "na 2 lžících oleje, 2 g soli" it is
-        # not clear whether it is still that list.
-        return last[1] if last[1] in (_ACCUSATIVE, _INSTRUMENTAL) else None
+        # not clear whether it is still that list, after "na 2 lžících oleje a 2 g soli" it is.
+        joined = re.fullmatch(r"[^,;.()]* a ", before[last[0] :])
+        return last[1] if joined or last[1] in (_ACCUSATIVE, _INSTRUMENTAL) else None
     if verb is None:
         return _ACCUSATIVE
     if verb[0].lower() == "namažte":
@@ -234,7 +235,7 @@ def _czech_sentence(sentence: str) -> str:
         lead = sentence[done : amount.start()]
         if rest := _REST.search(lead):
             ending = "" if case == _ACCUSATIVE or count < 2 else "mi" if case == _INSTRUMENTAL else "ch"
-            lead = f"{lead[: rest.start()]}{rest[1]}bývající{ending} "
+            lead = f"{lead[: rest.start()]}{rest[2] or f'{rest[1]}bývající'}{ending} "
         elif _ADJECTIVE_BEFORE.search(lead):  # "v rozpuštěných 15 g másla"
             continue
         elif count >= 2 or text.startswith("š"):
@@ -259,7 +260,7 @@ def _english(match: re.Match[str]) -> str:
     article = "" if re.search(r"\b(?:the|remaining|other) $", before) else "a "
     if _ENGLISH_GINGER.fullmatch(match["food"]):
         return f"{article}{length} cm piece of {match['food']}" if (length := _ginger(grams)) else match[0]
-    spoons = _spoons(match["food"], _ENGLISH_FOODS, grams)
+    spoons = _spoons(match["food"].lower(), _ENGLISH_FOODS, grams)
     if spoons is None:
         return match[0]
     spoon, count = spoons
