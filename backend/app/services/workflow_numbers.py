@@ -45,6 +45,7 @@ from app.models.workflow_schemas import FlowOut, Live, MeasuredOut, StepOut, Wor
 from app.services.learned_foods import learned_table
 from app.services.llm_cost import cost_of
 from app.services.nutrition import Learned, day_nutrition
+from app.services.rule_counts import LONG_WAIT
 from app.services.usage_stats import ever_subscribed, pays_now
 
 logger = logging.getLogger(__name__)
@@ -384,6 +385,16 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
         Live(label="Questions asked" + later, value=n["names_asked"]),
         Live(label="Answered" + later, value=min(n["names_answered"], n["names_asked"]), of=n["names_asked"]),
     ]
+    for surface, step in AI_STEPS.items():
+        if surface == "food_lookup":  # at night, nobody waits
+            continue
+        answered, failed = n[f"answered.{surface}"], n[f"failed.{surface}"]
+        if answered:
+            out[step].append(Live(label="Until the answer, on average" + later, value=n[f"seconds.{surface}"] / answered, unit="seconds"))
+        out[step] += [
+            Live(label=f"Waited over {LONG_WAIT} seconds" + later, value=n[f"slow.{surface}"], of=answered),
+            Live(label="Ended in an error" + later, value=failed, of=answered + failed),
+        ]
     out["cook.moved"].append(Live(label="Meals moved to another day" + later, value=n["meals_moved"]))
     out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))

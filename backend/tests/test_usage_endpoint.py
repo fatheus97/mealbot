@@ -10,7 +10,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
+from sqlmodel import col, select
 
 from app.api.deps import usage_capture
 from app.core.config import settings
@@ -19,7 +19,7 @@ from app.core.meal_types import MealType
 from app.core.security import get_password_hash
 from app.llm.client import llm_client
 from app.llm.usage import LlmCallUsage
-from app.models.db_models import LlmUsage, User
+from app.models.db_models import LlmUsage, RuleCount, User
 from app.models.plan_models import GeneratedMeal, IngredientAmount, LlmDayResponse
 from app.services.token_usage import record_failed_usage
 
@@ -199,6 +199,9 @@ class TestUsageRecordedByGenerationRoute:
         # independent of LLM_MOCK / LLM_MODELS.
         monkeypatch.setattr(settings, "llm_mock", False)
         mock_get_client.return_value = _stub_provider()
+        # Now: saving the daily totals at the end of the request expires the row.
+        uid = test_user.id
+        assert uid is not None
 
         resp = await client.post(
             "/api/plan?days=1",
@@ -207,8 +210,6 @@ class TestUsageRecordedByGenerationRoute:
         )
         assert resp.status_code == 200
 
-        uid = test_user.id
-        assert uid is not None
         rows = (
             (await db_session.execute(select(LlmUsage).where(LlmUsage.user_id == uid)))
             .scalars()
@@ -219,6 +220,7 @@ class TestUsageRecordedByGenerationRoute:
         assert row.surface == "meal_plan"
         assert row.total_tokens == 300
         assert row.meal_plan_id is not None
+        assert await db_session.scalar(select(RuleCount.count).where(col(RuleCount.rule) == "answered.meal_plan")) == 1
 
 
 class TestUsageOfAFailedRequest:

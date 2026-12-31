@@ -176,6 +176,7 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
         *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
             (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
             (0, "dishes_offered", 4), (0, "cap_reached", 3), (0, "names_asked", 4), (0, "names_answered", 3), (0, "meals_moved", 2),
+            (0, "answered.meal_plan", 4), (0, "seconds.meal_plan", 50), (0, "slow.meal_plan", 1), (0, "failed.meal_plan", 1), (0, "failed.receipt_scan", 2),
         )),
     ])
     await db_session.flush()
@@ -232,6 +233,13 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert {step: n for (step, label), n in week.items() if label.startswith(("Answered, counted", "Meals moved"))} == {
         "scan.question": (3, 4), "cook.moved": (2, None),
     }
+    waits = {(step, label.split(",")[0]): n for (step, label), n in week.items() if label.startswith(("Until", "Waited", "Ended in"))}
+    assert waits["plan.day", "Until the answer"] == (12.5, None)
+    assert waits["plan.day", "Waited over 30 seconds"] == (1, 4)
+    assert waits["plan.day", "Ended in an error"] == (1, 5)
+    assert waits["scan.receipt", "Ended in an error"] == (2, 2)
+    assert ("scan.receipt", "Until the answer") not in waits  # none came
+    assert not any(step == "nutrition.choose" for step, _ in waits)  # at night nobody waits
     assert week["feedback.owner", "Taken"] == (1, 2)
     assert week["feedback.rules", "Turned down or spam"] == (1, 2)
     caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
