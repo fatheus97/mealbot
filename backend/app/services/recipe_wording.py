@@ -46,6 +46,7 @@ from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
 from app.services.dish_title import honest_title
+from app.services.english_phrases import plurals, units
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
 # One medium egg without its shell. The model takes 50 g and 60 g for an egg about
@@ -381,7 +382,7 @@ def _czech(step: str) -> str:
 
 
 def _english(step: str) -> str:
-    return _WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(step)))
+    return plurals(_WEIGHT_BESIDE_COUNT.sub(r"\1", _ENGLISH_EGGS.sub(_english_eggs, english_spoons(units(step)))))
 
 
 def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
