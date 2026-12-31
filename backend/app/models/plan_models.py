@@ -105,6 +105,10 @@ def _declared_max_items(model: type[BaseModel], field_name: str | None) -> int:
     return _DEFAULT_SANITIZED_MAX_ITEMS
 
 
+#: Not "M&Ms".
+_TWO_FOODS = re.compile(r"(?<=\w{3})\s*[,/&+]\s*(?=\w{3})")
+
+
 def _sanitized_strings(
     model: type[BaseModel], v: object, field_name: str | None
 ) -> list[str]:
@@ -127,14 +131,13 @@ def _sanitized_strings(
             continue
         if len(item) > 50:
             continue
-        # "cibule/česnek" are two foods, and the next line would make them one word.
-        item = re.sub(r"(?<=\w{3})\s*[/&+]\s*(?=\w{3})", ",", item)
         # Unicode-aware whitelist: keep letters (incl. Czech/European
         # diacritics), digits, spaces, and a small set of harmless punctuation.
         # Still blocks prompt-injection vectors like { } < > | ` $ \ / etc.
-        clean = re.sub(r"[^\w\s\-,.]", "", item, flags=re.UNICODE).strip()
-        if clean:
-            cleaned.append(clean)
+        # "cibule/česnek" are two foods to avoid; as one entry the line below would make them one word.
+        for part in _TWO_FOODS.split(item) if field_name == "avoid_ingredients" else [item]:
+            if clean := re.sub(r"[^\w\s\-,.]", "", part, flags=re.UNICODE).strip():
+                cleaned.append(clean)
     return cleaned[: _declared_max_items(model, field_name)]
 
 
