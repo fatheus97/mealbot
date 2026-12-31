@@ -15,7 +15,7 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import UTC, date, datetime
-from typing import Literal
+from typing import Final, Literal
 
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,6 +40,22 @@ Rule = Literal[
 ]
 
 _counts: ContextVar[Counter[str] | None] = ContextVar("rule_counts", default=None)
+
+
+#: Longer than anybody likes to look at a spinner. The admin's label says the number.
+LONG_WAIT: Final = 30
+#: nginx stops waiting for an answer then (frontend/nginx.conf), so the person saw an error.
+_CUT_OFF: Final = 120
+
+
+def count_wait(counts: Counter[str], surface: str, seconds: float) -> None:
+    """How long a person waited for an answer of the AI. ``surface`` as in LlmUsage."""
+    if seconds >= _CUT_OFF:
+        counts[f"failed.{surface}"] += 1
+        return
+    counts[f"answered.{surface}"] += 1
+    counts[f"seconds.{surface}"] += round(seconds)
+    counts[f"slow.{surface}"] += seconds > LONG_WAIT
 
 
 def count_rule(rule: Rule, times: int = 1) -> None:

@@ -1915,12 +1915,12 @@ class PageStepCount(SQLModel, table=True):
 
 
 class RuleCount(SQLModel, table=True):
-    """How many times a day one of our rules caught something in an answer of the AI.
-    Totals only: no account, no food, no allergy. Written only by
+    """How many times a day one of our rules caught something in an answer of the AI,
+    and how long people waited for one. Totals only: no account, no food, no allergy. Written only by
     services/rule_counts.py, whose docstring says why."""
 
     day: date = Field(primary_key=True)  # UTC
-    rule: str = Field(primary_key=True, max_length=30)  # rule_counts.Rule
+    rule: str = Field(primary_key=True, max_length=30)  # rule_counts.Rule, or "seconds.meal_plan"
     count: int = Field(nullable=False)
 
 

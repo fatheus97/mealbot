@@ -985,7 +985,7 @@ export interface WorkflowLive {
   label: string;
   value: number;
   of: number | null;
-  unit: "count" | "czk";
+  unit: "count" | "czk" | "seconds";
   /** As it is today, whatever days were asked for. */
   ever: boolean;
 }

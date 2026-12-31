@@ -32,6 +32,7 @@ const DATA: WorkflowsResponse = {
             live: [
               { label: "Asked", value: 12, of: null, unit: "count", ever: false },
               { label: "Cost", value: 2.5, of: null, unit: "czk", ever: false },
+              { label: "Until the answer", value: 12.46, of: null, unit: "seconds", ever: false },
               { label: "Meals with every figure", value: 3, of: 4, unit: "count", ever: true },
               { label: "Plans confirmed", value: 0, of: 0, unit: "count", ever: false },
             ],
@@ -65,8 +66,8 @@ describe("WorkflowsPanel", () => {
     expect(screen.getByRole("heading", { name: "A plan for the week" })).toHaveFocus();
     const card = screen.getByRole("heading", { name: "Step menu" }).parentElement!;
     expect(text(card)).toContain("↩ A dish that is refused comes back.");
-    expect(within(card).getAllByRole("listitem").slice(0, 4).map(text)).toEqual([
-      "Asked12", "Cost2,50 Kč", "Meals with every figure (as of today)3 of 4 · 75 %", "Plans confirmednone yet",
+    expect(within(card).getAllByRole("listitem").slice(0, 5).map(text)).toEqual([
+      "Asked12", "Cost2,50 Kč", "Until the answer12.5 s", "Meals with every figure (as of today)3 of 4 · 75 %", "Plans confirmednone yet",
     ]);
     expect(within(card).getByText("Last 30 days")).toBeInTheDocument();
     expect(text(card)).toContain("Favourites3 of 9 → 9 of 99 made-up kitchens · 28 Dec 2026 · #1060");
