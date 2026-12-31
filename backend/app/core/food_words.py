@@ -18,9 +18,9 @@ _IRREGULAR: Final = {
     "pasta": "pastas?$", "paste": "pastes?$", "losos": "losos", "kokos": "kokos", "ananas": "ananas", "sýr": "sýr", "salsa": "salsa",
     "pickles": "pickles?$", "fries": "fries$", "raisin": "raisins?$", "raisins": "raisins?$", "mango": "mango(?!l)", "mince": "mince$",
     "lime": "limes?$", "limes": "limes?$", "pear": "pears?$", "pears": "pears?$", "corn": "corn(?!ed|ich)", "butter": "butter(?!milk|nut|scotch)",
-    "grape": "grape(?!f)", "grapes": "grape(?!f)", "honey": "honey(?!dew)", "goose": "goose(?!b)", "morels": "morels?$", "sekaná": "sekan(?:á|ou)$",
-    "bílky": r"bíl(?:ek|k(?!ovin))", "třešně": "třeš", "lišky": "liš(?:ky|ek|k[aá])", "chléb": "chl[ée]b", "králík": "král[ií][kčc]", "mozzarella": "mozz?arel", "játra": "j[aá]t(?:r|[ýé]r)",
-    **dict.fromkeys(("kuřecí", "kuře"), "kuř[ea]"), **dict.fromkeys(("kuracie", "kura"), "kur(?:a|č)"), "ledvinky": "ledvin",
+    "grape": "grape(?!f)", "grapes": "grape(?!f)", "honey": "honey(?!dew)", "cocoa": "cocoa", "goose": "goose(?!b)", "morels": "morels?$", "sekaná": "sekan(?:á|ou)$",
+    "bílky": r"bíl(?:ek|k(?!ovin))", "třešně": "třeš", "lišky": "liš(?:ky|ek|k[aá])", "chléb": "chl[ée]b(?!n?[ií][čc])", "kari": "kari(?!b)", "platýs": "platýs", "králík": "král[ií][kčc]", "mozzarella": "mozz?arel", "játra": "j[aá]t(?:r|[ýé]r)",
+    **dict.fromkeys(("kuřecí", "kuře"), "kuř[ea]"), **dict.fromkeys(("kuracie", "kura"), "kur(?:a|č)"), "ledvinky": r"ledvin(?:k\w*|ek|y|ám|ách|ami)$",
     **dict.fromkeys(("chili", "chilli", "chile", "čili"), "ch?il(?:l?i|e(?:s|$))|čil[ií]"),
     **dict.fromkeys(("vejce", "vajec", "vajíčka", "vajíčko", "vajcia"), "v[ae]j[ceí]"),
     "med": r"med(?:u|em|y|ov\w*)?$", "mák": r"(?:mák|m[aá]ku|makem|makov\w*)$",
@@ -75,7 +75,9 @@ def _any_form(word: str, adjectives: bool) -> re.Pattern[str]:
     ``adjectives`` also "okurčí". Four letters are read as they stand, or with an ending
     of their own, three with one more at most: "med" is no "medvěd"."""
     form = _form(word, adjectives)
-    return re.compile(f"(?:{form}|{_plain(form)})" if len(word) > 4 else f"(?:{form})")
+    # Without its accents a short start is another food's: "tres" of "třešně", "krut" of "krůta".
+    long = word not in _IRREGULAR and len(re.sub(r"e\?|\[.*\]", "", form)) >= 5
+    return re.compile(f"(?:{form}|{_plain(form)})" if long else f"(?:{form})")
 
 
 def _wanted(food: str) -> list[str]:

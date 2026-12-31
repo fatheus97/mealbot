@@ -8,7 +8,7 @@ from app.core.food_words import foods_named, is_food
 from app.core.names_table import kinds
 from app.models.plan_models import IngredientAmount, MealPlanRequest, StockItemDTO
 from app.services.left_out import names_of
-from app.services.week_outline import _names_excluded_food, eatable, holds_avoided
+from app.services.week_outline import _max_days, _names_excluded_food, eatable, holds_avoided
 
 
 def _seen(avoid: str, *fridge: str) -> list[str]:
@@ -34,6 +34,10 @@ def _seen(avoid: str, *fridge: str) -> list[str]:
     ("houby", "lískové ořechy"), ("sýr", "granola"), ("kopr", "kopřivy"), ("kuracie", "kurkuma"), ("chilli", "chilled soup"), ("grapes", "grapefruit"), ("potatoes", "sweet potatoes"),
     ("lamb", "lamb's lettuce"), ("corn", "corned beef"), ("cukr", "džem bez přidaného cukru"), ("ořechy", "muškátový ořech"), ("salát", "salátová okurka"),
     ("pepper", "pepperoni"), ("pork", "dried porcini mushrooms"), ("mleté maso", "mletá paprika"), ("máslo", "arašídové máslo"),
+    # And the second time: a short start without its accents, a word beside it.
+    ("třešně", "filet z tresky"), ("krůta", "krutony"), ("krůtí maso", "krutony"), ("pórek", "kuřecí porce"), ("pórek", "pulled pork"), ("mušle", "müsli"), ("mušle", "musli"),
+    ("čočka", "cocktailová rajčata"), ("vnitřnosti", "fazole ledvina"), ("ledvinky", "červené ledvinové fazole"), ("mince", "meat-free mince"), ("kari", "uzené karé"),
+    ("platýs", "plátky lososa"), ("lamb", "lamb’s lettuce"), ("káva", "smetana do kávy"), ("chléb", "rýžové chlebíčky"), ("cocoa", "coconut milk"),
 ])
 def test_another_food_stays_in_the_fridge(avoid: str, food: str) -> None:
     assert _seen(avoid, food) == [food]
@@ -70,6 +74,28 @@ def test_a_dish_of_the_week_is_dropped_only_for_the_food_itself(avoid: str, titl
 def test_a_dish_with_it_is_refused(avoid: str, food: str, english: str) -> None:
     req = MealPlanRequest(language="Czech", avoid_ingredients=[avoid])
     assert holds_avoided(IngredientAmount(name=food, name_en=english, quantity_grams=1), req)
+
+
+@pytest.mark.parametrize("food", ["plátková želatina", "gelatine leaves", "marshmallows", "kančí kýta"])
+def test_a_dessert_is_not_refused_to_who_only_dislikes_pork(food: str) -> None:
+    req = MealPlanRequest(language="Czech", avoid_ingredients=["vepřové"])
+    assert not holds_avoided(IngredientAmount(name=food, name_en=food, quantity_grams=1), req)
+
+
+def test_minced_meat_is_still_a_meat_loaf() -> None:
+    assert _seen("mleté maso", "sekaná pečená", "domácí sekaná") == []
+
+
+def test_two_foods_with_a_slash_between_them_are_two() -> None:
+    assert _seen("cibule/česnek", "cibule", "česnek", "mrkev") == ["mrkev"]
+    assert MealPlanRequest(avoid_ingredients=["M&Ms"]).avoid_ingredients == ["MMs"]
+
+
+@pytest.mark.parametrize(("food", "wish", "days"), [
+    ("kuřecí maso", "méně masa", 2), ("bílý jogurt", "bílé pečivo ne", 2), ("kuřecí prsa", "hodně kuřecího", None), ("mrkev", "mrkvový dort", None),
+])
+def test_only_a_wish_for_that_food_lifts_its_limit(food: str, wish: str, days: int | None) -> None:
+    assert _max_days(food, MealPlanRequest(language="Czech", taste_preferences=[wish]), []) == days
 
 
 def test_a_dish_is_not_refused_for_a_missing_english_name() -> None:

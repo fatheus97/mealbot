@@ -199,6 +199,10 @@ def is_avoided(food: str, req: MealPlanRequest) -> bool:
 _PORK: Final = re.compile(r"pork(?: meat)?|(?:vepřov|bravčov)\w+(?: maso| mäso)?", re.IGNORECASE)
 
 
+#: Off a halal table, but no reason to refuse the panna cotta of who only dislikes pork.
+_HARDLY_PORK: Final = re.compile(r"\b(?:žel[ae]tin|gelatin|marshmallow|kanč|divočák|jell?)\w*", re.IGNORECASE)
+
+
 def _hidden_in(req: MealPlanRequest) -> list[Allergen]:
     """Foods to avoid that stand for many: "ryby" are salmon and cod too."""
     return sorted({group for avoided in req.avoid_ingredients for group in groups_of(avoided)})
@@ -207,12 +211,12 @@ def _hidden_in(req: MealPlanRequest) -> list[Allergen]:
 #: Words that say another food than on their own: "mléko bez laktózy", olive oil, black
 #: pepper, coffee beans, chicken strips ("nudličky"), a spice for fish.
 _NONE_OF_IT: Final = re.compile(
-    r"\bbez (?:přidan\w+ )?\w+|\b\w+[- ]free\b(?! range)|\bno \w+|\b(?:koření|korenie) na [\w ]+|\bna (?:těstoviny|sushi|burger)\b|\b\w+(?= seasoning)"
+    r"\bbez (?:přidan\w+ )?\w+|\b\w+[- ]free\b(?! range)(?: (?:burger|meatball|mince|sausage)s?\b)?|\bno \w+|\b(?:koření|korenie) na [\w ]+|\bna (?:těstoviny|sushi|burger)\b|\bdo káv\w+|\b\w+(?= seasoning)"
     # The word before another one that says what it is.
     r"|\b(?:olive(?= oil)|butter(?= beans?)|cherry(?= tomato| rajč)|plum(?= tomato)|spaghetti(?= squash)|sugar(?= snap)|egg(?= replacer)|(?:pasta|lasagne)(?= sauce)"
-    r"|minced(?= (?:garlic|ginger|onion|shallot|herb|parsley|chil))|lemon(?= ?grass)|kidney(?= beans?)|cream(?= cracker)|(?:burger|hot dog)(?= (?:buns?|rolls?|sauce|relish|cheese))|oyster(?= mushroom)|lamb(?='?s lettuce))"
+    r"|minced(?= (?:garlic|ginger|onion|shallot|herb|parsley|chil))|lemon(?= ?grass)|kidney(?= beans?)|cream(?= cracker)|(?:burger|hot dog)(?= (?:buns?|rolls?|sauce|relish|cheese))|oyster(?= mushroom)|lamb(?=['’]?s lettuce))"
     r"|\b(?:olivov\w+(?= olej)|špagetov\w+(?= dýn)|cukrov\w+(?= (?:hrášk|hrášek|lusk|meloun|kukuř))|citronov\w+(?= tráv)|datlov\w+(?= rajč)|salátov\w+(?= okur)"
-    r"|(?:ham)?burgerov\w+(?= (?:bulk|housk|žeml))|nudličk\w+|sekan\w+(?= (?!(?:s|se|v|na|z|ze|a|po)\b)\w))"
+    r"|(?:ham)?burgerov\w+(?= (?:bulk|housk|žeml))|nudličk\w+|sekan\w+(?= (?!(?:s|se|v|na|z|ze|a|po)\b|peč|domác|plátk)\w))"
     # The word after it.
     r"|(?:(?<=batátové )hranolky|(?<=sweet potato )fries|(?<=cayenne )pepper|(?<=chil[il] )peppers?|(?<=chilli )(?:peppers?|vločky)|(?<=soya )mince"
     r"|(?<=whole )bean|(?<=vanilla )beans?|(?<=hroznové )víno|(?<=hroznového )vína|(?<=hroznovým )vínem|(?<=lososový )burger|(?<=rybí )burger|(?<=(?:salmon|veggie) )burgers?|(?<=fish )burgers?)\b"
@@ -247,7 +251,7 @@ def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
     here it refuses the dish. What it misses, the prompt still asks for."""
     if ing.is_spice or not is_avoided(ing.name, req):
         return False
-    return any(_PORK.fullmatch(avoided.strip()) for avoided in req.avoid_ingredients) and holds_pork(ing.name) or any(
+    return any(_PORK.fullmatch(avoided.strip()) for avoided in req.avoid_ingredients) and holds_pork(_HARDLY_PORK.sub(" ", ing.name)) or any(
         is_food(name, ing.name if name in _names(avoided)[1] else _without_others(ing.name))
         for avoided in req.avoid_ingredients for name in _named_in(ing.name, avoided)
     ) or bool(
@@ -335,10 +339,14 @@ def is_cooked(food: str, meals: Iterable[PlannedMeal]) -> bool:
     )
 
 
+#: "Méně masa" asks for no more chicken, "bílé pečivo ne" says nothing of white yoghurt.
+_SAYS_LITTLE: Final = re.compile(r"m[aä]so$|meat$|(?:bíl|čern|červen|zelen|žlut|čerstv|mražen)\w+$|(?:white|black|green|fresh|frozen)$")
+
+
 def _max_days(food: str, req: MealPlanRequest, stock: Sequence[StockItemDTO]) -> int | None:
     """How many days may cook ``food``; None = as many as the outline says,
     because a wish names it and only the model can read how often."""
-    if any(_is_in(word, wish) for word in words_of(food) if len(word) >= 4 for wish in req.taste_preferences):
+    if any(_is_in(word, wish) for word in words_of(food) if len(word) >= 4 and not _SAYS_LITTLE.match(word) for wish in req.taste_preferences):
         return None
     grams = sum(s.quantity_grams for s in stock if _key(s.name) == _key(food))
     return max(_MAX_DAYS_PER_FOOD, int(grams // (_PORTION_GRAMS * req.people_count)))
