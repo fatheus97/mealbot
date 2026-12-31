@@ -15,6 +15,7 @@ those whose prompt changed and takes the rest from here (``--record`` adds the n
 """
 
 import argparse
+import csv
 import gzip
 import hashlib
 import re
@@ -39,6 +40,7 @@ from app.models.plan_models import (
     SingleDayResponse,
 )
 from app.services.allergen_screen import screen_meals_for_allergens
+from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
@@ -55,6 +57,7 @@ from app.services.step_amounts import BATTER, thicken_batter
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
 NUMBERS = FOLDER / "numbers.txt"
+REPLIES = FOLDER / "replies.tsv"
 
 
 class Recording(BaseModel):
@@ -237,7 +240,24 @@ def _names(_: Sequence[Recording]) -> list[Number]:
     return out
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names)
+def _another(_: Sequence[Recording]) -> list[Number]:
+    """What people answer to a dish they are shown, made up by an AI that did not know the rule."""
+    missed = Number("meal.again", "replies that want another dish and are not read so")
+    wrong = Number("meal.again", "replies that want this dish changed but read as another one")
+    kept = Number("meal.again", "replies about food to use up and not read so")
+    with REPLIES.open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter="\t", quoting=csv.QUOTE_NONE):
+            said = row["reply"]
+            if row["label"] == "another":
+                missed.count(not wants_another(said), said)
+            elif row["label"] == "change":
+                wrong.count(wants_another(said), said)
+            elif row["label"] == "useup":
+                kept.count(not wants_it_used_up(said), said)
+    return [missed, wrong, kept]
+
+
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _another)
 
 
 @cache

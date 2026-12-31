@@ -34,6 +34,8 @@ def _meal(name: str, foods: dict[str, float], *steps: str) -> PlannedMeal:
     ("Přilijte mléko (600 ml).", "mléko", 600, 240, "Přilijte mléko (240 ml)."),
     ("Whisk 200 g flour with 200 ml milk.", "whole milk", 200, 150, "Whisk 200 g flour with 150 ml milk."),
     ("Smíchejte 200 g cukru a 200 g mouky.", "hladká mouka", 200, 150, "Smíchejte 200 g cukru a 150 g mouky."),
+    ("Nastrouhejte 100 g cukety a přidejte 100 g cukru.", "cukr", 100, 50, "Nastrouhejte 100 g cukety a přidejte 50 g cukru."),
+    ("Přidejte 100 g rybízu, 100 g rýžové mouky a 100 g ryby.", "ryba", 100, 80, "Přidejte 100 g rybízu, 100 g rýžové mouky a 80 g ryby."),
     # Another amount, another food, a temperature: as they were.
     ("Přilijte 200 ml mléka, pak zbytek.", "mléko", 600, 240, None),
     ("Rozpusťte 50 g másla.", "olej", 50, 30, None),

@@ -187,7 +187,7 @@ from app.services.recipe_retriever import EmbedProbe, embed_meal_entry, store_em
 from app.services.rests import eat_by, rests_of
 from app.services.shopping import draft_shopping_list, hand_ticks_over
 from app.services.step_amounts import follow_the_list
-from app.services.stock_meals import helping_grams, turned_down
+from app.services.stock_meals import helping_grams, made_as, turned_down
 from app.services.telemetry import (
     latest_generation_id,
     record_correction,
@@ -1460,9 +1460,13 @@ async def propose_meal(
     staples = await load_staple_keys(session, kitchen.household_id)
     asked.first_day = asked.first_day and asked.first_day + timedelta(days=day_index)
     asked.stock_items = eatable(stock, asked)
+    eaten = [
+        *await _cooked_this_week(session, kitchen.household_id),
+        *(meal for day in plan_obj.days for meal in day.meals if meal.leftover_of is None and meal is not before),
+    ]
     asked.past_meals = [
-        *asked.past_meals, *await recent_dishes(session, kitchen.household_id),
-        *(meal.name for day in plan_obj.days for meal in day.meals if meal.leftover_of is None),
+        *asked.past_meals, *await recent_dishes(session, kitchen.household_id), *(meal.name for meal in eaten),
+        *([before.name] if before else []),
     ]
     if wish:
         # They may want the same food another way. As typed, and as cleaned by recent_dishes.
@@ -1477,7 +1481,8 @@ async def propose_meal(
         with first_choice(pick_arm()):
             answer = await generate_partial_day(
                 asked, [m for i, m in enumerate(there) if i != body.instead_of], [body.meal_type.value],
-                replaced_meals=tried, turned_down=said, slot_portions=[1 + len(leftovers)],
+                replaced_meals=tried, turned_down=said, eaten=[made_as(meal, asked.language) for meal in eaten],
+                slot_portions=[1 + len(leftovers)],
                 staples=[name for name in staples if may_be_eaten(name, asked)],
             )
         meal = answer.meals[0]
@@ -1612,6 +1617,22 @@ def _screened_for(asked: MealPlanRequest) -> str:
 def _as_written(meal: PlannedMeal | None) -> str:
     """Changes with what a person can write into a meal, not with where it stands."""
     return content_version(meal.model_dump_json(include={"name", "ingredients", "steps"})) if meal else ""
+
+
+async def _cooked_this_week(session: AsyncSession, household_id: int) -> list[PlannedMeal]:
+    """The favourites too, which ``recent_dishes`` leaves out: nobody wants even
+    those again two days later."""
+    rows = await session.execute(select(MealEntry.meal_json).where(
+        MealEntry.household_id == household_id, col(MealEntry.leftover_of_day_index).is_(None),
+        col(MealEntry.cooked_at) > datetime.now(UTC) - timedelta(days=7),
+    ).order_by(col(MealEntry.cooked_at).desc()).limit(40))
+    meals = []
+    for raw in rows.scalars():
+        try:
+            meals.append(PlannedMeal.model_validate_json(raw))
+        except ValidationError:
+            logger.warning("A cooked meal cannot be read, so it does not count as eaten")
+    return meals
 
 
 async def _rows_of_day(session: AsyncSession, plan_id: int, day: int) -> list[MealEntry]:

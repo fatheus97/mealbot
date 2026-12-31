@@ -42,6 +42,7 @@ from app.services.allergen_screen import (
     promised_by_name,
     screen_meals_for_allergens,
 )
+from app.services.another_dish import same_dish, to_leave_out, wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import (
     DietScreenError,
@@ -60,7 +61,7 @@ from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, say_how_pulses_come, tidy_wording
 from app.services.rule_counts import count_rule
 from app.services.step_amounts import thicken_batter
-from app.services.stock_meals import makes_a_main, not_enough_for
+from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
 if TYPE_CHECKING:
@@ -578,6 +579,7 @@ async def generate_partial_day(
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
     turned_down: Sequence[TurnedDown] = (),
+    eaten: Sequence[TriedDish] = (),
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -597,7 +599,12 @@ async def generate_partial_day(
 
     ``turned_down`` is what they were offered for this one meal, with what they said
     to it. Their words decide the dish, so it may be made of the same food: fried
-    eggs for an omelette.
+    eggs for an omelette. Where they say no more than "something else", it is made
+    without what the turned-down dishes were made of (services/another_dish.py).
+
+    ``eaten`` is what they had lately or have in the plan. When the one meal asked for
+    comes back made of the same foods as one of these or of the turned-down ones, it
+    is asked for once more without them.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
@@ -606,6 +613,7 @@ async def generate_partial_day(
     from app.services.week_outline import eatable, holds_avoided  # which imports this module
 
     words = [turn.said for turn in turned_down if turn.said]
+    everything_said, latest = ". ".join(words), turned_down[-1].said if turned_down else None
     wish = bool(words)
     # What was said before "nemusí to být bez masa" sets no diet any more.
     words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
@@ -615,16 +623,24 @@ async def generate_partial_day(
         req.stock_items = eatable(req.stock_items, req)
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
-    kept = {
-        food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
-    } if one_of_many or len(slots_to_generate) > 1 else set()
-    built_on = [] if req.stock_only or wish else [
+    to_use_up = {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
+    kept = to_use_up if one_of_many or len(slots_to_generate) > 1 else set()
+    refused = replaced_meals[-min(3, len(turned_down)):] if turned_down else []
+
+    def without(dishes: Sequence[TriedDish]) -> list[str]:
+        return to_leave_out(dishes, everything_said, lambda food: food_key(food) in to_use_up)
+
+    built_on = [] if req.stock_only else without(refused if wants_another(latest) else []) if wish else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
         if food_key(food) not in kept and not any(same_food(one, food) for one in asked)
     ]
+
+    def out_of_sight(foods: Sequence[str]) -> MealPlanRequest:
+        keys = {food_key(food) for food in foods}
+        return req.model_copy(update={"stock_items": [i for i in req.stock_items if food_key(i.name) not in keys]})
+
     if built_on:
-        keys = {food_key(food) for food in built_on}
-        req = req.model_copy(update={"stock_items": [i for i in req.stock_items if food_key(i.name) not in keys]})
+        req = out_of_sight(built_on)
 
     # A lunch or dinner the food at home is not enough for is built on bought food.
     mains = [i for i, slot in enumerate(slots_to_generate) if slot in MAIN_MEALS]
@@ -690,6 +706,21 @@ async def generate_partial_day(
         logger.warning("A favourite hit the screen, asking without it")
         favourites = {}
         response = await generate(favourites, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if (turned_down or eaten) and len(response.meals) == 1 and not req.stock_only:
+        made = made_as(response.meals[0], req.language)
+        open_to_any = wants_another(latest)
+        before = [*(refused if open_to_any else []), *(eaten if open_to_any or wants_it_used_up(latest) else [])]
+        again = next((dish for dish in before if same_dish(made, dish)), None)
+        count_rule("dishes_offered")
+        if again and (more := [food for food in without([*refused, again]) if food not in built_on]):
+            count_rule("dishes_again")
+            built_on = [*built_on, *more]
+            req = out_of_sight(built_on)
+            try:
+                response = await generate({}, 0)
+            except ScreenError:
+                logger.info("The second try for another dish hit the screen, the first one stands")
 
     if req.stock_only:
         home = HomeDay([req.stock_items for _ in response.meals], [*staples], shared=True)
