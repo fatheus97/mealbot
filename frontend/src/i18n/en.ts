@@ -1326,6 +1326,8 @@ export const en = {
   "nutrition.offRows.folderLink": "in our public repository",
   // {usda} is the link "FoodData Central (USDA)". Shown wherever one of its rows is.
   "nutrition.usdaNotice": "Some foods that Ciqual does not have come from {usda}, the American food table. We recalculate its figures by the European rules.",
+  // {mvt} is the link "Matvaretabellen 2026", {licence} the link "CC BY 4.0".
+  "nutrition.mvtNotice": "A few foods, such as parsley root, come from {mvt}, the food table of the Norwegian Food Safety Authority ({licence}). Its figures are unchanged.",
   "nutrition.unavailable": "Nutrition figures are not shown for this plan.",
   "nutrition.unavailableHintLabel": "Why this plan has none",
   "nutrition.unavailableInfantHint":

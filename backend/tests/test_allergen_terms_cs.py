@@ -71,6 +71,7 @@ QUIET = [
     ("soybeans", r"rostlinn|vegansk|vegetarián", "does not say which plant; one English alias says 'e.g. soy'"),
     ("soybeans", r"skleněné", "mostly mung bean starch; its food is named 'soy vermicelli'"),
     ("tree_nuts", r"granola|müsli", "the food has nuts, the word does not say so"),
+    ("milk", r"^ovesná smetana", "made with plant fat; its food is named 'cream substitute'"),
 ]
 
 #: (allergen, Czech names, why the Czech check rightly says more)
