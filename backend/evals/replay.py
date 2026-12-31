@@ -50,6 +50,7 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
+from app.services.step_amounts import BATTER, thicken_batter
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -150,6 +151,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     mend_letters([meal])
     correct_czech_slips([meal])
     say_how_pulses_come([meal], home=[i.name for i in req.stock_items], tins=req.youngest is not AgeBand.BABY)
+    thicken_batter([meal])
     tidy_wording([meal])
     return meal
 
@@ -160,6 +162,7 @@ _GRAMS = re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?) g\b[^,.;]{0,30}")
 def _wording(recordings: Sequence[Recording]) -> list[Number]:
     steps = Number("plan.wording", "recipes whose steps our rules put right")
     grams = Number("plan.wording", "recipes with 15 g or less of something still in grams")
+    batter = Number("plan.wording", "pancakes and waffles whose batter would be like water")
     names = Number("plan.title", "dishes whose name our rules put right")
     for r in recordings:
         for meal in r.answer.meals:
@@ -170,8 +173,12 @@ def _wording(recordings: Sequence[Recording]) -> list[Number]:
             if r.request.language in ("Czech", "English"):  # the languages our rules speak
                 left = [m[0] for step in tidy.steps for m in _GRAMS.finditer(step) if float(m[1].replace(",", ".")) <= 15]
                 grams.count(bool(left), "; ".join(left))
+            if BATTER.search(meal.name):
+                thick = meal.model_copy(deep=True)
+                thicken_batter([thick])
+                batter.count(thick != meal, meal.name)
             names.count(tidy.name != meal.name, f"{meal.name}\n      now: {tidy.name}")
-    return [steps, grams, names]
+    return [steps, grams, batter, names]
 
 
 def _pulses(recordings: Sequence[Recording]) -> list[Number]:

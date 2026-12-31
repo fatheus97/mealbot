@@ -802,7 +802,9 @@ def edit_warnings(
             ing.name, shelf_name(ing.name, None, "Czech"), shelf_name(ing.name, None, "English"),
         )))) for ing in meal.ingredients
     ]
-    texts += [("step", step, [step]) for step in meal.steps]
+    # "Also add: double cream (100 g)" is our own sentence about a listed food (step_amounts.py), read above.
+    listed = re.compile(rf"(?:{'|'.join(re.escape(ing.name) for ing in meal.ingredients) or '$^'}) \(\d+ g\)")
+    texts += [("step", step, [listed.sub("", step)]) for step in meal.steps]
 
     listed_food = {a: _step_terms(meal, a, terms) for a, terms in terms_for["step"].items()}
     warnings: list[AllergenWarning] = []
