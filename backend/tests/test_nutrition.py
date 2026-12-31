@@ -415,10 +415,10 @@ class TestSources:
 
     def test_the_api_and_the_loader_name_the_same_sources(self) -> None:
         # plan_models keeps its own copy (it may not import the loader), and
-        # services/nutrition.py reads a row with neither off_id nor usda_id as
-        # Ciqual. A fourth source must fail here first, so that reading is
+        # services/nutrition.py reads a row without another source's id as
+        # Ciqual. A fifth source must fail here first, so that reading is
         # changed with it.
-        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off", "usda")
+        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off", "usda", "mvt")
 
     def test_a_row_of_the_american_table_names_its_source(self) -> None:
         ref = load_reference()
@@ -430,6 +430,24 @@ class TestSources:
         )
         assert meal.sources == ["usda"] and meal.per_serving is not None
         assert meal.per_serving.kcal == pytest.approx(ref.foods["usda:172238"].kcal)
+
+    @pytest.mark.parametrize(("name", "name_en"), [
+        ("petržel", "parsley root"), ("petržel", "parsley"), ("petržel kořenová", None), ("petržel (kořen)", "parsley root"),
+    ])
+    def test_the_root_of_a_czech_soup_comes_from_the_norwegian_table(self, name: str, name_en: str | None) -> None:
+        root: dict[str, object] = {"name": name, "name_en": name_en, "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(root)]), language="Czech", people_count=2, ref=load_reference())
+        meal, row = day.meals[0], day.meals[0].ingredients[0]
+        assert (row.status, row.alim_code, row.off_id, row.usda_id, row.mvt_id, row.confidence) == (
+            "counted", None, None, None, "mvt:06.051", None,
+        )
+        assert meal.sources == ["mvt"] and meal.per_serving is not None
+        assert meal.per_serving.kcal == pytest.approx(46)
+
+    def test_the_leaves_are_another_food(self) -> None:
+        leaves = {"name": "čerstvá petržel", "name_en": "fresh parsley", "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(leaves)]), language="Czech", people_count=2, ref=load_reference())
+        assert day.meals[0].ingredients[0].alim_code == 11014
 
 
 class TestPlanAvailability:
@@ -541,9 +559,11 @@ class TestLoader:
         pytest.param("off:tvaroh-jemny", "A", 13, "an Open Food Facts food needs", id="off with a Ciqual letter"),
         pytest.param("off:tvaroh-jemny", None, None, "an Open Food Facts food needs", id="off without its count"),
         pytest.param("off:tvaroh-jemny", None, 0, "an Open Food Facts food needs", id="off with count 0"),
-        pytest.param("usda:172238", "A", None, "a USDA food has no", id="usda with a Ciqual letter"),
-        pytest.param("usda:172238", None, 13, "a USDA food has no", id="usda with a product count"),
+        pytest.param("usda:172238", "A", None, "a usda food has no", id="usda with a Ciqual letter"),
+        pytest.param("usda:172238", None, 13, "a usda food has no", id="usda with a product count"),
         pytest.param("usda:capers", None, None, NO_SHAPE, id="usda:capers"),
+        pytest.param("mvt:06.051", "A", None, "a mvt food has no", id="mvt with a Ciqual letter"),
+        pytest.param("mvt:6051", None, None, NO_SHAPE, id="mvt:6051"),
         pytest.param("off:Knedlík", None, 13, NO_SHAPE, id="off:Knedlík"),
         pytest.param("off_houskovy", None, 13, NO_SHAPE, id="off_houskovy"),
         pytest.param("x123", "A", None, NO_SHAPE, id="x123"),

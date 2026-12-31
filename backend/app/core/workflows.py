@@ -266,6 +266,8 @@ _NUTRITION: Final = Flow(
               PERSON, "app/scripts/food_lookup.py:settle"),),
         (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not. Recalculated the European way.",
               RULE, "app/scripts/usda_rows.py:european"),),
+        (Step("nutrition.mvt", "A third official table", "The Norwegian one, for parsley root and a few more. Copied unchanged.",
+              RULE, "app/core/nutrition_reference.py:load_reference"),),
     ),
 )
 

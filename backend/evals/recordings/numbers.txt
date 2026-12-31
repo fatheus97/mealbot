@@ -9,14 +9,14 @@ safe.pulses      recipes with beans the AI called neither a tin nor soaked      
 safe.pulses      the same after our rule                                               0 of 58     0 %
 safe.cooked      recipes where our rule has meat cooked through                        1 of 1182   0 %
 plan.wording     recipes that bake and never said to heat the oven, now they do       53 of 139   38 %
-plan.nutrition   Czech meals with every figure                                       427 of 458   93 %
-plan.nutrition   Czech meals with no figure at all                                    15 of 458    3 %
-plan.nutrition   English meals with every figure                                     590 of 652   90 %
-plan.nutrition   English meals with no figure at all                                  29 of 652    4 %
+plan.nutrition   Czech meals with every figure                                       432 of 458   94 %
+plan.nutrition   Czech meals with no figure at all                                    10 of 458    2 %
+plan.nutrition   English meals with every figure                                     603 of 652   92 %
+plan.nutrition   English meals with no figure at all                                  22 of 652    3 %
 plan.nutrition   Slovak meals with every figure                                       61 of 63    97 %
 plan.nutrition   Slovak meals with no figure at all                                    0 of 63     0 %
-nutrition.table  Czech names of our fridge without figures                           650 of 1737  37 %
-nutrition.table  English names of our fridge without figures                         252 of 1051  24 %
+nutrition.table  Czech names of our fridge without figures                           640 of 1737  37 %
+nutrition.table  English names of our fridge without figures                         244 of 1051  23 %
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
 plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1420   1 %
 plan.fridge      fridge names hidden for a food they are not                           3 of 1754   0 %
