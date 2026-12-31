@@ -177,7 +177,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
     Measured("nutrition.mvt", _DEC31, "Czech recipes with a food without figures", "332 of 3,495", "238 of 3,495",
              "all recorded test recipes, old ones too; most of it is parsley root"),
-    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "1,269 of 5,837",
+    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "929 of 5,837",
              "all recorded test recipes, old ones too"),
     Measured("plan.nutrition", _DEC31, "Meals with no figure at all", "42 of 1,110", "32 of 1,110",
              "recorded test recipes, Czech and English. The bones of a broth no longer hide the figure of the soup"),

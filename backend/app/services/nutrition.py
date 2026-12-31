@@ -50,6 +50,7 @@ from app.core.food_state import line_fits
 from app.core.i18n import locale_for_language
 from app.core.nutrition_reference import (
     SOURCE,
+    Alias,
     Food,
     Lang,
     NutritionReference,
@@ -104,6 +105,23 @@ BY_THE_PINCH: Final = frozenset({
 
 # "frozen", and the Czech "mražený" or "zmražený" in any ending.
 _FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
+# How an English recipe cuts or measures a food: nothing about what is in it. Not here:
+# "mashed" (with butter), "juiced", "toasted", "seeded" (also bread with seeds), "wedges"
+# (of potato they are a product) and "cube" (of stock).
+_CUT: Final = frozenset(
+    ["chopped", "diced", "sliced", "slice", "chunk", "halved", "halve", "quartered", "cubed", "grated", "crumbled", "peeled", "trimmed", "pitted", "deseeded", "cored", "rinsed", "washed", "torn", "beaten", "melted", "softened", "finely", "roughly", "thinly", "coarsely", "freshly", "lightly", "and", "optional", "divided", "ripe", "firm", "cold", "large", "small", "medium", "fine", "pure"]
+)
+_WHAT_FOR: Final = re.compile(
+    r"\b(?:for (?:serving|topping|garnish|dusting|greasing|frying|drizzling|sprinkling|the)|to (?:taste|serve)|cut into)\b.*"
+)
+# Words that name a state, and the states of a row they may be left out for: "fresh garlic"
+# is the raw "garlic". Without any they are only moved: "beef, minced" is "minced beef".
+_STATE: Final[dict[str, frozenset[str]]] = {
+    "fresh": frozenset({"raw"}), "raw": frozenset({"raw"}), "uncooked": frozenset({"raw", "dry", "dried"}),
+    "dried": frozenset({"dry", "dried"}), "dry": frozenset({"dry", "dried"}), "canned": frozenset({"canned"}),
+    "drained": frozenset({"canned", "cooked"}), "cooked": frozenset({"cooked"}), "ground": frozenset({"powder"}),
+    "minced": frozenset(), "crushed": frozenset(),
+}
 # Bones for a broth. Not marrow bones, whose marrow is eaten, nor bones "with meat".
 _BONES: Final = re.compile(
     r"(?:(?:hovězí|telecí|vepřové|kuřecí|krůtí|jehněčí|kachní) )?(?:kosti|skelety?)(?: na (?:vývar|polévku))?"
@@ -141,6 +159,30 @@ def _total(values: Iterable[NutrientValues]) -> NutrientValues:
     return out
 
 
+def _state(row: tuple[Alias, Food]) -> str:
+    """The row's state, where pasta and noodles that are only called "raw" are dry."""
+    return "dry" if row[0].state == "raw" and "dry" in words(row[1].name) else row[0].state
+
+
+def _as_bought(name: str, ref: NutritionReference) -> tuple[Lang, str] | None:
+    """The row of an English name that also says how the food is cut or comes: of "garlic,
+    minced" the "minced garlic", of "chickpeas (cooked, drained)" the "cooked chickpeas", of
+    "dried red lentils" the "red lentils" if those are dried."""
+    name = _WHAT_FOR.sub("", normalize_key(name))
+    named, written = english_form(name).split(), set(words(name))
+    food = [w for w in named if w not in _CUT and w not in _STATE]
+    states = [w for w in named if w in _STATE]
+    for left_out in ([], *([w] for w in states), states):
+        form = " ".join([*(w for w in states if w not in left_out), *food])
+        hit = ref.lookup("en", form) if food else None
+        # "Peppers, chopped" are not the spice "pepper".
+        if hit is None or (hit[0].seasoning and not written.issuperset(form.split())):
+            continue
+        if all(_state(hit) in _STATE[w] for w in left_out):
+            return "en", form
+    return None
+
+
 @dataclass(frozen=True)
 class _Language:
     english: bool
@@ -168,7 +210,9 @@ class _Language:
         lang, named = key[0], words(key[1])
         thawed = [w for w in named if not _FROZEN.fullmatch(w)]
         hit = ref.lookup(lang, " ".join(thawed)) if len(thawed) < len(named) else None
-        return (lang, " ".join(thawed)) if hit is not None and hit[0].state == "raw" else key
+        if hit is not None and hit[0].state == "raw":
+            return lang, " ".join(thawed)
+        return (_as_bought(key[1], ref) or key) if lang == "en" else key
 
     def name_key(
         self, name: str, name_en: str | None, ref: NutritionReference, *, spice: bool = False
