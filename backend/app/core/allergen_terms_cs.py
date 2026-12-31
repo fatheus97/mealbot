@@ -54,6 +54,9 @@ _CAESAR: Final = (
     r"(?:caesar|cesar|cezar)\w* (?:dres|omac|zaliv)|(?:dres|omac|zaliv)\w* (?:caesar|cesar|cezar)"
 )
 
+#: Yolk with butter or cream.
+_BOTTLED_WITH_EGG: Final = r"(?:holandsk|carbonar)\w* omac|omac\w* (?:holandsk|carbonar)"
+
 CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.CEREALS_WITH_GLUTEN: (
         # The grains. "Lepkavá rýže" is sticky rice.
@@ -82,15 +85,18 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"fregol", r"jitrnic", r"jelit(?:o|a|k|ek)", r"koblih", r"loupak", r"strudl", r"zavin(?:|u|em|y)\b", r"lavas\b",
         r"dort", r"kolac", r"babovk", r"bucht", r"bublanin", r"vdol(?:ek|k)", r"vetrni(?:k|c)", r"trdeln", r"medovni(?:k|c)", r"marlenk",
         r"linec(?:k|\b)", r"vanocn\w* cukrov", r"vafl", r"langos", r"pletynk", r"piro(?:h|z)", r"jarn\w* zavit(?:ek|k)",
-        r"horalk", r"tatrank", r"fidork",
+        r"horalk", r"tatrank", r"fidork", r"zmrzlin\w* (?:v )?kornout", r"kornout\w* (?:na|se) zmrzlin",
         r"susenk", r"oplat", r"pernik", r"test(?:o|a|u|em|icko|icka|icek)\b",
         # Dumplings, pancakes, pasta. "Na nudličky" is a way to cut meat.
         r"knedl", r"halusk", r"nok(?:y|u|um|ech|ami)\b", r"gnocch", r"livan",
         r"palacin", r"testovin", r"nudl(?!ic)", r"nudlic\w* do pol", r"spaget",
         r"makaron", r"kolink", r"vreten", r"vrtul", r"fl(?:ick|ek)(?:y|u|ach|ami)\b", r"mašl",
         r"fusill", r"penne\b", r"tagliatel", r"farfall", r"lasan", r"lasagn",
+        r"raviol", r"tortel(?:l?in|l?on)",
         # Wheat starch holds it together.
         r"surimi", r"krab\w* tyc", r"ryb\w* prst", r"lekoric",
+        # Sauces thickened with wheat or made with malt.
+        r"hoisin", r"worcest", r"worchest",
         # Slovak, as in a fridge: chlieb, rožok, múka, cestoviny, rezance. A Slovak
         # names food in the Czech app too, and a missed word here is a missed allergy.
         r"chlieb", r"rozok", r"rozk", r"muk(?:a|y|u|ou)\b", r"mucn", r"cestovin", r"rezanc", r"pecivo\b",
@@ -110,7 +116,9 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"sneh(?:u|em)\b", r"snehov", r"pusink", r"omelet", r"volsk\w* o(?:k|c)",
         r"trojobal", r"albumin", r"brio(?:s|che)", r"piskot", r"surimi", r"krab\w* tyc",
         r"vanock", r"mazan(?:ec|c)", r"cerstv\w* (?:testovin|tagliatel)", _CAESAR,
-        r"smakoun", r"laskonk",
+        r"ranch\w* (?:dres|omac)", r"dres\w* ranch", r"tisic ostrov", r"dres\w* s modr\w* syr",
+        r"smes\w* na (?:livan|palacin)",
+        r"smakoun", r"laskonk", _BOTTLED_WITH_EGG, r"hamburgerov\w* omac", r"lineck\w* test", r"raviol", r"tortel(?:l?in|l?on)",
         r"vajc", r"zltok", r"zltk",  # Slovak
     ),
     Allergen.FISH: (
@@ -134,7 +142,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (
         r"soj", r"tofu", r"tempeh", r"miso\b", r"edamam", r"natt(?:o|a)", r"tamari(?!n)",
-        r"kecap manis", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
+        r"kecap manis", r"hoisin", r"(?:vegan|rostlin)\w* mlet", r"rostlin\w* bilkovin",
     ),
     Allergen.MILK: (
         r"mlek", r"mlec(?:n|k|e\b)", r"mli(?:k|c)", r"mliek", r"mliec", r"smotan", r"slahack", r"cmar\b", r"bezlaktoz", r"laktoz",
@@ -156,6 +164,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"pest(?:o|a|u|em)\b", r"bil\w* cokolad", r"brio(?:s|che)", r"croissant",
         r"naan", r"nutel", r"(?:cokolad|liskoorisk)\w* pomaz", r"vanock", r"mazan(?:ec|c)",
         r"maasdam", r"parmigian", r"gran\w* moravi", r"philadelphi", r"t(?:z|s)a(?:t|d)?zik", r"karamel\w* bonbon", _CAESAR, r"ranch\w* (?:dres|omac)", r"dres\w* ranch",
+        r"smes\w* na (?:livan|palacin)", _BOTTLED_WITH_EGG, r"lineck\w* test",
     ),
     Allergen.TREE_NUTS: (
         r"orech", r"oresk", r"orisek", r"orisk", r"oriesk", r"mandl", r"lískov",
@@ -164,9 +173,10 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"studentsk\w* smes", r"nugat", r"nutel", r"cokolad\w* pomaz", r"gianduj", r"pest(?:o|a|u|em)\b",
     ),
     Allergen.CELERY: (r"celer", r"(?:korenov|polevkov)\w* zelenin", r"zelenin\w* (?:do polev|(?:pod|na) svick)"),
-    Allergen.MUSTARD: (r"horcic", r"dijon", r"kremzsk"),
+    Allergen.MUSTARD: (r"horcic", r"medovohorcic", r"dijon", r"kremzsk"),
     Allergen.SESAME: (
         r"sezam", r"tahin", r"hum+us", r"cizrnov\w* pomaz", r"chalv", r"halv(?:a|y|u|ou)\b", r"gomasi",
+        r"hoisin",
     ),
     # "Lupínky" are chips or flakes.
     Allergen.LUPIN: (r"lupin(?!e?k)", r"vlci\w* bob"),
@@ -186,21 +196,27 @@ CZECH_SAFE: Final[dict[Allergen, tuple[str, ...]]] = {
         r"moucn\w* brambor\w*", r"brambor\w* moucn\w*",
         r"(?:mou(?:k|c)|testovin)\w* ze? (?:cizrn|ryz|pohank|kukuric|mandl|kokos|brambor"
         r"|coc|hrach|vlc)\w*",
-        r"potatoes for gnocchi",
-        r"vepr\w* kolink\w*", r"kolink\w* vepr\w*",
+        r"potatoes for gnocchi", r"koreni\w? na (?:testovin|spaget|pizz)\w*",
+        r"bezlepkov\w* plat\w* (?:na )?lasagn\w*",
+        r"vepr\w* kolink\w*", r"kolink\w* vepr\w*", r"spagetov\w* dyn\w*", r"dyn\w* spagetov\w*", r"vlockov\w* sul\w*", r"sul\w* (?:ve )?vlock\w*",
+        r"dortov\w* zele", r"zele (?:na|do) dort\w*", r"chlebovni(?:k|c)\w*", r"(?<!\w )(?:rajcatov\w* )?omac\w* na (?:testoviny|spagety)\W*$",
     ),
     Allergen.MILK: (
         r"maslov\w* (?:dyn|fazol|hrus|salat)\w*", r"(?:dyn|fazol|hrus|salat)\w* maslov\w*",
         r"ml(?:e|i)k\w* z (?:kokos|mandl|ovs|soj|ryz|kesu)\w*",
         r"drozdi \(?pro syrov\w* chut\w*",
+        # Starch, as the packet for the whipped cream is.
+        r"(?<!instantni )pudinkov\w* pras(?:ek|k)\w*(?! (?:bez va|za stud|instant))", r"(?<!instantni )pudink\w* v prasku(?! (?:bez va|za stud|instant))", r"zlaty klas pudink\w*", r"ztuzovac\w* (?:do )?slehack\w*",
     ),
     Allergen.TREE_NUTS: (
-        r"(?:muskatov|bursk|zemn)\w* or\w+", r"kokosov\w* orech(?:|y|u|em|ech)\b",
+        r"(?:muskatov|bursk|zemn|tygr)\w* or\w+", r"kokosov\w* orech(?:|y|u|em|ech)\b",
         r"or(?:ech|is)\w* (?:muskatov|kokosov|bursk|zemn)\w*",
         r"vodn\w* kastan\w*", r"kastanov\w* (?:zampion|hub)\w*",
         r"(?:zampion|hub)\w* kastanov\w*",
     ),
+    Allergen.FISH: (r"koreni\w? na ryb\w*", r"rybi koreni\b"),  # not "rybí kořeněné filé"
     Allergen.MOLLUSCS: (
+        r"testovin\w* musl\w*",
         r"hliv\w* ustric\w*", r"ustric\w* hliv\w*", r"skoricov\w* sne(?:k|c)\w*",
     ),
 }
@@ -235,13 +251,13 @@ CZECH_CLEARED: Final[dict[Allergen, tuple[tuple[str, str | None], ...]]] = {
         # Czech adjectives clear it.
         (
             r"arasidov|burakov|sezamov|mandlov|orechov|liskooriskov|pistaciov|rajcatov"
-            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari",
+            r"|olivov|cesnekov|zazvorov|krevetov|ancovickov|sardelov|tamarindov|kari|wasabi|yum",
             r"past(?:a|y|e|u|ou)\b",
         ),
     ),
     Allergen.MILK: (
         (rf"{_VEGAN}|nemlecn|bezmlecn", None),
-        (_PLANT_MILK, r"ml(?:e|i)k|smetan|slehack"),
+        (_PLANT_MILK, r"ml(?:ie|e|i)k|smetan|slehack"),
         (r"rostlinn", r"ml(?:e|i)k|smetan|masl"),
         (
             _PLANT_MILK + r"|arasidov|burakov|kakaov|bambuck|slunecnicov|sezamov"

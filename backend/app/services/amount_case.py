@@ -10,6 +10,7 @@ Only listed nouns. Endings alone don't tell the gender ("sůl", "olej"), and
 """
 
 import re
+import unicodedata
 from typing import Final
 
 _MASCULINE: Final = {
@@ -74,3 +75,23 @@ def _declined(match: re.Match[str]) -> str:
 
 def decline_amounts(step: str) -> str:
     return _AFTER_AMOUNT.sub(_declined, step)
+
+
+#: Alone they name no one food: a cut, a dish, water, what every dish has.
+_NO_FOOD: Final = frozenset({
+    "voda", "maso", "sůl", "pepř", "koření", "prášek", "nápoj", "šťáva", "omáčka", "filet", "filé", "nať", "plec", "kýta", "panenka",
+    "koteleta", "stehno", "stehna", "prso", "prsa", "salát", "zelenina", "pečivo", "oříšek", "ořechy", "mléko", "sýr",
+    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony",
+})
+
+
+def genitives() -> list[tuple[str, str, str]]:
+    """Every food listed here as "cibule", and what it is after "bez" and after "nechci",
+    without accents: "cibule", "cibuli"."""
+    out = []
+    for noun, (genitive, _) in _NOUNS.items():
+        if noun not in _NO_FOOD:
+            accusative = noun[:-1] + {"a": "u", "e": "i"}[noun[-1]] if noun in _FEMININE and noun[-1] in "ae" else noun
+            gone, wanted = ("".join(c for c in unicodedata.normalize("NFKD", w) if not unicodedata.combining(c)) for w in (genitive, accusative))
+            out.append((noun, gone, wanted))
+    return out

@@ -1,24 +1,47 @@
 food,fk_id,note
 1029,545,
+2006,569,
+2016,404,
+2027,404,
 2053,373,
+2069,404,
 2070,455,
+2073,404,
 2074,404,
+2371,404,
+2375,404,
+5201,,FoodKeeper's 1 to 3 days for wine would take it out of the plans the next day.
 5214,,FoodKeeper's 1 to 3 days for wine would take it out of the plans the next day.
 5215,,FoodKeeper's 1 to 3 days for wine would take it out of the plans the next day.
+5216,,FoodKeeper's 1 to 3 days for wine would take it out of the plans the next day.
 7813,,FoodKeeper's 3 months are for American packs.
 7815,,FoodKeeper's 3 months are for American packs.
 8305,,FoodKeeper gives it no time once opened.
+8316,,FoodKeeper gives it no time once opened.
 8400,,FoodKeeper gives it no time once opened.
 9815,,FoodKeeper gives it no time once opened.
+10005,372,
+10028,372,
 11010,,FoodKeeper gives it no time once opened.
+11043,,FoodKeeper gives it no time once opened.
+11101,,FoodKeeper gives it no time once opened.
+11105,,FoodKeeper gives it no time once opened.
+11128,,FoodKeeper gives it no time once opened.
+11132,,FoodKeeper gives it no time once opened.
+11160,,FoodKeeper gives it no time once opened.
 11179,354,
+11182,,FoodKeeper gives it no time once opened.
+11189,,FoodKeeper gives it no time once opened.
 11207,359,
+11210,354,
 11214,,FoodKeeper gives it no time once opened.
+11248,623,
 12001,,FoodKeeper gives it no time once opened.
 12020,,FoodKeeper gives it no time once opened.
 12060,,FoodKeeper gives it no time once opened.
 12066,,FoodKeeper gives it no time once opened.
 12068,,FoodKeeper gives it no time once opened.
+12069,,FoodKeeper gives it no time once opened.
 12071,490,
 12072,,FoodKeeper gives it no time once opened.
 12100,3,
@@ -27,6 +50,7 @@ food,fk_id,note
 12120,3,
 12122,3,
 12123,3,
+12300,,FoodKeeper gives it no time once opened.
 12520,,FoodKeeper gives it no time once opened.
 12524,,FoodKeeper gives it no time once opened.
 12705,3,
@@ -37,14 +61,21 @@ food,fk_id,note
 12741,3,
 12749,3,
 12805,,FoodKeeper gives it no time once opened.
+12810,,FoodKeeper gives it no time once opened.
 12812,,FoodKeeper gives it no time once opened.
+12820,,FoodKeeper gives it no time once opened.
 13032,352,
 13033,352,
+13147,352,
 13184,352,
 13186,352,
 13187,370,
+13708,373,
+13712,373,
 13716,373,
 13730,373,
+13734,373,
+15020,,FoodKeeper gives it no time once opened.
 15203,416,
 18011,,"FoodKeeper says 1 to 2 days, which would take it out of the plans the next day."
 18041,602,
@@ -53,32 +84,47 @@ food,fk_id,note
 18112,408,"FoodKeeper has no such drink; its soy, almond and rice drinks all keep as long."
 18899,408,"FoodKeeper has no such drink; its soy, almond and rice drinks all keep as long."
 18900,421,
+18902,421,
 18904,428,
+18907,429,
 19016,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
 19027,383,
 19033,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
 19051,644,FoodKeeper times fresh milk by its pack date only; this is its shelf-stable milk.
 19060,644,
+19119,644,
+19200,644,
 19403,11,FoodKeeper's only opened cream is the ultra-pasteurised one.
 19410,,FoodKeeper gives it no time once opened.
 19417,11,
 19431,,FoodKeeper gives it no time once opened.
 19436,,FoodKeeper's only opened cream is the ultra-pasteurised one for whipping.
+19552,,FoodKeeper gives it no time once opened.
+19556,,FoodKeeper gives it no time once opened.
 19584,,FoodKeeper gives it no time once opened.
 19590,,FoodKeeper gives it no time once opened.
+19593,,FoodKeeper gives it no time once opened.
+19598,,FoodKeeper gives it no time once opened.
 19600,,FoodKeeper gives it no time once opened.
 19646,,FoodKeeper gives it no time once opened.
+19657,,FoodKeeper gives it no time once opened.
 19664,,FoodKeeper gives it no time once opened.
 19666,,FoodKeeper gives it no time once opened.
 19677,,FoodKeeper gives it no time once opened.
+19719,,FoodKeeper gives it no time once opened.
 19801,,FoodKeeper gives it no time once opened.
+19805,,FoodKeeper gives it no time once opened.
 19860,,FoodKeeper gives it no time once opened.
 19863,,FoodKeeper gives it no time once opened.
 19865,,"FoodKeeper says 1 to 2 days, which would take it out of the plans the next day."
+20011,372,
 20036,372,
+20051,372,
+20062,372,
 20066,372,
 20068,501,
 20079,372,
+20093,372,
 20099,415,
 20137,373,
 20155,372,
@@ -92,6 +138,7 @@ food,fk_id,note
 20272,415,
 20275,373,
 20308,,"FoodKeeper's 5 days are for the tin, not for the fermented one in a bag."
+20337,,FoodKeeper gives it no time once opened.
 20510,372,
 20511,372,
 20524,372,
@@ -101,7 +148,11 @@ food,fk_id,note
 20912,,FoodKeeper gives it no time once opened.
 20917,,FoodKeeper gives it no time once opened.
 23410,,FoodKeeper gives it no time once opened.
+23424,,FoodKeeper gives it no time once opened.
+23440,,FoodKeeper gives it no time once opened.
+23799,,FoodKeeper gives it no time once opened.
 25525,599,
+25596,,FoodKeeper gives it no time once opened.
 25598,,FoodKeeper gives it no time once opened.
 25620,,FoodKeeper gives it no time once opened.
 25621,181,
@@ -109,6 +160,7 @@ food,fk_id,note
 25930,485,
 25947,486,
 25948,487,
+25993,,FoodKeeper gives it no time once opened.
 26010,,FoodKeeper gives it no time once opened.
 26034,372,
 26035,372,
@@ -116,7 +168,9 @@ food,fk_id,note
 26039,372,
 26040,372,
 26046,,FoodKeeper gives it no time once opened.
+26119,372,
 26180,372,
+26275,147,
 28502,79,
 28803,515,
 28812,,FoodKeeper gives it no time once opened.
@@ -126,12 +180,26 @@ food,fk_id,note
 28900,515,
 28963,517,
 28964,514,
+30131,98,
 30134,98,
 30350,,"FoodKeeper's 3 days are for soft sliced salami, not for the dried kind."
 30789,192,
+30797,192,
 37001,,FoodKeeper gives it no time once opened.
+39212,28,
+39229,28,
 51550,,FoodKeeper gives it no time once opened.
 off:cottage,9,
 off:houskovy-knedlik,,FoodKeeper gives it no time once opened.
 off:tvaroh-jemny,,FoodKeeper gives it no time once opened.
 off:tvaroh-odtucneny,,FoodKeeper gives it no time once opened.
+usda:170067,372,
+usda:170845,,FoodKeeper times a grated cheese only while its pack is closed.
+usda:171019,625,
+usda:173562,623,
+usda:173592,623,
+usda:173961,565,
+usda:174074,599,
+mvt:01.270,,FoodKeeper gives it no time once opened.
+mvt:01.294,,FoodKeeper gives it no time once opened.
+mvt:10.177,,FoodKeeper gives it no time once opened.

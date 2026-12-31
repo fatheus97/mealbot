@@ -223,7 +223,7 @@ _DENY: dict[InfantRule, frozenset[str]] = {
     InfantRule.CHOKING: frozenset({
         # whole nuts / nut pieces
         "nut", "flaked almond",
-        "slivered almond", "nut brittle", "praline", "trail mix", "wholenut",
+        "slivered almond", "nut brittle", "praline", "trail mix", "popping corn", "liquorice", "wholenut",
         # stiff/chunky nut butter — the deny span is wider than the
         # "peanut butter" safe span, so containment fails and it flags.
         "crunchy peanut butter", "chunky peanut butter", "crunchy nut butter",
@@ -296,6 +296,8 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
         # Closes the hyphen hole: "butter-nut squash" hits bare `nut` because
         # "-" is not a word character.
         "butter-nut",
+        # The roll, not what goes into it.
+        "for burger/hotdog", "hot dog bun", "hot dog roll", "hotdog bun", "hotdog roll",
         # The prepared forms the prompt asks for.
         "quartered grape", "quartered cherry tomato", "grape seed oil",
     }) | _FINE_NUTS,
@@ -304,7 +306,7 @@ _SAFE: dict[InfantRule, frozenset[str]] = {
     # _find_violation_term already handle them.
     InfantRule.ADDED_SALT: frozenset({
         "no added salt", "no salt added", "no-salt", "un-salted",
-        "olive oil", "olive-oil",
+        "olive oil", "olive-oil", "pork, ham escalope",  # raw
     }),
     # "sugar snap peas" is a soft-cooked vegetable that bare `sugar` matches.
     InfantRule.ADDED_SUGAR: frozenset({

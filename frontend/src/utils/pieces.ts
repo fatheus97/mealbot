@@ -147,14 +147,17 @@ export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18
 // disagrees with the step. Flour, starch and powders are left out: a level
 // spoon holds 8 g and a heaped one twice that.
 const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
-  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|syrup|honey|mustard|mayonnaise|ketchup|extract)$/, 15],
-  [/(?:^| )sugar$/, 12.5],
+  [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|mustard|mayonnaise|ketchup|extract)$/, 15],
+  [/(?:^| )(?:honey|syrup|molasses|treacle)$/, 21],
+  [/(?:^| )sugar$/, 12.6],
 ];
-const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 2], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;
+// The same sizes, and the same way to the nearest, as app/services/spoons.py.
+const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 1.5], ["tea", 2], ["tea", 2.5], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;
 const CLOVE_G = 5;
+const GINGER_CM_G = 5;
 
-/** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic, or
- *  null when no spoon comes near it. Grams stay beside it: they are what the
+/** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic,
+ *  "2 cm (10 g)" for ginger, or null when no spoon comes near it. Grams stay beside it: they are what the
  *  fridge and the shopping list count with. */
 function spoonText(grams: number, canonicalName: string | null | undefined, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
   const vars = { grams: Math.round(grams) };
@@ -162,11 +165,16 @@ function spoonText(grams: number, canonicalName: string | null | undefined, { t,
     const cloves = Math.round(grams / CLOVE_G);
     return cloves >= 1 && cloves <= 6 ? tn("spoon.cloves", cloves, vars) : null;
   }
+  if (/^(?:fresh )?ginger(?: root)?$/.test(canonicalName ?? "")) {
+    const length = Math.round(grams / GINGER_CM_G);
+    return length >= 1 && length <= 6 ? `${length} cm (${vars.grams} ${t("unit.g")})` : null;
+  }
   const tablespoon = TABLESPOON_G.find(([name]) => name.test(canonicalName ?? ""))?.[1];
   if (!tablespoon) return null;
   const weight = ([spoon, n]: (typeof SPOONS)[number]) => n * (spoon === "tea" ? tablespoon / 3 : tablespoon);
-  const best = SPOONS.reduce((a, b) => (Math.abs(weight(b) - grams) < Math.abs(weight(a) - grams) ? b : a));
-  if (!(Math.abs(weight(best) - grams) <= PLAUSIBILITY_TOLERANCE * weight(best) + 0.01)) return null; // NaN too
+  const miss = (spoon: (typeof SPOONS)[number]) => Math.abs(weight(spoon) - grams) / weight(spoon);
+  const best = SPOONS.reduce((a, b) => (miss(b) < miss(a) ? b : a));
+  if (!(miss(best) <= PLAUSIBILITY_TOLERANCE + 0.001)) return null; // NaN too
   if (best[1] === 0.5) return t("spoon.halfTea", vars);
   return tn(best[0] === "tea" ? "spoon.tea" : "spoon.table", best[1], vars);
 }

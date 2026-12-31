@@ -720,7 +720,7 @@ export const en = {
     "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
-    "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
+    "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table, for some foods it does not have from the American table of the USDA and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
   "prefs.trackSnacks": "Track snacks from receipts",
   "prefs.trackSnacksHint":
     "If off, ready-to-eat items (desserts, snacks, drinks) are left out when you scan receipts or food photos",
@@ -947,7 +947,7 @@ export const en = {
     "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
-    "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. Only the first 20 are used.",
+    "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. “No mushrooms” counts like an ingredient to avoid. Only the first 20 are used.",
 
   // "Off" is NOT simply "uses the count": with a saved default layout in
   // Settings the count is ignored either way (plan_service._resolve_layout).
@@ -1059,6 +1059,8 @@ export const en = {
   "meal.freezeTitle": "Lock this meal",
   "meal.unfreezeTitle": "Unlock this meal",
   "meal.lockedWithSource": "Locked with the original meal",
+  "meal.people_one": "{count} person",
+  "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
   "meal.notCooked": "Not cooked",
   "meal.markCooked": "Mark as cooked",
@@ -1273,6 +1275,8 @@ export const en = {
   "nutrition.servings_one": "The dish is one serving.",
   "nutrition.servings_other": "The dish is split into {count} equal servings.",
   "nutrition.servingNote": "A serving is an equal share of the dish, not what any one person eats.",
+  "nutrition.servingByAge":
+    "These figures are for an adult's serving. Children eat with you, so they get a smaller share of the dish, by how much energy they need at their age.",
   "nutrition.notEnoughData":
     "Too few of this meal's ingredients could be counted to give a figure.",
   "nutrition.leftoverNote":
@@ -1297,7 +1301,7 @@ export const en = {
   "nutrition.matchedByAiHint":
     "* AI chose this row for the ingredient, and nobody has checked it. The values themselves come from the table.",
   "nutrition.captionCalculated":
-    "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split evenly between the servings.",
+    "Calculated from the Ciqual 2025 food composition table for the ingredient weights in this recipe, split between the servings.",
   // An Open Food Facts row (docs/nutrition-design.md, "Open Food Facts label
   // rows"): its confidence cell names how many products the median is of.
   "nutrition.labelMedian_one": "label median, {count} product",
@@ -1320,6 +1324,10 @@ export const en = {
   "nutrition.offNotice": "Contains information from {off}, which is made available here under the {odbl}.",
   "nutrition.offRows": "We publish the label values we use, under the same licence, {folder}.",
   "nutrition.offRows.folderLink": "in our public repository",
+  // {usda} is the link "FoodData Central (USDA)". Shown wherever one of its rows is.
+  "nutrition.usdaNotice": "Some foods that Ciqual does not have come from {usda}, the American food table. We recalculate its figures by the European rules.",
+  // {mvt} is the link "Matvaretabellen 2026", {licence} the link "CC BY 4.0".
+  "nutrition.mvtNotice": "A few foods, such as parsley root, come from {mvt}, the food table of the Norwegian Food Safety Authority ({licence}). Its figures are unchanged.",
   "nutrition.unavailable": "Nutrition figures are not shown for this plan.",
   "nutrition.unavailableHintLabel": "Why this plan has none",
   "nutrition.unavailableInfantHint":

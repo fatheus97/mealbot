@@ -8,7 +8,7 @@ A scan reads names as a shop prints them. A recipe asks for food the way a perso
 
 1. The model reads the name from the receipt or the photo, in the language of the app, with an English one beside it.
 2. What the owner decided in the admin goes first (`learnedname`, below).
-3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`own_key`).
+3. `shelf_name` (`app/core/shelf_names.py`) adds "v konzervě" when only the English name says the food is tinned, and looks the name up in the table. Case, word order and inflection do not matter (`own_key`). When it is not there, it is looked up once more without the word for how it was cut ("plátky", "diced"), except for stock and sugar.
 4. A name the table does not have stays as the model gave it.
 5. A food that is already in the fridge under another spelling joins that row (`named_as_at_home`). A row with a name the table gave up keeps it and gets no company: it was saved before.
 
@@ -33,6 +33,15 @@ Brand, producer, origin, farming, size, package and grade go. The animal and the
 When in doubt the more exact name wins. Too exact costs one line on a shopping list, too general spoils a dish.
 
 A row `x,x` says that somebody looked at the name and it is right as it is.
+
+## What belongs to a food somebody does not eat
+
+`backend/data/names/kinds.csv` (`lang,kind,name`) is for the list of foods to avoid: who writes "sýr" does not want brie either, and no rule of letters knows that. It is read by `names_of` in `app/services/left_out.py`, for the fridge a recipe may use (`is_avoided`), for the dishes of the week, and for a food turned down in a typed wish. Groups the allergen screen knows (fish, nuts, shellfish, dairy) are read there instead, and pork by the words of the halal diet (`holds_pork`).
+
+- `kind` is the first name of the food in `left_out.py`, or any other word people write there. Upper case, accents and endings of what they write do not matter for the foods of `left_out.py`.
+- Forms of the word itself need no row: "houbová polévka", "okurkami" and "jablečný" are found by `foods_named` (`app/core/food_words.py`).
+- A word that means another food beside its neighbour (olive oil, coffee beans, "koření na ryby") goes to `_NONE_OF_IT` in `app/services/week_outline.py`.
+- `python -m evals.replay --step plan.fridge --examples 20` shows what is still missed or hidden wrongly.
 
 ## What keeps it right
 

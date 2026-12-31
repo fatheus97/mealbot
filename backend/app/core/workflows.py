@@ -79,6 +79,10 @@ _PLAN: Final = Flow(
                  "Puts together the allergies, diets and ages of everybody the plan is for. "
                  "Without their consent to health data it stops here.",
                  RULE, "app/services/health_consent.py:resolve_eaters"),
+            Step("plan.wish", "What the wishes leave out",
+                 "“No mushrooms” typed among the tastes holds for every dish, like a food to avoid. "
+                 "“Dinners without meat” or “our son eats no fish” is left to the AI.",
+                 RULE, "app/services/left_out.py:leave_out_of_the_plan"),
             Step("plan.fridge", "What is at home",
                  "The fridge without food that is out of date, that confirmed plans still need or that "
                  "somebody must not eat, and with what spoils first marked.",
@@ -124,8 +128,8 @@ _PLAN: Final = Flow(
                  back="Back to the recipes. After the last try the dish is served as it is"),
         ),
         (
-            Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
-                 "beans from a tin rinsed.", RULE, "app/services/recipe_wording.py:tidy_wording"),
+            Step("plan.wording", "Language", "Czech grammar of amounts and times, spoons and pinches instead of grams, "
+                 "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",
@@ -150,12 +154,14 @@ _ONE_MEAL: Final = Flow(
     (
         (Step("meal.asked", "Says what they want", "Nothing, or in their own words, typed or dictated.",
               PERSON, "frontend/src/components/AddMeal.tsx"),),
-        (Step("meal.wish", "A diet in the words", "“Without meat” becomes a real rule for this dish.",
-              RULE, "app/services/diet_screen.py:diet_of_a_wish"),),
+        (Step("meal.wish", "What the words leave out", "“Without meat”, “no onion” or “gluten-free” becomes a real rule for this dish. In Czech, Slovak and English.",
+              RULE, "app/services/left_out.py:leave_out"),),
         (Step("meal.write", "One recipe", "Knows the rest of the week and every dish turned down so far.",
               AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, once they said what they want.",
               RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
+        (Step("meal.again", "Is it another dish at all?", "Compared by its foods, not by its name, with what was turned down and what they ate this week.",
+              RULE, "app/services/another_dish.py:same_dish", back="Back to the recipe, once, without those foods"),),
         (Step("meal.offered", "Yes, or no and why", "The plan does not change before the yes.",
               PERSON, "app/services/meal_proposals.py:sign_proposal", back="Back to the recipe, with the no and its reason"),),
         (Step("meal.in", "Into the plan", "The shopping list and what is reserved at home change with it. "
@@ -171,8 +177,10 @@ _COOK_NOW: Final = Flow(
     (
         (Step("now.asked", "Asks for a dish", "For whom, what kind of meal, a wish, only from home or not.",
               PERSON, "frontend/src/components/CookNowForm.tsx"),),
+        (Step("now.wish", "What the words leave out", "“No onion” or “gluten-free” becomes a real rule for this dish. In Czech, Slovak and English.",
+              RULE, "app/services/left_out.py:leave_out"),),
         (Step("now.write", "One recipe", "From what is at home first.", AI, "app/services/meal_planner.py:generate_partial_day"),),
-        (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets.",
+        (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, when the wish leaves some out.",
               RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
         (Step("now.missing", "“I don't have this”", "A substitute from the food at home, or the recipe written without it.",
               AI, "app/services/missing_ingredient.py:answer_missing"),),
@@ -229,9 +237,9 @@ _COOK: Final = Flow(
                  RULE, "app/services/fridge_service.py:allocate_fifo"),
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
-            Step("cook.health", "Apple Health and Health Connect", "One serving, only when every figure is known. "
-                 "Only in the phone apps. Meals cooked before can be added in Settings.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
-            Step("cook.waste", "Thrown away", "What went to waste and why.",
+            Step("cook.health", "Apple Health and Health Connect", "An adult's serving, only when every figure is known. "
+                 "Only in the phone apps. Meals cooked before can be added in Settings. The phone does not tell us, so there is no number.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
+            Step("cook.waste", "Thrown away", "What went to waste and why. Not counted here on purpose.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
         ),
         (Step("cook.moved", "“Not cooking today”", "The meal and the later ones of its kind move by a day.",
@@ -256,8 +264,10 @@ _NUTRITION: Final = Flow(
               RULE, "app/scripts/food_lookup.py:learn"),),
         (Step("nutrition.asks", "The owner decides", "On Sundays both models look again. What is left goes to a mail.",
               PERSON, "app/scripts/food_lookup.py:settle"),),
-        (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not.",
-              RULE, None, PLANNED),),
+        (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not. Recalculated the European way.",
+              RULE, "app/scripts/usda_rows.py:european"),),
+        (Step("nutrition.mvt", "A third official table", "The Norwegian one, for parsley root and a few more. Copied unchanged.",
+              RULE, "app/core/nutrition_reference.py:load_reference"),),
     ),
 )
 
@@ -283,18 +293,23 @@ _SAFE: Final = Flow(
     "the food in the fridge, and dried pulses are only told to the AI.",
     (
         (
-            Step("safe.allergens", "Words of 14 allergens", "And products that hide one. Checked, all but sulphites.",
+            Step("safe.allergens", "Words of 14 allergens", "And foods that hide one: eggs in a muffin, milk in a pizza. Checked, all but sulphites.",
                  RULE, "app/core/dietary_reference.py:resolve_dietary_context"),
             Step("safe.diets", "Foods a diet leaves out", "By the name of the food. Checked for five diets.",
                  RULE, "app/core/diet_foods.py:is_off_the_diet"),
-            Step("safe.children", "What a small child must not get", "By age. Checked.",
+            Step("safe.children", "What a child must not get",
+                 "By age. Checked in the finished recipe for a small child. Wine and other alcohol up to 15 years, "
+                 "coffee and tea up to 4, are only not shown to the AI.",
                  RULE, "app/core/diet_foods.py:is_not_for_the_age"),
             Step("safe.storage", "How long food keeps", "Rather a day less than a day more.",
                  RULE, "app/core/storage_reference.py:storage_reference"),
             Step("safe.opened", "How long it keeps once opened", "",
                  RULE, "app/services/fridge_dates.py:fridge_dates"),
-            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan. Told to the AI, not checked.",
-                 RULE, "app/core/pulses.py:dried_pulses"),
+            Step("safe.cooked", "Meat cooked through",
+                 "A recipe never leaves poultry, pork, liver or minced meat pink inside. A steak may be.",
+                 RULE, "app/services/recipe_wording.py:cook_through"),
+            Step("safe.pulses", "Dried pulses", "Soaked and boiled, never straight into the pan. A recipe that soaks no beans means a tin, and says so.",
+                 RULE, "app/services/recipe_wording.py:say_how_pulses_come"),
         ),
     ),
 )
@@ -359,7 +374,7 @@ _RELEASE: Final = Flow(
     (
         (Step("release.change", "A change", "On a branch of its own.", AI, "CLAUDE.md"),),
         (
-            Step("release.tests", "Tests", "Of the server and of the web.", RULE, ".github/workflows/ci.yml"),
+            Step("release.tests", "Tests", "Of the server and of the web, and of our rules on answers the AI gave once.", RULE, ".github/workflows/ci.yml"),
             Step("release.walk", "A walk through the app", "A real Chrome and a real Safari engine: "
                  "sign-up to the first plan, and a check of every main screen for people who see badly.",
                  RULE, "e2e/signup.mjs"),

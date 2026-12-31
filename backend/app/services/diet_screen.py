@@ -71,12 +71,14 @@ def read_by_name(diets: Collection[DietType]) -> frozenset[DietType]:
 
 def foods_off_the_diet(
     meals: Sequence[PlannedMeal], diets: Collection[DietType], *, language: str | None, allowed: Collection[str] = (),
+    prose: bool = False,
 ) -> list[str]:
     """The ingredients of ``meals`` that ``diets`` leave out, once each.
 
     Not the steps: "scramble the tofu like eggs" is no egg. ``allowed`` are foods
     somebody chose, the fridge a model was shown or the recipe it rewrites. A food
-    without an English name is read by its own: this is no allergy."""
+    without an English name is read by its own: this is no allergy. ``prose``: a
+    sentence stands in for an ingredient, where "pancakes" are the dish, not a pack."""
     kept = read_by_name(diets)
     if not kept:
         return []
@@ -93,7 +95,7 @@ def foods_off_the_diet(
         ):
             return False
         alone = meal.model_copy(update={"steps": [], "ingredients": [ing.model_copy(update={"name_en": names[1]})]})
-        return bool(allergens and screen_meals_for_allergens([alone], allergens, language=language))
+        return bool(allergens and screen_meals_for_allergens([alone], allergens, language=language, dish_name=prose))
 
     return list(dict.fromkeys(
         ing.name for meal in meals for ing in meal.ingredients
@@ -106,7 +108,7 @@ _CLAUSE: Final = re.compile(
     r"[,.;:!?\n]|\b(?=(?:se?|with|ale|but|rad[šs]i|raději|rad[šs]ej|spíše?|jen|jenom|třeba|maybe|rather|instead|just)\b)", re.IGNORECASE,
 )
 _MEAT = r"(?:m[aä]s[aou]|meat)\b"
-_NOT_WANTED = r"(?:nechc\w+|nejím\w*|nem[aá]m\w* (?:\w+ )?chu[tť]|nem[aá]m\w* rád\w*|(?:don'?t|do not) (?:want|eat|like|feel like)|not in the mood for)"
+_NOT_WANTED = r"(?:nechc\w+|nejím\w*|nejem\w*|nem[aá]m\w* (?:\w+ )?chu[tť]|nem[aá]m\w* rád\w*|(?:don'?t|do not) (?:want|eat|like|feel like)|not in the mood for)"
 _FILLER = r"(?:(?:na|žádn\w+|žiadn\w+|dnes\w*|teď|už|v[ůô]bec|jakéhokoli\w*|any) )*"
 #: "Bez masa", "nemám chuť na maso", "maso nechci", "bezmasé", "meatless". Not "bez mletého
 #: masa" nor "nechci maso z hrnce": that is one meat they do not want.
@@ -119,7 +121,7 @@ _NO_MEAT: Final = re.compile(
 )
 _PLANTS: Final = re.compile(r"\b(?:vegetari|(veg[aá]n))\w*", re.IGNORECASE)
 #: "Nechci bezmasé", "nemusí být bez masa". Not "nejlépe", and "nechci žádné maso" is no meat.
-_NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|not|don'?t|doesn'?t|needn'?t)\b", re.IGNORECASE)
+_NO_NO: Final = re.compile(r"\b(?:ne(?!jl|jr|jv)\w*|nie|not|don'?t|doesn'?t|needn'?t)\b", re.IGNORECASE)
 
 
 #: "Nemusí to být", "doesn't have to be", said before a diet.
@@ -135,6 +137,12 @@ _MEAT_AFTER_ALL: Final = re.compile(
     r"\b(?:chci|chtěl\w*|want|v[ií]ce?|viac|more|přidej|add|(?:klidně|rad[šs]i|raději|rad[šs]ej|actually|rather)(?: i)? (?:s|with)) "
     r"(?:(?:i|nějak\w+|trochu|trochou|some) )*(?:m[aä]s(?:o|a|u|em|om)|meat)\b", re.IGNORECASE,
 )
+
+
+def is_without_meat(wish: str) -> bool:
+    """Whether ``wish`` says it outright: "bez masa", not "vegetariánské", which in a list
+    of tastes can be one of several."""
+    return _NO_MEAT.search(wish) is not None
 
 
 def takes_a_diet_back(words: str) -> bool:

@@ -21,6 +21,7 @@ from app.core.nutrition_reference import Lang, load_reference
 from app.core.storage_reference import (
     COOK_KEY_COLUMNS,
     FOODKEEPER_FILE,
+    FRIDGE_NAME_COLUMNS,
     MAP_COLUMNS,
     OPENED_COLUMNS,
     RULE_COLUMNS,
@@ -37,7 +38,14 @@ from app.models.plan_models import (
     ReceiptScanResponse,
     ScannedReceiptItem,
 )
-from app.services.fridge_dates import STATE_FACTOR, FridgeDates, scan_date, suggested_date
+from app.services.fridge_dates import (
+    STATE_FACTOR,
+    FridgeDates,
+    Opened,
+    scan_date,
+    shipped_dates,
+    suggested_date,
+)
 from app.services.nutrition import item_key, recipe_key
 
 REF = load_reference()
@@ -96,6 +104,7 @@ def table(tmp_path: Path) -> Iterator[FridgeDates]:
     (tmp_path / "cook_keys.csv").write_text(",".join(COOK_KEY_COLUMNS) + "\n", encoding="utf-8")
     opened = [",".join(OPENED_COLUMNS), f"{CHICKPEA},904,", f"{TVAROH},,no figure"]
     (tmp_path / "opened.csv").write_text("\n".join(opened) + "\n", encoding="utf-8")
+    (tmp_path / "fridge_names.csv").write_text(",".join(FRIDGE_NAME_COLUMNS) + "\n", encoding="utf-8")
     (tmp_path / FOODKEEPER_FILE).write_text(
         json.dumps({"sheets": [{"name": "Product", "data": products}]}), encoding="utf-8",
     )
@@ -323,6 +332,27 @@ class TestOneResolver:
     def test_item_key_is_recipe_key(self, language: str, name: str, name_en: str | None) -> None:
         line = IngredientAmount(name=name, name_en=name_en, quantity_grams=200)
         assert item_key(name, name_en, language, REF) == recipe_key(line, language, REF)
+
+
+@pytest.mark.parametrize(("name", "language", "days"), [
+    # Foods of the nutrition table.
+    ("vepřová kotleta", "Czech", 3), ("vepřová panenka", "Czech", 3), ("kuřecí maso", "Czech", 1), ("kuřecí játra", "Czech", 1), ("pstruh", "Czech", 1),
+    ("diced lamb", "English", 3), ("duck breast", "English", 1),
+    # Names it has no food for (fridge_names.csv), in any word order.
+    ("celé kuře", "Czech", 1), ("Kuřecí křídla", "Czech", 1), ("maso hovězí", "Czech", 3), ("vepřové maso", "Czech", 3), ("jehněčí kýta", "Czech", 3),
+    ("celý pstruh", "Czech", 1), ("sumec", "Czech", 1), ("králík", "Czech", 2),
+    ("whole chickens", "English", 1), ("lamb chop", "English", 3),
+    # Cooked, frozen, cured, or no meat at all.
+    ("pečené kuře", "Czech", None), ("mražená kuřecí křídla", "Czech", None), ("roast chicken", "English", None), ("celé kuře v těstíčku", "Czech", None),
+])
+def test_how_long_raw_meat_and_fish_keep(name: str, language: str, days: int | None) -> None:
+    time = shipped_dates().keep_time(name, None, language)
+    assert (time.low_days() if time else None) == days
+
+
+def test_an_open_pack_of_wings_has_a_date() -> None:
+    assert shipped_dates().once_opened("kuřecí křídla") == Opened(2, several=True)
+    assert shipped_dates().once_opened("vepřová kotleta") == Opened(3, several=True)
 
 
 @pytest.mark.parametrize("template", ["receipt_scan.jinja", "receipt_scan_text.jinja", "food_photo_scan.jinja"])

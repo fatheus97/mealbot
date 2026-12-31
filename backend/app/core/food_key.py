@@ -87,6 +87,22 @@ _ONE_PURCHASE: Final = frozenset({
     "11008",  # ketchup
 })
 
+# Names with the figures of one of those foods that nobody buys in its place. A
+# name that gets its figures from a food above and is another thing to buy goes here.
+_APART: Final = (
+    "kořenová zelenina", "polévková zelenina", "root vegetables",  # carrot
+    "špičaté zelí", "sweetheart cabbage", "pointed cabbage",
+    "tenderstem broccoli",
+    "muškátový květ", "mace",
+    "ostrý kečup", "hot ketchup",
+    "chilli olej", "česnekový olej", "lanýžový olej", "dýňový olej",
+    "chili oil", "garlic oil", "truffle oil", "pumpkin seed oil",
+    # Somebody bought these for a reason.
+    "bílý jogurt bez laktózy", "lactose-free plain yogurt",
+    "zakysaná smetana bez laktózy", "lactose-free sour cream",
+    "mozzarella bez laktózy", "lactose-free mozzarella",
+)
+
 # Shapes that do for plain "těstoviny" and are always dried when a name says no more.
 # Not tagliatelle or fettuccine: they are often made with egg, and the name does
 # not say so.
@@ -107,6 +123,7 @@ _SAME: Final = {
     "mletá uzená paprika": "uzená paprika",
     "sweet paprika powder": "sweet paprika",
     "minced garlic": "garlic",
+    "mletá sušená cibule": "cibulový prášek",  # not the dried pieces
     **{f"{dry} {shape}": shape for shape in _PASTA for dry in ("suché", "sušené", "dried", "dry")},
 }
 
@@ -208,6 +225,7 @@ class _Names:
         }
         self._same = {self.form(name): self.form(other) for name, other in _SAME.items()}
         self._strict = {self._word(w) for w in _EVERY_WORD_COUNTS}
+        self._apart = {self.form(name) for name in _APART}
 
     def _word(self, word: str) -> str:
         if word not in self._czech and word not in self._stems:
@@ -236,7 +254,7 @@ class _Names:
             while word := next((w for w in sorted(form & self._droppable.keys()) if self._adds_nothing(w, form)), None):
                 form -= {word}
         row = self._rows.get(form)
-        if row is not None and row.food in _ONE_PURCHASE:
+        if row is not None and row.food in _ONE_PURCHASE and form not in self._apart:
             return row.food
         return " ".join(sorted(form)) or normalize_key(name)
 
@@ -244,6 +262,11 @@ class _Names:
 @lru_cache(maxsize=1)
 def _names() -> _Names:
     return _Names()
+
+
+def known_names(lang: str) -> tuple[str, ...]:
+    """Every name of the nutrition table in that language, "cs" or "en"."""
+    return tuple(key for other, key in nutrition_reference().aliases if other == lang)
 
 
 @lru_cache(maxsize=16384)  # the table of food names alone fills half of it

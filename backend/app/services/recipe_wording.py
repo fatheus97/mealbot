@@ -26,12 +26,22 @@ Tins. "Přidejte 200 g bílých fazolí v nálevu" leaves open whether the liqui
 in too (the owner, cooking, 2026-12-29). The weight is what is left without it, so
 a recipe that never says to drain them gets the sentence where they are first
 used, and "v nálevu" goes from the steps.
+
+Beans and chickpeas with no word of how they come. A recipe that says just "black beans" means a tin, unless it
+soaks them: 15 of 58 recorded recipes with beans or chickpeas (2026-12-30), all of
+them warming 240 g or so for minutes. Bought dry they would stay hard, and beans
+that are not soaked and boiled hard make people ill: five hours in water at least,
+fresh water, ten minutes at a hard boil; tins need nothing (Health Canada, "Lectins in
+Dry Legumes"; the same soaking for chickpeas from the German BfR, read 2026-12-30). So
+the name says it is a tin, and dry ones from home get the step that was missing.
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Final
 
+from app.core.food_words import said_at
+from app.core.pulses import dried_pulses
 from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
@@ -83,7 +93,20 @@ _SPELLING: Final = {
     **dict.fromkeys(("scedte", "scedťe"), "sceďte"),
     **dict.fromkeys(("hrci", "hrinci", "hroci"), "hrnci"),
     "stlumte": "ztlumte", "dušte": "duste", "sitku": "sítku", "lžički": "lžičky", "plechovki": "plechovky",
-    "porcje": "porce", "stáleho": "stálého", "celzia": "Celsia", "celszia": "Celsia",
+    "porcje": "porce", **dict.fromkeys(("stáleho", "stalého"), "stálého"), "celzia": "Celsia", "celszia": "Celsia",
+    # Once to six times each in 3,483 recorded recipes, one letter away from a common word.
+    **dict.fromkeys(("rozděřte", "rozděte", "rozděelte"), "rozdělte"), **dict.fromkeys(("zceďte", "oceďte", "sceďťe"), "sceďte"),
+    **dict.fromkeys(("majeránky", "majoránki", "marjoránky", "majránky"), "majoránky"), "majeránka": "majoránka",
+    **dict.fromkeys(("knédlíky", "knendlíky"), "knedlíky"), **dict.fromkeys(("dusťte", "dusete"), "duste"),
+    "apečte": "a pečte", "anasekejte": "a nasekejte", "peřte": "pečte", "opeřte": "opepřete", "dechte": "dejte", "podušte": "poduste",
+    "rozpálte": "rozpalte", "očištěte": "očistěte", "připavte": "připravte", "potrřete": "potřete", "namžte": "namažte", "naplnte": "naplňte",
+    "dochutťe": "dochuťte", "mísě": "míse", "mistek": "misek", "lžici": "lžíci", "pokrličkou": "pokličkou", "kastrůlu": "kastrolu",
+    "sůli": "soli", "vaječ": "vajec", "repkového": "řepkového", "papryky": "papriky", "čočki": "čočky", "šunki": "šunky", "cibulki": "cibulky",
+    "cizranu": "cizrnu", "cizrnè": "cizrně", "jasminové": "jasmínové", "jahly": "jáhly", "quinoau": "quinou", "okurkek": "okurek",
+    "stehien": "stehen", "gouláš": "guláš", "jížku": "jíšku", "omlety": "omelety", "guda": "gouda", "chute": "chutě",
+    "rozpustěného": "rozpuštěného", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "konstantního",
+    # In the names of dishes.
+    **dict.fromkeys(("jahlová", "jehlová"), "jáhlová"), "talír": "talíř", "duřenou": "dušenou", "síčková": "svíčková",
 }
 _MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
 
@@ -219,8 +242,140 @@ def _drain_tins(meal: PlannedMeal, tins: tuple[tuple[re.Pattern[str], str], ...]
             meal.steps[uses[0]] = f"{sentence} {meal.steps[uses[0]]}"
 
 
+#: Lentils and split peas are cooked from dry, without soaking.
+_SOAKED: Final = re.compile(r"fazole|cizrna|beans?|chickpeas?|garbanzos?")
+_SAID_DRY: Final = re.compile(r"\b(?:suš|such|dried\b|dry\b)")
+SOAKS: Final = re.compile(r"\b(?:na)?(?:moč|máč)|\bpřes noc\b|\bsoak|\bovernight\b", re.I)
+_CZECH_NAME: Final = re.compile(r"fazole|cizrna")
+
+
+def needs_soaking(name: str) -> bool:
+    return bool(_SOAKED.search(name.lower())) and bool(dried_pulses([name]))
+
+
+_SOAKED_IN: Final = re.compile(r"\b(?:vod[auy]|sůl|soda|water|salt|baking soda)\b", re.IGNORECASE)
+
+
+def is_soaked(name: str, meal: PlannedMeal) -> bool:
+    """Whether the recipe soaks ``name``: not where it soaks the rice, or leaves the chicken overnight."""
+    others = [ing.name for ing in meal.ingredients if ing.name != name and not _SOAKED_IN.search(ing.name)]
+    return any(
+        SOAKS.search(said) and (said_at(name, said) is not None or not any(said_at(o, said, listed=True) is not None for o in others))
+        for step in meal.steps for said in re.split(r"(?<=[.!?]) ", step)
+    )
+
+
+def say_how_pulses_come(meals: Iterable[PlannedMeal], *, home: Collection[str], tins: bool = True) -> None:
+    """Call beans and chickpeas a tin where the recipe uses them as one, in place.
+
+    ``home``: names in the fridge. What is there keeps its name, and when it is dry
+    and the steps never soak it, they do now. ``tins``: False for a baby, who gets
+    none (salt)."""
+    at_home = {name.strip().casefold() for name in home}
+    for meal in meals:
+        dry: list[str] = []
+        for ing in meal.ingredients:
+            if not needs_soaking(ing.name) or is_soaked(ing.name, meal):
+                continue
+            czech = bool(_CZECH_NAME.search(ing.name.lower()))
+            if ing.name.strip().casefold() in at_home or not tins or _SAID_DRY.search(ing.name.lower()):
+                dry.append(
+                    f"Den předem namočte do studené vody: {ing.name}. Pak vodu slijte, zalijte čistou "
+                    "a vařte doměkka, prvních 10 minut prudce." if czech else
+                    f"The day before, soak in cold water: {ing.name}. Then drain, cover with fresh water "
+                    "and boil until soft, the first 10 minutes hard."
+                )
+                continue
+            if ing.name_en and needs_soaking(ing.name_en):
+                ing.name_en = f"canned {ing.name_en}"[:100]
+            tinned = "Canned " if ing.name[:1].isupper() else "canned "
+            ing.name = (f"{ing.name} v konzervě" if czech else tinned + ing.name[:1].lower() + ing.name[1:])[:100]
+        meal.steps = dry + meal.steps
+
+
+#: Meat with bacteria all the way through, not only on its outside. A steak or a joint of beef
+#: or lamb may stay pink. UK Food Standards Agency, "Cooking your food", 2 and 4.2.
+_THROUGH: Final = re.compile(
+    r"\b(?:kuř[ea]|kurac|kurč|krůt|morč|morac|kach[nň]|kačac|kačic|vepř|bravč|(?<!hovězí )panenk|krkovi[cč]|sekan|karbanát|fašír|burger|klobás|čevap|játr|jater|pečeň\b|ledvink|srdíčk|králi[kč]"
+    r"|mlet\w+ (?:\w+ )?(?:mas|mäs|hověz|hoväd|jehn|jahň|telec|teľac)"
+    r"|chicken|turkey|duck|goose|poultry|pork|(?:minced|ground) (?:beef|lamb|meat|veal)|mince\b|meatball|patt(?:y|ies)\b|sausage|livers?\b|rabbit)", re.IGNORECASE,
+)
+_WHOLE_CUT: Final = re.compile(r"\b(?:steak|hověz|hoväd|jehn|jahň|telec|teľac|beef|lamb|veal|venison|sirloin|ribeye|losos|tuňák|tuniak|salmon|tuna)", re.IGNORECASE)
+_BROTH: Final = re.compile(r"\w+ (?:vývar|bujón|stock|broth|bouillon)\w*", re.IGNORECASE)
+#: "Dokud jsou uvnitř stále růžová". Not "dokud nejsou růžová", nor "dorůžova", which is golden.
+_STAYS_PINK: Final = re.compile(
+    r",? (?:dokud|než|až|aby|kým)(?: (?!ne(?!j)|nej?s|ztrat|strat|přestan|prestan|zmiz)\w+){0,6} (?P<colour>růžov|ružov)[áéý]\b(?: (?:uvnitř|uprostřed|vnútri))?(?= *(?:[.,;)]|$))",
+    re.IGNORECASE,
+)
+_ENGLISH_PINK: Final = re.compile(
+    r"(?P<till>\b(?:until|for|to|so|while|but)(?: (?:that|it|they|the|is|are|stays?|remains?|livers?|meat|still)){0,4} )?"
+    r"(?P<be>\b(?:be|is|are|stays?|remains?|leave it|serve(?: it)?) )?(?<!its )(?<!their )(?<!any )(?<!the )(?<!of )(?<!no longer )(?<!not )(?<!never )(?<!no )(?<!n't )(?:(?:still|just|slightly|lightly|barely|a little|a touch|a bit) )*\b(?:medium[- ]rare|rare|pink)"
+    r"(?: (?:inside|in the (?:middle|cent(?:er|re))))?(?= *(?:[.,;)]|$))", re.IGNORECASE,
+)
+_LIVER: Final = re.compile(r"\b(?:(?P<czech>játr(?!ov)|jater)|(?P<slovak>pečeň\b)|livers?\b(?! (?:p[aâ]t[eé]|spread|sausage|dumpling)))", re.IGNORECASE)
+_FRIED: Final = re.compile(r"opék|opeč|opek|smaž|orest|restuj|\b(?:fry|sear|saut[eé]|cook|brown)\b", re.IGNORECASE)
+_SAYS_DONE: Final = re.compile(r"(?:růžov|ružov)(?!\w* (?:pepř|sol|sůl|koren))|propeč|prepeč|pink(?! (?:pepper|salt))|cooked through", re.IGNORECASE)
+
+
+def cook_through(meals: Iterable[PlannedMeal]) -> None:
+    """No poultry, pork, liver or minced meat is left pink, in place. The model likes
+    chicken livers so, and a small child may eat them."""
+    for meal in meals:
+        foods = _BROTH.sub("", "; ".join(ing.name for ing in meal.ingredients))
+        only_such = _THROUGH.search(foods) is not None and _WHOLE_CUT.search(foods) is None
+        for at, step in enumerate(meal.steps):
+            if only_such or _THROUGH.search(_BROTH.sub("", step)):
+                meal.steps[at] = _ENGLISH_PINK.sub(lambda m: f"{m['be'] or 'until '}cooked through", _STAYS_PINK.sub(
+                    lambda m: ", kým vnútri nezmizne ružová farba" if m["colour"].lower() == "ružov" else ", dokud uvnitř nezmizí růžová barva", step,
+                ))
+        if any(_SAYS_DONE.search(step) for step in meal.steps):
+            continue
+        for at, step in reversed([*enumerate(meal.steps)]):
+            if (liver := _LIVER.search(step)) and _FRIED.search(step):
+                meal.steps[at] += " Uvnitř už nesmí být růžová." if liver["czech"] else " Vnútri už nesmie byť ružová." if liver["slovak"] else " No pink may be left inside."
+                break
+
+
+#: One, two to four, more: "1 minutu", "3 minuty", "5 minut".
+_CZECH_TIMES: Final = {"min": ("minutu", "minuty", "minut"), "h": ("hodinu", "hodiny", "hodin"), "s": ("sekundu", "sekundy", "sekund")}
+_SLOVAK_TIMES: Final = {"min": ("minútu", "minúty", "minút"), "h": ("hodinu", "hodiny", "hodín"), "s": ("sekundu", "sekundy", "sekúnd")}
+#: "Dalších 5 minut", but "další 3 minuty".
+_A_FEW: Final = {
+    "dalších": "další", "posledních": "poslední", "prvních": "první", "zbývajících": "zbývající", "následujících": "následující",
+    "zbylých": "zbylé", "každých": "každé", "celých": "celé", "ďalších": "ďalšie", "posledných": "posledné", "prvých": "prvé",
+}
+_TIME: Final = re.compile(
+    # What asks for "po dobu 3 minut".
+    r"(?P<of>\b(?:dob[uy]|během|behem|počas|průběhu|priebehu|do|od|z|ze|zo|kolem|okolo|bez|místo|namiesto) )?"
+    rf"(?:(?P<which>{'|'.join(_A_FEW)}) )?"
+    r"(?P<n>(?:\d+(?:[.,]\d+)? ?(?:[-–]|až|or|to) ?)?(?P<last>\d+(?:[.,]\d+)?))[ \u00a0]?"
+    r"(?P<unit>min(?:utes?|ut[uy]?|út[uy]?|s)|h(?:ours?|odin[uy]?|odín)|s(?:econds?|ekund[uy]?|ekúnd))\b", re.IGNORECASE,
+)
+_ENGLISH_STEP: Final = re.compile(r"\b(?:the|until|for|and|with)\b", re.IGNORECASE)
+#: What Slovak has and Czech has not: "restujte" and "nalijte" are said in both.
+_SLOVAK: Final = re.compile(r"[ľĺŕô]|ajte\b")
+
+
+def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
+    """ "Vařte 10 minutes" and "povařte 2 minut" as one says it."""
+    def said(match: re.Match[str]) -> str:
+        last = float(match["last"].replace(",", "."))
+        one, few, many = words["min" if match["unit"][0] in "mM" else match["unit"][0].lower()]
+        which, of = match["which"], match["of"] or ""
+        if of:
+            unit = few if last == 1 or last % 1 else many
+        else:
+            unit = one if last == 1 else few if last < 5 or last % 1 else many
+        if which and not of and unit == few:
+            few_of = _A_FEW[which.lower()]
+            which = few_of.capitalize() if which[0].isupper() else few_of
+        return f"{of}{which + ' ' if which else ''}{match['n']} {unit}"
+
+    return step if _ENGLISH_STEP.search(step) else _TIME.sub(said, step)
+
+
 def _czech(step: str) -> str:
-    step = _dry_meat(_MISSPELT.sub(_spelt, step))
+    step = _times(_dry_meat(_MISSPELT.sub(_spelt, step)), _CZECH_TIMES)
     # The case first: "2 g sůl" goes by the spoon only as "soli".
     return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step))))
 
@@ -254,12 +409,16 @@ def with_tidy_steps(meal: PlannedMeal) -> PlannedMeal:
 
 def _tidy_steps(meal: PlannedMeal) -> None:
     text = " ".join(meal.steps)
-    if re.search(r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
+    # An English recipe may name a food of the fridge in Czech: "300 g kuřecích prsou".
+    english = re.search(r"\b(?:the|until|with)\b", text) is not None
+    if re.search(r"[dhjk]ejte\b" if english else r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
         said = [*(ing.name for ing in meal.ingredients), *meal.steps]
         meal.name = honest_title(_MISSPELT.sub(_spelt, meal.name), said)
         _drain_tins(meal, _CZECH_TINS)
-    elif re.search(r"\b(?:the|until|with)\b", text):
+    elif english:
         meal.steps = [_english(step) for step in meal.steps]
         _drain_tins(meal, _ENGLISH_TINS)
+    elif _SLOVAK.search(text):
+        meal.steps = [_times(step, _SLOVAK_TIMES) for step in meal.steps]
     meal.wording = WORDING

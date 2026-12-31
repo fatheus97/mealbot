@@ -105,6 +105,15 @@ def _declared_max_items(model: type[BaseModel], field_name: str | None) -> int:
     return _DEFAULT_SANITIZED_MAX_ITEMS
 
 
+#: What a sentence may be made of. No < > { } | ` $ \\: it goes into the prompt.
+_NOT_IN_A_SENTENCE = re.compile(r"[^\w\s\-,.!?()'\"/]")
+#: A wish is a sentence, as long as the note of Cook Now.
+_MAX_WISH = 200
+
+#: Not "M&Ms".
+_TWO_FOODS = re.compile(r"(?<=\w{3})\s*[,/&+]\s*(?=\w{3})")
+
+
 def _sanitized_strings(
     model: type[BaseModel], v: object, field_name: str | None
 ) -> list[str]:
@@ -125,14 +134,21 @@ def _sanitized_strings(
     for item in v:
         if not isinstance(item, str):
             continue
+        if field_name == "taste_preferences":
+            # Cut, not dropped: "please don't put any mushrooms in it, we can't stand them" was
+            # ignored without a word, and so was an allergy said as politely.
+            if clean := _NOT_IN_A_SENTENCE.sub("", item)[:_MAX_WISH].strip():
+                cleaned.append(clean)
+            continue
         if len(item) > 50:
             continue
         # Unicode-aware whitelist: keep letters (incl. Czech/European
         # diacritics), digits, spaces, and a small set of harmless punctuation.
         # Still blocks prompt-injection vectors like { } < > | ` $ \ / etc.
-        clean = re.sub(r"[^\w\s\-,.]", "", item, flags=re.UNICODE).strip()
-        if clean:
-            cleaned.append(clean)
+        # "cibule/česnek" are two foods to avoid; as one entry the line below would make them one word.
+        for part in _TWO_FOODS.split(item) if field_name == "avoid_ingredients" else [item]:
+            if clean := re.sub(r"[^\w\s\-,.]", "", part, flags=re.UNICODE).strip():
+                cleaned.append(clean)
     return cleaned[: _declared_max_items(model, field_name)]
 
 
@@ -563,6 +579,10 @@ class MealPlanRequest(WhoEats):
     # is no health data, so it is stored with the plan and stays after a
     # withdrawal. A client setting it only makes its own plan stricter.
     child_age: AgeBand | None = None
+    # Server-set, from the same people: how many grown-up portions they eat of a dish
+    # together, when a child among them makes it less than people_count. For the
+    # figures only. A client setting it only changes those of its own plan.
+    portions: float | None = Field(default=None, gt=0, le=10)
     # What the person making this plan likes (User.tastes). Server-owned: the
     # endpoint overwrites what a client sends. Never stored with the plan
     # (exclude), which others in the household share: the privacy policy says
@@ -1339,6 +1359,8 @@ class MealPlanResponse(BaseModel):
     # the row the same way. The planner starts from it: a plan opened from a
     # list is confirmed, a repeated copy is not until it is confirmed.
     confirmed: bool = False
+    # For how many people its amounts are, from the row as well.
+    people_count: int | None = None
     # When the plan was finished (None = it was not), from the row as well.
     finished_at: datetime | None = None
     # Which version of the meals this is (api/plan.py content_version), so a
@@ -1419,9 +1441,10 @@ IngredientStatus = Literal["counted", "seasoning", "water", "not_counted"]
 NotCountedReason = Literal["not_recognised", "not_in_table", "amount_not_given", "frying_fat"]
 MealWithheldReason = Literal["legacy", "coverage", "leftover_unresolved"]
 PlanUnavailableReason = Literal["cook_now", "infant", "health_data_removed"]
-# The table a provenance row comes from: Ciqual 2025, or an Open Food Facts
-# label median (backend/data/nutrition/off).
-FoodSource = Literal["ciqual", "off"]
+# The table a provenance row comes from: Ciqual 2025, an Open Food Facts label
+# median (backend/data/nutrition/off), USDA FoodData Central (.../nutrition/usda) or
+# the Norwegian Matvaretabellen (.../nutrition/mvt).
+FoodSource = Literal["ciqual", "off", "usda", "mvt"]
 
 
 class IngredientNutrition(BaseModel):
@@ -1430,10 +1453,12 @@ class IngredientNutrition(BaseModel):
     grams: float
     status: IngredientStatus
     reason: NotCountedReason | None = None
-    # Which of the two ids is set says the source: alim_code for a Ciqual
-    # food, off_id for an Open Food Facts row.
+    # Which of the ids is set says the source: alim_code for a Ciqual food,
+    # off_id for an Open Food Facts row, usda_id for a row of the USDA, mvt_id for a Norwegian one.
     alim_code: int | None = None
     off_id: str | None = None
+    usda_id: str | None = None
+    mvt_id: str | None = None
     # Open Food Facts only: how many labels the medians are of. confidence,
     # a Ciqual letter, is then None.
     label_products: int | None = None
@@ -1454,8 +1479,11 @@ class MealNutrition(BaseModel):
     # None when no figure is shown; withheld_reason then says why.
     per_serving: NutrientValues | None
     withheld_reason: MealWithheldReason | None = None
-    # people_count x (1 + the meals that are leftovers of this one).
-    servings: int
+    # people_count x (1 + the meals that are leftovers of this one), or the
+    # grown-up portions of the people it is for (by_age).
+    servings: float
+    # Children eat less of it: the figure is a grown-up's portion.
+    by_age: bool = False
     # Nothing was left out (water and covered seasonings do not count as left out).
     complete: bool
     # Counted grams over all grams except water and 1 g seasoning placeholders.
@@ -1998,8 +2026,7 @@ class SingleRecipeRequest(WhoEats):
     def sanitize_note(cls, v: object) -> str | None:
         if v is None or not isinstance(v, str):
             return None
-        clean = re.sub(r"[^\w\s\-,.!?()'\"/]", "", v, flags=re.UNICODE).strip()
-        return clean or None
+        return _NOT_IN_A_SENTENCE.sub("", v).strip() or None
 
     @model_validator(mode="after")
     def _reconcile_diet(self) -> SingleRecipeRequest:

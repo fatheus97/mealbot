@@ -135,7 +135,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Terms of Service</h1>
-      <p class="muted">Last updated: <time datetime="2026-12-30">30 December 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2026-12-31">31 December 2026</time></p>
 
       <p>
         These are the terms you agree to by using Mealbot. They are written to match what the
@@ -448,12 +448,18 @@
         <strong>Nutrition figures.</strong> If you turn them on in Settings, Mealbot can show
         approximate energy, protein, fat and carbohydrate for the meals in your meal plans. We
         calculate them from the Ciqual 2025 food composition table published by Anses, using the ingredient
-        weights in the recipe, and split each dish evenly between its servings. For a few packaged
+        weights in the recipe, and split each dish evenly between its servings. When children eat with
+        you, we split it by how much energy each age needs instead. For a few packaged
         Czech foods that Ciqual does not have, such as bread dumplings and some kinds of tvaroh, we
         instead use the median of the nutrition labels of several products and brands, as recorded
-        in Open Food Facts, an open database anyone can edit. The meal's details show which
-        ingredients this applies to. A serving is an
-        equal share of the dish, not what any one person eats. Real values depend on the product,
+        in Open Food Facts, an open database anyone can edit. For some other foods Ciqual lacks,
+        such as capers or kimchi, we use FoodData Central, the food table of the U.S. Department of
+        Agriculture (USDA), and recalculate its figures by the European rules. A few foods, such as
+        parsley root, come unchanged from Matvaretabellen, the food table of the Norwegian Food Safety
+        Authority. The meal's details show
+        which ingredients this applies to. A serving is an
+        equal share of the dish, or an adult's share when children eat with you, not what any one
+        person eats. Real values depend on the product,
         the cut and how you cook it. Ingredients we cannot count are left out and listed next to
         the figure with the reason: we do not recognise them or they are not in the table, the
         recipe gives no amount, or they are frying fat and nobody knows how much of it is eaten.
@@ -462,14 +468,18 @@
       </p>
       <p>
         The figures are information, not dietary or medical advice. <strong>Do not use them to
-        dose insulin or any other medicine.</strong> Neither Anses nor Open Food Facts endorses
-        Mealbot. Source: Anses.
+        dose insulin or any other medicine.</strong> Neither Anses nor Open Food Facts nor
+        the USDA nor the Norwegian Food Safety Authority endorses Mealbot. Source: Anses.
         2025. Table de composition nutritionnelle des aliments Ciqual 2025.
         <a href="https://doi.org/10.57745/RDMHWY">https://doi.org/10.57745/RDMHWY</a>
         Some figures contain information from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, which is made
         available here under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>. We publish the
         label values we derived from it, under the same licence,
         <a href="https://github.com/fatheus97/mealbot/tree/main/backend/data/nutrition/off">in our public repository</a>.
+        Some figures come from: U.S. Department of Agriculture, Agricultural Research Service.
+        FoodData Central, 2019. <a href="https://fdc.nal.usda.gov">fdc.nal.usda.gov</a>.
+        Others come from: <a href="https://www.matvaretabellen.no">Matvaretabellen 2026</a>. Norwegian Food Safety Authority.
+        They are available under the licence <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>.
       </p>
       <p>
         <strong>Storage times and cooking temperatures.</strong> Next to a leftover in a meal

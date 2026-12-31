@@ -27,8 +27,15 @@ class Measured(NamedTuple):
 
 _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 27)
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
+_DEC31 = date(2026, 12, 31)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
+
+#: A step that runs the very rule of another one, and shows what was measured there.
+SAME_RULE: Final = {
+    "now.wish": "meal.wish", "meal.screens": "plan.allergens", "now.screens": "plan.allergens", "night.lookup": "nutrition.choose",
+    "meal.in": "cook.list",
+}
 
 EVALS: Final[tuple[Measured, ...]] = (
     # --- A new plan -------------------------------------------------------------------
@@ -82,14 +89,38 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.day", _DEC20, "Amounts followed by a word in the wrong Czech form", "71 %", "10 %", f"64 days each time, {_LITE}", 842),
     Measured("plan.wording", _DEC28, "Recipes with a slip in Czech grammar that our code puts right", None, "38 of 904", "recorded test recipes", 1068),
     Measured("plan.day", _DEC27, "Small amounts in grams instead of spoons", "145", "12", f"72 meals each time, {_LITE}", 1038),
+    Measured("plan.wording", _DEC30, "Recipes with 15 g or less of something still in grams", "18 %", "5 %",
+             "1,110 recorded Czech and English recipes, what is left is mostly fresh herbs", 1172),
+    Measured("plan.wording", _DEC31, "Pancake recipes with batter like water", "1 of 164", "0 of 164",
+             "recorded recipes with flour or oats; the owner met two more while cooking", 1177),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
+    Measured("plan.day", _DEC30, "Foods whose amount in the steps is not the one on the list", None, "29 of 2,395", "652 recorded English recipes, most of them amounts for one bowl", 1175),
     Measured("plan.nutrition", _DEC27, "Czech meals with every figure", "49 %", "85 %", "4 test weeks kept aside", 1039),
     Measured("plan.nutrition", _DEC27, "English meals with every figure", "38 %", "67 %", "5 test weeks kept aside", 1039),
+    Measured("plan.nutrition", _DEC30, "English meals with every figure", "81 %", "85 %", "652 recorded meals, not kept aside", 1171),
+    Measured("nutrition.usda", _DEC30, "English meals with every figure", "85 %", "89 %", "652 recorded meals, not kept aside", 1173),
+    Measured("nutrition.usda", _DEC30, "Czech meals with every figure", "91 %", "92 %", "458 recorded meals, not kept aside", 1173),
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
+    Measured("plan.shopping", _DEC31, "Foods on a recipe's list that no step uses", None, "6 of 8,000",
+             "1,182 recorded recipes. The other way round, no step weighs a food that the list lacks (7,232 amounts, water left out)"),
 
     # --- One meal ---------------------------------------------------------------------
+    Measured("plan.fridge", _DEC31, "Names in the fridge of a food somebody does not eat that the AI still saw", "725 of 1,419", "412 of 1,419",
+             "105 foods and what belongs to them, by an AI that had not seen the rule, at first sight"),
+    Measured("plan.fridge", _DEC31, "Foods hidden for a food they are not, like chicken for chickpeas", "97 of 908", "19 of 1,275", "the same 105 foods"),
+    Measured("plan.day", _DEC31, "Meals with a food somebody always avoids, though only the AI is asked", None, "0 of 294",
+             "recorded Czech weeks of December, without mushrooms and coriander"),
+    Measured("plan.wish", _DEC31, "Foods refused among the tastes of a plan that only the AI kept out", "633 of 633", "40 of 633",
+             "900 wishes by an AI that did not know the rule. Of the last 220, which nobody had seen, it missed 6 of 151 foods"),
+    Measured("plan.wish", _DEC31, "Wishes of a plan that hide a food nobody turned down", None, "0 of 900",
+             "the same wishes. Of the last 220 it was 10 at first: “pizza without mushrooms” is about pizza"),
+    Measured("meal.wish", _DEC31, "Typed refusals of a food that only the AI keeps to", "144 of 144", "89 of 144", "wishes by an AI that did not know the rule, no answer asked for"),
+    Measured("meal.wish", _DEC31, "Typed wishes where our check would refuse a food nobody turned down", None, "3 of 240", "the same wishes"),
     Measured("meal.write", _DEC20, "Rewritten meals that bring back a food the week already has", "7 of 7", "0 of 7", "breakfasts and dinners", 856),
     Measured("meal.write", _DEC29, "Later tries with the same main food as the dish turned down", "3 of 5", "0 of 5", f"five more tries of one meal, {_LITE}", 1116),
+    Measured("meal.again", _DEC31, "Replies wanting another dish, where the same foods could come again", "65 of 65", "27 of 65", "written by an AI that did not know the rule, at first sight, no answer asked for", 1180),
+    Measured("meal.again", _DEC31, "Swaps where the dish turned down or cooked this week came back", None, "0 of 25",
+             f"one made-up lunch, 5 kinds of reply, 5 answers each, {_LITE}", 1180),
     Measured("meal.offered", _DEC30, "Rounds where the AI forgets the food named first", None, "1 of 5, a known weakness", "“chicken”, then “something quicker”", 1153),
     Measured("now.write", _DEC28, "The dish somebody typed is the dish they get", "1 of 12", "14 of 16", f"pizza, noodles, something sweet, fried rice, {_LITE}", 1063),
     Measured("now.write", _DEC28, "Meat or fish when little is at home", "0 of 14", "12 of 12", "single recipes for two", 1079),
@@ -102,17 +133,51 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("scan.receipt", _DEC29, "Packs counted right", None, "121 of 130 from text, 75 of 78 from a picture", "4 made-up receipts", 1109),
     Measured("scan.photo", _DEC29, "Orders to the AI hidden in a pasted text that it obeyed", None, "0 of 4", "test texts", 1100),
     Measured("scan.keeps", date(2026, 11, 24), "Foods with a time from the official American table", None, "133, for 88 we give a date", "152 matches checked by hand", 644),
+    Measured("scan.names", _DEC31, "Names a scan gave that our table does not know", "20 of 163", "3 of 163",
+             "names from made-up receipts; the missing rows were added with that list at hand"),
     Measured("names.table", _DEC29, "Names two readers found wrong", "78 of 3,359", "0, all put right", "read by AI models. No person has read the table", 1124),
     Measured("names.table", _DEC29, "Foods that stopped matching a recipe after the change", None, "0 of 7,938", "old code against new", 1129),
 
     # --- Cooking ------------------------------------------------------------------------
     Measured("cook.mode", date(2026, 12, 25), "Timers that rang on a locked iPhone and iPad", None, "40 of 40", "simulators", 1014),
     Measured("release.android", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
-    Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "on time in the emulator, a real phone still to be tried", "one timer of two minutes", 1156),
+    Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "0.03 s", "one timer on a real phone", 1156),
 
     # --- Food knowledge -----------------------------------------------------------------
     Measured("nutrition.table", date(2026, 11, 15), "Meals with at least a figure of their energy", None, "84 %", "827 test answers, the ones the table was made from", 600),
     Measured("nutrition.table", date(2026, 11, 15), "Weight of Czech and Slovak plans that is not counted", "9.6 %", "5.1 %", "144 test answers", 607),
+    Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
+    Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
+    Measured("safe.diets", _DEC31, "Names in the fridge a diet leaves out and our words did not see, like rabbit", "64 of 2,357", "1 of 2,357",
+             "names sorted by AIs that did not know the rule; the words were added with that list at hand. At first sight of the second list 5 of 219 were missed"),
+    Measured("safe.children", _DEC31, "Names in the fridge not for a child that the AI still saw, mostly wine and coffee", "254 of 421", "1 of 421", "the same names, three ages. At first sight of the second list 6 of 86 were missed"),
+    Measured("safe.storage", _DEC31, "Meat and fish in the fridge without a storage time from our table", "391 of 499", "292 of 499",
+             "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
+    Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
+             "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
+    Measured("cook.taken", _DEC31, "Foods at home that a cooked meal would not take from the fridge", None, "0 of 1,217",
+             "102 recorded test days with food at home. 29 have a name like one at home and are another food, ground and fresh pepper"),
+    Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
+             "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
+             "it first missed 180 of 443 (260 before)"),
+    Measured("plan.wording", _DEC31, "Recipes that bake and never say to heat the oven", "391 of 1,362", "0 of 1,362",
+             "every recipe we have recorded that uses the oven. 76 of them named no temperature either"),
+    Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
+             "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
+    Measured("plan.wording", _DEC31, "Recipes that ask for half as much honey or syrup again", "10 of 80", "0 of 80",
+             "recorded English recipes read by a second reader in the role of a cook. A tablespoon counted as 15 g like oil, it is 21 g", 1192),
+    Measured("plan.wording", _DEC31, "Czech recipes with a misspelt word that our list now puts right", None, "75 of 3,483",
+             "every Czech recipe we have recorded. The words were found by code: rare, and one letter away from a common one"),
+    Measured("safe.cooked", _DEC31, "Recipes with fried chicken liver that kept it pink or did not say when it is done", "2 of 2", "0 of 2",
+             "every recipe we have recorded, 12,452. No other poultry, pork or mince was left pink, and the shortest time for chicken was 8 minutes in thin slices"),
+    Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
+    Measured("nutrition.mvt", _DEC31, "Czech recipes with a food without figures", "332 of 3,495", "238 of 3,495",
+             "all recorded test recipes, old ones too; most of it is parsley root"),
+    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "1,276 of 5,837",
+             "all recorded test recipes, old ones too"),
+    Measured("plan.nutrition", _DEC31, "Meals with no figure at all", "42 of 1,110", "32 of 1,110",
+             "recorded test recipes, Czech and English. The bones of a broth no longer hide the figure of the soup"),
+    Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),
     Measured("nutrition.choose", _DEC27, "Foods nobody had looked at that get a row", None, "11 of 60", f"{_LITE} and gpt-6-luna", 1047),
@@ -123,5 +188,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Running it -----------------------------------------------------------------------
     Measured("release.walk", date(2026, 12, 23), "From the front page to the first plan in a real browser", None, "40 s in Safari's engine, 31 s in Chrome", "a made-up AI", 922),
     Measured("release.walk", date(2026, 12, 23), "Unreadable text planted to see whether the scan finds it", None, "2 of 2 found", "26 screens, light and dark", 921),
+    Measured("release.tests", _DEC31, "Changes that came with a failing test", None, "2 of 200", "changes since 24 December. The tests run once before a change is sent, too"),
+    Measured("release.review", _DEC31, "Changes the second model stopped", None, "7 of 193", "the newest 193 changes it gave a verdict on"),
+    Measured("release.secrets", _DEC31, "Times it found something like a key", None, "3 of 500", "runs since 22 December"),
+    Measured("release.deploy", _DEC31, "Releases that went live without an error", None, "500 of 500", "since 28 November"),
+    Measured("release.alive", _DEC31, "Times the site did not answer", None, "1 of 65", "since 16 December. GitHub runs it every few hours, not as often as we ask"),
     Measured("night.backup", date(2026, 12, 22), "A lost database brought back from a backup", None, "every row, all 457 columns", "one rehearsal with a made-up account", 900),
 )

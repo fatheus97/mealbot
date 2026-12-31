@@ -27,7 +27,9 @@ The rules that decide what counts, per ingredient:
   lemon juice or garlic, a dried herb), "amount not given" otherwise (oil, honey).
 * a fat of 80 g or more per 100 g used at over 50 g per serving is frying fat,
   most of which stays in the pan: "not counted" rather than a wild overcount.
-* water is left out of both sides of the coverage ratio.
+* water is left out of both sides of the coverage ratio, and so are the bones
+  of a broth: nobody eats them. What they give to the broth is not known, so
+  the figure stays a lower bound.
 
 A meal shows a figure only when it was written to the weight rule
 (``grams_basis``) and at least COVERAGE_FLOOR of its grams are counted; a
@@ -102,6 +104,11 @@ BY_THE_PINCH: Final = frozenset({
 
 # "frozen", and the Czech "mražený" or "zmražený" in any ending.
 _FROZEN: Final = re.compile(r"frozen|z?mražen\w+")
+# Bones for a broth. Not marrow bones, whose marrow is eaten, nor bones "with meat".
+_BONES: Final = re.compile(
+    r"(?:(?:hovězí|telecí|vepřové|kuřecí|krůtí|jehněčí|kachní) )?(?:kosti|skelety?)(?: na (?:vývar|polévku))?"
+    r"|(?:(?:beef|veal|pork|chicken|turkey|lamb|duck|soup|stock) ){1,2}(?:bones|carcass(?:es)?)"
+)
 _ZERO: Final = NutrientValues(kcal=0.0, kj=0.0, protein=0.0, fat=0.0, carbohydrate=0.0)
 
 
@@ -190,7 +197,7 @@ Learned = Mapping[tuple[str, str], Food]
 
 
 def _ingredient(
-    ing: IngredientAmount, *, servings: int, lang: _Language, ref: NutritionReference, learned: Learned,
+    ing: IngredientAmount, *, servings: float, lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> IngredientNutrition:
     key = lang.key(ing, ref)
     base = IngredientNutrition(name=ing.name, grams=ing.quantity_grams, status="not_counted")
@@ -210,6 +217,8 @@ def _ingredient(
     found = base.model_copy(update={
         "alim_code": food.alim_code,
         "off_id": food.id if food.source == "off" else None,
+        "usda_id": food.id if food.source == "usda" else None,
+        "mvt_id": food.id if food.source == "mvt" else None,
         "label_products": food.products,
         "source_name": food.name,
         "state": state,
@@ -230,12 +239,20 @@ def _ingredient(
 
 
 def _row_source(row: IngredientNutrition) -> FoodSource:
+    if row.usda_id is not None:
+        return "usda"
+    if row.mvt_id is not None:
+        return "mvt"
     return "off" if row.off_id is not None else "ciqual"
 
 
 def is_placeholder(ing: IngredientAmount) -> bool:
     """A 1 g is_spice line: the recipe's "to taste", with no real amount."""
     return ing.is_spice and ing.quantity_grams == PLACEHOLDER_GRAMS
+
+
+def _is_bones(ing: IngredientAmount) -> bool:
+    return any(_BONES.fullmatch(normalize_key(name)) for name in (ing.name, ing.name_en) if name)
 
 
 def _seasons(food: Food) -> bool:
@@ -302,13 +319,13 @@ def reads_czech_first(language: str | None) -> bool:
 
 
 def _dish(
-    meal: PlannedMeal, *, day_index: int, meal_index: int, servings: int,
+    meal: PlannedMeal, *, day_index: int, meal_index: int, servings: float, by_age: bool,
     lang: _Language, ref: NutritionReference, learned: Learned,
 ) -> MealNutrition:
     rows = [_ingredient(ing, servings=servings, lang=lang, ref=ref, learned=learned) for ing in meal.ingredients]
     weighed = [
         (ing, row) for ing, row in zip(meal.ingredients, rows, strict=True)
-        if row.status != "water" and not is_placeholder(ing)
+        if row.status != "water" and not is_placeholder(ing) and not _is_bones(ing)
     ]
     denominator = sum(ing.quantity_grams for ing, _ in weighed)
     counted = sum(ing.quantity_grams for ing, row in weighed if row.status == "counted")
@@ -331,6 +348,7 @@ def _dish(
         per_serving=per_serving,
         withheld_reason=withheld,
         servings=servings,
+        by_age=by_age,
         complete=complete,
         coverage=coverage,
         ingredients=rows,
@@ -339,13 +357,14 @@ def _dish(
 
 
 def day_nutrition(
-    days: Sequence[SingleDayResponse], *, language: str | None, people_count: int,
+    days: Sequence[SingleDayResponse], *, language: str | None, people_count: int, portions: float | None = None,
     ref: NutritionReference, learned: Learned = MappingProxyType({}),
 ) -> list[DayNutrition]:
     """Per-meal and per-day figures for a plan's days, leftovers credited from
     their source so the batch day is not over-counted and the leftover day not
-    shown as zero."""
+    shown as zero. ``portions``: MealPlanRequest.portions, when children eat too."""
     lang = _Language.of(language)
+    eaten = portions or max(1, people_count)
     # How many leftover meals each dish also feeds: the batch the prompt sized.
     feeds: dict[tuple[int, int], int] = {}
     for meal in (m for day in days for m in day.meals):
@@ -358,7 +377,7 @@ def day_nutrition(
             if meal.leftover_of is None:
                 dishes[(d, m)] = _dish(
                     meal, day_index=d, meal_index=m,
-                    servings=max(1, people_count) * (1 + feeds.get((d, m), 0)),
+                    servings=eaten * (1 + feeds.get((d, m), 0)), by_age=portions is not None,
                     lang=lang, ref=ref, learned=learned,
                 )
     out: list[DayNutrition] = []
@@ -372,7 +391,7 @@ def day_nutrition(
             if source is None:
                 meals.append(MealNutrition(
                     day_index=d, meal_index=m, per_serving=None,
-                    withheld_reason="leftover_unresolved", servings=max(1, people_count),
+                    withheld_reason="leftover_unresolved", servings=eaten,
                     complete=False, coverage=0.0, ingredients=[], leftover_of=meal.leftover_of,
                 ))
                 continue
@@ -414,6 +433,8 @@ def plan_nutrition(
         return unavailable("infant")
     return PlanNutrition(
         available=True,
-        days=day_nutrition(days, language=request.language, people_count=people_count, ref=ref, learned=learned),
+        days=day_nutrition(
+            days, language=request.language, people_count=people_count, portions=request.portions, ref=ref, learned=learned,
+        ),
         source=_source(),
     )

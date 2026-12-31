@@ -1,5 +1,6 @@
-"""How often our rules catch what the AI got wrong, as daily totals: the numbers a
-prompt or a word list can be tuned by, on the admin's "How it works" tab.
+"""How often our rules catch what the AI got wrong, and a few steps nothing else keeps,
+as daily totals: the numbers a prompt or a word list can be tuned by, on the admin's
+"How it works" tab.
 
 Totals only. Never who asked, what was refused or which allergy it was for: together
 those are somebody's health data, so nothing but the name of a rule comes in here.
@@ -30,6 +31,12 @@ Rule = Literal[
     "served_off_diet", "gave_up",
     # The menu of the week: asked for, not usable or too late, its dishes, those taken out.
     "menus_asked", "menus_failed", "titles_read", "titles_excluded", "titles_slow",
+    # A dish offered for one meal, and how often it was one they had just turned down or eaten.
+    "dishes_offered", "dishes_again",
+    # A request refused because the household's allowance for the AI was used up.
+    "cap_reached",
+    # A scan that asked whether it got a name right, and the answers. A meal moved to the next day.
+    "names_asked", "names_answered", "meals_moved",
 ]
 
 _counts: ContextVar[Counter[str] | None] = ContextVar("rule_counts", default=None)
@@ -52,21 +59,25 @@ def capture_rules() -> Iterator[Counter[str]]:
         _counts.reset(token)
 
 
+async def add_to_today(session: AsyncSession, counts: Mapping[str, int], day: date | None = None) -> None:
+    """Add them to today's totals, saved by the caller's own commit."""
+    # Sorted, so two requests lock the rows in the same order.
+    for rule, times in sorted(counts.items()):
+        await session.execute(
+            insert(RuleCount).values(day=day or datetime.now(UTC).date(), rule=rule, count=times)
+            .on_conflict_do_update(index_elements=["day", "rule"], set_={"count": RuleCount.__table__.c.count + times})  # type: ignore[attr-defined]
+        )
+
+
 async def save_rule_counts(session: AsyncSession, counts: Mapping[str, int], day: date | None = None) -> None:
     """Add them to today's totals. Commits, after the request is done with the session.
     Never raises: the recipe is on its way already, or the request has an error of its own."""
     if not counts:
         return
-    day = day or datetime.now(UTC).date()
     try:
         # What the request left uncommitted it did not want kept.
         await session.rollback()
-        # Sorted, so two requests lock the rows in the same order.
-        for rule, times in sorted(counts.items()):
-            await session.execute(
-                insert(RuleCount).values(day=day, rule=rule, count=times)
-                .on_conflict_do_update(index_elements=["day", "rule"], set_={"count": RuleCount.__table__.c.count + times})  # type: ignore[attr-defined]
-            )
+        await add_to_today(session, counts, day)
         await session.commit()
     except Exception as exc:
         # The session is at its end, and closing it rolls back.

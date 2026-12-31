@@ -250,4 +250,4 @@ docs/               # dietary reference, landing-page plan
 
 Proprietary. Source is public for portfolio and review purposes only — see [LICENSE](LICENSE).
 
-The nutrition data in `backend/data/nutrition/` is the exception: the Open Food Facts rows in `off/` are under the Open Database License (ODbL) and the Ciqual values under the Licence Ouverte / Etalab 2.0, as [LICENSE](LICENSE) states.
+The nutrition data in `backend/data/nutrition/` is the exception: the Open Food Facts rows in `off/` are under the Open Database License (ODbL), the Ciqual values under the Licence Ouverte / Etalab 2.0, the USDA FoodData Central values in `usda/` in the public domain and the Norwegian values in `mvt/` (Matvaretabellen 2026, Norwegian Food Safety Authority) under CC BY 4.0, as [LICENSE](LICENSE) states.

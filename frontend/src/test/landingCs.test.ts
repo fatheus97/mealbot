@@ -296,7 +296,7 @@ describe("en/cs structural parity", () => {
       expect(alt(en)).toBeDefined();
       expect(alt(csHtml)).toBeDefined();
       expect(alt(csHtml)).not.toBe(alt(en));
-      expect(alt(csHtml)).toMatch(/alergen/i);
+      expect(alt(csHtml)).toMatch(/jídelníček/i);
     });
 
     it("each page ships open and carries the ids applyRegistrationCopy rewrites", () => {

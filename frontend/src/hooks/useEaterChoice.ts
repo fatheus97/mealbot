@@ -24,6 +24,8 @@ export interface Eater {
   born: string | null;
   /** Whole months of a child, null for a grown-up. */
   months: number | null;
+  /** What they eat of a dish, as a part of an adult's portion (backend/app/core/ages.py). */
+  portion: number;
   /** Why the server refuses to cook for them now: it needs your consent or
    *  another member's, or nobody has said what they must avoid. */
   stops: "yours" | "others" | "unknown" | null;
@@ -67,6 +69,7 @@ const ofMember = (m: HouseholdMember, userId: number | null) => ({
   profile: m.profile,
   born: null,
   months: null,
+  portion: 1,
   stops: m.needs_consent ? (m.id === userId ? ("yours" as const) : ("others" as const)) : null,
 });
 
@@ -83,6 +86,7 @@ const ofPerson = (p: HouseholdPerson, youConsent: boolean) => {
     profile: waits ? null : p.diet,
     born: p.born,
     months: p.born === null ? null : monthsOld(p.born, new Date()),
+    portion: p.portion ?? 1,
     stops: waits ? ("yours" as const)
       : p.diet_hidden ? ("others" as const)
         : p.diet === null ? ("unknown" as const) : null,
@@ -122,9 +126,8 @@ export function useNotChecked(): { yours: boolean; others: string[] } {
   };
 }
 
-/** A baby eats a few spoons of the others' food, a child up to six half a
- *  portion. Our starting estimate, not a figure from a source. */
-const portionOf = ({ months }: Eater) => (months === null || months >= 84 ? 1 : months < 12 ? 0 : 0.5);
+/** Rounded up, but a tenth of a portion over is not another person. As people_to_cook_for on the server. */
+const peopleFor = (portions: number) => Math.min(10, Math.max(1, Math.ceil(Number((portions - 0.1).toFixed(2)))));
 
 /** Who a plan or a Cook Now recipe is cooked for, for the form that sends it.
  *
@@ -169,7 +172,7 @@ export function useEaterChoice(): EaterChoice {
     },
     youNeedConsent: ticked.some((e) => e.stops === "yours"),
     unusedProfile: all.length === 0 ? (household?.members[0]?.profile ?? null) : null,
-    portions: Math.min(10, Math.max(1, Math.ceil(ticked.reduce((sum, e) => sum + portionOf(e), 0)))),
+    portions: peopleFor(ticked.reduce((sum, e) => sum + e.portion, 0)),
     who: people.length === 0 && everyMember ? "" : ticked.map((e) => e.key).join(),
   };
 }

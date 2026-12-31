@@ -51,7 +51,7 @@ import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
-import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, storageOf } from "../utils/leftovers";
+import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, mealsCookedFor, storageOf } from "../utils/leftovers";
 import { listFor, NO_TASTES } from "../utils/tastes";
 import { canSaveMeals, eatenAt, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 import { useHealthStore } from "../store/useHealthStore";
@@ -805,6 +805,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         nutritionSource={nutrition?.source ?? null}
         nutritionPending={showNutrition && nutritionLoading}
         traces={currentPlan.traces}
+        people={currentPlan.people_count}
+        meals={mealsCookedFor(currentPlan, idx, mealIdx)}
         cookTogglePending={cookMutation.isPending || uncookMutation.isPending}
         cookPending={cookMutation.isPending}
         favoritePending={favoriteMutation.isPending}

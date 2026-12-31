@@ -145,7 +145,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Obchodní podmínky</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-30">30. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2026-12-31">31. prosince 2026</time></p>
 
       <p>
         Toto jsou podmínky, se kterými souhlasíte tím, že Mealbot používáte. Jsou napsány tak,
@@ -459,11 +459,15 @@
         <strong>Výživové hodnoty.</strong> Pokud si je zapnete v Nastavení, Mealbot může u jídel ve
         vašich jídelníčcích ukázat přibližnou energii, bílkoviny, tuky a sacharidy. Počítáme je podle
         hmotností surovin v receptu z tabulky složení potravin Ciqual 2025, kterou vydává Anses. Každé
-        jídlo pak dělíme rovným dílem na porce. U několika balených českých potravin, které Ciqual nemá,
+        jídlo pak dělíme rovným dílem na porce. Když s vámi jedí děti, dělíme ho podle toho, kolik energie
+        potřebují ve svém věku. U několika balených českých potravin, které Ciqual nemá,
         například u houskového knedlíku a některých druhů tvarohu, místo toho používáme medián
         nutričních údajů z etiket několika výrobků a značek, jak jsou zapsané v otevřené databázi
-        Open Food Facts, kterou může upravovat kdokoli. V podrobnostech jídla uvidíte, kterých surovin
-        se to týká. Porce je stejný díl jídla, ne to, kolik sní konkrétní
+        Open Food Facts, kterou může upravovat kdokoli. U některých dalších potravin, které Ciqual nemá, například
+        u kaparů nebo kimči, bereme údaje z tabulky potravin FoodData Central amerického ministerstva
+        zemědělství (USDA) a přepočítáváme je podle evropských pravidel. Několik potravin, například kořenovou petržel,
+        bereme beze změny z tabulky Matvaretabellen norského úřadu pro bezpečnost potravin. V podrobnostech jídla uvidíte,
+        kterých surovin se to týká. Porce je stejný díl jídla, a když s vámi jedí děti, tak díl dospělého. Není to to, kolik sní konkrétní
         člověk. Skutečné hodnoty závisí na výrobku, kusu masa a způsobu přípravy. Suroviny, které
         nejde započítat, vynecháme a vypíšeme je u hodnot i s důvodem: nerozpoznáme je nebo nejsou
         v tabulce, recept neuvádí jejich množství, nebo jde o tuk na smažení, u kterého nikdo neví,
@@ -472,13 +476,17 @@
       </p>
       <p>
         Hodnoty jsou jen informace, ne výživové ani lékařské doporučení. <strong>Nepoužívejte je
-        k dávkování inzulinu ani jiných léků.</strong> Agentura Anses ani Open Food Facts Mealbot nijak
-        neschvalují ani nepodporují. Zdroj: Anses. 2025. Table de composition nutritionnelle des aliments Ciqual 2025.
+        k dávkování inzulinu ani jiných léků.</strong> Agentura Anses, Open Food Facts, USDA ani norský úřad pro bezpečnost potravin Mealbot
+        nijak neschvalují ani nepodporují. Zdroj: Anses. 2025. Table de composition nutritionnelle des aliments Ciqual 2025.
         <a href="https://doi.org/10.57745/RDMHWY">https://doi.org/10.57745/RDMHWY</a>
         Některé hodnoty obsahují informace z databáze <a href="https://world.openfoodfacts.org">Open Food Facts</a>, která je
         zde k dispozici pod licencí <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>. Hodnoty
         z etiket, které jsme z ní odvodili, zveřejňujeme pod stejnou licencí
         <a href="https://github.com/fatheus97/mealbot/tree/main/backend/data/nutrition/off">v našem veřejném repozitáři</a>.
+        Některé hodnoty pocházejí ze zdroje: U.S. Department of Agriculture, Agricultural Research
+        Service. FoodData Central, 2019. <a href="https://fdc.nal.usda.gov">fdc.nal.usda.gov</a>.
+        Další pocházejí ze zdroje: <a href="https://www.matvaretabellen.no">Matvaretabellen 2026</a>. Norwegian Food Safety Authority.
+        Jsou k dispozici pod licencí <a href="https://creativecommons.org/licenses/by/4.0">CC BY 4.0</a>.
       </p>
       <p>
         <strong>Doba uchovávání a teploty při vaření.</strong> U zbytků v jídelníčku a na posledním

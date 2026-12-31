@@ -23,6 +23,7 @@ from app.core.storage_reference import (
     COOK_KEY_COLUMNS,
     DATA_DIR,
     FOODKEEPER_FILE,
+    FRIDGE_NAME_COLUMNS,
     MAP_COLUMNS,
     OPENED_COLUMNS,
     RULE_COLUMNS,
@@ -40,9 +41,9 @@ NUTRITION = load_reference()
 # the nutrition table cannot silently go without a temperature line.
 ANIMAL = re.compile(
     r"\b(chicken|turkey|duck|goose|poultry|pork|beef|lamb|mutton|veal|rabbit|venison|meat|minced|sausage"
-    r"|frankfurter|ham|bacon|salami|serrano|lard|liver|egg|fish|salmon|cod|tuna|trout|carp|mackerel|herring"
+    r"|frankfurter|ham|bacon|boar|salami|serrano|lard|liver|egg|fish|salmon|cod|tuna|trout|carp|mackerel|herring"
     r"|sardine|pollock|hake|pangasius|tilapia|anchov(?:y|ie)|shrimp|prawn|mussel|squid|octopus|lobster"
-    r"|scallop|clam|crab|crayfish|halibut|swordfish|seabream|bass|haddock|saithe|snapper|pike)(?:e?s)?\b",
+    r"|scallop|clam|crab|roe|plaice|crayfish|halibut|swordfish|seabream|bass|haddock|saithe|snapper|pike)(?:e?s)?\b",
     re.IGNORECASE,
 )
 RAW = re.compile(r"\braw\b", re.IGNORECASE)
@@ -194,6 +195,21 @@ class TestShippedCookKeys:
         assert [k for k, c in STORAGE.cook_keys.items() if STORAGE.rules[c].core_c is None] == []
 
 
+class TestShippedFridgeNames:
+    """fridge_names.csv is for raw meat no nutrition food stands for. Where one does, its
+    map.csv row is read and a row here would never be."""
+
+    def test_no_name_is_a_food_of_the_nutrition_table(self) -> None:
+        assert len(STORAGE.fridge_names) >= 45
+        assert [key for lang, key in STORAGE.fridge_names if NUTRITION.lookup("en" if lang == "en" else "cs", key)] == []
+
+    def test_no_two_names_have_the_same_words(self) -> None:
+        assert len({(lang, sorted_form(lang, name)) for lang, name in STORAGE.fridge_names}) == len(STORAGE.fridge_names)
+
+    def test_none_is_frozen_or_cooked(self) -> None:
+        assert [name for _, name in STORAGE.fridge_names if re.search(r"mraž|frozen|peč|smaž|uzen|cooked|roast|smoked", name)] == []
+
+
 def _products() -> dict[str, dict[str, object]]:
     sheets = json.loads((DATA_DIR / FOODKEEPER_FILE).read_bytes())["sheets"]
     cells = next(sheet["data"] for sheet in sheets if sheet["name"] == "Product")
@@ -216,8 +232,8 @@ class TestShippedFridgeTimes:
     def test_the_mapped_rows_are_still_there(self) -> None:
         """A tripwire on a wiped or truncated fk column."""
         mapped = [r for r in STORAGE.foods.values() if r.fk_id]
-        assert len(mapped) >= 133
-        assert sum(1 for r in mapped if r.unopened and r.unopened.low_days() is not None) >= 88
+        assert len(mapped) >= 165
+        assert sum(1 for r in mapped if r.unopened and r.unopened.low_days() is not None) >= 120
 
     def test_no_fridge_time_for_a_food_kept_at_room_temperature(self) -> None:
         """The fridge list is the whole kitchen and a past date leaves food out
@@ -384,12 +400,13 @@ def _foodkeeper(*products: list[dict[str, object]]) -> str:
 
 def _write(
     tmp: Path, rules: list[str], foods: list[str], keys: tuple[str, ...] = (), foodkeeper: str | None = None,
-    opened: tuple[str, ...] = (),
+    opened: tuple[str, ...] = (), names: tuple[str, ...] = (),
 ) -> Path:
     (tmp / "rules.csv").write_text("\n".join([",".join(RULE_COLUMNS), *rules]) + "\n", encoding="utf-8")
     (tmp / "map.csv").write_text("\n".join([",".join(MAP_COLUMNS), *foods]) + "\n", encoding="utf-8")
     (tmp / "cook_keys.csv").write_text("\n".join([",".join(COOK_KEY_COLUMNS), *keys]) + "\n", encoding="utf-8")
     (tmp / "opened.csv").write_text("\n".join([",".join(OPENED_COLUMNS), *opened]) + "\n", encoding="utf-8")
+    (tmp / "fridge_names.csv").write_text("\n".join([",".join(FRIDGE_NAME_COLUMNS), *names]) + "\n", encoding="utf-8")
     (tmp / FOODKEEPER_FILE).write_text(_foodkeeper(FK_PRODUCT) if foodkeeper is None else foodkeeper, encoding="utf-8")
     return tmp
 
@@ -404,6 +421,17 @@ class TestLoaderRefuses:
         loaded = load_storage(_write(tmp_path, [RULE], [FOOD], (KEY, "cs,celé kuře,poultry")))
         assert loaded.rules["poultry"].core_c == 75
         assert loaded.cook_keys == {("en", "whole chicken"): "poultry", ("cs", "celé kuře"): "poultry"}
+
+    @pytest.mark.parametrize("names", [
+        ("cs,,7,DOP_Refrigerate",),
+        ("de,ganzes hähnchen,7,DOP_Refrigerate",),
+        ("cs,celé kuře,99999,DOP_Refrigerate",),  # no such product
+        ("cs,celé kuře,,",),
+        ("cs,celé kuře,7,Refrigerate_After_Opening",),
+    ])
+    def test_a_bad_fridge_name(self, tmp_path: Path, names: tuple[str, ...]) -> None:
+        with pytest.raises(StorageDataError):
+            load_storage(_write(tmp_path, [RULE], [FOOD], names=names))
 
     @pytest.mark.parametrize("keys", [
         (KEY, KEY),

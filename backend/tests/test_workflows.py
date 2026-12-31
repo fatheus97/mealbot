@@ -12,13 +12,14 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.workflow_evals import EVALS
+from app.core.workflow_evals import EVALS, SAME_RULE
 from app.core.workflows import FLOWS, State, steps
 from app.models.db_models import (
     FeedbackReport,
     LlmUsage,
     MachineCorrection,
     MachineGeneration,
+    MealEntry,
     MealPlan,
     PageStepCount,
     RuleCount,
@@ -66,6 +67,9 @@ def test_what_is_only_planned_names_no_code_and_has_no_results() -> None:
 def test_every_measurement_belongs_to_a_step() -> None:
     assert {result.step for result in EVALS} <= STEPS.keys()
     assert all(result.day >= date(2026, 10, 1) and result.after and result.how for result in EVALS)
+    assert SAME_RULE.keys() <= STEPS.keys()
+    measured = {result.step for result in EVALS}
+    assert set(SAME_RULE.values()) <= measured and not SAME_RULE.keys() & measured
 
 
 async def test_only_an_admin_sees_it(client: AsyncClient) -> None:
@@ -85,7 +89,9 @@ async def test_an_empty_database_gives_zeros_for_steps_that_exist(client: AsyncC
     assert [flow.id for flow in drawn.flows] == [flow.id for flow in FLOWS]
     by_id = {step.id: step for flow in drawn.flows for stage in flow.stages for step in stage}
     assert by_id.keys() == STEPS.keys()
-    assert sum(len(step.measured) for step in by_id.values()) == len(EVALS)
+    assert sum(len(step.measured) for step in by_id.values() if step.id not in SAME_RULE) == len(EVALS)
+    # Its rule is another step's, so are the results.
+    assert by_id["now.wish"].measured == by_id["meal.wish"].measured != []
     assert (by_id["plan.menu"].path, by_id["plan.menu"].function) == ("backend/app/services/week_outline.py", "draft_week")
     assert (by_id["release.tests"].path, by_id["release.tests"].function) == (".github/workflows/ci.yml", None)
     newest = [result.day for result in by_id["plan.day"].measured]
@@ -131,29 +137,45 @@ async def busy_day(db_session: AsyncSession, test_user: User) -> None:
     plan = MealPlan(
         household_id=test_user.household_id, created_by_user_id=user_id, days=1, meals_per_day=3, people_count=2,
         request_json=json.dumps({"language": "Slovak", "health_data_removed": True}), response_json=json.dumps({"days": [{"meals": meals}]}),
-        confirmed_at=now,
+        confirmed_at=now, start_date=(now - timedelta(days=1)).date(),
+    )
+    dish = MealPlan(
+        household_id=test_user.household_id, created_by_user_id=user_id, days=1, meals_per_day=1, people_count=2, kind="cook_now",
+        request_json="{}", response_json="{}", confirmed_at=now, start_date=(now - timedelta(days=1)).date(),
     )
     # A repeated plan was never generated, whatever became of it.
     broken = MealPlan(
         household_id=test_user.household_id, days=1, meals_per_day=1, people_count=2, request_json="{}", response_json="{\"days\": 3}",
         confirmed_at=now,
     )
-    db_session.add_all([plan, broken])
+    db_session.add_all([plan, dish, broken])
     await db_session.flush()
+    db_session.add_all([
+        # The first two were yesterday, the third is for today and nobody can say yet.
+        MealEntry(
+            household_id=test_user.household_id, meal_plan_id=of.id or 0, day_index=day, meal_index=meal, name="x", meal_type="lunch", meal_json="{}", cooked_at=at,
+        ) for of, day, meal, at in ((plan, 1, 1, now), (plan, 1, 2, None), (plan, 2, 1, None), (dish, 1, 1, now))
+    ])
     scans = [made("receipt_scan", foods=foods) for foods in (
         [_food("milk", 1000), _food("flakes", 500, "2027-03-01")], [_food("bread", 400), _food("butter", 250)], [_food("eggs", 500)],
     )]
     db_session.add_all([
         # Of the two plans of today one was a draft, gone when the next one was made.
         *scans, made("meal_plan", of=plan), made("meal_plan"), made("regenerate"), made("meal_plan", long_ago),
+        made("single_recipe"), made("single_recipe"), made("add_meal"),
         *(used("meal_plan", first.model, now) for _ in range(2)), used("meal_plan", "another-model", now),
         used("meal_plan", first.model, long_ago), used("food_lookup", "another-model", now),
-        PageStepCount(day=now.date(), step="landing", locale="cs", utm_source="", utm_campaign="", utm_content="", count=10),
+        *(PageStepCount(day=now.date(), step="landing", locale="cs", utm_source=source, utm_campaign=campaign, utm_content=page, count=n)
+          for source, campaign, page, n in (
+              ("", "", "", 1), ("newsletter", "", "", 1), ("seznam", "cs-search-1", "lednice", 2), ("instagram", "", "", 1),
+              ("chatgpt.com", "", "", 2), ("", "", "bezlepkovy-jidelnicek", 3),
+          )),
         PageStepCount(day=now.date(), step="register_open", locale="cs", utm_source="", utm_campaign="", utm_content="", count=2),
         FeedbackReport(user_id=user_id, kind="bug", message="A made-up report", status="accepted"),
-        FeedbackReport(user_id=user_id, kind="bug", message="Another one"),
+        FeedbackReport(user_id=user_id, kind="bug", message="Another one", status="spam"),
         *(RuleCount(day=now.date() - timedelta(days=ago), rule=rule, count=n) for ago, rule, n in (
             (0, "answers_read", 7), (1, "answers_read", 3), (1, "answers_allergen", 2), (40, "answers_allergen", 5), (0, "gave_up", 1),
+            (0, "dishes_offered", 4), (0, "cap_reached", 3), (0, "names_asked", 4), (0, "names_answered", 3), (0, "meals_moved", 2),
         )),
     ])
     await db_session.flush()
@@ -185,7 +207,12 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     # Three calls went into the two plans of the week, one into the older one.
     assert week["plan.day", "AI for one, on average"][0] > year["plan.day", "AI for one, on average"][0] > 0
     assert ("scan.receipt", "AI for one, on average") in week
-    assert ("now.write", "AI for one, on average") not in week  # none was made
+    assert ("now.missing", "AI for one, on average") not in week  # none was made
+    assert week["now.write", "Recipes cooked or kept"] == (1, 2)
+    assert week["cook.done", "Meals cooked"] == (2, None)
+    assert week["cook.done", "Cooked, of the meals planned for days that are over"] == (1, 2)
+    assert next(n for (step, label), n in week.items() if step == "meal.offered" and label.startswith("Said yes to")) == (1, 4)
+    assert week["plan.budget", "Requests refused, the allowance was used up"] == (3, None)
     assert week["plan.review", "Times dishes were made again"] == (1, None)
     # The nightly job asks two models on purpose.
     assert week["nutrition.choose", "Calls to the AI"] == (1, None)
@@ -197,7 +224,16 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["plan.confirmed", "Plans confirmed"] == (1, 2)
     assert week["customer.page", "Visits"] == (10, None)
     assert week["customer.signup", "Opened the form"] == (2, 10)
+    assert week["customer.page", "Of them nobody knows from where"] == (2, 10)
+    assert week["customer.ads", "Visits through an ad"] == (2, 10)
+    assert week["customer.posts", "Visits through a link on our Facebook or Instagram"] == (1, 10)
+    assert week["customer.search", "Visits from ChatGPT"] == (2, 10)
+    assert week["customer.search", "Visits that began on a page made for searching"] == (3, 10)
+    assert {step: n for (step, label), n in week.items() if label.startswith(("Answered, counted", "Meals moved"))} == {
+        "scan.question": (3, 4), "cook.moved": (2, None),
+    }
     assert week["feedback.owner", "Taken"] == (1, 2)
+    assert week["feedback.rules", "Turned down or spam"] == (1, 2)
     caught = {step: (value, of) for (step, label), (value, of) in week.items() if label.startswith("Answers sent back")}
     assert caught == {"plan.allergens": (2, 10), "plan.infants": (0, 10), "plan.diets": (0, 10)}
 

@@ -211,6 +211,24 @@ async def test_one_after_another_where_a_day_needs_the_one_before(
     assert rag.await_count == (7 if case == "cookbook examples" else 0)
 
 
+@pytest.mark.parametrize(("tastes", "left"), [
+    (["no mushrooms", "spicy"], {"duck breast"}), (["no meat"], {"button mushrooms"}),
+    (["dinners without meat", "mushrooms"], {"button mushrooms", "duck breast"}),
+])
+async def test_what_the_wishes_turn_down_is_in_no_day(
+    client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch, tastes: list[str], left: set[str],
+) -> None:
+    """Typed among the tastes, not into the list of foods to avoid: such food is not shown to the model."""
+    model = SlowModel().install(monkeypatch)
+    await client.put("/api/fridge", headers=auth_headers, json=[
+        {"name": name, "quantity_grams": 1000} for name in ("button mushrooms", "duck breast", "rice")
+    ])
+    resp = await client.post("/api/plan?days=7", headers=auth_headers, json={**BODY, "taste_preferences": tastes})
+    assert resp.status_code == 200, resp.text
+    told = " ".join(model.prompts.values())
+    assert {food for food in ("button mushrooms", "duck breast") if food in told} == left
+
+
 # ── What each day is told ───────────────────────────────────────────────────
 
 def _item(name: str, grams: float, **more: object) -> StockItemDTO:

@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import time
 from collections import defaultdict
 from itertools import zip_longest
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
+from fastapi import HTTPException
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
+from pydantic import ValidationError
 
 from app.core.ages import AgeBand
 from app.core.config import settings
@@ -42,6 +46,13 @@ from app.services.allergen_screen import (
     promised_by_name,
     screen_meals_for_allergens,
 )
+from app.services.another_dish import (
+    asks_for,
+    same_dish,
+    to_leave_out,
+    wants_another,
+    wants_it_used_up,
+)
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import (
     DietScreenError,
@@ -50,16 +61,25 @@ from app.services.diet_screen import (
     read_by_name,
     takes_a_diet_back,
 )
+from app.services.frying_oil import fry_in_another_oil
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
     screen_meals_for_infant,
 )
 from app.services.kitchen import HouseholdId
+from app.services.left_out import leave_out_of_the_plan
+from app.services.oven import heat_the_oven
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
-from app.services.recipe_wording import mend_letters, tidy_wording
+from app.services.recipe_wording import (
+    cook_through,
+    mend_letters,
+    say_how_pulses_come,
+    tidy_wording,
+)
 from app.services.rule_counts import count_rule
-from app.services.stock_meals import makes_a_main, not_enough_for
+from app.services.step_amounts import thicken_batter
+from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
 if TYPE_CHECKING:
@@ -106,6 +126,10 @@ SYSTEM_PROMPT = "You are a careful and realistic meal planner. ALWAYS return ONL
 # avoidance, so a clean result is expected on the first try; the retries are the
 # safety net for the primary generator.
 _MAX_ALLERGEN_SCREEN_RETRIES = 2
+#: Seconds for a dish and a second try at it: the web server gives up on a request after 120.
+_TIME_FOR_ONE_DISH = 90
+#: Less than this is no time for an answer, so none is paid for.
+_TIME_FOR_ONE_ANSWER = 15
 
 # The RAG path (``generate_single_day_with_rag``) gets NO retries — one attempt,
 # then it raises and ``generate_plan_days`` falls back to the standard pipeline,
@@ -224,6 +248,16 @@ async def _kept_to_home(
     for meal, foods, gone in zip(day.meals, home.foods, home.missing(day), strict=False):
         meal.from_home = foods is not None and not gone
     return day
+
+
+def _same_again_note(made: TriedDish, before: TriedDish) -> str:
+    # Both names were written by the model or typed by somebody.
+    names = (" ".join(dish.name.replace("<", "").replace(">", "").split())[:100] for dish in (made, before))
+    return (
+        '\n\n— An earlier answer was refused: <user_content type="refused_dish">{}</user_content> is made of the same food as '
+        '<user_content type="had_before">{}</user_content>, and another name does not make it another dish. '
+        "Cook another kind of dish, with another side and other vegetables."
+    ).format(*names)
 
 
 def _not_at_home_note(names: Iterable[str], meals: int) -> str:
@@ -395,7 +429,12 @@ async def ask_and_screen[A: _DayAnswer](
 
     def finished(raw: A, day: SingleDayResponse) -> tuple[A, SingleDayResponse]:
         correct_czech_slips(day.meals)
+        say_how_pulses_come(day.meals, home=owned, tins=youngest is not AgeBand.BABY)
+        thicken_batter(day.meals)  # first, while the steps say it in ml
+        cook_through(day.meals)
+        heat_the_oven(day.meals)
         tidy_wording(day.meals)
+        fry_in_another_oil(day.meals, home=owned)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day
 
@@ -575,6 +614,8 @@ async def generate_partial_day(
     slot_portions: list[int] | None = None,
     staples: Collection[str] = (),
     turned_down: Sequence[TurnedDown] = (),
+    eaten: Sequence[TriedDish] = (),
+    note: str | None = None,
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -594,43 +635,83 @@ async def generate_partial_day(
 
     ``turned_down`` is what they were offered for this one meal, with what they said
     to it. Their words decide the dish, so it may be made of the same food: fried
-    eggs for an omelette.
+    eggs for an omelette. Where they say no more than "something else", it is made
+    without what the turned-down dishes were made of (services/another_dish.py).
+
+    ``eaten`` is what they had lately or have in the plan. When the one meal asked for
+    comes back made of the same foods as one of these or of the turned-down ones, it
+    is asked for once more without them.
+
+    ``note`` is what somebody typed for the one dish of Cook Now. It is in
+    ``req.taste_preferences`` too, here only for what it leaves out ("bez cibule").
+    What the other wishes there turn down for every dish is left out too.
 
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import eatable, holds_avoided  # which imports this module
+    from app.services.week_outline import (  # which imports this module
+        eatable,
+        holds_avoided,
+        may_be_eaten,
+    )
 
-    words = [turn.said for turn in turned_down if turn.said]
-    wish = bool(words)
+    words = replies = [turn.said for turn in turned_down if turn.said]
+    checked = wish = bool(words)
     # What was said before "nemusí to být bez masa" sets no diet any more.
     words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
     # The latest words on their own first: "vlastně bez masa" after "něco se slaninou".
-    if wish and (diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language)):
+    words = words or [note or ""]
+    as_asked = req
+    if diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language):
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
+    # "Bez cibule" is checked in the finished dish, as what they always avoid is. An allergy
+    # said before "nemusí to být bez masa" still counts.
+    req = leave_out_of_the_plan(req, replies or words)
+    if req is not as_asked:
+        # Of several dishes at once the best answer is served, as in a whole plan.
+        checked = checked or len(slots_to_generate) == 1
         req.stock_items = eatable(req.stock_items, req)
+        req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
+        staples = [name for name in staples if may_be_eaten(name, req)]
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
-    kept = {
-        food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on
-    } if one_of_many or len(slots_to_generate) > 1 else set()
-    built_on = [] if req.stock_only or wish else [
+    to_use_up = {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
+    kept = to_use_up if one_of_many or len(slots_to_generate) > 1 else set()
+    refused = replaced_meals[-min(3, len(turned_down)):] if turned_down else []
+    latest = turned_down[-1].said if turned_down else None
+    open_to_any = wants_another(latest, refused[-1] if refused else None, turned_down[:-1])
+
+    def without(dishes: Sequence[TriedDish]) -> list[str]:
+        return [
+            food for food in to_leave_out(dishes, replies if latest else [*replies, ""], lambda food: food_key(food) in to_use_up)
+            if wish or not any(same_food(one, food) for one in asked)
+        ]
+
+    built_on = [] if req.stock_only else without(refused if open_to_any else []) if wish else [
         food for food in dict.fromkeys(dish.foods[0] for dish in replaced_meals if dish.foods)
         if food_key(food) not in kept and not any(same_food(one, food) for one in asked)
     ]
+
+    def out_of_sight(foods: Sequence[str]) -> MealPlanRequest:
+        keys = {food_key(food) for food in foods}
+        return req.model_copy(update={"stock_items": [i for i in req.stock_items if food_key(i.name) not in keys]})
+
     if built_on:
-        keys = {food_key(food) for food in built_on}
-        req = req.model_copy(update={"stock_items": [i for i in req.stock_items if food_key(i.name) not in keys]})
+        req = out_of_sight(built_on)
 
     # A lunch or dinner the food at home is not enough for is built on bought food.
     mains = [i for i, slot in enumerate(slots_to_generate) if slot in MAIN_MEALS]
     portions = [slot_portions[i] if slot_portions else 1 for i in mains]
-    missing = set() if req.stock_only else {*not_enough_for(req, req.stock_items, portions)}
-    if built_on and req.stock_items and req.youngest != AgeBand.BABY:
-        # After a few tries what is left is carrots and rice, and it cooked just those.
-        missing |= {*range(sum(makes_a_main(i.name, req.language) for i in req.stock_items), len(mains))}
-    bought = [] if wish else [slots_to_generate[mains[n]] for n in sorted(missing)]
+
+    def to_buy() -> list[str]:
+        missing = set() if req.stock_only else {*not_enough_for(req, req.stock_items, portions)}
+        if built_on and req.stock_items and req.youngest != AgeBand.BABY:
+            # After a few tries what is left is carrots and rice, and it cooked just those.
+            missing |= {*range(sum(makes_a_main(i.name, req.language) for i in req.stock_items), len(mains))}
+        return [] if wish else [slots_to_generate[mains[n]] for n in sorted(missing)]
+
+    bought = to_buy()
 
     async def generate(favourites: dict[str, Favourite], max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
@@ -668,7 +749,7 @@ async def generate_partial_day(
                 "past_meals": [*req.past_meals, *(turn.dish for turn in turned_down)],
             },
             max_retries=max_retries,
-            avoided=(lambda food: holds_avoided(food, req)) if wish else None,
+            avoided=(lambda food: holds_avoided(food, req)) if checked else None,
         )
 
     # Their own words may take as long as they take.
@@ -677,6 +758,7 @@ async def generate_partial_day(
         slot: pick for slot, pick in favourites_for(req, slots_to_generate, instead_of=replaced_meals).items()
         if not (pick.is_dish and takes_longer(pick.name, minutes.get(slot)))
     }
+    begun = time.monotonic()
     try:
         # One try for a favourite, as for a planned dish: one that cannot be
         # cooked without a declared allergen would fail every retry.
@@ -687,6 +769,33 @@ async def generate_partial_day(
         logger.warning("A favourite hit the screen, asking without it")
         favourites = {}
         response = await generate(favourites, _MAX_ALLERGEN_SCREEN_RETRIES)
+
+    if (turned_down or eaten) and len(response.meals) == 1 and not req.stock_only:
+        made = made_as(response.meals[0], req.language)
+        # A reply not read for sure is left to the model: sending back the dish they asked for is
+        # worse than cooking one they just had.
+        # Nothing turned down yet is a no without words too.
+        for_sure = open_to_any or wants_it_used_up(latest or "") and not asks_for(made, latest)
+        before = [*(refused if open_to_any else []), *(eaten if for_sure else [])]
+        again = next((dish for dish in before if same_dish(made, dish)), None)
+        count_rule("dishes_offered")
+        if again:
+            count_rule("dishes_again")
+        left = _TIME_FOR_ONE_DISH - (time.monotonic() - begun)
+        if again and left > _TIME_FOR_ONE_ANSWER:
+            built_on = [*dict.fromkeys([*built_on, *without([*refused, again])])]
+            req = out_of_sight(built_on)
+            bought = to_buy()
+            try:
+                async with asyncio.timeout(left):
+                    other = await generate({}, 0, _same_again_note(made, again))
+            except (ScreenError, HTTPException, TimeoutError, ValidationError) as exc:
+                # The first dish passed every screen, so it stands.
+                logger.warning("The second try for another dish failed: %s", type(exc).__name__)
+            else:
+                if len(other.meals) == 1 and not promised_by_name(
+                    other.meals[0], with_diet_allergens(req.allergens, req.diet_types), language=req.language):
+                    response = other
 
     if req.stock_only:
         home = HomeDay([req.stock_items for _ in response.meals], [*staples], shared=True)

@@ -225,6 +225,8 @@ async def require_generation_budget(
     if usage_budget.is_over_budget(budget):
         now = datetime.now(UTC).replace(tzinfo=None)
         retry_after = max(0, int((budget.reset_at - now).total_seconds()))
+        locale = resolve_locale(request)
+        await save_rule_counts(session, {"cap_reached": 1})
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
@@ -237,9 +239,7 @@ async def require_generation_budget(
                 # resolve_locale is the error handler's own precedence: the UI
                 # language in Accept-Language, then User.language (stamped by
                 # get_current_user upstream), then English.
-                "user_detail": usage_budget.cap_reached_message(
-                    budget, resolve_locale(request)
-                ),
+                "user_detail": usage_budget.cap_reached_message(budget, locale),
                 "code": "usage_cap_reached",
                 "tier": budget.tier,
                 "cap_eur": budget.cap_eur,

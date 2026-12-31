@@ -187,6 +187,18 @@ class TestKeys:
         meal = _first(_days([_meal(RICE, {"name": "frozen honey", "quantity_grams": 20})]))
         assert meal.ingredients[1].reason == "not_in_table"
 
+    @pytest.mark.parametrize(("name", "name_en"), [("hovězí kosti", "beef bones"), ("kuřecí skelet", None), ("beef soup bones", None)])
+    def test_the_bones_of_a_broth_do_not_hide_the_rest(self, name: str, name_en: str | None) -> None:
+        bones: dict[str, object] = {"name": name, "name_en": name_en, "quantity_grams": 800}
+        meal = _first(_days([_meal(RICE, bones)]))
+        assert meal.ingredients[1].status == "not_counted"
+        assert meal.per_serving is not None and not meal.complete  # what the broth takes from them is not known
+
+    @pytest.mark.parametrize("name", ["beef bones with meat", "marrow bones", "bone-in chicken thighs"])
+    def test_what_is_eaten_off_the_bone_still_does(self, name: str) -> None:
+        meal = _first(_days([_meal(RICE, {"name": name, "quantity_grams": 800})]))
+        assert (meal.per_serving, meal.withheld_reason) == (None, "coverage")
+
     def test_a_frozen_fridge_item_is_not_dated_as_the_fresh_food(self) -> None:
         # The fridge reads item_key; the fresh food's row would give it a few days.
         key = item_key("frozen chicken breast", None, "English", REF)
@@ -319,6 +331,13 @@ class TestWithheld:
 
 
 class TestLeftoversAndDays:
+    def test_children_get_a_smaller_share(self) -> None:
+        # Two adults and a one-year-old: 1,030 kcal by 2.33, not by 3.
+        meal = day_nutrition(
+            _days([_meal(RICE, CHICKEN)]), language="English", people_count=3, portions=2.33, ref=REF,
+        )[0].meals[0]
+        assert meal.by_age and meal.per_serving is not None and meal.per_serving.kcal == pytest.approx(1030 / 2.33)
+
     def test_a_leftover_takes_its_source_per_serving(self) -> None:
         days = _days([_meal(RICE, CHICKEN, name="Batch")],
                      [_meal(name="Leftovers", leftover_of={"day_index": 0, "meal_index": 0})])
@@ -394,11 +413,41 @@ class TestSources:
     def test_a_meal_with_nothing_matched_has_no_source(self) -> None:
         assert _first(_days([_meal({"name": "kohlrabi", "quantity_grams": 100})])).sources == []
 
-    def test_the_api_and_the_loader_name_the_same_two_sources(self) -> None:
+    def test_the_api_and_the_loader_name_the_same_sources(self) -> None:
         # plan_models keeps its own copy (it may not import the loader), and
-        # services/nutrition.py reads a row with no off_id as Ciqual. A third
-        # source must fail here first, so that reading is changed with it.
-        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off")
+        # services/nutrition.py reads a row without another source's id as
+        # Ciqual. A fifth source must fail here first, so that reading is
+        # changed with it.
+        assert get_args(ApiFoodSource) == get_args(FoodSource) == ("ciqual", "off", "usda", "mvt")
+
+    def test_a_row_of_the_american_table_names_its_source(self) -> None:
+        ref = load_reference()
+        capers = {"name": "capers", "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(capers)]), language="English", people_count=2, ref=ref)
+        meal, row = day.meals[0], day.meals[0].ingredients[0]
+        assert (row.status, row.alim_code, row.off_id, row.usda_id, row.label_products, row.confidence) == (
+            "counted", None, None, "usda:172238", None, None,
+        )
+        assert meal.sources == ["usda"] and meal.per_serving is not None
+        assert meal.per_serving.kcal == pytest.approx(ref.foods["usda:172238"].kcal)
+
+    @pytest.mark.parametrize(("name", "name_en"), [
+        ("petržel", "parsley root"), ("petržel", "parsley"), ("petržel kořenová", None), ("petržel (kořen)", "parsley root"),
+    ])
+    def test_the_root_of_a_czech_soup_comes_from_the_norwegian_table(self, name: str, name_en: str | None) -> None:
+        root: dict[str, object] = {"name": name, "name_en": name_en, "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(root)]), language="Czech", people_count=2, ref=load_reference())
+        meal, row = day.meals[0], day.meals[0].ingredients[0]
+        assert (row.status, row.alim_code, row.off_id, row.usda_id, row.mvt_id, row.confidence) == (
+            "counted", None, None, None, "mvt:06.051", None,
+        )
+        assert meal.sources == ["mvt"] and meal.per_serving is not None
+        assert meal.per_serving.kcal == pytest.approx(46)
+
+    def test_the_leaves_are_another_food(self) -> None:
+        leaves = {"name": "čerstvá petržel", "name_en": "fresh parsley", "quantity_grams": 200}
+        [day] = day_nutrition(_days([_meal(leaves)]), language="Czech", people_count=2, ref=load_reference())
+        assert day.meals[0].ingredients[0].alim_code == 11014
 
 
 class TestPlanAvailability:
@@ -510,6 +559,11 @@ class TestLoader:
         pytest.param("off:tvaroh-jemny", "A", 13, "an Open Food Facts food needs", id="off with a Ciqual letter"),
         pytest.param("off:tvaroh-jemny", None, None, "an Open Food Facts food needs", id="off without its count"),
         pytest.param("off:tvaroh-jemny", None, 0, "an Open Food Facts food needs", id="off with count 0"),
+        pytest.param("usda:172238", "A", None, "a usda food has no", id="usda with a Ciqual letter"),
+        pytest.param("usda:172238", None, 13, "a usda food has no", id="usda with a product count"),
+        pytest.param("usda:capers", None, None, NO_SHAPE, id="usda:capers"),
+        pytest.param("mvt:06.051", "A", None, "a mvt food has no", id="mvt with a Ciqual letter"),
+        pytest.param("mvt:6051", None, None, NO_SHAPE, id="mvt:6051"),
         pytest.param("off:Knedlík", None, 13, NO_SHAPE, id="off:Knedlík"),
         pytest.param("off_houskovy", None, 13, NO_SHAPE, id="off_houskovy"),
         pytest.param("x123", "A", None, NO_SHAPE, id="x123"),
@@ -852,6 +906,8 @@ class TestImporters:
         }
         assert importers == {
             "app/api/fridge.py", "app/api/recipe.py", "app/services/opened_packs.py", "app/services/plan_service.py",
+            # Counts the meats without a time. Nothing of the app reads evals.
+            "evals/replay.py",
         }
 
     def test_food_key_reads_no_figure(self) -> None:

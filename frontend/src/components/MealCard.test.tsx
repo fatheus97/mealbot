@@ -102,6 +102,15 @@ describe("MealCard", () => {
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
+  it("says for how many people the amounts are, and portions when they feed leftovers too", () => {
+    useLocaleStore.setState({ locale: "cs", explicit: true });
+    const { unmount } = renderCard({ meal: MEAL_CS, people: 2 });
+    expect(screen.getByText("· 2 osoby")).toBeInTheDocument();
+    unmount();
+    renderCard({ meal: MEAL_CS, people: 2, meals: 2 });
+    expect(screen.getByText("· 4 porce")).toBeInTheDocument();
+  });
+
   it("offers Something's missing only while the recipe can still change", async () => {
     const onMissing = vi.fn();
     const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {
@@ -623,6 +632,7 @@ describe("MealCard nutrition", () => {
     expect(panel.getByRole("cell", { name: "121 g" })).toBeInTheDocument();
     expect(text).toContain("The dish is split into 4 equal servings.");
     expect(text).toContain("not what any one person eats");
+    expect(text).not.toContain("adult");
     // Provenance: Ciqual name and code, whole kcal so the sum can be redone.
     expect(panel.getByRole("cell", { name: "Chicken, breast, raw (36018)" })).toBeInTheDocument();
     expect(panel.getByRole("cell", { name: "484" })).toBeInTheDocument();
@@ -678,6 +688,41 @@ describe("MealCard nutrition", () => {
     expect(
       screen.getByRole("cell", { name: "Bread dumpling (houskový knedlík), packaged (off:houskovy-knedlik)" }),
     ).toBeInTheDocument();
+  });
+
+  it("credits the Norwegian table with its licence, and only for its own rows", async () => {
+    const user = userEvent.setup();
+    const root = ing({ name: "petržel", alim_code: null, mvt_id: "mvt:06.051", source_name: "Parsley root, Norwegian, raw", confidence: null });
+    const { unmount } = renderCard({
+      nutrition: { ...FIGURE, ingredients: [ing({}), root], sources: ["ciqual", "mvt"] }, nutritionSource: SOURCE,
+    });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    const row = screen.getByRole("cell", { name: "Parsley root, Norwegian, raw (Matvaretabellen 06.051)" }).closest("tr");
+    expect(within(row!).getByRole("cell", { name: "Matvaretabellen" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Matvaretabellen 2026" })).toHaveAttribute("href", "https://www.matvaretabellen.no");
+    expect(screen.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0");
+    unmount();
+
+    renderCard({ nutrition: FIGURE, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.queryByRole("link", { name: "Matvaretabellen 2026" })).not.toBeInTheDocument();
+  });
+
+  it("credits the USDA for a row of the American table, and only then", async () => {
+    const user = userEvent.setup();
+    const capers = ing({ name: "capers", alim_code: null, usda_id: "usda:172238", source_name: "Capers, canned", confidence: null });
+    const { unmount } = renderCard({
+      nutrition: { ...FIGURE, ingredients: [ing({}), capers], sources: ["ciqual", "usda"] }, nutritionSource: SOURCE,
+    });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    const row = screen.getByRole("cell", { name: "Capers, canned (USDA 172238)" }).closest("tr");
+    expect(within(row!).getByRole("cell", { name: "USDA" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "FoodData Central (USDA)" })).toHaveAttribute("href", "https://fdc.nal.usda.gov");
+    unmount();
+
+    renderCard({ nutrition: FIGURE, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.queryByRole("link", { name: /USDA/ })).not.toBeInTheDocument();
   });
 
   it("marks a row AI chose, and explains the mark only when there is one", async () => {

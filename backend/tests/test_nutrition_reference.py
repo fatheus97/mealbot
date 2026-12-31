@@ -41,6 +41,7 @@ REF = load_reference()
 ALIASES = sorted(REF.aliases.values(), key=lambda a: (a.lang, a.key))
 EN_ALIASES = [a for a in ALIASES if a.lang == "en"]
 CS_ALIASES = [a for a in ALIASES if a.lang == "cs"]
+USDA_SHELVES = frozenset({"Beverages", "Cereals ready-to-eat", "Leavening agents", "Nuts", "Salad dressing", "Sauce", "Snacks", "Spices"})
 STATES = frozenset({"raw", "dried", "canned", "cooked", "powder", "neutral"})
 
 def word_gate(key: str, ciqual_name: str) -> bool:
@@ -48,6 +49,17 @@ def word_gate(key: str, ciqual_name: str) -> bool:
     segment: "chicken breast" passes on "Chicken, breast, ...", "carp" fails
     on "Beef carpaccio"."""
     return bool(words(key) & words(first_segment(ciqual_name)))
+
+
+def named_part(food: Food) -> str:
+    """The part of a food's name that says what it is. The USDA goes from the
+    kind to the food ("Cabbage, kimchi"), and so does the Norwegian table ("Cheese,
+    Halloumi"), so there it is the whole name, without the shelf it may begin with
+    ("Sauce, salsa")."""
+    if food.source not in ("usda", "mvt"):
+        return food.name
+    shelf, _, rest = food.name.partition(", ")
+    return (rest if shelf in USDA_SHELVES else food.name).replace(",", "")
 
 
 def seasoning_ok(food: Food) -> bool:
@@ -71,7 +83,7 @@ def energy_ok(food: Food) -> bool:
 def gate_failures(alias: Alias) -> list[str]:
     food = REF.foods[alias.food]
     failures = []
-    if alias.lang == "en" and not word_gate(alias.key, food.name):
+    if alias.lang == "en" and not word_gate(alias.key, named_part(food)):
         failures.append("word")
     if alias.lang == "en" and state_gate(alias.key, food.name):
         failures.append("state")

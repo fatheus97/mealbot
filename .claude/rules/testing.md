@@ -15,6 +15,13 @@ measured about it. It is only as true as the two lists it draws, so in the same 
   `backend/app/core/workflow_evals.py`. "Before" is what was live, never a draft of
   the same PR. No production numbers and no money there, the repo is public.
 
+## Recorded answers of the AI
+`tests/test_replay.py` runs our rules over answers a model gave once (`backend/evals/recordings`)
+and compares the numbers with `numbers.txt`. A change of the screens, the wording, the names or
+the nutrition table changes them: look at what changed (`python -m evals.replay --examples 10`),
+then keep them (`--write`) and put a real before and after into `workflow_evals.py`.
+Paid runs reuse recorded answers (`evals.run --count` first); see `backend/evals/README.md`.
+
 ## A green run is only evidence if you know what it ran against
 Sessions run in parallel worktrees and a checkout can move under you (see
 `.claude/rules/git.md` → Worktrees), so "all passed" can describe the wrong tree.

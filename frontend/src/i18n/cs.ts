@@ -669,7 +669,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
-    "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025 a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
+    "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025, u některých potravin, které v ní nejsou, z americké tabulky USDA a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
   "prefs.trackSnacks": "Sledovat sladkosti a snacky z účtenek",
   "prefs.trackSnacksHint":
     "Když je volba vypnutá, hotové výrobky (dezerty, snacky, nápoje) se při skenování účtenek a fotek jídla přeskočí",
@@ -870,7 +870,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
-    "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. Použije se prvních 20.",
+    "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. „Bez hub“ platí jako surovina, které se vyhnout. Použije se prvních 20.",
 
   "planner.customizeDaysHint":
     "Vypnuto: použije se vaše uložené výchozí rozvržení, a pokud žádné nemáte, počet z „Jídel denně“ · Zapnuto: přepíše se po dnech",
@@ -978,6 +978,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.freezeTitle": "Zamknout toto jídlo",
   "meal.unfreezeTitle": "Odemknout toto jídlo",
   "meal.lockedWithSource": "Zamčeno s původním jídlem",
+  "meal.people_one": "{count}\u00a0osoba",
+  "meal.people_few": "{count}\u00a0osoby",
+  "meal.people_many": "{count}\u00a0osoby",
+  "meal.people_other": "{count}\u00a0osob",
   "meal.cooked": "Uvařeno",
   "meal.notCooked": "Neuvařeno",
   "meal.markCooked": "Označit jako uvařené",
@@ -1175,6 +1179,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.servings_many": "Jídlo je rozdělené na {count} stejné porce.",
   "nutrition.servings_other": "Jídlo je rozdělené na {count} stejných porcí.",
   "nutrition.servingNote": "Porce je stejný díl jídla, ne to, kolik sní konkrétní člověk.",
+  "nutrition.servingByAge":
+    "Hodnoty platí pro porci dospělého. Jedí s\u00a0vámi děti, a\u00a0ty mají menší díl jídla podle toho, kolik energie ve svém věku potřebují.",
   "nutrition.notEnoughData":
     "U tohoto jídla se dá započítat příliš málo surovin, proto hodnoty neuvádíme.",
   "nutrition.leftoverNote":
@@ -1197,7 +1203,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.matchedByAiHint":
     "* Tenhle řádek k\u00a0surovině vybrala AI a\u00a0nikdo to zatím nezkontroloval. Samotné hodnoty jsou z\u00a0tabulky.",
   "nutrition.captionCalculated":
-    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno rovným dílem na porce.",
+    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno na porce.",
   "nutrition.labelMedian_one": "medián z etiket, {count} výrobek",
   "nutrition.labelMedian_few": "medián z etiket, {count} výrobky",
   "nutrition.labelMedian_many": "medián z etiket, {count} výrobku",
@@ -1214,6 +1220,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.offNotice": "Obsahuje informace z databáze {off}, která je zde k dispozici pod licencí {odbl}.",
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
   "nutrition.offRows.folderLink": "v našem veřejném repozitáři",
+  "nutrition.usdaNotice": "Hodnoty některých potravin, které v\u00a0tabulce Ciqual nejsou, bereme z\u00a0americké tabulky {usda} a\u00a0přepočítáváme je podle evropských pravidel.",
+  "nutrition.mvtNotice": "Hodnoty několika potravin, třeba kořenové petržele, bereme beze změny z\u00a0tabulky {mvt} norského potravinového úřadu ({licence}).",
   "nutrition.unavailable": "U tohoto jídelníčku se výživové hodnoty nezobrazují.",
   "nutrition.unavailableHintLabel": "Proč tu hodnoty nejsou",
   "nutrition.unavailableInfantHint":
