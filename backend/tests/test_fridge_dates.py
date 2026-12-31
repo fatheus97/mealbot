@@ -340,6 +340,7 @@ class TestOneResolver:
     ("diced lamb", "English", 3), ("duck breast", "English", 1),
     # Names it has no food for (fridge_names.csv), in any word order.
     ("celé kuře", "Czech", 1), ("Kuřecí křídla", "Czech", 1), ("maso hovězí", "Czech", 3), ("vepřové maso", "Czech", 3), ("jehněčí kýta", "Czech", 3),
+    ("celý pstruh", "Czech", 1), ("sumec", "Czech", 1), ("králík", "Czech", 2),
     ("whole chickens", "English", 1), ("lamb chop", "English", 3),
     # Cooked, frozen, cured, or no meat at all.
     ("pečené kuře", "Czech", None), ("mražená kuřecí křídla", "Czech", None), ("roast chicken", "English", None), ("celé kuře v těstíčku", "Czech", None),

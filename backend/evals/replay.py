@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
+from app.core.food_key import food_key
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
@@ -309,13 +310,29 @@ def _refused(food: str, req: MealPlanRequest) -> bool:
     return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
 
 
+def _listed(days: Sequence[Recording]) -> list[Number]:
+    """Two meals of a day use one food, by its English name: the list has to see it as one."""
+    twice = Number("cook.list", "foods of two meals the shopping list would show on two lines")
+    for day in days:
+        used: dict[str, dict[int, str]] = {}
+        for place, meal in enumerate(day.answer.meals):
+            for ing in meal.ingredients:
+                used.setdefault((ing.name_en or ing.name).lower().strip(), {})[place] = ing.name
+        for names in used.values():
+            if len(names) > 1:
+                twice.count(len({food_key(name) for name in names.values()}) > 1, " / ".join(sorted(set(names.values()))))
+    return [twice]
+
+
 def _storage(_: Sequence[Recording]) -> list[Number]:
-    """Raw meat first: a wrong guess of the AI matters most there."""
-    guessed = Number("safe.storage", "fridge names of meat our table has no storage time for")
+    """Raw meat and fish first: a wrong guess of the AI matters most there."""
+    guessed = Number("safe.storage", "fridge names of meat and fish our table has no storage time for")
+    seafood = [Allergen.FISH, Allergen.CRUSTACEANS, Allergen.MOLLUSCS]
     dates = shipped_dates()
     for lang, language in (("cs", "Czech"), ("en", "English")):
         for name in sorted({shelf for other, _, shelf in shelf_rows() if other == lang}):
-            if is_off_the_diet(name, [DietType.VEGETARIAN]):
+            dish = PlannedMeal(name="-", meal_type=MealType.DINNER, steps=[], ingredients=[IngredientAmount(name=name, name_en=name, quantity_grams=1)])
+            if is_off_the_diet(name, [DietType.VEGETARIAN]) or screen_meals_for_allergens([dish], seafood, language=language):
                 time = dates.keep_time(name, None, language)
                 guessed.count(time is None or time.low_days() is None, name)
     return [guessed]
@@ -351,7 +368,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _products, _storage, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _products, _storage, _listed, _another, _wishes)
 
 
 @cache

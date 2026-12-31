@@ -40,7 +40,7 @@ Choosing the pair for a food:
 
 - Raw meat no nutrition food stands for (a whole bird, wings, plain "hovězí maso") has its product in `fridge_names.csv`, by its name. A name the nutrition table knows does not belong there: its `map.csv` row is read. Pork belly has no product of its own and takes the pork shoulder's: every fresh cut of pork has 3 to 5 days.
 
-Since 31 December 2026 every raw meat and fresh fish of `data/names/shelf.csv` has a time, except shellfish, wild boar (not in FoodKeeper) and fish mostly sold frozen. `evals.replay --step safe.storage` counts what is left: sausages, bacon, salami and ready meals, whose packs carry a date.
+Since 31 December 2026 every raw meat and fresh fish of `data/names/shelf.csv` has a time, except shellfish, wild boar (not in FoodKeeper) and fish mostly sold frozen (pollock, pangasius). `evals.replay --step safe.storage` counts what is left: sausages, bacon, salami and ready meals, whose packs carry a date.
 
 Every food was matched against the product list, each match was checked a second time against the list, and the 152 matches were then read by hand. The rules above removed 20 of them, and a review before the PR moved lemon juice and frankfurters to the products above and added lime juice. That left 133 rows with a product, 88 of which gave a date; 32 rows of raw meat and fish were added on 31 December 2026.
 
