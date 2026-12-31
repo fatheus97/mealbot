@@ -283,7 +283,7 @@ def say_how_pulses_come(meals: Iterable[PlannedMeal], *, home: Collection[str], 
 #: Meat with bacteria all the way through, not only on its outside. A steak or a joint of beef
 #: or lamb may stay pink. UK Food Standards Agency, "Cooking your food", 2 and 4.2.
 _THROUGH: Final = re.compile(
-    r"\b(?:kuř[ea]|kurac|kurč|krůt|morč|morac|kach[nň]|kačac|kačic|vepř|bravč|panenk|krkovi[cč]|sekan|karbanát|fašír|burger|klobás|čevap|játr|jater|pečeň\b|pečien|ledvink|srdíčk|králi[kč]"
+    r"\b(?:kuř[ea]|kurac|kurč|krůt|morč|morac|kach[nň]|kačac|kačic|vepř|bravč|(?<!hovězí )panenk|krkovi[cč]|sekan|karbanát|fašír|burger|klobás|čevap|játr|jater|pečeň\b|ledvink|srdíčk|králi[kč]"
     r"|mlet\w+ (?:\w+ )?(?:mas|mäs|hověz|hoväd|jehn|jahň|telec|teľac)"
     r"|chicken|turkey|duck|goose|poultry|pork|(?:minced|ground) (?:beef|lamb|meat|veal)|mince\b|meatball|patt(?:y|ies)\b|sausage|livers?\b|rabbit)", re.IGNORECASE,
 )
@@ -296,12 +296,12 @@ _STAYS_PINK: Final = re.compile(
 )
 _ENGLISH_PINK: Final = re.compile(
     r"(?P<till>\b(?:until|for|to|so|while|but)(?: (?:that|it|they|the|is|are|stays?|remains?|livers?|meat|still)){0,4} )?"
-    r"(?<!no longer )(?<!not )(?<!never )(?<!no )(?<!n't )(?:(?:still|just|slightly|lightly|barely|a little|a touch|a bit) )*\b(?:medium[- ]rare|rare|pink)"
+    r"(?P<be>\b(?:be|is|are|stays?|remains?|leave it|serve(?: it)?) )?(?<!its )(?<!their )(?<!any )(?<!the )(?<!of )(?<!no longer )(?<!not )(?<!never )(?<!no )(?<!n't )(?:(?:still|just|slightly|lightly|barely|a little|a touch|a bit) )*\b(?:medium[- ]rare|rare|pink)"
     r"(?: (?:inside|in the (?:middle|cent(?:er|re))))?(?= *(?:[.,;)]|$))", re.IGNORECASE,
 )
-_LIVER: Final = re.compile(r"\b(?:(?P<czech>játr(?!ov)|jater)|(?P<slovak>pečeň\b|pečien)|livers?\b(?! (?:p[aâ]t[eé]|spread|sausage|dumpling)))", re.IGNORECASE)
+_LIVER: Final = re.compile(r"\b(?:(?P<czech>játr(?!ov)|jater)|(?P<slovak>pečeň\b)|livers?\b(?! (?:p[aâ]t[eé]|spread|sausage|dumpling)))", re.IGNORECASE)
 _FRIED: Final = re.compile(r"opék|opeč|opek|smaž|orest|restuj|\b(?:fry|sear|saut[eé]|cook|brown)\b", re.IGNORECASE)
-_SAYS_DONE: Final = re.compile(r"růžov|ružov|propeč|prepeč|pink|cooked through", re.IGNORECASE)
+_SAYS_DONE: Final = re.compile(r"(?:růžov|ružov)(?!\w* (?:pepř|sol|sůl|koren))|propeč|prepeč|pink(?! (?:pepper|salt))|cooked through", re.IGNORECASE)
 
 
 def cook_through(meals: Iterable[PlannedMeal]) -> None:
@@ -312,7 +312,7 @@ def cook_through(meals: Iterable[PlannedMeal]) -> None:
         only_such = _THROUGH.search(foods) is not None and _WHOLE_CUT.search(foods) is None
         for at, step in enumerate(meal.steps):
             if only_such or _THROUGH.search(_BROTH.sub("", step)):
-                meal.steps[at] = _ENGLISH_PINK.sub(lambda m: f"{'until ' if m['till'] else ''}cooked through", _STAYS_PINK.sub(
+                meal.steps[at] = _ENGLISH_PINK.sub(lambda m: f"{m['be'] or 'until '}cooked through", _STAYS_PINK.sub(
                     lambda m: ", kým vnútri nezmizne ružová farba" if m["colour"].lower() == "ružov" else ", dokud uvnitř nezmizí růžová barva", step,
                 ))
         if any(_SAYS_DONE.search(step) for step in meal.steps):

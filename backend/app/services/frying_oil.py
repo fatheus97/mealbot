@@ -9,14 +9,16 @@ from app.models.plan_models import PlannedMeal
 
 #: "Not suitable for roasting, frying and baking": Verbraucherzentrale, "Speiseöle – welche eignen sich
 #: für was?", 5 August 2026. It says nothing of the kind about walnut or pumpkin seed oil.
+#: No word end after "olej": the case ending behind it ("e", "em") stays in the text and still fits the new name.
 _LINSEED: Final = re.compile(
     r"\b(?P<stem>lněn|ľanov)(?P<ending>ý|ého|ému|ém|ým|om) olej|\b(?P<noun>olej(?:e|i|em)?) z lněných semínek|\b(?:flax ?seed|flax|linseed) oil\b", re.IGNORECASE,
 )
 _ENDING: Final = {"olej": "ý", "oleje": "ého", "oleji": "ém", "olejem": "ým"}
 #: "Rozehřejte pánev s olejem", "opékejte na oleji", "potřete olejem a pečte". Not "opečte chléb a pokapejte ho olejem".
+_COLD: Final = r"(?:(?!pokap|zakáp|zakap|přelij|prelej|dochu|smích|promích|vmích|zmieš|premieš|drizzle|dress|serve|toss|stir|mix|finish|season)[^.;])*?"
 _HEATED: Final = re.compile(
-    r"(?:rozehř|rozohr|rozpal|zahř|zohr|\bheat)(?:(?!pokap|zakáp|přelij|prelej|drizzle|dress|serve)[^.;])*?LINSEED"
-    r"|(?:smaž|opék|opeč|opek|orest|restuj|praž|\bfry|saut[eé]|\bsear|\bbrown|\bcook)[^.;]*? (?:na|in|with)(?: \S+){0,4}? LINSEED"
+    rf"(?:rozehř|rozohr|rozpal|zahř|zohr|\bheat){_COLD}LINSEED"
+    rf"|(?:smaž|opék|opeč|opek|orest|restuj|praž|\bfry|saut[eé]|\bsear|\bbrown|\bcook){_COLD} (?:na|in|with) {_COLD}LINSEED"
     r"|LINSEED[^.;]*?(?:\b(?:peč|upeč|zapeč|smaž|opék|opeč|opek|orest|restuj|griluj)|\b(?:roast|bake|fry|saut[eé]|grill)\b)", re.IGNORECASE,
 )
 _FOR_THE_PAN: Final = re.compile(r"(?:slunečnicový|řepkový|olivový|rostlinný|slnečnicový|repkový) olej|(?:sunflower|rapeseed|canola|olive|vegetable) oil", re.IGNORECASE)
@@ -24,7 +26,8 @@ _FOR_THE_PAN: Final = re.compile(r"(?:slunečnicový|řepkový|olivový|rostlinn
 
 def fry_in_another_oil(meals: Iterable[PlannedMeal], *, home: Collection[str]) -> None:
     """Linseed oil the steps heat becomes an oil for the pan, in place: the one the recipe has, else
-    one from ``home``, else sunflower oil. On a salad it stays."""
+    one from ``home``, else sunflower oil. A dish that never heats it keeps it; one that does changes
+    it everywhere, also on its salad, because the list has the oil once."""
     for meal in meals:
         linseed = next((ing for ing in meal.ingredients if _LINSEED.search(ing.name)), None)
         if linseed is None or not any(_HEATED.search(_LINSEED.sub("LINSEED", step)) for step in meal.steps):
