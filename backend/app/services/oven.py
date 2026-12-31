@@ -36,7 +36,7 @@ def heat_the_oven(meals: Iterable[PlannedMeal]) -> None:
         # Hotter than anything that stands on a stove or in the middle of a roast.
         if named := next((
             match for step in later for match in _DEGREES.finditer(step)
-            if int(match["hot"]) >= (250 if match["unit"] or match["short"] else 120)
+            if int(match["hot"]) >= (200 if match["unit"] or match["short"] else 90)
         ), None):
             hot = f"{named['hot']} °{'F' if named['unit'] or named['short'] else 'C'}"
         elif any(_IN_OUNCES.search(step) for step in meal.steps):

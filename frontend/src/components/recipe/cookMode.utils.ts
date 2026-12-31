@@ -81,7 +81,7 @@ const MINUTE_WORDS: readonly string[] = [
   "minuut",                                                 // Dutch
   "minut", "minuta", "minuty", "minutu", "minuter",         // Czech / Polish / Nordic / BCS
   "minutt", "minutter",                                     // Norwegian / Danish
-  "minúta", "minúty", "minút",                              // Slovak
+  "minúta", "minúty", "minút", "minútu",                    // Slovak
   "minuutti", "minuuttia",                                  // Finnish
   "perc", "percig", "percet",                               // Hungarian
   "mn", "dk", "dakika",                                     // French abbr. / Turkish
@@ -104,7 +104,7 @@ const SECOND_WORDS: readonly string[] = [
   "seconde", "secondes", "seconden",                        // French / Dutch
   "sekunde", "sekunden",                                    // German
   "secondo", "secondi",                                     // Italian
-  "sekund", "sekunda", "sekundy", "sekunder", "sekundi",    // Nordic / Slavic
+  "sekund", "sekunda", "sekundu", "sekundy", "sekunder", "sekundi",    // Nordic / Slavic
   "sekúnd",                                                 // Slovak
   "sekunti", "sekuntia",                                    // Finnish
   "vteřin", "vteřiny",                                      // Czech (alt.)
