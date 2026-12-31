@@ -1,12 +1,117 @@
 """How a wish, a dish title and a fridge name the same food, in Czech and English."""
 
 import re
+import unicodedata
+from collections.abc import Iterator
+from functools import lru_cache
 from typing import Final
 
 
 def words_of(text: str) -> list[str]:
     """Without commas and brackets: "rýže (bílá)" names "bílá"."""
     return re.findall(r"\w+", text.casefold())
+
+
+_VOWEL: Final = "[aeiouyáéíóúůýě]"
+#: Words whose other forms do not start with the word less its ending, or whose start is another food's.
+_IRREGULAR: Final = {
+    "pasta": "pastas?$", "paste": "pastes?$", "losos": "losos", "kokos": "kokos", "ananas": "ananas", "sýr": "sýr", "salsa": "salsa",
+    "pickles": "pickles?$", "fries": "fries$", "raisin": "raisins?$", "raisins": "raisins?$", "mango": "mango(?!l)", "mince": "mince$",
+    "lime": "limes?$", "limes": "limes?$", "pear": "pears?$", "pears": "pears?$", "corn": "corn(?!ed|ich)", "butter": "butter(?!milk|nut|scotch)",
+    "grape": "grape(?!f)", "grapes": "grape(?!f)", "honey": "honey(?!dew)", "cocoa": "cocoa", "goose": "goose(?!b)", "morels": "morels?$", "sekaná": "sekan(?:á|ou)$",
+    "bílky": r"bíl(?:ek|k(?!ovin))", "třešně": "třeš", "lišky": "liš(?:ky|ek|k[aá])", "chléb": "chl[ée]b(?!n?[ií][čc])", "kari": "kari(?!b)", "platýs": "platýs", "králík": "král[ií][kčc]", "mozzarella": "mozz?arel", "játra": "j[aá]t(?:r|[ýé]r)",
+    **dict.fromkeys(("kuřecí", "kuře"), "kuř[ea]"), **dict.fromkeys(("kuracie", "kura"), "kur(?:a|č)"), "ledvinky": r"ledvin(?:k\w*|ek|y|ám|ách|ami)$",
+    **dict.fromkeys(("chili", "chilli", "chile", "čili"), "ch?il(?:l?i|e(?:s|$))|čil[ií]"),
+    **dict.fromkeys(("vejce", "vajec", "vajíčka", "vajíčko", "vajcia"), "v[ae]j[ceí]"),
+    "med": r"med(?:u|em|y|ov\w*)?$", "mák": r"(?:mák|m[aá]ku|makem|makov\w*)$",
+}
+_SOFT: Final = {"n": "[nň]", "t": "[tť]", "d": "[dď]"}
+
+
+def _plain(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+
+
+@lru_cache(maxsize=4096)
+def _said(text: str) -> tuple[str, ...]:
+    """The words of ``text``, the longer ones without accents too: "citrón" is "citron"."""
+    words = words_of(text)
+    return (*words, *(plain for word in words if len(word) > 4 and (plain := _plain(word)) != word))
+
+
+def _says(food_word: str, text: str, adjectives: bool) -> Iterator[tuple[str, re.Match[str]]]:
+    """The words of ``text`` that are a form of ``food_word``. A short one is read with its
+    accents: "kopr" is not in "kopřivy"."""
+    form = _any_form(food_word, adjectives)
+    # Without its accents "kukuřičná" would be a form of "kukuřice", not only made of it.
+    both = len(food_word) > 4 and (adjectives or _plain(food_word) == food_word)
+    for word in _said(text) if both else words_of(text):
+        if found := form.match(word):
+            yield word, found
+
+
+def _form(word: str, adjectives: bool) -> str:
+    if form := _IRREGULAR.get(word):
+        return form
+    stem = word if word.endswith(("us", "ss")) else re.sub("(?<=..)s$", "", word)
+    if len(stem) < 4:
+        return f"{stem}(?:s|{_VOWEL})?$"
+    cut = re.sub(rf"(?:i(?=e$))?{_VOWEL}$", "", stem)
+    if len(cut) == 3 and adjectives:  # "rýže", "rýží"; "dýně", "dýňová"
+        return rf"{stem}|{cut[:2]}{_SOFT.get(cut[2], cut[2])}(?:{_VOWEL}|ou|em|ám|ách|ami|ov\w*)$"
+    if len(cut) >= 4:
+        stem = cut
+    # "Jablko", "jablečný".
+    softens = adjectives and len(stem) > 4
+    # The "e" comes and goes: "párek", "párky", "mrkev", "mrkve".
+    if ending := re.fullmatch(rf"(\w{{2,}}(?!{_VOWEL})\w)e?([kcčvrnl])", stem):
+        stem = f"{ending[1]}e?{ending[2]}"
+    return re.sub("[kcč]$", "[kcč]", stem) if softens else stem
+
+
+@lru_cache(maxsize=4096)
+def _any_form(word: str, adjectives: bool) -> re.Pattern[str]:
+    """How a word starts that says the same food: "okurek", "okurky", "okurkami", with
+    ``adjectives`` also "okurčí". Four letters are read as they stand, or with an ending
+    of their own, three with one more at most: "med" is no "medvěd"."""
+    form = _form(word, adjectives)
+    # Without its accents a short start is another food's: "tres" of "třešně", "krut" of "krůta".
+    long = word not in _IRREGULAR and len(re.sub(r"e\?|\[.*\]", "", form)) >= 5
+    return re.compile(f"(?:{form}|{_plain(form)})" if long else f"(?:{form})")
+
+
+def _wanted(food: str) -> list[str]:
+    words = [word for word in words_of(food) if len(word) > 2]
+    return [word for word in words if word != "sýr"] or words
+
+
+@lru_cache(maxsize=1024)
+def _any_of(foods: tuple[str, ...]) -> re.Pattern[str]:
+    """Finds most texts that name none of ``foods`` at once."""
+    firsts = {_any_form(words[0], True).pattern.replace("$", r"\b") for food in foods if (words := _wanted(food))}
+    return re.compile(rf"\b(?:{'|'.join(sorted(firsts))})" if firsts else "(?!)")
+
+
+def foods_named(foods: tuple[str, ...], text: str) -> list[str]:
+    """Which of ``foods`` ``text`` names, in any form, or what is made of them: "houby" in
+    "s houbami" and "houbová omáčka", not "chickpeas" in "chicken". Every word of it, so
+    "mleté maso" is no "mletá paprika"; "sýr niva" is said by "niva" too."""
+    if not _any_of(foods).search(" ".join(_said(text))):
+        return []
+    return [
+        food for food in foods
+        if (words := _wanted(food)) and all(any(_says(word, text, True)) for word in words)
+    ]
+
+
+def is_food(food: str, name: str) -> bool:
+    """Whether ``name`` says ``food`` itself in another form ("cibule", "cibulka"), not
+    something of it ("cibulový") nor a longer word that starts alike ("corn", "corned")."""
+    words = words_of(food)
+    return bool(words) and all(any(
+        len(rest := said[found.end():]) <= 3 and len(said) - len(word) <= 2 and not rest.startswith(("ov", "ed"))
+        for said, found in _says(word, name, False)
+    ) for word in words)
 
 
 def _head(food: str) -> str:

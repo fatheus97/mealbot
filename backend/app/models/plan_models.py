@@ -127,6 +127,8 @@ def _sanitized_strings(
             continue
         if len(item) > 50:
             continue
+        # "cibule/česnek" are two foods, and the next line would make them one word.
+        item = re.sub(r"(?<=\w{3})\s*[/&+]\s*(?=\w{3})", ",", item)
         # Unicode-aware whitelist: keep letters (incl. Czech/European
         # diacritics), digits, spaces, and a small set of harmless punctuation.
         # Still blocks prompt-injection vectors like { } < > | ` $ \ / etc.

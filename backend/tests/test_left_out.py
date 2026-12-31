@@ -108,6 +108,12 @@ def test_later_words_take_it_back() -> None:
     assert leave_out(req, ["bez ořechů, mám alergii", "chci mandle"]).allergens == [Allergen.TREE_NUTS, Allergen.PEANUTS]
 
 
+@pytest.mark.parametrize("wish", ["chilli ne", "čili prosím ne", "no hot peppers", "no chili peppers"])
+def test_chilli_is_not_a_bell_pepper(wish: str) -> None:
+    kept_out = leave_out(MealPlanRequest(language="English" if "peppers" in wish else "Czech"), [wish]).avoid_ingredients
+    assert {"chilli"} <= {*kept_out} and not {"peppers", "bell pepper", "paprika"} & {*kept_out}
+
+
 def _dinner(*foods: str) -> LlmDayResponse:
     return LlmDayResponse(meals=[GeneratedMeal(name="Večeře", meal_type=MealType.DINNER, steps=["Uvařte."], ingredients=[
         IngredientAmount(name=name, name_en=english, quantity_grams=100) for name, english in (food.split("/") for food in foods)
@@ -126,6 +132,14 @@ async def test_a_dish_with_it_is_asked_for_again(monkeypatch: pytest.MonkeyPatch
     assert [i.name for i in day.meals[0].ingredients] == ["vejce"]
     assert "523" not in model.await_args_list[0].kwargs["user_prompt"]  # nor is it offered from the fridge
     assert req.avoid_ingredients == []  # for this one dish only
+
+
+async def test_no_meat_typed_for_cook_now_is_checked(monkeypatch: pytest.MonkeyPatch) -> None:
+    model = AsyncMock(side_effect=[_dinner("slanina/bacon", "vejce/eggs"), _dinner("vejce/eggs")])
+    monkeypatch.setattr(llm_client, "chat_json", model)
+    monkeypatch.setattr(settings, "llm_mock", False)
+    day = await generate_partial_day(MealPlanRequest(language="Czech", stock_only=False), [], ["dinner"], note="bez masa")
+    assert [i.name for i in day.meals[0].ingredients] == ["vejce"]
 
 
 @pytest.mark.parametrize(("wish", "wanted"), [
