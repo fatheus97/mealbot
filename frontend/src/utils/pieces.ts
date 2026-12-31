@@ -141,6 +141,8 @@ export function tinText(count: number, grams: number, tin: Tin, { tn }: Pick<I18
   return tn(key, count, { grams: Math.round(grams) });
 }
 
+// Fresh herbs. Basil, coriander and dill are dried or ground ones where the name does not say fresh.
+const HERB = /^(?!.*dried)(?:(?:.* )?(?:parsley|cilantro|chives?|mint)|(?=.*(?:fresh|chopped|torn)).* (?:basil|coriander|dill))(?: lea(?:f|ves))?$/;
 // What a cook takes by the spoon, by the last word of the English name, and the
 // grams one tablespoon holds. The steps of a recipe say spoons for the same
 // foods with the same weights (backend/prompts/_steps.jinja), so the list never
@@ -150,14 +152,17 @@ const TABLESPOON_G: readonly (readonly [RegExp, number])[] = [
   [/(?:^| )(?:oil|butter|lard|ghee|margarine|juice|vinegar|sauce|paste|mustard|mayonnaise|ketchup|extract)$/, 15],
   [/(?:^| )(?:honey|syrup|molasses|treacle)$/, 21],
   [/(?:^| )sugar$/, 12.6],
+  [HERB, 4.7],
+  [/^(?!.*dried)(?=.*fresh).* (?:thyme|rosemary)(?: lea(?:f|ves))?$/, 6.3],
 ];
 // The same sizes, and the same way to the nearest, as app/services/spoons.py.
 const SPOONS = [["tea", 0.5], ["tea", 1], ["tea", 1.5], ["tea", 2], ["tea", 2.5], ["table", 1], ["table", 1.5], ["table", 2], ["table", 2.5], ["table", 3]] as const;
 const CLOVE_G = 5;
 const GINGER_CM_G = 5;
+const HANDFUL_G = { from: 8, to: 20 };
 
 /** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic,
- *  "2 cm (10 g)" for ginger, or null when no spoon comes near it. Grams stay beside it: they are what the
+ *  "2 cm (10 g)" for ginger, "a handful (15 g)" for fresh herbs, or null when no spoon comes near it. Grams stay beside it: they are what the
  *  fridge and the shopping list count with. */
 function spoonText(grams: number, canonicalName: string | null | undefined, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
   const vars = { grams: Math.round(grams) };
@@ -169,6 +174,7 @@ function spoonText(grams: number, canonicalName: string | null | undefined, { t,
     const length = Math.round(grams / GINGER_CM_G);
     return length >= 1 && length <= 6 ? `${length} cm (${vars.grams} ${t("unit.g")})` : null;
   }
+  if (HERB.test(canonicalName ?? "") && grams >= HANDFUL_G.from) return grams <= HANDFUL_G.to ? t("spoon.handful", vars) : null;
   const tablespoon = TABLESPOON_G.find(([name]) => name.test(canonicalName ?? ""))?.[1];
   if (!tablespoon) return null;
   const weight = ([spoon, n]: (typeof SPOONS)[number]) => n * (spoon === "tea" ? tablespoon / 3 : tablespoon);
