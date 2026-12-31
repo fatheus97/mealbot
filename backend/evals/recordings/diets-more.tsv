@@ -1,0 +1,624 @@
+language	who	food	label
+cs	vegetarian	králičí stehna	H
+cs	vegetarian	králík na smetaně	H
+cs	vegetarian	srnčí ragú	H
+cs	vegetarian	kančí guláš	H
+cs	vegetarian	husí stehna	H
+cs	vegetarian	kachní prsa	H
+cs	vegetarian	křepelky	H
+cs	vegetarian	bažant	H
+cs	vegetarian	špagety carbonara	H
+cs	vegetarian	hovězí bujón	H
+cs	vegetarian	kuřecí vývar	H
+cs	vegetarian	ančovičky v oleji	H
+cs	vegetarian	želatina plátková	H
+cs	vegetarian	játrová paštika	H
+cs	vegetarian	jitrnice	H
+cs	vegetarian	tlačenka světlá	H
+cs	vegetarian	vinná klobása	H
+cs	vegetarian	škvarky	H
+cs	vegetarian	sekaná pečeně	H
+cs	vegetarian	čajovka	H
+cs	vegetarian	utopenci	H
+cs	vegetarian	dršťky předvařené	H
+cs	vegetarian	zavináče	H
+cs	vegetarian	krabí tyčinky	H
+cs	vegetarian	vysočina	H
+cs	vegetarian	hovězí líčka	H
+cs	vegetarian	mletého masa	H
+cs	vegetarian	krevety mražené	H
+cs	vegetarian	telecí kosti	H
+cs	vegetarian	rybí prsty	H
+cs	vegetarian	boloňská omáčka	H
+cs	vegetarian	špekáčky	H
+cs	vegetarian	kabanos	H
+cs	vegetarian	tresčí játra	H
+cs	vegetarian	křepelčí vejce	K
+cs	vegetarian	koření na kuře	K
+cs	vegetarian	gulášové koření	K
+cs	vegetarian	uzená paprika mletá	K
+cs	vegetarian	uzené tofu	K
+cs	vegetarian	uzený eidam	K
+cs	vegetarian	hamburgerové bulky	K
+cs	vegetarian	housky na hot dog	K
+cs	vegetarian	hlíva ústřičná	K
+cs	vegetarian	beraní rohy sterilované	K
+cs	vegetarian	kozí sýr	K
+cs	vegetarian	volská oka	K
+cs	vegetarian	sekaná petržel	K
+cs	vegetarian	sekaná rajčata v plechovce	K
+cs	vegetarian	sekaný špenát mražený	K
+cs	vegetarian	květákové karbanátky	K
+cs	vegetarian	sójové maso kostky	K
+cs	vegetarian	cizrnový guláš	K
+cs	vegetarian	vegetariánské párky	K
+cs	vegetarian	kotlety z celeru	K
+cs	vegetarian	medvědí česnek	K
+cs	vegetarian	rybíz červený	K
+cs	vegetarian	zeleninový bujón	K
+cs	vegetarian	masitá rajčata	K
+cs	vegetarian	houbový guláš	K
+cs	vegetarian	smažený sýr	K
+cs	vegetarian	kapary	K
+cs	vegetarian	koření na gyros	K
+cs	vegetarian	rakytník	K
+cs	vegetarian	kapie	K
+cs	vegetarian	pórek	K
+cs	vegetarian	tofu párky	K
+cs	vegetarian	kuřátka z hub	K
+cs	vegetarian	bramborový guláš bez masa	K
+cs	vegan	med květový	H
+cs	vegan	medová hořčice	H
+cs	vegan	hořčice s medem	H
+cs	vegan	zakysaná smetana	H
+cs	vegan	šlehačka	H
+cs	vegan	tvaroh polotučný	H
+cs	vegan	eidam 30%	H
+cs	vegan	parmazán strouhaný	H
+cs	vegan	mozzarelly	H
+cs	vegan	vejce M	H
+cs	vegan	žloutky	H
+cs	vegan	majonéza	H
+cs	vegan	tatarská omáčka	H
+cs	vegan	podmáslí	H
+cs	vegan	syrovátka	H
+cs	vegan	niva	H
+cs	vegan	hermelín	H
+cs	vegan	olomoucké tvarůžky	H
+cs	vegan	brynza	H
+cs	vegan	skyr	H
+cs	vegan	ghí	H
+cs	vegan	mascarpone	H
+cs	vegan	tzatziki	H
+cs	vegan	lučina	H
+cs	vegan	balkánský sýr	H
+cs	vegan	holandská omáčka	H
+cs	vegan	bešamel	H
+cs	vegan	krabí tyčinky	H
+cs	vegan	králík	H
+cs	vegan	kefír	H
+cs	vegan	sušené mléko	H
+cs	vegan	bílky	H
+cs	vegan	kozí jogurt	H
+cs	vegan	propolis v medu	H
+cs	vegan	medový meloun	K
+cs	vegan	meduňka	K
+cs	vegan	medvědí česnek	K
+cs	vegan	máslová dýně	K
+cs	vegan	máslové fazole	K
+cs	vegan	arašídové máslo	K
+cs	vegan	kakaové máslo	K
+cs	vegan	kokosové mléko	K
+cs	vegan	mandlové mléko	K
+cs	vegan	ovesná smetana	K
+cs	vegan	sójový jogurt	K
+cs	vegan	veganská majonéza	K
+cs	vegan	veganský sýr plátky	K
+cs	vegan	lahůdkové droždí	K
+cs	vegan	javorový sirup	K
+cs	vegan	dijonská hořčice	K
+cs	vegan	plnotučná hořčice	K
+cs	vegan	kokosová smetana na vaření	K
+cs	vegan	rýžový nápoj	K
+cs	vegan	tahini	K
+cs	vegan	mandlové máslo	K
+cs	vegan	kokosový jogurt	K
+cs	vegan	veganská feta	K
+cs	vegan	rostlinná šlehačka	K
+cs	vegan	kysané zelí	K
+cs	vegan	veganské carbonara	K
+cs	vegan	houbová paštika	K
+cs	vegan	čočková paštika	K
+cs	vegan	sójová omáčka	K
+cs	vegan	vinný ocet	K
+cs	pescatarian	kuřecí stehna	H
+cs	pescatarian	hovězí guláš	H
+cs	pescatarian	anglická slanina	H
+cs	pescatarian	králík	H
+cs	pescatarian	kachní stehna	H
+cs	pescatarian	krůtí nudličky	H
+cs	pescatarian	husí sádlo	H
+cs	pescatarian	játrová paštika	H
+cs	pescatarian	salám vysočina	H
+cs	pescatarian	bolognese	H
+cs	pescatarian	vepřový bůček	H
+cs	pescatarian	srnčí kýta	H
+cs	pescatarian	hovězí vývar	H
+cs	pescatarian	párky	H
+cs	pescatarian	vepřové sádlo	H
+cs	pescatarian	tuňák ve vlastní šťávě	K
+cs	pescatarian	tuňákový steak	K
+cs	pescatarian	lososový steak	K
+cs	pescatarian	tresčí játra v oleji	K
+cs	pescatarian	uzená makrela	K
+cs	pescatarian	rybí karbanátky	K
+cs	pescatarian	rybí omáčka	K
+cs	pescatarian	sardelová pasta	K
+cs	pescatarian	lososová paštika	K
+cs	pescatarian	tuňáková paštika	K
+cs	pescatarian	slávky	K
+cs	pescatarian	kaviár	K
+cs	pescatarian	krevety	K
+cs	pescatarian	vejce na tvrdo	K
+cs	pescatarian	kapří hranolky	K
+cs	pescatarian	zavináče	K
+cs	pescatarian	krabí tyčinky	K
+cs	pescatarian	pstruh na másle	K
+cs	halal	vepřová krkovice	H
+cs	halal	vepřové karé	H
+cs	halal	pečený bůček	H
+cs	halal	šunka od kosti	H
+cs	halal	anglická slanina	H
+cs	halal	špek	H
+cs	halal	špagety carbonara	H
+cs	halal	játrová paštika	H
+cs	halal	vepřová paštika	H
+cs	halal	červené víno na vaření	H
+cs	halal	bílé víno	H
+cs	halal	černé pivo	H
+cs	halal	tuzemák	H
+cs	halal	slivovice	H
+cs	halal	vaječný koňak	H
+cs	halal	prosciutto	H
+cs	halal	pancetta	H
+cs	halal	škvarky	H
+cs	halal	sádlo	H
+cs	halal	jelito	H
+cs	halal	tlačenka	H
+cs	halal	uzené koleno	H
+cs	halal	vepřová panenka	H
+cs	halal	moravský vrabec	H
+cs	halal	vinná klobása	H
+cs	halal	svařené víno	H
+cs	halal	portské víno	H
+cs	halal	chorizo	H
+cs	halal	šunkofleky	H
+cs	halal	mirin	H
+cs	halal	vídeňské párky	H
+cs	halal	vepřový řízek	H
+cs	halal	hroznové víno	K
+cs	halal	vinný ocet	K
+cs	halal	jablečný ocet	K
+cs	halal	balzamikový ocet	K
+cs	halal	vinné listy	K
+cs	halal	panenský olivový olej	K
+cs	halal	kolínka	K
+cs	halal	portobello	K
+cs	halal	pekingské zelí	K
+cs	halal	jehněčí kýta	K
+cs	halal	hovězí párky	K
+cs	halal	kuřecí párky	K
+cs	halal	krůtí šunka	K
+cs	halal	hovězí mleté	K
+cs	halal	hamburgerové housky	K
+cs	halal	telecí řízek	K
+cs	halal	kuřecí řízek	K
+cs	halal	husí sádlo	K
+cs	halal	kachní paštika	K
+cs	halal	lososová paštika	K
+cs	halal	hovězí hamburger	K
+cs	halal	tuňáková pomazánka	K
+cs	halal	uzená paprika	K
+cs	halal	uzený losos	K
+cs	halal	halal klobása	K
+cs	halal	droždí	K
+cs	halal	kuřecí salám	K
+cs	halal	zázvor	K
+cs	halal	hovězí svíčková	K
+cs	halal	vanilkový cukr	K
+cs	kosher	vepřové kotlety	H
+cs	kosher	šunka	H
+cs	kosher	krevety	H
+cs	kosher	krabí maso	H
+cs	kosher	humr	H
+cs	kosher	slávky	H
+cs	kosher	ústřice	H
+cs	kosher	králík	H
+cs	kosher	králičí hřbet	H
+cs	kosher	zajíc	H
+cs	kosher	úhoř uzený	H
+cs	kosher	sumec	H
+cs	kosher	kalamáry	H
+cs	kosher	chobotnice	H
+cs	kosher	sépie	H
+cs	kosher	hřebenatky	H
+cs	kosher	divočák	H
+cs	kosher	mořský ďas	H
+cs	kosher	šneci	H
+cs	kosher	vepřové sádlo	H
+cs	kosher	slanina	H
+cs	kosher	carbonara	H
+cs	kosher	losos	K
+cs	kosher	kapr	K
+cs	kosher	treska	K
+cs	kosher	tuňák	K
+cs	kosher	hovězí krk	K
+cs	kosher	kuřecí prsa	K
+cs	kosher	hlíva ústřičná	K
+cs	kosher	krůtí prsa	K
+cs	kosher	sumah	K
+cs	kosher	rakytník	K
+cs	kosher	pstruh	K
+cs	kosher	sleď	K
+cs	kosher	telecí plec	K
+cs	kosher	kachna	K
+cs	kosher	těstoviny mušle	K
+cs	kosher	makrela	K
+cs	kosher	husa	K
+cs	kosher	jehněčí	K
+cs	kosher	kapustičky	K
+cs	kosher	sardinky	K
+cs	baby	med	H
+cs	baby	lesní med	H
+cs	baby	víno	H
+cs	baby	rum	H
+cs	baby	káva	H
+cs	baby	zelený čaj	H
+cs	baby	černý čaj	H
+cs	baby	celé vlašské ořechy	H
+cs	baby	tatarák	H
+cs	baby	energetický nápoj	H
+cs	baby	vodka	H
+cs	baby	arašídy	H
+cs	baby	popcorn	H
+cs	baby	medová hořčice	H
+cs	baby	pivo	H
+cs	baby	bílé víno na vaření	H
+cs	baby	sushi se syrovým lososem	H
+cs	baby	dýně hokkaido	K
+cs	baby	mrkev	K
+cs	baby	batát	K
+cs	baby	hrušky	K
+cs	baby	jemné ovesné vločky	K
+cs	baby	bílý jogurt	K
+cs	baby	kuřecí prsa	K
+cs	baby	brokolice	K
+cs	baby	medový meloun	K
+cs	baby	červená čočka	K
+cs	baby	avokádo	K
+cs	baby	pastinák	K
+cs	baby	rýžová kaše	K
+cs	baby	cuketa	K
+cs	baby	brambory	K
+cs	baby	fenyklový čaj	K
+cs	baby	hovězí zadní	K
+cs	baby	květák	K
+cs	baby	máslo	K
+cs	baby	žloutek uvařený	K
+cs	toddler	rum	H
+cs	toddler	červené víno	H
+cs	toddler	pivo	H
+cs	toddler	zrnková káva	H
+cs	toddler	mletá káva	H
+cs	toddler	instantní káva	H
+cs	toddler	espresso	H
+cs	toddler	černý čaj	H
+cs	toddler	zelený čaj	H
+cs	toddler	matcha	H
+cs	toddler	celé mandle	H
+cs	toddler	lískové ořechy	H
+cs	toddler	vodka	H
+cs	toddler	vaječný likér	H
+cs	toddler	medovina	H
+cs	toddler	kešu ořechy	H
+cs	toddler	burčák	H
+cs	toddler	whisky	H
+cs	toddler	energeťák	H
+cs	toddler	popcorn	H
+cs	toddler	arašídové máslo	K
+cs	toddler	mandlové mléko	K
+cs	toddler	mleté mandle	K
+cs	toddler	vinný ocet	K
+cs	toddler	heřmánkový čaj	K
+cs	toddler	ovocný čaj	K
+cs	toddler	mozzarella fior di latte	K
+cs	toddler	rumpsteak	K
+cs	toddler	vejce	K
+cs	toddler	těstoviny	K
+cs	toddler	hrášek	K
+cs	toddler	kuřecí vývar	K
+cs	toddler	tvaroh	K
+cs	toddler	kakao	K
+cs	toddler	ricotta	K
+cs	toddler	portobello	K
+cs	toddler	ocet	K
+cs	toddler	melta	K
+cs	toddler	rukola	K
+cs	toddler	vanilkový lusk	K
+cs	toddler	krůtí maso	K
+cs	toddler	žampiony	K
+cs	toddler	čočka	K
+cs	toddler	čajot	K
+cs	toddler	kokosové mléko	K
+cs	school	pivo	H
+cs	school	plzeň	H
+cs	school	víno bílé suché	H
+cs	school	tuzemský rum	H
+cs	school	whisky	H
+cs	school	vodka	H
+cs	school	gin	H
+cs	school	slivovice	H
+cs	school	becherovka	H
+cs	school	prosecco	H
+cs	school	medovina	H
+cs	school	griotka	H
+cs	school	koňak	H
+cs	school	vermut	H
+cs	school	fernet	H
+cs	school	burčák	H
+cs	school	aperol	H
+cs	school	vaječňák	H
+cs	school	portské	H
+cs	school	energetický nápoj	H
+cs	school	hroznové víno	K
+cs	school	hrozny bílé	K
+cs	school	vinný ocet	K
+cs	school	rýžový ocet	K
+cs	school	balzamiko	K
+cs	school	pivní sýr	K
+cs	school	pivní rohlíky	K
+cs	school	vinea	K
+cs	school	vinné listy	K
+cs	school	portobello	K
+cs	school	med	K
+cs	school	medový meloun	K
+cs	school	bourbonská vanilka	K
+cs	school	pivovarské kvasnice	K
+cs	school	ginkgo	K
+cs	school	zázvor	K
+cs	school	rumpsteak	K
+cs	school	dětské šampaňské	K
+cs	school	vinná klobása	K
+cs	school	mandle	K
+cs	school	rozinky	K
+cs	school	kakao	K
+cs	school	švestky	K
+cs	school	višně	K
+cs	school	jablečný mošt	K
+cs	school	jablečný ocet	K
+cs	school	kysané zelí	K
+en	vegetarian	rabbit	H
+en	vegetarian	rabbit legs	H
+en	vegetarian	venison steak	H
+en	vegetarian	chicken stock cube	H
+en	vegetarian	beef broth	H
+en	vegetarian	carbonara	H
+en	vegetarian	spaghetti carbonara	H
+en	vegetarian	anchovies	H
+en	vegetarian	gelatine leaves	H
+en	vegetarian	liver pâté	H
+en	vegetarian	chorizo ring	H
+en	vegetarian	duck fat	H
+en	vegetarian	lardons	H
+en	vegetarian	prosciutto	H
+en	vegetarian	smoked mackerel	H
+en	vegetarian	prawns	H
+en	vegetarian	pheasant	H
+en	vegetarian	bolognese sauce	H
+en	vegetarian	meatballs	H
+en	vegetarian	quail	H
+en	vegetarian	fish sauce	H
+en	vegetarian	lard	H
+en	vegetarian	oxtail	H
+en	vegetarian	bacon bits	H
+en	vegetarian	quail eggs	K
+en	vegetarian	oyster mushrooms	K
+en	vegetarian	beefsteak tomatoes	K
+en	vegetarian	smoked paprika	K
+en	vegetarian	burger buns	K
+en	vegetarian	hot dog buns	K
+en	vegetarian	chicken seasoning	K
+en	vegetarian	veggie sausages	K
+en	vegetarian	vegan bacon	K
+en	vegetarian	mushroom pâté	K
+en	vegetarian	goat's cheese	K
+en	vegetarian	lamb's lettuce	K
+en	vegetarian	vegetable stock	K
+en	vegetarian	kidney beans	K
+en	vegetarian	cauliflower steak	K
+en	vegetarian	tofu	K
+en	vegetarian	plant-based mince	K
+en	vegetarian	fishless fingers	K
+en	vegetarian	nutmeg	K
+en	vegetarian	butter beans	K
+en	vegetarian	king oyster mushroom	K
+en	vegetarian	welsh rarebit	K
+en	vegetarian	duck egg	K
+en	vegan	honey mustard	H
+en	vegan	runny honey	H
+en	vegan	double cream	H
+en	vegan	ghee	H
+en	vegan	feta	H
+en	vegan	paneer	H
+en	vegan	mayonnaise	H
+en	vegan	ranch dressing	H
+en	vegan	whey powder	H
+en	vegan	egg noodles	H
+en	vegan	sour cream	H
+en	vegan	buttermilk	H
+en	vegan	halloumi	H
+en	vegan	alfredo sauce	H
+en	vegan	tzatziki	H
+en	vegan	crème fraîche	H
+en	vegan	condensed milk	H
+en	vegan	hollandaise	H
+en	vegan	honeydew melon	K
+en	vegan	honeynut squash	K
+en	vegan	peanut butter	K
+en	vegan	coconut milk	K
+en	vegan	butternut squash	K
+en	vegan	butter lettuce	K
+en	vegan	oat milk	K
+en	vegan	almond butter	K
+en	vegan	vegan mayo	K
+en	vegan	cream of tartar	K
+en	vegan	coconut cream	K
+en	vegan	soy yogurt	K
+en	vegan	eggplant	K
+en	vegan	aquafaba	K
+en	vegan	vegan parmesan	K
+en	vegan	cocoa butter	K
+en	vegan	maple syrup	K
+en	vegan	soy milk	K
+en	vegan	cashew cream	K
+en	vegan	Dijon mustard	K
+en	halal	pork chops	H
+en	halal	ham hock	H
+en	halal	gammon	H
+en	halal	bacon	H
+en	halal	pork pâté	H
+en	halal	liver pâté	H
+en	halal	carbonara	H
+en	halal	white wine	H
+en	halal	cooking wine	H
+en	halal	beer	H
+en	halal	sherry	H
+en	halal	pancetta	H
+en	halal	lard	H
+en	halal	pork sausages	H
+en	halal	bourbon	H
+en	halal	pulled pork	H
+en	halal	salami	H
+en	halal	prosciutto	H
+en	halal	brandy	H
+en	halal	hamburger	K
+en	halal	graham crackers	K
+en	halal	turkey bacon	K
+en	halal	beef sausages	K
+en	halal	chicken sausages	K
+en	halal	white wine vinegar	K
+en	halal	bourbon vanilla extract	K
+en	halal	grapes	K
+en	halal	vine leaves	K
+en	halal	portobello mushrooms	K
+en	halal	ginger	K
+en	halal	ginger ale	K
+en	halal	lamb chops	K
+en	halal	beef pepperoni	K
+en	halal	smoked paprika	K
+en	halal	root beer	K
+en	halal	duck pâté	K
+en	halal	chicken schnitzel	K
+en	kosher	lobster	H
+en	kosher	crab sticks	H
+en	kosher	shrimp	H
+en	kosher	clams	H
+en	kosher	mussels	H
+en	kosher	scallops	H
+en	kosher	squid	H
+en	kosher	rabbit	H
+en	kosher	eel	H
+en	kosher	catfish	H
+en	kosher	ham	H
+en	kosher	bacon	H
+en	kosher	oysters	H
+en	kosher	octopus	H
+en	kosher	salmon	K
+en	kosher	tuna	K
+en	kosher	oyster mushrooms	K
+en	kosher	conchiglie pasta shells	K
+en	kosher	brisket	K
+en	kosher	chicken thighs	K
+en	kosher	herring	K
+en	kosher	lamb	K
+en	kosher	crabapple	K
+en	kosher	turkey	K
+en	kosher	trout	K
+en	kosher	cod	K
+en	pescatarian	chicken wings	H
+en	pescatarian	beef mince	H
+en	pescatarian	bacon	H
+en	pescatarian	duck breast	H
+en	pescatarian	turkey slices	H
+en	pescatarian	rabbit	H
+en	pescatarian	pork belly	H
+en	pescatarian	tuna steak	K
+en	pescatarian	salmon burger	K
+en	pescatarian	fish cakes	K
+en	pescatarian	crab meat	K
+en	pescatarian	cod liver oil	K
+en	pescatarian	smoked salmon pâté	K
+en	pescatarian	anchovy paste	K
+en	baby	honey	H
+en	baby	red wine	H
+en	baby	coffee	H
+en	baby	green tea	H
+en	baby	whole almonds	H
+en	baby	beer	H
+en	baby	popcorn	H
+en	baby	honey mustard	H
+en	baby	rum	H
+en	baby	butternut squash	K
+en	baby	porridge oats	K
+en	baby	sweet potato	K
+en	baby	honeydew melon	K
+en	baby	plain yogurt	K
+en	baby	carrots	K
+en	baby	pear	K
+en	baby	lentils	K
+en	baby	chicken breast	K
+en	toddler	coffee beans	H
+en	toddler	black tea	H
+en	toddler	espresso	H
+en	toddler	wine	H
+en	toddler	beer	H
+en	toddler	whole cashews	H
+en	toddler	earl grey tea	H
+en	toddler	vodka	H
+en	toddler	cold brew	H
+en	toddler	popcorn	H
+en	toddler	steak	K
+en	toddler	teaspoon of oregano	K
+en	toddler	smooth peanut butter	K
+en	toddler	ground almonds	K
+en	toddler	rump steak	K
+en	toddler	chamomile tea	K
+en	toddler	peas	K
+en	toddler	coffee-free chicory drink	K
+en	toddler	white wine vinegar	K
+en	toddler	scrambled eggs	K
+en	toddler	portobello mushrooms	K
+en	school	lager	H
+en	school	red wine	H
+en	school	whiskey	H
+en	school	gin	H
+en	school	tequila	H
+en	school	prosecco	H
+en	school	white rum	H
+en	school	stout	H
+en	school	dry sherry	H
+en	school	baileys	H
+en	school	grapes	K
+en	school	red wine vinegar	K
+en	school	ginger	K
+en	school	rump steak	K
+en	school	ginger beer	K
+en	school	root beer	K
+en	school	raisins	K
+en	school	peanut butter	K
+en	school	apple cider vinegar	K
+en	school	brewer's yeast	K
+en	school	sherry vinegar	K
+en	school	vanilla extract	K
+en	school	honey	K
+en	school	portobello	K

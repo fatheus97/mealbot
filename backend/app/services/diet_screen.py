@@ -71,12 +71,14 @@ def read_by_name(diets: Collection[DietType]) -> frozenset[DietType]:
 
 def foods_off_the_diet(
     meals: Sequence[PlannedMeal], diets: Collection[DietType], *, language: str | None, allowed: Collection[str] = (),
+    prose: bool = False,
 ) -> list[str]:
     """The ingredients of ``meals`` that ``diets`` leave out, once each.
 
     Not the steps: "scramble the tofu like eggs" is no egg. ``allowed`` are foods
     somebody chose, the fridge a model was shown or the recipe it rewrites. A food
-    without an English name is read by its own: this is no allergy."""
+    without an English name is read by its own: this is no allergy. ``prose``: a
+    sentence stands in for an ingredient, where "pancakes" are the dish, not a pack."""
     kept = read_by_name(diets)
     if not kept:
         return []
@@ -93,7 +95,7 @@ def foods_off_the_diet(
         ):
             return False
         alone = meal.model_copy(update={"steps": [], "ingredients": [ing.model_copy(update={"name_en": names[1]})]})
-        return bool(allergens and screen_meals_for_allergens([alone], allergens, language=language))
+        return bool(allergens and screen_meals_for_allergens([alone], allergens, language=language, dish_name=prose))
 
     return list(dict.fromkeys(
         ing.name for meal in meals for ing in meal.ingredients

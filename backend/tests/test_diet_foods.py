@@ -46,17 +46,21 @@ def _names(text: str) -> list[str]:
 BORROWED: list[tuple[list[DietType], str]] = [
     ([VEGETARIAN, VEGAN], """fazole ledvinky | fazole červené ledvinové | kidney beans | gyros koření | koření na kuře | koření na gyros |
         chicken seasoning | steak sauce | steak fries | burgerové žemle | hamburgerové bulky | hot dog buns | burgerová omáčka |
-        fazolový burger | black bean burger | čočkové karbanátky | lentil patties | květáková křidélka | cauliflower wings | zelný steak |
-        lilkový řízek | celerový řízek | čočková paštika | vege klobása | veggie sausages | Quorn mince | soy chorizo |
+        fazolový burger | black bean burger | lentil patties | květáková křidélka | cauliflower wings | zelný steak |
+        lilkový řízek | celerový řízek | čočková paštika | vege klobása | veggie sausages | soy chorizo |
         rostlinné mleté maso | kokosové maso | coconut meat | hrachové maso | robi maso | masa harina | masová rajčata | masité rajče |
         beefsteak tomatoes | beef tomato | lamb's lettuce | lambs lettuce | kozí rohy | beraní rohy | baranie rohy |
+        zelenina pod svíčkovou | petržel, sekaná | rajčata loupaná sekaná | pažitka sekaná | boloňská omáčka bez masa | bolognese (meat-free) | koření na boloňské špagety | směs na boloňskou omáčku | čočková boloňská omáčka | vegan carbonara | veganská carbonara omáčka |
         anglická hořčice | anglická zelenina | kuřátka (houby) | uzené tofu | mandle uzené | uzená paprika | veganská šunka | maso sójové"""),
+    # Bound with eggs, as a shop sells them: fine without meat, not for a vegan.
+    ([VEGETARIAN], "čočkové karbanátky | Quorn mince"),
     ([VEGETARIAN], """vejce slepičí M | slepičí vejce | křepelčí vejce | kachní vejce | duck eggs | chicken eggs | eggs, free range |
         slepačie vajcia | kuracie vajcia | sýry uzené | hermelínový burger | halloumi burger"""),
-    ([VEGAN], "pampeliškový med | veganský med | vegan honey | medový meloun"),
+    ([VEGAN], "pampeliškový med | veganský med | vegan honey | medový meloun | meloun medový"),
     ([FISH], """lososový steak | halibut steak | steak z halibuta | kapří řízky | řízky z kapra | tresčí játra | cod liver |
         lososové kotlety | krevetový burger | shrimp burger | rybí karbanátky | lososový tatarák | trout cutlets | skate wing"""),
-    ([DietType.HALAL, DietType.KOSHER], """hroznové víno | červené hroznové víno | hovězí svíčková | beef tenderloin | chicken tenderloins | krůtí šunka |
+    ([DietType.HALAL], "koření na svařené víno | vanilkový cukr bourbon"),
+    ([DietType.HALAL, DietType.KOSHER], """zeleninová paštika | tuňáková paštika | paštika z makrely | žampionová paštika | kuřecí holandský řízek | lososový kaviár | kaviár z lilku | trout caviar | hroznové víno | červené hroznové víno | hovězí svíčková | beef tenderloin | chicken tenderloins | krůtí šunka |
         turkey bacon | hovězí salám | beef sausage | kuřecí párky | halal klobása | kosher hot dogs | halal gelatine | husí sádlo |
         jehněčí koleno | telecí panenka | veggie sausages | vinný ocet | white wine vinegar | nealkoholické pivo |
         ginger beer | root beer"""),
@@ -64,11 +68,13 @@ BORROWED: list[tuple[list[DietType], str]] = [
 HIDING: list[tuple[list[DietType], str]] = [
     ([VEGETARIAN, VEGAN, FISH], """lardons | guanciale | nduja | bresaola | coppa | kielbasa | black pudding | white pudding | oxtail | tripe | suet | tallow | foie gras |
         bone broth | schnitzel | pheasant | wild boar | čevapčiči | krvavnice | bekon | oškvarky | mleté | mletá směs | moravské uzené |
-        anglická | anglická slanina | slanina anglická | šunkové vejce | kačacie prsia | zajačie stehno | diviačia panenka | kuřecí směs s tofu | rýže se šunkou | kabanos"""),
+        anglická | anglická slanina | slanina anglická | šunkové vejce | kačacie prsia | zajačie stehno | diviačia panenka | kuřecí směs s tofu | rýže se šunkou | kabanos |
+        králík | celý králík | klobása se sýrem | párky se sýrem | utopenci | boloňská omáčka | bolognese sauce | carbonara omáčka | carbonara sauce | sekaná s bramborem"""),
     ([VEGETARIAN, VEGAN], "skate wings | bottarga | lox | red mullet | tuniak | ančovičky"),
-    ([VEGAN], "mlieko | kyslá smotana | vajcia | cmar | vaječné rezance"),
+    ([VEGAN], "medová hořčice | jogurt s medem | müsli s medem | medové cereálie | medovník | mlieko | kyslá smotana | vajcia | cmar | vaječné rezance"),
     ([DietType.HALAL], "mirin | sake | marsala | port wine | champagne | cider | vermouth | gin | tequila | amaretto | lager | svařené víno | na víně"),
-    ([DietType.HALAL, DietType.KOSHER], "šunka | klobása | lardons | wild boar | kielbasa | diviačie mäso | klobása s hovězím masem | chléb se šunkou"),
+    ([DietType.KOSHER], "králík | pangasius | basa fillets | kaviár"),
+    ([DietType.HALAL, DietType.KOSHER], "zeleninová pizza šunka | fazolová polévka klobása | houbová směs slanina | cizrnový salát chorizo | domácí sekaná | paštika | sekaná | pečená sekaná | holandský řízek | utopenci | carbonara omáčka | knedlíky plněné uzeným masem | šunka | klobása | lardons | wild boar | kielbasa | diviačie mäso | klobása s hovězím masem | chléb se šunkou"),
     ([DietType.GLUTEN_FREE], "chlieb | rožok | cestoviny | hladká múka | rezance"),
     ([DietType.BABY_FOOD], "arašídy | celé mandle | solené máslo | cukr"),
 ]

@@ -598,4 +598,4 @@ def _read(food: str, allergens: Sequence[Allergen], language: str | None) -> set
     dish = PlannedMeal.model_construct(name="", meal_type=MealType.DINNER, steps=[], ingredients=[
         IngredientAmount.model_construct(name=food, name_en=food, quantity_grams=1),
     ])
-    return {hit.allergen for hit in screen_meals_for_allergens([dish], allergens, language=language)}
+    return {hit.allergen for hit in screen_meals_for_allergens([dish], allergens, language=language, dish_name=True)}

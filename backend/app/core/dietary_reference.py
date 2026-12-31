@@ -449,13 +449,13 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
     ),
     Allergen.CEREALS_WITH_GLUTEN: (
         f"{_STOCK}|{_MIXES}|{_SAUSAGES}|{_BURGERS}|meatball|falafel|shaoxing|curry sauce|"
-        "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|(?:instant|cream) soup|soup mix"
+        "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|corn tortilla|(?:instant|cream) soup|soup mix"
     ),
-    Allergen.EGGS: "honey mustard dressing|pancake(?! mix)",
+    Allergen.EGGS: "honey mustard dressing",
     Allergen.SOYBEANS: "kimchi|worcester(?:shire)? sauce",
     Allergen.MILK: (
         f"{_SAUSAGES}|chocolate|cocoa (?:mix|drink)|margarine|mashed potatoe?|(?<!black )(?<!white )pudding(?! rice)|"
-        "protein powder|caramel|(?:peppercorn|mushroom|curry) sauce|pancake(?! mix)"
+        "protein powder|caramel|curry sauce"
     ),
 }
 

@@ -49,6 +49,12 @@ from app.core.allergen_terms_cs import (
     CZECH_TERMS,
     CZECH_WITHOUT,
 )
+from app.core.bought_ready import (
+    NOT_THE_FOOD,
+    NOT_THE_FOOD_CS,
+    READY_TERMS,
+    READY_TERMS_CS,
+)
 from app.core.dietary import Allergen
 from app.core.dietary_reference import ALLERGEN_INFO, FREE_FROM_PRODUCTS, resolve_dietary_context
 from app.core.error_copy import ERROR_COPY
@@ -201,6 +207,7 @@ _FREE_QUALIFIERS: dict[str, frozenset[Allergen]] = {
     "dairy free": frozenset({Allergen.MILK}),
     "egg-free": frozenset({Allergen.EGGS}),
     "egg free": frozenset({Allergen.EGGS}),
+    "eggless": frozenset({Allergen.EGGS}),
     # Needed now that "bread"/"flour"/"pasta" are gluten terms: the plain
     # ``-free`` negation only cancels the exact matched word, so "gluten-free
     # bread" would otherwise trip on "bread".
@@ -484,10 +491,11 @@ def _czech_pattern(entry: str) -> re.Pattern[str]:
     return re.compile(rf"(?<!\w)(?:{letters})")
 
 
-def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[str]]]:
-    """The allergen's Czech terms, and the phrases that hold one and are safe."""
-    terms = "|".join(CZECH_TERMS[allergen])
-    safe = list(CZECH_SAFE.get(allergen, ()))
+def _czech_rules(allergen: Allergen, ready: bool = False) -> tuple[re.Pattern[str], list[re.Pattern[str]]]:
+    """The allergen's Czech terms, and the phrases that hold one and are safe. ``ready``: of
+    what a shop sells ready (core/bought_ready.py)."""
+    terms = "|".join(READY_TERMS_CS[allergen] if ready else CZECH_TERMS[allergen])
+    safe = list(NOT_THE_FOOD_CS if ready else CZECH_SAFE.get(allergen, ()))
     for adjectives, nouns in CZECH_CLEARED.get(allergen, ()):
         noun = rf"(?:{nouns or terms})\w*"
         safe += [
@@ -495,7 +503,7 @@ def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[s
             # end like the adjective, or "veganský chléb máslem" would pass. Not for
             # "-ou", which nouns have too ("mandlovou moukou smetanu"). And "ne
             # veganský sýr" is not vegan.
-            rf"(?<!\bne )(?:{adjectives})"
+            rf"(?<!\bne )(?<!\bne-)(?<!\bnon )(?<!\bnon-)(?<!\bnot )(?:{adjectives})"
             rf"(?:(?!ou )(\w+) (?:\w+\1 ){{1,2}}|\w* ){noun}",
             # "mléko (kokosové)", but not the butter of "máslem veganský chléb".
             rf"{noun} \(?(?:{adjectives})\w*\b(?! \w{{3}})",
@@ -508,6 +516,35 @@ def _czech_rules(allergen: Allergen) -> tuple[re.Pattern[str], list[re.Pattern[s
 
 
 _CZECH_RULES = {allergen: _czech_rules(allergen) for allergen in CZECH_TERMS}
+_CZECH_READY = {allergen: _czech_rules(allergen, ready=True) for allergen in READY_TERMS_CS}
+_NOT_THE_FOOD = re.compile(NOT_THE_FOOD)
+_VEGANSKY = re.compile(r"(?<!ne[- ])\bvegansk")
+_NOT_THE_FOOD_CS = [_czech_pattern(entry) for entry in NOT_THE_FOOD_CS]
+
+
+def _ready_hit(names: Sequence[str], allergen: Allergen, *, czech: bool) -> str | None:
+    """The word for something bought ready that holds the allergen, in any of a food's names."""
+    if any(allergen in _qualifier_suppressed(name.lower()) for name in names):
+        return None
+    for name in names:
+        said = _NOT_THE_FOOD.sub(";", " ".join(unicodedata.normalize("NFC", name).lower().split()))
+        for phrase in _NOT_THE_FOOD_CS:
+            said = phrase.sub(";", said)
+        free = False
+        if czech and allergen in _CZECH_READY:
+            terms, others = _CZECH_READY[allergen]
+            for phrase in others[len(NOT_THE_FOOD_CS):]:
+                said, n = phrase.subn(";", said)
+                free = free or n > 0
+            if found := terms.search(said):
+                return found.group()
+        if allergen in (Allergen.MILK, Allergen.EGGS) and _VEGANSKY.search(said):
+            return None  # "veganská carbonara": the Czech list cleared only its own words
+        if found_en := _find_violation_term(said, READY_TERMS.get(allergen, ()), frozenset()):
+            return found_en
+        if free:
+            return None  # "palačinky (bez vajec)", in English only "pancakes"
+    return None
 
 
 def _czech_hit(text: str, allergen: Allergen) -> tuple[str | None, str]:
@@ -535,6 +572,9 @@ _CZECH_FOR_SURE: dict[Allergen, re.Pattern[str]] = {
 }
 
 
+_SOFT_TORTILLA = re.compile(r"(?s)^(?!.*(?:bezlepk|bez lepk|gluten)).*\btortill(?:a|y|e|u|ou|ám|ami|ách)\b(?! chip)", re.IGNORECASE)
+
+
 def _cleared_in_english(name_en: str, terms: Sequence[str], allergen: Allergen) -> bool:
     """Whether the English name itself says which kind this is: it holds a term
     that the caller found to be safe ("coconut yoghurt", "rice noodles") or a
@@ -551,9 +591,13 @@ def screen_meals_for_allergens(
     allergens: Sequence[Allergen],
     *,
     language: str | None,
+    dish_name: bool = False,
 ) -> list[AllergenViolation]:
     """Scan every ingredient of every meal against the declared allergens' term
     sets. Returns all violations (empty ⇒ the day is clean).
+
+    ``dish_name``: the "ingredient" is the name of a dish or a wish for one. Bought
+    pancakes hold eggs, a dish of pancakes can be made without (core/bought_ready.py).
 
     SULPHITES are dropped from the deterministic screen (see module docstring).
     When no screenable allergen is declared this is a no-op — which is why the
@@ -629,12 +673,23 @@ def screen_meals_for_allergens(
             # Qualifier suppression is evaluated per name: "vegan" in the
             # localized name says nothing about the English one, and vice versa.
             for allergen, terms in ingredient_terms.items():
+                if not dish_name and (ready := _ready_hit(candidates, allergen, czech=czech)):
+                    violations.append(
+                        AllergenViolation(meal_name=meal.name, ingredient=ing.name, allergen=allergen, matched_term=ready)
+                    )
+                    continue
                 safe = _SAFE_COMPOUNDS.get(allergen, frozenset())
                 # On a Czech plan the first candidate is the Czech name. Its safe
                 # phrases go before the English words are looked for in it: the
                 # "mozzarella" of "veganská mozzarella" is spelt the same there.
                 word, rest = _czech_hit(ing.name, allergen) if czech else (None, ing.name)
-                texts = [rest, *candidates[1:]] if czech else candidates
+                # The fridge gives its one name twice. A soft corn tortilla is mostly wheat, so
+                # there it stays hidden; in a recipe it gets the label.
+                again = czech and ing.name_en == ing.name
+                if again and allergen == Allergen.CEREALS_WITH_GLUTEN and _SOFT_TORTILLA.search(ing.name):
+                    rest += "; tortilla"
+                english_name = rest if again else ing.name_en or ""
+                texts = [rest, *([english_name] if again else candidates[1:])] if czech else candidates
                 for candidate, text in zip(candidates, texts, strict=True):
                     if allergen in _qualifier_suppressed(candidate.lower()):
                         continue
@@ -654,7 +709,7 @@ def screen_meals_for_allergens(
                     # name "root vegetables".
                     sure = _CZECH_FOR_SURE.get(allergen)
                     if word and (
-                        (sure and sure.search(rest)) or not _cleared_in_english(ing.name_en or "", terms, allergen)
+                        (sure and sure.search(rest)) or not _cleared_in_english(english_name, terms, allergen)
                     ):
                         violations.append(
                             AllergenViolation(
@@ -712,7 +767,7 @@ def promised_by_name(meal: PlannedMeal, allergens: Sequence[Allergen], *, langua
         )
 
     return [
-        hit.matched_term for hit in screen_meals_for_allergens([alone], allergens, language=language)
+        hit.matched_term for hit in screen_meals_for_allergens([alone], allergens, language=language, dish_name=True)
         if not stands_in(hit.allergen)
     ]
 
@@ -772,7 +827,7 @@ def label_free_from_products(
 
 
 def edit_warnings(
-    meal: PlannedMeal | CookbookItem, allergens: Sequence[Allergen]
+    meal: PlannedMeal | CookbookItem, allergens: Sequence[Allergen], *, prose: bool = False,
 ) -> list[AllergenWarning]:
     """What a user's own edit of a meal or a Cook Now recipe brought back, to
     warn about, never to block (AllergenWarning). Also what a saved recipe holds
@@ -789,6 +844,8 @@ def edit_warnings(
 
     An ingredient is read by the name our table gives it too: "horalky" are
     "arašídové oplatky" there (core/shelf_names.py).
+
+    ``prose``: the "ingredient" is a sentence, where "the pancakes" are the dish.
 
     Its honest limit: a word on neither list is not recognised, so nothing typed
     in a third language is.
@@ -820,7 +877,9 @@ def edit_warnings(
     for source, text, names in texts:
         looked_for = terms_for[source] if source == "ingredient" or _ANOTHER_KIND.search(text) else listed_food
         for allergen, terms in looked_for.items():
-            if any(holds(name, allergen, terms) for name in names):
+            if any(holds(name, allergen, terms) for name in names) or (
+                source == "ingredient" and not prose and any(_ready_hit([name], allergen, czech=True) for name in names)
+            ):
                 warnings.append(
                     AllergenWarning(
                         allergen=allergen.value,
