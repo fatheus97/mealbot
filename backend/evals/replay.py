@@ -233,7 +233,9 @@ def _times(recordings: Sequence[Recording]) -> list[Number]:
     }
     with (FOLDER / "times.tsv").open(encoding="utf-8", newline="") as rows:
         for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
-            meal = _tidied(*meals[row["case"], row["repeat"], row["model"], row["day"], row["name"]])
+            if (asked := meals.get((row["case"], row["repeat"], row["model"], row["day"], row["name"]))) is None:
+                continue  # an older answer, see --since
+            meal = _tidied(*asked)
             real = (int(row["first_reader"]) + int(row["second_reader"])) / 2
             off = (meal.total_time_minutes or 0) - real
             short.count(off <= -5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
@@ -538,8 +540,8 @@ STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _w
 
 
 @cache
-def numbers() -> tuple[Number, ...]:
-    recordings = load()
+def numbers(since: date = date.min) -> tuple[Number, ...]:
+    recordings = [r for r in load() if r.day >= since]
     return tuple(n for measure in STEPS for n in measure(recordings))
 
 
@@ -552,14 +554,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--examples", type=int, default=0, metavar="N", help="show N examples behind each number")
     parser.add_argument("--step", default="", help="only this step, such as plan.nutrition")
     parser.add_argument("--write", action="store_true", help=f"keep the numbers in {NUMBERS.name}")
+    parser.add_argument("--since", type=date.fromisoformat, default=date.min, metavar="DAY",
+                        help="only answers since this day: what older prompts did wrong may be gone")
     args = parser.parse_args(argv)
     if args.write:
         NUMBERS.write_text(table(numbers()), encoding="utf-8", newline="\n")
     before = NUMBERS.read_text(encoding="utf-8").splitlines() if NUMBERS.exists() else []
-    for n in numbers():
+    for n in numbers(args.since):
         if args.step and n.step != args.step:
             continue
-        print(n.line().rstrip() + ("" if n.line().rstrip() in before else "   (changed)"))
+        print(n.line().rstrip() + ("" if args.since > date.min or n.line().rstrip() in before else "   (changed)"))
         for example in n.examples[: args.examples]:
             print(f"    {example}")
 
