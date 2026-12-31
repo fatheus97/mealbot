@@ -54,6 +54,7 @@ from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out
 from app.services.nutrition import day_nutrition, missing_key
 from app.services.recipe_wording import (
+    cook_through,
     is_soaked,
     mend_letters,
     needs_soaking,
@@ -164,6 +165,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     correct_czech_slips([meal])
     say_how_pulses_come([meal], home=[i.name for i in req.stock_items], tins=req.youngest is not AgeBand.BABY)
     thicken_batter([meal])
+    cook_through([meal])
     tidy_wording([meal])
     return meal
 
@@ -213,10 +215,21 @@ def _unsaid(meal: PlannedMeal) -> bool:
     return any(needs_soaking(i.name) and not is_soaked(i.name, meal) for i in meal.ingredients)
 
 
+def _cooked(recordings: Sequence[Recording]) -> list[Number]:
+    """Where the AI left poultry, pork, liver or mince pink, or fried liver without a word on when it is done."""
+    pink = Number("safe.cooked", "recipes where our rule has meat cooked through")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = meal.model_copy(deep=True)
+            cook_through([tidy])
+            pink.count(tidy.steps != meal.steps, meal.name)
+    return [pink]
+
+
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
     ref = nutrition_reference()
     out = []
-    for language in ("Czech", "English"):
+    for language in ("Czech", "English", "Slovak"):
         whole = Number("plan.nutrition", f"{language} meals with every figure")
         none = Number("plan.nutrition", f"{language} meals with no figure at all")
         for r in recordings:
@@ -411,7 +424,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _wishes)
 
 
 @cache
