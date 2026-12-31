@@ -101,6 +101,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("nutrition.usda", _DEC30, "English meals with every figure", "85 %", "89 %", "652 recorded meals, not kept aside", 1173),
     Measured("nutrition.usda", _DEC30, "Czech meals with every figure", "91 %", "92 %", "458 recorded meals, not kept aside", 1173),
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
+    Measured("plan.shopping", _DEC31, "Foods on a recipe's list that no step uses", None, "6 of 8,000",
+             "1,182 recorded recipes. The other way round, no step weighs a food that the list lacks (7,232 amounts, water left out)"),
 
     # --- One meal ---------------------------------------------------------------------
     Measured("plan.fridge", _DEC31, "Names in the fridge of a food somebody does not eat that the AI still saw", "725 of 1,419", "412 of 1,419",
