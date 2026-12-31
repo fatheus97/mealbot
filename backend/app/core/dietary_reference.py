@@ -429,31 +429,6 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
 }
 
 
-#: Baked goods, ready meals and sauces as a shop sells them. A dish of the same name can be cooked
-#: without: pancakes of banana and oats, a pizza without cheese. So these are read in the name of a
-#: food (the fridge, an ingredient), not in the name of a dish.
-_BATTER = (
-    "muffin", "doughnut", "donut", "waffle", "pancake", "scotch pancake", "yorkshire pudding", "cupcake", "brownie", "sponge cake", "eclair",
-    "éclair", "profiterole", "lemon curd",
-)
-BOUGHT_READY_TERMS: dict[Allergen, tuple[str, ...]] = {
-    Allergen.CEREALS_WITH_GLUTEN: (
-        "pizza", "porridge", "cereal bar", "fried onion", "oatcake", "kiev", "tiramisu", "stir fry sauce", "stir-fry sauce", "brown sauce",
-        "black bean sauce", "marmite", "ale",
-    ),
-    Allergen.EGGS: (*_BATTER, "tiramisu", "salad cream", "quorn", "bread dumpling"),
-    Allergen.MILK: (
-        *_BATTER, "pizza", "scone", "cinnamon roll", "chocolate chip cookie", "kiev", "garlic bread", "instant hot chocolate", "mushroom sauce", "peppercorn sauce", "protein bar", "rice pudding",
-        "chocolate mousse", "creamed horseradish", "tikka masala sauce", "korma sauce",
-    ),
-    Allergen.MUSTARD: ("french dressing", "salad cream", "tartar sauce", "tartare sauce"),
-    Allergen.CELERY: ("marmite",),
-    Allergen.SOYBEANS: ("stir fry sauce", "stir-fry sauce", "gyoza"),
-    Allergen.CRUSTACEANS: ("tom yum",),
-    Allergen.FISH: ("tom yum",),
-}
-
-
 # Products that one brand makes with the allergen and another without. Refusing
 # them would fail nearly every plan and saying nothing would let the person buy the
 # wrong one, so the meal keeps them under a name that says which to buy: "stock
@@ -474,7 +449,7 @@ FREE_FROM_PRODUCTS: dict[Allergen, str] = {
     ),
     Allergen.CEREALS_WITH_GLUTEN: (
         f"{_STOCK}|{_MIXES}|{_SAUSAGES}|{_BURGERS}|meatball|falafel|shaoxing|curry sauce|"
-        "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|(?:instant|cream) soup|soup mix"
+        "enchilada sauce|cheese sauce|kimchi|gravy|schnitzel|corn tortilla|(?:instant|cream) soup|soup mix"
     ),
     Allergen.EGGS: "honey mustard dressing",
     Allergen.SOYBEANS: "kimchi|worcester(?:shire)? sauce",
@@ -821,17 +796,15 @@ class DietaryContext:
     def is_empty(self) -> bool:
         return not (self.patterns or self.allergens or self.warnings)
 
-    def allergen_terms(self, *, products: bool = False, ready: bool = False) -> dict[Allergen, tuple[str, ...]]:
+    def allergen_terms(self, *, products: bool = False) -> dict[Allergen, tuple[str, ...]]:
         """For the deterministic screen (slice 4): each declared allergen mapped
         to the lowercase terms to scan generated ingredient names against — its
         own name plus its derivatives, de-duplicated, order preserved. `products`
-        adds PRODUCT_TERMS, for ingredient names only, `ready` BOUGHT_READY_TERMS."""
+        adds PRODUCT_TERMS, for ingredient names only."""
         out: dict[Allergen, tuple[str, ...]] = {}
         for info in self.allergens:
             terms: list[str] = [info.allergen.value.replace("_", " ")]
             extra = PRODUCT_TERMS.get(info.allergen, ()) if products else ()
-            if ready:
-                extra += BOUGHT_READY_TERMS.get(info.allergen, ())
             for term in info.derivatives + extra:
                 if term not in terms:
                     terms.append(term)

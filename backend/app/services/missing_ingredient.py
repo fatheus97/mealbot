@@ -341,7 +341,7 @@ def _checked_note(note: str, req: MealPlanRequest) -> str:
         [said], language=req.language, youngest=req.youngest,
     ):
         return ""
-    return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types)) else note
+    return "" if edit_warnings(said, with_diet_allergens(req.allergens, req.diet_types), prose=True) else note
 
 
 def mark_listed(
