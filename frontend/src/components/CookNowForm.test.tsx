@@ -380,6 +380,7 @@ describe('CookNowForm', () => {
     expect(payload.meal_type).toBe('soup');
     expect(payload.meal_type).toBe(payload.recipe.meal_type);
     expect(payload.people_count).toBe(2);
+    expect(screen.getByText('· 2 people')).toBeInTheDocument();
   });
 
   it('reports a failed star instead of doing nothing', async () => {

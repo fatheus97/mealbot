@@ -235,6 +235,7 @@ async def _with_row(
     response.plan_id = plan.id
     response.start_date = plan.start_date
     response.confirmed = plan.confirmed_at is not None
+    response.people_count = plan.people_count
     response.finished_at = plan.finished_at
     response.content_version = content_version(plan.response_json)
     response.traces = await traces_to_avoid(session, user, [plan])
