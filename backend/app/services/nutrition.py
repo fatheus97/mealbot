@@ -230,11 +230,13 @@ def _ingredient(
         if seasoning or food.kcal <= LIGHT_KCAL_PER_100G or food.alim_code in BY_THE_PINCH:
             return found.model_copy(update={"status": "seasoning", "contribution": _ZERO})
         return found.model_copy(update={"reason": "amount_not_given"})
+    eaten = ing.quantity_grams * food.eaten
     if food.fat >= FRYING_FAT_PER_100G and ing.quantity_grams / servings > FRYING_FAT_GRAMS_PER_SERVING:
         return found.model_copy(update={"reason": "frying_fat"})
     return found.model_copy(update={
         "status": "counted",
-        "contribution": _scaled(_per_100g(food), ing.quantity_grams / 100),
+        "eaten_grams": eaten if food.eaten < 1 else None,
+        "contribution": _scaled(_per_100g(food), eaten / 100),
     })
 
 

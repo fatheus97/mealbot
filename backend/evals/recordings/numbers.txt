@@ -9,25 +9,25 @@ safe.pulses      recipes with beans the AI called neither a tin nor soaked      
 safe.pulses      the same after our rule                                               0 of 58     0 %
 safe.cooked      recipes where our rule has meat cooked through                        1 of 1182   0 %
 plan.wording     recipes that bake and never said to heat the oven, now they do       53 of 139   38 %
-plan.day         main meals under 300 or over 1,300 kcal a person                     19 of 570    3 %
-plan.nutrition   Czech meals with every figure                                       432 of 458   94 %
-plan.nutrition   Czech meals with no figure at all                                    10 of 458    2 %
-plan.nutrition   English meals with every figure                                     604 of 652   93 %
-plan.nutrition   English meals with no figure at all                                  20 of 652    3 %
+plan.day         main meals under 300 or over 1,300 kcal a person                     20 of 575    3 %
+plan.nutrition   Czech meals with every figure                                       434 of 458   95 %
+plan.nutrition   Czech meals with no figure at all                                     8 of 458    2 %
+plan.nutrition   English meals with every figure                                     607 of 652   93 %
+plan.nutrition   English meals with no figure at all                                  17 of 652    3 %
 plan.nutrition   Slovak meals with every figure                                       61 of 63    97 %
 plan.nutrition   Slovak meals with no figure at all                                    0 of 63     0 %
-nutrition.table  Czech names of our fridge without figures                           604 of 1737  35 %
-nutrition.table  English names of our fridge without figures                         233 of 1051  22 %
+nutrition.table  Czech names of our fridge without figures                           599 of 1738  34 %
+nutrition.table  English names of our fridge without figures                         229 of 1051  22 %
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
-plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1420   1 %
-plan.fridge      fridge names hidden for a food they are not                           3 of 1754   0 %
-safe.diets       foods not for a diet that stay in sight                               1 of 2357   0 %
-safe.diets       foods hidden from a diet that need not be                             7 of 2268   0 %
+plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1421   1 %
+plan.fridge      fridge names hidden for a food they are not                           3 of 1755   0 %
+safe.diets       foods not for a diet that stay in sight                               1 of 2360   0 %
+safe.diets       foods hidden from a diet that need not be                             7 of 2271   0 %
 safe.children    foods not for a child that stay in sight                              1 of 421    0 %
 safe.children    foods hidden from a child that need not be                            1 of 1011   0 %
 safe.allergens   allergens in a food by its name that the lists do not see            49 of 2189   2 %
 safe.allergens   allergens the lists see in a food that has none of them              21 of 2322   1 %
-safe.storage     fridge names of meat and fish our table has no storage time for     298 of 506   59 %
+safe.storage     fridge names of meat and fish our table has no storage time for     298 of 507   59 %
 cook.list        foods of two meals the shopping list would show on two lines          3 of 1241   0 %
 cook.taken       foods named almost like one at home that cooking does not take from it    1 of 1217   0 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %

@@ -375,7 +375,8 @@ def test_a_row_failing_a_gate_says_why(alias: Alias) -> None:
 
 @pytest.mark.parametrize("alias", ALIASES, ids=_alias_id)
 def test_no_alias_needs_refuse_arithmetic(alias: Alias) -> None:
-    assert not WASTE.search(alias.key)
+    # Meat on the bone may, where its row says how much of it is eaten.
+    assert REF.foods[alias.food].eaten < 1 or not WASTE.search(alias.key)
 
 
 @pytest.mark.parametrize(

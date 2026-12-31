@@ -1296,6 +1296,8 @@ export const en = {
   "nutrition.colDish": "kcal in the dish",
   "nutrition.colConfidence": "Confidence",
   "nutrition.toTaste": "to taste",
+  // After a weight, for meat on the bone: "800 g (624 g without the bone)".
+  "nutrition.withoutBone": "({grams} g without the bone)",
   "nutrition.confidenceHint":
     "Confidence: the lowest reliability rating Ciqual gives the protein, fat and carbohydrate values of that food, from A (most reliable) to D (least reliable).",
   "nutrition.matchedByAiHint":

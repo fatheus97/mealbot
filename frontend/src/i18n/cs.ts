@@ -1198,6 +1198,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.colDish": "kcal v jídle",
   "nutrition.colConfidence": "Spolehlivost",
   "nutrition.toTaste": "dle chuti",
+  "nutrition.withoutBone": "({grams} g bez kosti)",
   "nutrition.confidenceHint":
     "Spolehlivost: nejhorší hodnocení, které Ciqual dává bílkovinám, tukům a sacharidům dané potraviny, od A (nejspolehlivější) po D (nejméně spolehlivé).",
   "nutrition.matchedByAiHint":

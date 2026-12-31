@@ -169,8 +169,8 @@ class TestShippedTable:
     async def test_a_whole_bird_or_a_bone_in_piece_gets_its_line(
         self, client: AsyncClient, db_session: AsyncSession, test_user: User,
     ) -> None:
-        # Nutrition counts none of these (its waste gate), so cook_keys.csv
-        # carries them, read in the singular like the nutrition index.
+        # Some are foods of the nutrition table, the rest (its waste gate) are in
+        # cook_keys.csv, read in the singular like the nutrition index.
         await _speak(db_session, test_user, "English")
         for name in (
             "whole chicken", "Whole Chickens", "chicken thighs (bone-in, skin-on)", "bone-in, skin-on chicken thighs",

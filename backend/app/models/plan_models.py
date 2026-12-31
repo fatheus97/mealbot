@@ -1451,6 +1451,8 @@ class IngredientNutrition(BaseModel):
     """One ingredient's line in the provenance table."""
     name: str
     grams: float
+    # What is left of it without the bone; None for food without one.
+    eaten_grams: float | None = None
     status: IngredientStatus
     reason: NotCountedReason | None = None
     # Which of the ids is set says the source: alim_code for a Ciqual food,
