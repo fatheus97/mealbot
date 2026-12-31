@@ -262,6 +262,7 @@ async def generate_recipe(
             staples=[
                 name for name in await load_staple_keys(session, kitchen.household_id) if may_be_eaten(name, plan_req)
             ] if plan_req.stock_only else (),
+            note=payload.note,
         )
     except ScreenError as exc:
         # Fail-closed with a specific, honest 422 that names the allergen we

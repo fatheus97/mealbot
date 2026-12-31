@@ -67,6 +67,7 @@ from app.services.infant_screen import (
     screen_meals_for_infant,
 )
 from app.services.kitchen import HouseholdId
+from app.services.left_out import leave_out
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import mend_letters, say_how_pulses_come, tidy_wording
 from app.services.rule_counts import count_rule
@@ -604,6 +605,7 @@ async def generate_partial_day(
     staples: Collection[str] = (),
     turned_down: Sequence[TurnedDown] = (),
     eaten: Sequence[TriedDish] = (),
+    note: str | None = None,
 ) -> SingleDayResponse:
     """
     Generates only the unfrozen meal slots for a single day,
@@ -630,20 +632,36 @@ async def generate_partial_day(
     comes back made of the same foods as one of these or of the turned-down ones, it
     is asked for once more without them.
 
+    ``note`` is what somebody typed for the one dish of Cook Now. It is in
+    ``req.taste_preferences`` too, here only for what it leaves out ("bez cibule").
+
     With ``req.stock_only`` a meal that takes food which is neither in the fridge
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import eatable, holds_avoided  # which imports this module
+    from app.services.week_outline import (  # which imports this module
+        eatable,
+        holds_avoided,
+        may_be_eaten,
+    )
 
     words = replies = [turn.said for turn in turned_down if turn.said]
-    wish = bool(words)
+    checked = wish = bool(words)
     # What was said before "nemusí to být bez masa" sets no diet any more.
     words = words[max((i for i, said in enumerate(words) if takes_a_diet_back(said)), default=0):]
     # The latest words on their own first: "vlastně bez masa" after "něco se slaninou".
-    if wish and (diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language)):
+    words = words or [note or ""]
+    as_asked = req
+    if diet := diet_of_a_wish(words[-1], language=req.language) or diet_of_a_wish(". ".join(words), language=req.language):
         req = req.model_copy(update={"diet_types": [*req.diet_types, diet]})
+    # "Bez cibule" is checked in the finished dish, as what they always avoid is. An allergy
+    # said before "nemusí to být bez masa" still counts.
+    req = leave_out(req, replies or words)
+    if req is not as_asked:
+        checked = True
         req.stock_items = eatable(req.stock_items, req)
+        req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
+        staples = [name for name in staples if may_be_eaten(name, req)]
     owned = [item.name for item in req.stock_items]
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     to_use_up = {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
@@ -719,7 +737,7 @@ async def generate_partial_day(
                 "past_meals": [*req.past_meals, *(turn.dish for turn in turned_down)],
             },
             max_retries=max_retries,
-            avoided=(lambda food: holds_avoided(food, req)) if wish else None,
+            avoided=(lambda food: holds_avoided(food, req)) if checked else None,
         )
 
     # Their own words may take as long as they take.

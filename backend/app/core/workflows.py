@@ -150,8 +150,8 @@ _ONE_MEAL: Final = Flow(
     (
         (Step("meal.asked", "Says what they want", "Nothing, or in their own words, typed or dictated.",
               PERSON, "frontend/src/components/AddMeal.tsx"),),
-        (Step("meal.wish", "A diet in the words", "“Without meat” becomes a real rule for this dish.",
-              RULE, "app/services/diet_screen.py:diet_of_a_wish"),),
+        (Step("meal.wish", "What the words leave out", "“Without meat”, “no onion” or “gluten-free” becomes a real rule for this dish.",
+              RULE, "app/services/left_out.py:leave_out"),),
         (Step("meal.write", "One recipe", "Knows the rest of the week and every dish turned down so far.",
               AI, "app/services/meal_planner.py:generate_partial_day"),),
         (Step("meal.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, once they said what they want.",
@@ -173,8 +173,10 @@ _COOK_NOW: Final = Flow(
     (
         (Step("now.asked", "Asks for a dish", "For whom, what kind of meal, a wish, only from home or not.",
               PERSON, "frontend/src/components/CookNowForm.tsx"),),
+        (Step("now.wish", "What the words leave out", "“No onion” or “gluten-free” becomes a real rule for this dish.",
+              RULE, "app/services/left_out.py:leave_out"),),
         (Step("now.write", "One recipe", "From what is at home first.", AI, "app/services/meal_planner.py:generate_partial_day"),),
-        (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets.",
+        (Step("now.screens", "The same checks as in a plan", "Allergens, children, diets. Food they avoid too, when the wish leaves some out.",
               RULE, "app/services/meal_planner.py:ask_and_screen", back="Back to the recipe, with what was refused"),),
         (Step("now.missing", "“I don't have this”", "A substitute from the food at home, or the recipe written without it.",
               AI, "app/services/missing_ingredient.py:answer_missing"),),

@@ -132,8 +132,10 @@ async def test_a_no_to_the_dish_they_asked_for_keeps_its_food(model: AsyncMock) 
 
 @pytest.mark.parametrize("said", ["bez cibule", "míň pálivé", "karbanátky", "udělej to jako předevčírem, jen bez cibule"])
 async def test_a_dish_or_a_change_they_ask_for_may_be_of_the_same_food(model: AsyncMock, said: str) -> None:
-    model.side_effect = [SAME]
-    assert await _instead(said, eaten=(DISH,)) == SAME.meals[0].name
+    # "Bez cibule" is checked in the dish (services/left_out.py), so the same one has none.
+    same = _dish("Mleté maso s passatou a kuskusem", MINCE, PASSATA, COUSCOUS)
+    model.side_effect = [same]
+    assert await _instead(said, eaten=(DISH,)) == same.meals[0].name
     assert _seen(model, 0) == [MINCE, PASSATA, COUSCOUS, "brambory"]
 
 

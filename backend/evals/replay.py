@@ -29,6 +29,7 @@ from pydantic import BaseModel
 
 from app.core.ages import AgeBand
 from app.core.diet_foods import with_diet_allergens
+from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.tins import tin_of
@@ -45,6 +46,7 @@ from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.infant_screen import screen_meals_for_infant
+from app.services.left_out import leave_out
 from app.services.nutrition import day_nutrition, missing_key
 from app.services.recipe_wording import (
     is_soaked,
@@ -54,6 +56,7 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.step_amounts import BATTER, thicken_batter
+from app.services.week_outline import holds_avoided
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -241,6 +244,30 @@ def _names(_: Sequence[Recording]) -> list[Number]:
     return out
 
 
+def _wishes(_: Sequence[Recording]) -> list[Number]:
+    """Typed wishes in ``wishes.tsv`` with what the dish must not have then and what it still
+    may, both as "máslo/butter" ("-": none). ">>" stands between two replies to one meal.
+    Made up by AIs, one of them told to break the rule."""
+    wrong = Number("meal.wish", "typed wishes that would refuse a food people did not turn down")
+    left = Number("meal.wish", "typed refusals of a food that only the AI keeps to")
+    with (FOLDER / "wishes.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            language = {"cs": "Czech", "sk": "Slovak"}.get(row["language"], "English")
+            req = leave_out(MealPlanRequest(language=language), row["wish"].split(" >> "))
+            gone, stays = ([_refused(food, req) for food in row[column].split(";") if food != "-"] for column in ("gone", "stays"))
+            wrong.count(any(stays), row["wish"])
+            if gone:
+                left.count(not all(gone), row["wish"])
+    return [wrong, left]
+
+
+def _refused(food: str, req: MealPlanRequest) -> bool:
+    name, _, english = food.partition("/")
+    ing = IngredientAmount(name=name or english, name_en=english or None, quantity_grams=100)
+    dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, ingredients=[ing], steps=[])
+    return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
+
+
 def _another(_: Sequence[Recording]) -> list[Number]:
     """What people answer to a dish they are shown, made up by an AI that did not know the rule."""
     missed = Number("meal.again", "replies wanting another dish and not read so, left to the AI")
@@ -261,7 +288,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _another)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _another, _wishes)
 
 
 @cache

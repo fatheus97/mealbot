@@ -16,3 +16,5 @@ nutrition.table  English names of our fridge without figures                    
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %
 meal.again       replies about food to use up and not read so                          4 of 83     5 %
+meal.wish        typed wishes that would refuse a food people did not turn down       11 of 1150   1 %
+meal.wish        typed refusals of a food that only the AI keeps to                  153 of 732   21 %

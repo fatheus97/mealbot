@@ -201,6 +201,9 @@ def is_avoided(food: str, req: MealPlanRequest) -> bool:
 _NONE_OF_IT: Final = re.compile(r"\bbez \w+|\b\w+[- ]free\b|\bno \w+|\bolive oil\b|\b(?:black|white) pepper\b", re.IGNORECASE)
 
 
+_VOWELS: Final = "aeiouyáéíóúůýě"
+
+
 def _says(word: str, avoided: str) -> bool:
     """One word in another form, but not the adjective made of it ("cukr", "cukrový")
     nor a longer word that starts alike ("mandle", "mandarinka")."""
@@ -209,7 +212,8 @@ def _says(word: str, avoided: str) -> bool:
     if len(avoided) < 4:
         return False
     same = len(commonprefix([word, avoided]))
-    return same >= max(4, len(avoided) - 1) and len(word) - same <= 2
+    # Only an ending may differ: "cibule", "cibuli", and not "bread", "breast".
+    return same >= max(4, len(avoided) - 1) and len(word) - same <= 2 and avoided[same:] in ("", *_VOWELS) and {word, avoided} != {"pasta", "paste"}
 
 
 def holds_avoided(ing: IngredientAmount, req: MealPlanRequest) -> bool:
