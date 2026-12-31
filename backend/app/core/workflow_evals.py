@@ -66,6 +66,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.menu", _DEC20, "Lunches and dinners that are too thin, the price of having a menu", "3 of 61", "5 of 75", f"6 and 9 test plans, {_LITE}", 844),
     Measured("plan.menu", date(2026, 12, 22), "Dishes that come back the week after", "76 of 190", "29 of 190", f"10 pairs of weeks, {_LITE}", 884),
     Measured("plan.menu", _DEC27, "Savoury breakfasts that were a porridge or eggs with banana", "6 of 12", "0 of 36", f"4 and 12 test weeks, {_LITE}", 1036),
+    Measured("plan.menu", _DEC31, "Food that would spoil during the plan, cooked in time", None, "23 of 27 foods, 75 % of their weight",
+             "4 test plans of 27 and 28 December. What is left over is mostly fruit that keeps for a day or two"),
     Measured("plan.menu", _DEC28, "Lunches and dinners with meat or fish when little is at home", "1 of 20", "20 of 21", "plans for three days", 1078),
 
     Measured("plan.settle", _DEC20, "Places of the week left without a dish", "1, 11 and 5 of 19", "0 or 1 of 19", f"3 and 6 menus, {_LITE}", 854),
