@@ -184,6 +184,8 @@ export interface MealNutrition {
   per_serving: NutrientValues | null;
   withheld_reason: MealWithheldReason | null;
   servings: number;
+  // Children eat less of it: the figure is an adult's serving.
+  by_age?: boolean;
   // Nothing was left out; false means the figure is an "at least".
   complete: boolean;
   coverage: number;
@@ -1540,6 +1542,8 @@ export interface HouseholdPerson {
   name: string;
   /** The first day of a child's month of birth; null for an adult. */
   born: string | null;
+  /** What they eat of a dish, as a part of an adult's portion. */
+  portion?: number;
   /** What they must avoid. Null while nobody has said, or while diet_hidden. */
   diet: DietaryProfile | null;
   /** Something is saved, but whoever saved it has no current consent. */

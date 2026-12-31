@@ -52,7 +52,7 @@ from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete, select
 
-from app.core.ages import AgeBand, age_band, months_old, youngest_of
+from app.core.ages import AgeBand, age_band, months_old, people_to_cook_for, portion, youngest_of
 from app.core.diet_foods import with_diet_allergens
 from app.core.dietary import Allergen, DietType
 from app.core.errors import LocalizedHTTPException
@@ -352,6 +352,8 @@ class Eaters:
     #: said what they must avoid. What is checked against ``entries`` is then not
     #: checked for them, and whoever reads the result has to be told.
     complete: bool = True
+    #: What the children among them eat makes it less than one portion a head.
+    portions: float | None = None
 
 
 async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bool) -> Eaters | None:
@@ -405,11 +407,22 @@ async def _eaters(session: AsyncSession, user: User, who: WhoEats, *, strict: bo
     about, all_people = await _person_entries(
         session, user, [saved[p] for p in bands], strict=strict, not_chosen=babies
     )
+    shares = [portion(saved[p].born, today) for p in bands if p not in babies]
     return Eaters(
         [*entries, *about],
         youngest_of({band for p, band in bands.items() if p not in babies}),
         complete=all_members and all_people,
+        portions=len(by_id.keys() & {*wanted}) + sum(shares) if any(s < 1 for s in shares) else None,
     )
+
+
+def portions_of(eaters: Eaters, people_count: int) -> float | None:
+    """MealPlanRequest.portions for a dish cooked for ``people_count``. A number set by hand above what the
+    people come to is guests, one below it is what they said."""
+    if not eaters.portions:
+        return None
+    more = people_count - people_to_cook_for(eaters.portions)
+    return None if more < 0 else round(min(10, eaters.portions + more), 2)
 
 
 def _require_old_enough(people: Sequence[HouseholdPerson], today: date) -> None:
@@ -520,6 +533,8 @@ async def _eaters_union(
         return None, [typed]
     entries = [typed, *saved.entries]
     union = _fields(*merged_within_cap(entries, type(payload)))
+    if isinstance(payload, MealPlanRequest):
+        union["portions"] = portions_of(saved, payload.people_count)
     return {**union, "child_age": saved.youngest}, entries
 
 

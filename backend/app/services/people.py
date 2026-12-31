@@ -15,6 +15,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, delete
 
+from app.core.ages import portion
 from app.core.errors import LocalizedHTTPException
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
@@ -58,6 +59,7 @@ def _read(person: HouseholdPerson, saved: tuple[PersonDiet, User] | None, user_i
         id=person.id,
         name=person.name,
         born=person.born,
+        portion=portion(person.born, users_today(user_date_var.get())),
         diet=diet_read(saved[0]) if saved is not None and seen else None,
         diet_hidden=saved is not None and not seen,
         diet_yours=saved is not None and saved[1].id == user_id,

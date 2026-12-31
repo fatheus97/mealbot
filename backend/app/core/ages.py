@@ -1,11 +1,13 @@
-"""What age the youngest at the table is, as far as the food depends on it.
+"""What age the youngest at the table is, as far as the food depends on it, and
+how much a child eats.
 
-The rules and where they come from: docs/who-we-cook-for.md, "Age".
+The rules and where they come from: docs/who-we-cook-for.md, "Age" and "Portions".
 """
 
 from collections.abc import Container
 from datetime import date
 from enum import StrEnum
+from math import ceil
 
 
 class AgeBand(StrEnum):
@@ -45,6 +47,31 @@ def age_band(born: date | None, today: date) -> AgeBand | None:
         return None
     months = months_old(born, today)
     return next((band for band, end in _UNTIL.items() if months < end), None)
+
+
+#: How much a child eats beside a grown-up, by the months at which an age ends: the energy recommended for a day,
+#: the mean of boys and girls over that of men and women (2,250 kcal). Public Health England, "Government Dietary
+#: Recommendations", 2016, tables 1 and 2. It starts at one year; under one a baby gets a few spoons from the others'.
+_GROWN_UP_KCAL = (2500 + 2000) / 2
+_PORTIONS = (
+    (12, 0.0),
+    (24, (765 + 717) / 2 / _GROWN_UP_KCAL),
+    (48, (1088 + 1004) / 2 / _GROWN_UP_KCAL),
+    (84, (1482 + 1378) / 2 / _GROWN_UP_KCAL),
+    (132, (1817 + 1703) / 2 / _GROWN_UP_KCAL),
+)
+
+
+def portion(born: date | None, today: date) -> float:
+    """What somebody eats of a dish, as a part of a grown-up's portion."""
+    months = None if born is None else months_old(born, today)
+    return next((round(part, 2) for end, part in _PORTIONS if months is not None and months < end), 1.0)
+
+
+def people_to_cook_for(portions: float) -> int:
+    """Rounded up, but a tenth of a portion over is not another person. As
+    frontend/src/hooks/useEaterChoice.ts counts it."""
+    return min(10, max(1, ceil(round(portions - 0.1, 2))))
 
 
 def youngest_of(bands: Container[AgeBand | None]) -> AgeBand | None:

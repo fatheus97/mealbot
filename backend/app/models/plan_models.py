@@ -563,6 +563,10 @@ class MealPlanRequest(WhoEats):
     # is no health data, so it is stored with the plan and stays after a
     # withdrawal. A client setting it only makes its own plan stricter.
     child_age: AgeBand | None = None
+    # Server-set, from the same people: how many grown-up portions they eat of a dish
+    # together, when a child among them makes it less than people_count. For the
+    # figures only. A client setting it only changes those of its own plan.
+    portions: float | None = Field(default=None, gt=0, le=10)
     # What the person making this plan likes (User.tastes). Server-owned: the
     # endpoint overwrites what a client sends. Never stored with the plan
     # (exclude), which others in the household share: the privacy policy says
@@ -1455,8 +1459,11 @@ class MealNutrition(BaseModel):
     # None when no figure is shown; withheld_reason then says why.
     per_serving: NutrientValues | None
     withheld_reason: MealWithheldReason | None = None
-    # people_count x (1 + the meals that are leftovers of this one).
-    servings: int
+    # people_count x (1 + the meals that are leftovers of this one), or the
+    # grown-up portions of the people it is for (by_age).
+    servings: float
+    # Children eat less of it: the figure is a grown-up's portion.
+    by_age: bool = False
     # Nothing was left out (water and covered seasonings do not count as left out).
     complete: bool
     # Counted grams over all grams except water and 1 g seasoning placeholders.

@@ -1175,6 +1175,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.servings_many": "Jídlo je rozdělené na {count} stejné porce.",
   "nutrition.servings_other": "Jídlo je rozdělené na {count} stejných porcí.",
   "nutrition.servingNote": "Porce je stejný díl jídla, ne to, kolik sní konkrétní člověk.",
+  "nutrition.servingByAge":
+    "Hodnoty platí pro porci dospělého. Jedí s\u00a0vámi děti, a\u00a0ty mají menší díl jídla podle toho, kolik energie ve svém věku potřebují.",
   "nutrition.notEnoughData":
     "U tohoto jídla se dá započítat příliš málo surovin, proto hodnoty neuvádíme.",
   "nutrition.leftoverNote":
@@ -1197,7 +1199,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.matchedByAiHint":
     "* Tenhle řádek k\u00a0surovině vybrala AI a\u00a0nikdo to zatím nezkontroloval. Samotné hodnoty jsou z\u00a0tabulky.",
   "nutrition.captionCalculated":
-    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno rovným dílem na porce.",
+    "Spočítáno z\u00a0tabulky složení potravin Ciqual 2025 podle hmotností surovin v\u00a0tomto receptu a\u00a0rozděleno na porce.",
   "nutrition.labelMedian_one": "medián z etiket, {count} výrobek",
   "nutrition.labelMedian_few": "medián z etiket, {count} výrobky",
   "nutrition.labelMedian_many": "medián z etiket, {count} výrobku",
