@@ -1,10 +1,12 @@
 plan.allergens   days sent back for an allergen                                        1 of 72     1 %
 plan.infants     days sent back for what a small child must not get                    0 of 6      0 %
 plan.diets       days sent back for food off the diet                                  0 of 27     0 %
-plan.wording     recipes whose steps our rules put right                             591 of 657   90 %
+plan.wording     recipes whose steps our rules put right                             603 of 657   92 %
 plan.wording     recipes with 15 g or less of something still in grams                25 of 1110   2 %
 plan.wording     pancakes and waffles whose batter would be like water                 0 of 38     0 %
-plan.title       dishes whose name our rules put right                                25 of 1182   2 %
+plan.title       dishes whose name our rules put right                                53 of 1182   4 %
+plan.wording     mistakes in Czech the rules were written from, still there           45 of 179   25 %
+plan.wording     mistakes in Czech the rules had not seen, still there                36 of 77    47 %
 safe.pulses      recipes with beans the AI called neither a tin nor soaked            15 of 58    26 %
 safe.pulses      the same after our rule                                               0 of 58     0 %
 safe.cooked      recipes where our rule has meat cooked through                        1 of 1182   0 %

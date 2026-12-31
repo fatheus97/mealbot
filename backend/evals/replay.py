@@ -198,6 +198,23 @@ def _wording(recordings: Sequence[Recording]) -> list[Number]:
     return [steps, grams, batter, names]
 
 
+def _proofread(_: Sequence[Recording]) -> list[Number]:
+    """``proofread.tsv``: what three AIs reading as Czech proofreaders were sure about in 364 recorded
+    recipes, before the rules of ``czech_phrases.py``. The rules were written from two of the three
+    (``rules_from_it``). A mistake counts as gone when its words are."""
+    seen = Number("plan.wording", "mistakes in Czech the rules were written from, still there")
+    fresh = Number("plan.wording", "mistakes in Czech the rules had not seen, still there")
+    with (FOLDER / "proofread.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            name = row["written"] if row["where"] == "name" else "-"
+            steps = ["Nakrájejte řízek.", *([] if row["where"] == "name" else [row["written"]])]
+            meal = PlannedMeal(name=name, meal_type=MealType.HOT_DINNER, ingredients=[], steps=steps)
+            tidy_wording([meal])
+            now = " ".join(f"{meal.name} {' '.join(meal.steps)}".split())
+            (seen if row["rules_from_it"] == "yes" else fresh).count(row["wrong"] in now, f"{row['wrong']}\n      right: {row['right']}")
+    return [seen, fresh]
+
+
 def _pulses(recordings: Sequence[Recording]) -> list[Number]:
     unsaid = Number("safe.pulses", "recipes with beans the AI called neither a tin nor soaked")
     left = Number("safe.pulses", "the same after our rule")
@@ -491,7 +508,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache
