@@ -95,8 +95,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
 
     # --- One meal ---------------------------------------------------------------------
-    Measured("meal.wish", _DEC31, "Typed wishes our check of the dish reads rightly", "61 of 180", "180 of 180",
-             "wishes written without knowing the rule, which read 144 at the first try and then learnt the rest", 1177),
+    Measured("meal.wish", _DEC31, "Typed refusals of a food that only the AI keeps to", "144 of 144", "89 of 144", "wishes by an AI that did not know the rule, no answer asked for"),
+    Measured("meal.wish", _DEC31, "Typed wishes where our check would refuse a food nobody turned down", None, "3 of 240", "the same wishes"),
     Measured("meal.write", _DEC20, "Rewritten meals that bring back a food the week already has", "7 of 7", "0 of 7", "breakfasts and dinners", 856),
     Measured("meal.write", _DEC29, "Later tries with the same main food as the dish turned down", "3 of 5", "0 of 5", f"five more tries of one meal, {_LITE}", 1116),
     Measured("meal.offered", _DEC30, "Rounds where the AI forgets the food named first", None, "1 of 5, a known weakness", "“chicken”, then “something quicker”", 1153),

@@ -102,7 +102,7 @@ def test_a_dish_that_usually_has_it_stays_without(words: list[str]) -> None:
 def test_later_words_take_it_back() -> None:
     req = MealPlanRequest(language="Czech", avoid_ingredients=["houby"])
     assert leave_out(req, ["bez cibule", "klidně s cibulí"]) == req
-    assert leave_out(req, ["bez cibule", "zase je tam cibule"]).avoid_ingredients == ["houby", "cibuľa", "cibule"]
+    assert leave_out(req, ["bez cibule", "zase je tam cibule"]).avoid_ingredients == ["houby", "cibule", "cibuľa"]
     # An allergy is not lifted by a dish that has it.
     assert leave_out(req, ["bez ořechů, mám alergii", "chci mandle"]).allergens == [Allergen.TREE_NUTS, Allergen.PEANUTS]
 

@@ -606,7 +606,11 @@ async def generate_partial_day(
     nor among the ``staples`` is asked for once more. ``from_home`` says which
     meals of the answer keep to it.
     """
-    from app.services.week_outline import eatable, holds_avoided, may_be_eaten  # which imports this module
+    from app.services.week_outline import (  # which imports this module
+        eatable,
+        holds_avoided,
+        may_be_eaten,
+    )
 
     everything = words = [turn.said for turn in turned_down if turn.said]
     checked = wish = bool(words)

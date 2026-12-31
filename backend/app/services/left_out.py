@@ -38,16 +38,18 @@ class _Food:
 
 
 _CZECH: Final = (
+    # First, or it would be milk.
+    _Food("kokosov[ey]ho ml[ei]ka", "kokosov[ey] ml[ei]ko", ("kokosové mléko",)),
     _Food(r"lepku|gluten\w*|psenice", "lepek|lepok|psenici|lepkem", hidden=(_A.CEREALS_WITH_GLUTEN,), kind=True),
     _Food(
-        r"(?:kravskeho )?mleka|mlecnych (?:vyrobku|produktu|veci)|(?:kravskeho )?mlieka|mliecnych vyrobkov",
-        r"(?:kravske )?mleko|mlecne (?:vyrobky|produkty|veci)|mlecneho|mlieko|mliecne vyrobky|mlekem", ("mléko", "mlieko"), (_A.MILK,),
+        r"(?:kravskeho )?ml[ei]ka|mlecnych (?:vyrobku|produktu|veci)|(?:kravskeho )?mlieka|mliecnych vyrobkov",
+        r"(?:kravske )?ml[ei]ko|mlecn[ey] (?:vyrobky|produkty|veci)|mlecneho|mlieko|mliecne vyrobky|mlekem", ("mléko", "mlieko"), (_A.MILK,),
     ),
     _Food("vajec|vajicek|vajicok", "vejce|vajicka|vajcia|vejci|vajickem|vajicky", ("vejce", "vajíčka", "vajcia"), (_A.EGGS,)),
     _Food("orechu|orisku|orechov", "orechy|orisky", ("ořechy", "orechy"), (_A.TREE_NUTS, _A.PEANUTS), True),
     _Food("arasidu|buraku|arasidov", "arasidy|buraky", ("arašídy",), (_A.PEANUTS,)),
     _Food("ryb|rybicek|rybiho masa", "ryby|rybu|ryba|rybi maso|rybiho|rybou|rybami", hidden=(_A.FISH,), kind=True),
-    _Food("morskych plodu|morskych plodov", "morske plody", hidden=(_A.CRUSTACEANS, _A.MOLLUSCS), kind=True),
+    _Food("morskych plodu|morskych plodov", "morsk[ey] plody", hidden=(_A.CRUSTACEANS, _A.MOLLUSCS), kind=True),
     _Food("korysu", "koryse", hidden=(_A.CRUSTACEANS,), kind=True),
     *(_Food(f"{gone} (?:orechu|orisku)", f"{wanted} (?:orechy|orisky)", (name,)) for gone, wanted, name in (
         ("vlasskych", "vlasske", "vlašské ořechy"), ("liskovych", "liskove", "lískové ořechy"), ("kesu", "kesu", "kešu"),
@@ -65,12 +67,12 @@ _CZECH: Final = (
     _Food("lustenin|strukovin", "lusteniny|strukoviny", ("fazole", "cizrna", "čočka", "hrách", "fazuľa", "šošovica")),
     _Food("rajcat|rajcete|paradajok", "rajcata|rajce|paradajky", ("rajče", "rajčata", "paradajky")),
     _Food("kurete|kureciho(?: masa)?|kurata", "kure|kureci(?: maso)?|kurca|kura|kuracie(?: maso)?", ("kuře", "kuřecí", "kuracie")),
-    _Food("veproveho(?: masa)?", "veprove(?: maso)?", ("vepřové", "vepřová")),
+    _Food("veproveho(?: masa)?", "veprov[ey](?: maso)?", ("vepřové", "vepřová")),
     _Food("hoveziho(?: masa)?", "hovezi(?: maso)?", ("hovězí",)),
     _Food("krut[yi]|krutiho(?: masa)?", "krutu|kruti(?: maso)?", ("krůtí", "krůta")),
     _Food("mleteho(?: masa)?", "mlete(?: maso)?", ("mleté maso", "mleté")),
-    _Food("cibule|cibuli", "cibulu", ("cibuľa",)),
-    _Food("ryze", "ryzu", ("ryža",)),
+    _Food("cibule", "cibuli|cibulu", ("cibule", "cibuľa")),
+    _Food("ryze", "ryzi|ryzu", ("rýže", "ryža")),
     _Food("kachny|kachniho(?: masa)?", "kachnu|kachni(?: maso)?", ("kachní", "kachna")),
     _Food("paprik", "papriky", ("paprika",)),
     _Food("okurek", "okurky", ("okurka",)),
@@ -126,7 +128,7 @@ _ENGLISH: Final = (
         "coriander", "parsley", "dill", "basil", "mint", "ginger", "cumin", "chili", "mustard", "ketchup", "honey", "sugar",
         "chocolate", "cinnamon", "coconut", "raisin", "banana", "apple", "strawberry", "pineapple", "lemon", "tuna", "salmon",
         "shrimp", "anchovy", "chicken", "turkey", "duck", "pork", "beef", "lamb", "bacon", "ham", "sausage", "liver", "beet",
-        "beetroot", "sweet potato", "sour cream", "cottage cheese", "cream cheese", "soy sauce",
+        "beetroot", "prawn", "squid", "sweetcorn", "fennel", "brussels sprout", "butternut squash", "blue cheese", "sweet potato", "sour cream", "cottage cheese", "cream cheese", "soy sauce",
     )),
 )
 
@@ -145,7 +147,7 @@ _BESIDE: Final = "s|se|so|bez|with|without"
 _END: Final = (
     r"(?=\s*(?:$|[.,;:!?()/+&]|- |(?:prosim|diky|dekuju|dekuji|kvuli|protoze|jelikoz|pro|mam|mame|jsem|ale|jen|radsi|radeji|radsej|dnes\w*"
     r"|tentokrat|zase|znovu|uz|vubec|v tom|v nem|tam|a|i|at|prosim|ani|nebo|moc|na (?:veceri|obed|snidani)|krome|okrem|S_A"
-    r"|please|pls|thanks|thank you|because|due|for|as|since|but|rather|today|tonight|again|this time|at all|in it|and|or|no|if|i|i'm|we|except|other than|instead)\b))"
+    r"|please|pls|thanks|thank you|because|due|for|as|since|but|rather|today|tonight|again|this time|at all|in it|and|or|no|if|i|i'm|we|except|other than|instead|za|on anything)\b))"
 )
 #: The words of a refusal, and whether it is about more than the taste for that food by its own
 #: name: who eats nothing "bez mléka" means butter too, who has no milk at home does not.
@@ -157,16 +159,16 @@ _REFUSALS: Final = {
         ),
         (
             r"nechc\w+|nechtel\w*(?: bych)?|(?:nemam\w*|nema|nemaji)(?: moc)? rad\w*|nemam\w* (?:chut|naladu) na|nemam\w*(?: doma| po ruce)?|do(?:sla|sel|sly|slo) (?:mi|nam)"
-            r"|vynech\w*|nedavej\w*|nedej\w*|nepouzivej\w*|odeber\w*|nemusim\w*|nechutna\w* (?:mi|nam)|zadn\w+|ne|nie|neznas\w*|jin\w+ nez", False,
+            r"|vynech\w*|nedavej\w*|nedej\w*|nepouzivej\w*|odeber\w*|nemusim\w*|nechutna\w* (?:mi|nam)|zadn\w+|ne|nie|neznas\w*|jin\w+ nez|nahrad\w*|vymen\w*|vyhod\w*(?: z toho)?|od(?= hub dal)", False,
         ),
     ),
     _ENGLISH: (
         (
             r"without|no|avoid|(?:can'?t|cannot) (?:eat|have)|(?:don'?t|do not|doesn'?t|does not|won'?t|never) eat|allergic to|allergy to|allerg(?:y|ies):?|intolerant to"
-            r"|nothing with|(?:don'?t|do not|can'?t|cannot) (?:want|have|eat) anything with", True,
+            r"|nothing with|(?:don'?t|do not|can'?t|cannot) (?:want|have|eat) anything with|can'?t do", True,
         ),
         (
-            r"(?:don'?t|do not|doesn'?t|does not) (?:want|like|feel like)|(?:don'?t|do not) (?:have|use|add|put|include)|can'?t stand|exclude|minus|omit|remove|hold|(?:have|has|got|there is|there are|there's) no|(?:i'?m|we'?re|ran|am|are) out of"
+            r"(?:don'?t|do not|doesn'?t|does not) (?:want|like|feel like)|(?:don'?t|do not) (?:have|use|add|put|include)|can'?t stand|swap(?= (?:the )?\w+ for)|ditch|haven'?t got|not (?:a fan of|feeling)|exclude|minus|omit|remove|hold|(?:have|has|got|there is|there are|there's) no|(?:i'?m|we'?re|ran|am|are) out of"
             r"|instead of|(?:something|anything) (?:other than|but)|not|hates?|dislikes?|skip|leave out|sick of|tired of", False,
         ),
     ),
@@ -211,7 +213,7 @@ def _compiled() -> Iterator[tuple[re.Pattern[str], tuple[_Food, ...], bool]]:
         one = rf"(?:{wanted})\b"
         yield re.compile(
             rf"(?:^|[.,;!?] ?|\b(?:a|ale|ano) )(?P<foods>{one}(?:{_AND[foods]}{one})*) (?:radsi |uz |prosim |vubec |moc |tam )*"
-            rf"(?:ne|nie|nejim\w*|nesmim\w*|nemuzu|mi vadi|nemusim\w*|vynech\w*|nedavej\w*|(?:mi|nam) (?:nechutna\w*|nesed\w*)){_END.replace('S_A', _BESIDE)}"
+            rf"(?:ne+|nie|fuj|nejim\w*|nesmim\w*|nesnas\w*|nemuzu|mi vadi|mi leze krkem|mi nedela\w* dobre|nemusim\w*|vynech\w*|nedavej\w*|(?:mi|nam) (?:nechutna\w*|nesed\w*)){_END.replace('S_A', _BESIDE)}"
         ), foods, True
     # "Místo rýže brambory": the other food follows at once.
     yield re.compile(rf"\b(?:misto|miesto|namiesto) (?!toho)(?P<foods>(?:{'|'.join(f.said for f in _CZECH)})\b)"), _CZECH, False

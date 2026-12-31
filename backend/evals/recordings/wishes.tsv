@@ -1,181 +1,1151 @@
-language	wish	gone	gone_en	stays	stays_en
-cs	bez cibule prosím	cibule	onion	kuřecí maso	chicken
-cs	něco bez česneku, díky	česnek	garlic	rýže	rice
-cs	nechci žádné houby	houby	mushrooms	brambory	potatoes
-cs	bez lepku prosím, mám celiakii	hladká mouka	plain flour	rýže	rice
-cs	jídlo bez mléka, laktóza mi dělá problém	parmezán	parmesan	rýže	rice
-cs	žádné vejce prosím	majonéza	mayonnaise	čočka	lentils
-cs	bez ořechů, mám alergii	mandle	almonds	kuřecí maso	chicken
-cs	ne ryby, ani losos ne	losos	salmon	kuřecí maso	chicken
-cs	bez rajčat, díky moc	rajčata	tomatoes	cuketa	zucchini
-cs	bez papriky prosím, nechci ji v tom	paprika	bell pepper	cuketa	zucchini
-cs	bez cibule a bez česneku, díky	cibule; česnek	onion; garlic	brambory	potatoes
-cs	nedávej rýži, díky	rýže	rice	brambory	potatoes
-cs	bez hovězího, radši něco lehkého	hovězí maso	beef	kuřecí maso	chicken
-cs	bez sýra, jsem na dietě	eidam	Edam	rýže	rice
-cs	bez smetany prosím	smetana	cream	rýže	rice
-cs	žádný koriandr, to nesnáším	koriandr	coriander	petržel	parsley
-cs	bez chilli, dítě to nesnese	chilli	chili	mrkev	carrot
-cs	bez tofu, dneska ne	tofu	tofu	kuřecí maso	chicken
-cs	bez špenátu a jogurtu, díky	špenát; jogurt	spinach; yogurt	krůtí maso	turkey
-cs	nechci brokolici ani květák	brokolice; květák	broccoli; cauliflower	těstoviny	pasta
-cs	bez okurky, díky	okurka	cucumber	cuketa	zucchini
-cs	bez bazalky prosím	bazalka	basil	petržel	parsley
-cs	prosím bez mrkve	mrkev	carrot	rýže	rice
-cs	něco bez jahod	jahody	strawberries	banán	banana
-cs	žádné krevety, na moře nejsem	krevety	shrimp	kuřecí maso	chicken
-cs	bez lepku, žádné špagety	špagety	spaghetti	rýže	rice
-cs	bez sóji prosím	sojová omáčka	soy sauce	rýže	rice
-cs	bez oleje, na smažení to nechci	olej	oil	kuřecí maso	chicken
-cs	bez kukuřice, to mi nesedí	kukuřice	corn	brambory	potatoes
-cs	žádné arašídy, mám alergii	arašídy	peanuts	kuřecí maso	chicken
-cs	bez vajec a mléka prosím	majonéza; parmezán	mayonnaise; parmesan	čočka	lentils
-cs	ne mořské plody, prostě ne	chobotnice	octopus	kuřecí maso	chicken
-cs	bez cibule, ale rajčata můžou být	cibule	onion	rajčata	tomatoes
-cs	bez ořechů a bez sezamu, díky	mandle; sezam	almonds; sesame	kuřecí maso	chicken
-cs	bez kysaného zelí prosím	kysané zelí	sauerkraut	brambory	potatoes
-cs	bez cibule, ne vlastně, cibuli klidně dej	-	-	kuřecí maso	chicken
-cs	míň sýra prosím, ať to není moc tučné	-	-	rajčata	tomatoes
-cs	jen 20 minut, nemám čas	-	-	těstoviny	pasta
-cs	bez trouby, mám jen pánev	-	-	kuřecí maso	chicken
-cs	chci něco s lososem	-	-	losos	salmon
-cs	jednoduché, bez mixéru	-	-	rýže	rice
-cs	něco na zítra do krabičky na oběd	-	-	čočka	lentils
-cs	chci něco pikantního, klidně chilli	-	-	chilli	chili
-cs	míň soli prosím, ať to není slané	-	-	brambory	potatoes
-cs	vegetariánské, ale vejce jsou ok	-	-	vejce	eggs
-cs	jo vlastně mléko klidně, původně jsem nechtěl	-	-	mléko	milk
-cs	rychlá večeře z lednice, mám jen cuketu a vejce	-	-	cuketa	zucchini
-cs	hlavně ať je hodně zeleniny	-	-	brokolice	broccoli
-cs	něco na grilu, bez přípravy	-	-	kuřecí maso	chicken
-cs	v jednom hrnci, v jednom kuse	-	-	rýže	rice
-en	no onions please	onion	onion	chicken	chicken
-en	I'm gluten free, no wheat	plain flour	plain flour	rice	rice
-en	can't do dairy, no milk thanks	parmesan	parmesan	rice	rice
-en	no eggs for me, thank you	mayonnaise	mayonnaise	lentils	lentils
-en	allergic to nuts, so no nuts	almonds	almonds	chicken	chicken
-en	no fish, not salmon please	salmon	salmon	chicken	chicken
-en	skip the garlic, thanks	garlic	garlic	potatoes	potatoes
-en	no mushrooms pls	mushrooms	mushrooms	zucchini	zucchini
-en	nothing with tomatoes	tomatoes	tomatoes	zucchini	zucchini
-en	sorry, leave out the bell pepper	bell pepper	bell pepper	rice	rice
-en	no onion and no garlic please	onion; garlic	onion; garlic	potatoes	potatoes
-en	not beef tonight, something light	beef	beef	chicken	chicken
-en	no cream, dairy is out	cream	cream	rice	rice
-en	I can't have shellfish, thanks	shrimp	shrimp	chicken	chicken
-en	no tofu please	tofu	tofu	chicken	chicken
-en	I hate coriander, skip it	coriander	coriander	parsley	parsley
-en	no spicy chili, my kid can't eat it	chili	chili	carrot	carrot
-en	no carrots thanks	carrot	carrot	rice	rice
-en	no strawberries, I'm allergic	strawberries	strawberries	banana	banana
-en	no peanuts for me, thank you	peanuts	peanuts	chicken	chicken
-en	nothing with soy please	soy sauce	soy sauce	rice	rice
-en	no spinach or yogurt, please	spinach; yogurt	spinach; yogurt	turkey	turkey
-en	I hate broccoli and cauliflower	broccoli; cauliflower	broccoli; cauliflower	pasta	pasta
-en	no spaghetti, gluten free please	spaghetti	spaghetti	rice	rice
-en	I'm vegan, so no eggs or milk	mayonnaise; parmesan	mayonnaise; parmesan	lentils	lentils
-en	less cheese please, it's too heavy	-	-	tomatoes	tomatoes
-en	I only have 20 minutes	-	-	pasta	pasta
-en	no oven, just a pan	-	-	chicken	chicken
-en	something with salmon please	-	-	salmon	salmon
-en	keep it simple, no blender	-	-	rice	rice
-en	something I can pack for lunch	-	-	lentils	lentils
-en	I want something spicy, chili is great	-	-	chili	chili
-en	less salt please	-	-	potatoes	potatoes
-en	vegetarian, but eggs are fine	-	-	eggs	eggs
-en	wait, milk is fine after all	-	-	milk	milk
-en	no onion, actually onion is ok	-	-	chicken	chicken
-en	quick dinner from the fridge, I have zucchini and eggs	-	-	zucchini	zucchini
-en	lots of veggies please	-	-	broccoli	broccoli
-en	something grilled, no prep	-	-	chicken	chicken
-en	one pot only, nothing fancy	-	-	rice	rice
-cs	nesnáším celer, nedávej ho tam	celer	celery	rýže	rice
-cs	nejim kapary, dik	kapary	capers	kuřecí maso	chicken
-cs	nemůžu jíst tuňáka. mám na něj alergii.	tuňák	tuna	krůtí maso	turkey
-cs	vynech med, at to neni sladke	med	honey	čočka	lentils
-cs	nemám rád rozinky v jídle	rozinky	raisins	cizrna	chickpeas
-cs	místo zelí dej něco jiného	zelí	cabbage	brokolice	broccoli
-cs	chci cokoli jiného než dýni	dýně	pumpkin	kuřecí maso	chicken
-cs	bez slaniny prosím, jsem na dietě	slanina	bacon	čočka	lentils
-cs	nemůžu sardinky, nedávej je	sardinky	sardines	těstoviny	pasta
-cs	nejím olivy	olivy	olives	rýže	rice
-cs	bez kokosu, mléko taky ne	kokos	coconut	rýže	rice
-cs	nemám rád kedlubnu	kedlubna	kohlrabi	brambory	potatoes
-cs	vynech kuskus, dík	kuskus	couscous	rýže	rice
-cs	nesnáším houby a cibuli	houby; cibule	mushrooms; onion	kuřecí maso	chicken
-cs	jiného než kuřecího nechci	-	-	kuřecí maso	chicken
-cs	nejsem fanda majonézy, nejím ji	majonéza	mayonnaise	jogurt	yogurt
-cs	nemůžu bulgur, prosím bez něj	bulgur	bulgur	kvinoa	quinoa
-cs	nemám rád červené zelí	červené zelí	red cabbage	kuřecí maso	chicken
-cs	místo másla použij olej, máslo nechci	máslo	butter	olej	oil
-cs	nejím kraby ani krevety	kraby; krevety	crab; shrimp	cizrna	chickpeas
-cs	kromě hrachu prosím cokoliv	hrách	peas	cuketa	zucchini
-cs	nechci fazole. jsou těžké na trávení.	fazole	beans	kuřecí maso	chicken
-cs	vynech parmezán, jinak ok	parmezán	parmesan	rýže	rice
-cs	nemůžu jablka, mám alergii	jablko	apple	mrkev	carrot
-cs	nejím avokádo, nevím proč, prostě ne	avokádo	avocado	mrkev	carrot
-cs	nemám rád pomeranč, žádný citrus v tom	pomeranč	orange	banán	banana
-cs	vynech celer a petržel	celer; petržel	celery; parsley	brambory	potatoes
-cs	bez vepřové kýty prosím, radši ryba	vepřová kýta	pork shoulder	losos	salmon
-cs	nejím kuskus ani bulgur	kuskus; bulgur	couscous; bulgur	rýže	rice
-cs	nemůžu zelenou papriku	zelená paprika	green pepper	cuketa	zucchini
-cs	nesnáším hrášek a kukuřici	hrášek; kukuřice	peas; corn	brambory	potatoes
-cs	místo hovězího něco jiného	hovězí maso	beef	krůtí maso	turkey
-cs	dej mi cokoli jiného než lilek	lilek	eggplant	cuketa	zucchini
-cs	vynech sardinky a tuňáka	sardinky; tuňák	sardines; tuna	čočka	lentils
-cs	nemůžu olivový olej, jen slunečnicový	olivový olej	olive oil	slunečnicový olej	sunflower oil
-cs	kapary ne, ale olivy ano	kapary	capers	olivy	olives
-cs	bez pečení, jen na pánvi	-	-	kuřecí maso	chicken
-cs	chci něco s medem, ať je sladké	-	-	ovesné vločky	oats
-cs	hodně zelí v tom, je to skvělé	-	-	zelí	cabbage
-cs	rychlé, za 15 minut v mikrovlnce	-	-	rýže	rice
-cs	bez mixéru ani strouhadla	-	-	těstoviny	pasta
-cs	jo, kokos vlastně klidně	-	-	kokos	coconut
-cs	míň cibule prosím, jen trochu	-	-	rajčata	tomatoes
-cs	dej tam slaninu, ať je to uzené	-	-	slanina	bacon
-cs	chci něco studeného, bez vaření	-	-	okurka	cucumber
-cs	mám rád sardinky, dej jich víc	-	-	sardinky	sardines
-cs	chci něco s dýní na podzim	-	-	dýně	pumpkin
-cs	ať to není těžké, jen lehká večeře	-	-	kuřecí maso	chicken
-cs	musí být zelené, s hodně petrželí	-	-	petržel	parsley
-cs	míň soli, ať to není slané	-	-	brambory	potatoes
-en	I don't eat capers, skip them	capers	capers	chicken	chicken
-en	can't have tuna. it makes me sick. I'm not joking.	tuna	tuna	turkey	turkey
-en	not a fan of celery, leave it out	celery	celery	potatoes	potatoes
-en	anything but honey please	honey	honey	chickpeas	chickpeas
-en	I hate raisins in savoury food	raisins	raisins	lentils	lentils
-en	use something other than cabbage please	cabbage	cabbage	broccoli	broccoli
-en	instead of pumpkin, anything else	pumpkin	pumpkin	chicken	chicken
-en	no bacon, I don't eat pork fat	bacon	bacon	lentils	lentils
-en	I can't have sardines, sorry	sardines	sardines	pasta	pasta
-en	no olives thanks	olives	olives	rice	rice
-en	without coconut, and no coconut milk either	coconut	coconut	rice	rice
-en	I'm not into kohlrabi	kohlrabi	kohlrabi	potatoes	potatoes
-en	leave out the couscous, rice is fine	couscous	couscous	rice	rice
-en	I don't eat mushrooms or onion	mushrooms; onion	mushrooms; onion	chicken	chicken
-en	anything but chicken tonight	chicken	chicken	salmon	salmon
-en	no mayo, I can't eat it	mayonnaise	mayonnaise	yogurt	yogurt
-en	can't do bulgur, please	bulgur	bulgur	quinoa	quinoa
-en	not a fan of red cabbage	red cabbage	red cabbage	chicken	chicken
-en	use oil instead of butter, no butter	butter	butter	sunflower oil	sunflower oil
-en	I can't have crab or shrimp	crab; shrimp	crab; shrimp	chickpeas	chickpeas
-en	no peas, anything else is fine	peas	peas	zucchini	zucchini
-en	no beans please, they upset me	beans	beans	chicken	chicken
-en	skip the parmesan, the rest is good	parmesan	parmesan	rice	rice
-en	I'm allergic to apples, so no apple	apple	apple	carrot	carrot
-en	less honey please, just a touch	-	-	oats	oats
-en	I want something with honey, sweet	-	-	honey	honey
-en	lots of cabbage in it please	-	-	cabbage	cabbage
-en	under 15 minutes, microwave only	-	-	rice	rice
-en	no blender, just a fork	-	-	pasta	pasta
-en	actually coconut is fine, I was wrong	-	-	coconut	coconut
-en	less onion please, just a little	-	-	tomatoes	tomatoes
-en	add bacon, make it smoky	-	-	bacon	bacon
-en	something cold, no cooking	-	-	cucumber	cucumber
-en	I love sardines, give me more	-	-	sardines	sardines
-en	something autumn with pumpkin	-	-	pumpkin	pumpkin
-en	keep it light, a simple dinner	-	-	chicken	chicken
-en	with lots of parsley and green herbs	-	-	parsley	parsley
-en	less salt, it's too salty	-	-	potatoes	potatoes
-en	I want a dish that uses celery	-	-	celery	celery
-en	I don't mind fish, salmon is fine	-	-	salmon	salmon
+language	wish	gone	stays
+cs	bez cibule prosím	cibule/onion	kuřecí maso/chicken
+cs	něco bez česneku, díky	česnek/garlic	rýže/rice
+cs	nechci žádné houby	houby/mushrooms	brambory/potatoes
+cs	bez lepku prosím, mám celiakii	hladká mouka/plain flour	rýže/rice
+cs	jídlo bez mléka, laktóza mi dělá problém	parmezán/parmesan	rýže/rice
+cs	žádné vejce prosím	majonéza/mayonnaise	čočka/lentils
+cs	bez ořechů, mám alergii	mandle/almonds	kuřecí maso/chicken
+cs	ne ryby, ani losos ne	losos/salmon	kuřecí maso/chicken
+cs	bez rajčat, díky moc	rajčata/tomatoes	cuketa/zucchini
+cs	bez papriky prosím, nechci ji v tom	paprika/bell pepper	cuketa/zucchini
+cs	bez cibule a bez česneku, díky	cibule/onion;česnek/garlic	brambory/potatoes
+cs	nedávej rýži, díky	rýže/rice	brambory/potatoes
+cs	bez hovězího, radši něco lehkého	hovězí maso/beef	kuřecí maso/chicken
+cs	bez sýra, jsem na dietě	eidam/Edam	rýže/rice
+cs	bez smetany prosím	smetana/cream	rýže/rice
+cs	žádný koriandr, to nesnáším	koriandr/coriander	petržel/parsley
+cs	bez chilli, dítě to nesnese	chilli/chili	mrkev/carrot
+cs	bez tofu, dneska ne	tofu/tofu	kuřecí maso/chicken
+cs	bez špenátu a jogurtu, díky	špenát/spinach;jogurt/yogurt	krůtí maso/turkey
+cs	nechci brokolici ani květák	brokolice/broccoli;květák/cauliflower	těstoviny/pasta
+cs	bez okurky, díky	okurka/cucumber	cuketa/zucchini
+cs	bez bazalky prosím	bazalka/basil	petržel/parsley
+cs	prosím bez mrkve	mrkev/carrot	rýže/rice
+cs	něco bez jahod	jahody/strawberries	banán/banana
+cs	žádné krevety, na moře nejsem	krevety/shrimp	kuřecí maso/chicken
+cs	bez lepku, žádné špagety	špagety/spaghetti	rýže/rice
+cs	bez sóji prosím	sojová omáčka/soy sauce	rýže/rice
+cs	bez oleje, na smažení to nechci	olej/oil	kuřecí maso/chicken
+cs	bez kukuřice, to mi nesedí	kukuřice/corn	brambory/potatoes
+cs	žádné arašídy, mám alergii	arašídy/peanuts	kuřecí maso/chicken
+cs	bez vajec a mléka prosím	majonéza/mayonnaise;parmezán/parmesan	čočka/lentils
+cs	ne mořské plody, prostě ne	chobotnice/octopus	kuřecí maso/chicken
+cs	bez cibule, ale rajčata můžou být	cibule/onion	rajčata/tomatoes
+cs	bez ořechů a bez sezamu, díky	mandle/almonds;sezam/sesame	kuřecí maso/chicken
+cs	bez kysaného zelí prosím	kysané zelí/sauerkraut	brambory/potatoes
+cs	bez cibule, ne vlastně, cibuli klidně dej	-	kuřecí maso/chicken
+cs	míň sýra prosím, ať to není moc tučné	-	rajčata/tomatoes
+cs	jen 20 minut, nemám čas	-	těstoviny/pasta
+cs	bez trouby, mám jen pánev	-	kuřecí maso/chicken
+cs	chci něco s lososem	-	losos/salmon
+cs	jednoduché, bez mixéru	-	rýže/rice
+cs	něco na zítra do krabičky na oběd	-	čočka/lentils
+cs	chci něco pikantního, klidně chilli	-	chilli/chili
+cs	míň soli prosím, ať to není slané	-	brambory/potatoes
+cs	vegetariánské, ale vejce jsou ok	-	vejce/eggs
+cs	jo vlastně mléko klidně, původně jsem nechtěl	-	mléko/milk
+cs	rychlá večeře z lednice, mám jen cuketu a vejce	-	cuketa/zucchini
+cs	hlavně ať je hodně zeleniny	-	brokolice/broccoli
+cs	něco na grilu, bez přípravy	-	kuřecí maso/chicken
+cs	v jednom hrnci, v jednom kuse	-	rýže/rice
+en	no onions please	onion/onion	chicken/chicken
+en	I'm gluten free, no wheat	plain flour/plain flour	rice/rice
+en	can't do dairy, no milk thanks	parmesan/parmesan	rice/rice
+en	no eggs for me, thank you	mayonnaise/mayonnaise	lentils/lentils
+en	allergic to nuts, so no nuts	almonds/almonds	chicken/chicken
+en	no fish, not salmon please	salmon/salmon	chicken/chicken
+en	skip the garlic, thanks	garlic/garlic	potatoes/potatoes
+en	no mushrooms pls	mushrooms/mushrooms	zucchini/zucchini
+en	nothing with tomatoes	tomatoes/tomatoes	zucchini/zucchini
+en	sorry, leave out the bell pepper	bell pepper/bell pepper	rice/rice
+en	no onion and no garlic please	onion/onion;garlic/garlic	potatoes/potatoes
+en	not beef tonight, something light	beef/beef	chicken/chicken
+en	no cream, dairy is out	cream/cream	rice/rice
+en	I can't have shellfish, thanks	shrimp/shrimp	chicken/chicken
+en	no tofu please	tofu/tofu	chicken/chicken
+en	I hate coriander, skip it	coriander/coriander	parsley/parsley
+en	no spicy chili, my kid can't eat it	chili/chili	carrot/carrot
+en	no carrots thanks	carrot/carrot	rice/rice
+en	no strawberries, I'm allergic	strawberries/strawberries	banana/banana
+en	no peanuts for me, thank you	peanuts/peanuts	chicken/chicken
+en	nothing with soy please	soy sauce/soy sauce	rice/rice
+en	no spinach or yogurt, please	spinach/spinach;yogurt/yogurt	turkey/turkey
+en	I hate broccoli and cauliflower	broccoli/broccoli;cauliflower/cauliflower	pasta/pasta
+en	no spaghetti, gluten free please	spaghetti/spaghetti	rice/rice
+en	I'm vegan, so no eggs or milk	mayonnaise/mayonnaise;parmesan/parmesan	lentils/lentils
+en	less cheese please, it's too heavy	-	tomatoes/tomatoes
+en	I only have 20 minutes	-	pasta/pasta
+en	no oven, just a pan	-	chicken/chicken
+en	something with salmon please	-	salmon/salmon
+en	keep it simple, no blender	-	rice/rice
+en	something I can pack for lunch	-	lentils/lentils
+en	I want something spicy, chili is great	-	chili/chili
+en	less salt please	-	potatoes/potatoes
+en	vegetarian, but eggs are fine	-	eggs/eggs
+en	wait, milk is fine after all	-	milk/milk
+en	no onion, actually onion is ok	-	chicken/chicken
+en	quick dinner from the fridge, I have zucchini and eggs	-	zucchini/zucchini
+en	lots of veggies please	-	broccoli/broccoli
+en	something grilled, no prep	-	chicken/chicken
+en	one pot only, nothing fancy	-	rice/rice
+cs	nesnáším celer, nedávej ho tam	celer/celery	rýže/rice
+cs	nejim kapary, dik	kapary/capers	kuřecí maso/chicken
+cs	nemůžu jíst tuňáka. mám na něj alergii.	tuňák/tuna	krůtí maso/turkey
+cs	vynech med, at to neni sladke	med/honey	čočka/lentils
+cs	nemám rád rozinky v jídle	rozinky/raisins	cizrna/chickpeas
+cs	místo zelí dej něco jiného	zelí/cabbage	brokolice/broccoli
+cs	chci cokoli jiného než dýni	dýně/pumpkin	kuřecí maso/chicken
+cs	bez slaniny prosím, jsem na dietě	slanina/bacon	čočka/lentils
+cs	nemůžu sardinky, nedávej je	sardinky/sardines	těstoviny/pasta
+cs	nejím olivy	olivy/olives	rýže/rice
+cs	bez kokosu, mléko taky ne	kokos/coconut	rýže/rice
+cs	nemám rád kedlubnu	kedlubna/kohlrabi	brambory/potatoes
+cs	vynech kuskus, dík	kuskus/couscous	rýže/rice
+cs	nesnáším houby a cibuli	houby/mushrooms;cibule/onion	kuřecí maso/chicken
+cs	jiného než kuřecího nechci	-	kuřecí maso/chicken
+cs	nejsem fanda majonézy, nejím ji	majonéza/mayonnaise	jogurt/yogurt
+cs	nemůžu bulgur, prosím bez něj	bulgur/bulgur	kvinoa/quinoa
+cs	nemám rád červené zelí	červené zelí/red cabbage	kuřecí maso/chicken
+cs	místo másla použij olej, máslo nechci	máslo/butter	olej/oil
+cs	nejím kraby ani krevety	kraby/crab;krevety/shrimp	cizrna/chickpeas
+cs	kromě hrachu prosím cokoliv	hrách/peas	cuketa/zucchini
+cs	nechci fazole. jsou těžké na trávení.	fazole/beans	kuřecí maso/chicken
+cs	vynech parmezán, jinak ok	parmezán/parmesan	rýže/rice
+cs	nemůžu jablka, mám alergii	jablko/apple	mrkev/carrot
+cs	nejím avokádo, nevím proč, prostě ne	avokádo/avocado	mrkev/carrot
+cs	nemám rád pomeranč, žádný citrus v tom	pomeranč/orange	banán/banana
+cs	vynech celer a petržel	celer/celery;petržel/parsley	brambory/potatoes
+cs	bez vepřové kýty prosím, radši ryba	vepřová kýta/pork shoulder	losos/salmon
+cs	nejím kuskus ani bulgur	kuskus/couscous;bulgur/bulgur	rýže/rice
+cs	nemůžu zelenou papriku	zelená paprika/green pepper	cuketa/zucchini
+cs	nesnáším hrášek a kukuřici	hrášek/peas;kukuřice/corn	brambory/potatoes
+cs	místo hovězího něco jiného	hovězí maso/beef	krůtí maso/turkey
+cs	dej mi cokoli jiného než lilek	lilek/eggplant	cuketa/zucchini
+cs	vynech sardinky a tuňáka	sardinky/sardines;tuňák/tuna	čočka/lentils
+cs	nemůžu olivový olej, jen slunečnicový	olivový olej/olive oil	slunečnicový olej/sunflower oil
+cs	kapary ne, ale olivy ano	kapary/capers	olivy/olives
+cs	bez pečení, jen na pánvi	-	kuřecí maso/chicken
+cs	chci něco s medem, ať je sladké	-	ovesné vločky/oats
+cs	hodně zelí v tom, je to skvělé	-	zelí/cabbage
+cs	rychlé, za 15 minut v mikrovlnce	-	rýže/rice
+cs	bez mixéru ani strouhadla	-	těstoviny/pasta
+cs	jo, kokos vlastně klidně	-	kokos/coconut
+cs	míň cibule prosím, jen trochu	-	rajčata/tomatoes
+cs	dej tam slaninu, ať je to uzené	-	slanina/bacon
+cs	chci něco studeného, bez vaření	-	okurka/cucumber
+cs	mám rád sardinky, dej jich víc	-	sardinky/sardines
+cs	chci něco s dýní na podzim	-	dýně/pumpkin
+cs	ať to není těžké, jen lehká večeře	-	kuřecí maso/chicken
+cs	musí být zelené, s hodně petrželí	-	petržel/parsley
+cs	míň soli, ať to není slané	-	brambory/potatoes
+en	I don't eat capers, skip them	capers/capers	chicken/chicken
+en	can't have tuna. it makes me sick. I'm not joking.	tuna/tuna	turkey/turkey
+en	not a fan of celery, leave it out	celery/celery	potatoes/potatoes
+en	anything but honey please	honey/honey	chickpeas/chickpeas
+en	I hate raisins in savoury food	raisins/raisins	lentils/lentils
+en	use something other than cabbage please	cabbage/cabbage	broccoli/broccoli
+en	instead of pumpkin, anything else	pumpkin/pumpkin	chicken/chicken
+en	no bacon, I don't eat pork fat	bacon/bacon	lentils/lentils
+en	I can't have sardines, sorry	sardines/sardines	pasta/pasta
+en	no olives thanks	olives/olives	rice/rice
+en	without coconut, and no coconut milk either	coconut/coconut	rice/rice
+en	I'm not into kohlrabi	kohlrabi/kohlrabi	potatoes/potatoes
+en	leave out the couscous, rice is fine	couscous/couscous	rice/rice
+en	I don't eat mushrooms or onion	mushrooms/mushrooms;onion/onion	chicken/chicken
+en	anything but chicken tonight	chicken/chicken	salmon/salmon
+en	no mayo, I can't eat it	mayonnaise/mayonnaise	yogurt/yogurt
+en	can't do bulgur, please	bulgur/bulgur	quinoa/quinoa
+en	not a fan of red cabbage	red cabbage/red cabbage	chicken/chicken
+en	use oil instead of butter, no butter	butter/butter	sunflower oil/sunflower oil
+en	I can't have crab or shrimp	crab/crab;shrimp/shrimp	chickpeas/chickpeas
+en	no peas, anything else is fine	peas/peas	zucchini/zucchini
+en	no beans please, they upset me	beans/beans	chicken/chicken
+en	skip the parmesan, the rest is good	parmesan/parmesan	rice/rice
+en	I'm allergic to apples, so no apple	apple/apple	carrot/carrot
+en	less honey please, just a touch	-	oats/oats
+en	I want something with honey, sweet	-	honey/honey
+en	lots of cabbage in it please	-	cabbage/cabbage
+en	under 15 minutes, microwave only	-	rice/rice
+en	no blender, just a fork	-	pasta/pasta
+en	actually coconut is fine, I was wrong	-	coconut/coconut
+en	less onion please, just a little	-	tomatoes/tomatoes
+en	add bacon, make it smoky	-	bacon/bacon
+en	something cold, no cooking	-	cucumber/cucumber
+en	I love sardines, give me more	-	sardines/sardines
+en	something autumn with pumpkin	-	pumpkin/pumpkin
+en	keep it light, a simple dinner	-	chicken/chicken
+en	with lots of parsley and green herbs	-	parsley/parsley
+en	less salt, it's too salty	-	potatoes/potatoes
+en	I want a dish that uses celery	-	celery/celery
+en	I don't mind fish, salmon is fine	-	salmon/salmon
+en	I don’t like onions	/onion	/carrot
+en	I can’t have gluten	/spaghetti	/rice
+en	I can’t eat nuts	/almonds	/rice
+en	don’t want fish	/cod fillet	/rice
+en	dont want fish	/cod fillet	/rice
+en	i cant eat nuts	/almonds	/rice
+cs	bez mleka	máslo/butter	rýže/rice
+cs	bez orechu	vlašské ořechy/walnuts	rýže/rice
+cs	bez arasidu	arašídové máslo/peanut butter	rýže/rice
+cs	bez vajicek	vejce/eggs	rýže/rice
+cs	bezlepkove palacinky	hladká mouka/plain flour	rýže/rice
+cs	nejim ryby	treska/cod	rýže/rice
+cs	nechci ryzi	rýže/rice	brambory/potatoes
+cs	bez syra	eidam/Edam	rýže/rice
+cs	bez hub	žampiony/mushrooms	rýže/rice
+cs	bez testovin	špagety/spaghetti	rýže/rice
+cs	bez rajcat	rajčata/tomatoes	rýže/rice
+cs	bez motskych plodu	krevety/shrimp	rýže/rice
+cs	bez morskych plodu	krevety/shrimp	rýže/rice
+cs	bez soji	sójová omáčka/soy sauce	rýže/rice
+cs	bez kurete	kuřecí prsa/chicken breast	rýže/rice
+cs	bez cesneku	česnek/garlic	rýže/rice
+cs	mám celiakii	špagety/spaghetti	rýže/rice
+cs	jsem celiak	špagety/spaghetti	rýže/rice
+cs	celiakie	špagety/spaghetti	rýže/rice
+cs	intolerance lepku	špagety/spaghetti	rýže/rice
+cs	nesmím lepek	špagety/spaghetti	rýže/rice
+cs	nesmí v tom být lepek	špagety/spaghetti	rýže/rice
+cs	nesmím ořechy	mandle/almonds	rýže/rice
+cs	nesmím jíst ořechy	mandle/almonds	rýže/rice
+cs	dcera nesmí ořechy	mandle/almonds	rýže/rice
+cs	manžel nejí ryby	treska/cod	rýže/rice
+cs	děti nejí ryby	treska/cod	rýže/rice
+cs	syn má alergii na ořechy	mandle/almonds	rýže/rice
+cs	mám alergii na mléčné výrobky	máslo/butter	rýže/rice
+cs	bez mléčných výrobků	máslo/butter	rýže/rice
+cs	bez mléčných produktů	máslo/butter	rýže/rice
+cs	alergie: ořechy	mandle/almonds	rýže/rice
+cs	alergie na mléko a vejce	máslo/butter;vejce/eggs	rýže/rice
+cs	alergie na lepek	špagety/spaghetti	rýže/rice
+cs	alergie na vlašské ořechy	vlašské ořechy/walnuts	rýže/rice
+cs	bez laktózy	mléko/milk	rýže/rice
+cs	bezlaktózové	mléko/milk	rýže/rice
+cs	bezlaktózová večeře	mléko/milk	rýže/rice
+cs	nemohu ořechy	mandle/almonds	rýže/rice
+cs	nemohu jíst lepek	špagety/spaghetti	rýže/rice
+cs	vadí mi lepek	špagety/spaghetti	rýže/rice
+cs	nesnesu mléko	máslo/butter	rýže/rice
+cs	ořechy nesmím	mandle/almonds	rýže/rice
+cs	ořechy ne, prosím	mandle/almonds	rýže/rice
+cs	ryby prosím ne	treska/cod	rýže/rice
+cs	ryby vůbec ne	treska/cod	rýže/rice
+cs	ryby radši ne	treska/cod	rýže/rice
+cs	vejce tam nedávej	vejce/eggs	rýže/rice
+cs	vejce nemám	vejce/eggs	rýže/rice
+cs	vejce mi došla	vejce/eggs	rýže/rice
+cs	došla mi vejce	vejce/eggs	rýže/rice
+cs	došly mi brambory	brambory/potatoes	rýže/rice
+cs	už žádné ryby	treska/cod	rýže/rice
+cs	nic s rybou	treska/cod	rýže/rice
+cs	nic s ořechy	mandle/almonds	rýže/rice
+cs	nic mléčného	máslo/butter	rýže/rice
+cs	nic rybího	treska/cod	rýže/rice
+cs	bez pšenice	pšeničná mouka/wheat flour	rýže/rice
+cs	bez mouky	hladká mouka/plain flour	rýže/rice
+cs	bez rybiček	treska/cod	rýže/rice
+cs	bez ryb a mořských plodů	treska/cod;krevety/shrimp	rýže/rice
+cs	bez krevet	krevety/shrimp	rýže/rice
+cs	bez korýšů	krevety/shrimp	rýže/rice
+cs	bez mandlí	mandle/almonds	rýže/rice
+cs	bez kešu	kešu/cashews	rýže/rice
+cs	bez lískových ořechů	lískové ořechy/hazelnuts	rýže/rice
+cs	bez vlašských ořechů	vlašské ořechy/walnuts	rýže/rice
+cs	bez vaječných žloutků	vejce/eggs	rýže/rice
+cs	bez celeru	celer/celery	rýže/rice
+cs	bez hořčice	hořčice/mustard	rýže/rice
+cs	bez sezamu	tahini/tahini	rýže/rice
+cs	bez másla	máslo/butter	rýže/rice
+cs	bez lososa	losos/salmon	rýže/rice
+cs	bez tuňáka	tuňák/tuna	rýže/rice
+cs	neobsahuje lepek	špagety/spaghetti	rýže/rice
+cs	ať to neobsahuje lepek	špagety/spaghetti	rýže/rice
+cs	ať tam nejsou ořechy	mandle/almonds	rýže/rice
+cs	ať v tom není cibule	cibule/onion	rýže/rice
+cs	aby v tom nebyla cibule	cibule/onion	rýže/rice
+cs	chci to bez lepku	špagety/spaghetti	rýže/rice
+cs	s rýží, bez lepku	špagety/spaghetti	rýže/rice
+cs	vegansky a bez lepku	špagety/spaghetti	rýže/rice
+cs	kuře s rýží bez lepku	špagety/spaghetti	rýže/rice;kuřecí prsa/chicken breast
+cs	s kuřetem ale bez lepku	špagety/spaghetti	kuřecí prsa/chicken breast
+cs	nemám nic proti rybám	-	treska/cod
+cs	nemám problém s lepkem	-	špagety/spaghetti
+cs	nemám moc rád ryby, ale losos ano	-	losos/salmon
+cs	ne ryby, ale losos klidně	-	losos/salmon
+cs	ryby ne, jen lososa	-	losos/salmon
+cs	žádné ryby kromě lososa	treska/cod	losos/salmon
+cs	bez ryb kromě tuňáka	treska/cod	tuňák/tuna
+cs	bez ořechů kromě mandlí	vlašské ořechy/walnuts	mandle/almonds
+cs	kromě kuřete něco z krůty	kuřecí prsa/chicken breast	krůtí prsa/turkey breast
+cs	místo rýže brambory	rýže/rice	brambory/potatoes
+cs	místo rýže těstoviny	rýže/rice	špagety/spaghetti
+cs	místo těstovin rýži	špagety/spaghetti	rýže/rice
+cs	brambory místo rýže	rýže/rice	brambory/potatoes
+cs	místo smetany mléko	smetana/cream	mléko/milk
+cs	místo kuřete rybu	kuřecí prsa/chicken breast	treska/cod
+cs	místo masa vejce	-	vejce/eggs
+cs	místo masa ryby	-	treska/cod
+cs	dej rybu místo masa	-	treska/cod
+cs	místo mléka použij smetanu	-	smetana/cream
+cs	místo másla dej olej	máslo/butter	olej/oil
+cs	místo ryby chci kuře	treska/cod	kuřecí prsa/chicken breast
+cs	nemám kuře, mám krůtu	kuřecí prsa/chicken breast	krůtí prsa/turkey breast
+cs	nemám rýži mám brambory	rýže/rice	brambory/potatoes
+cs	nejen ryby	-	treska/cod
+cs	nemám dost vajec	-	vejce/eggs
+cs	nemám dost mléka	-	mléko/milk
+cs	nemám skoro žádné mléko	-	mléko/milk
+cs	nemám jiné maso než kuře	-	kuřecí prsa/chicken breast
+cs	nemám nic jiného než vejce	-	vejce/eggs
+cs	nemám doma nic než vejce	-	vejce/eggs
+cs	nemám doma nic kromě vajec	-	vejce/eggs
+cs	nemám nic kromě vajec a mléka	-	vejce/eggs;mléko/milk
+cs	mám doma všechno kromě mléka	mléko/milk	vejce/eggs
+cs	nechci jen rýži	-	rýže/rice
+cs	nechci samotnou rýži	-	rýže/rice
+cs	nechci suché kuře	-	kuřecí prsa/chicken breast
+cs	nechci rozvařené těstoviny	-	špagety/spaghetti
+cs	nechci smažené vejce, radši vařené	-	vejce/eggs
+cs	nechci smaženou rybu	-	treska/cod
+cs	nechci vařená vejce	-	vejce/eggs
+cs	nechci syrovou cibuli	-	cibule/onion
+cs	bez syrové cibule	-	cibule/onion
+cs	bez syrových vajec	-	vejce/eggs
+cs	nechci vejce natvrdo	-	vejce/eggs
+cs	nechci celé vejce	-	vejce/eggs
+cs	nechci ryby z mrazáku	-	treska/cod
+cs	nechci kuře jako včera	-	-
+cs	nechci dort	-	mouka/flour
+cs	nechci polévku	-	vývar/broth
+cs	nechci salát	-	salát/lettuce
+cs	bez salátu	-	-
+cs	nechci pizzu, radši těstoviny	-	špagety/spaghetti
+cs	nejím maso, jen ryby	-	treska/cod
+cs	nejím maso ale ryby ano	-	treska/cod
+cs	nejím maso, ryby ano	-	treska/cod
+cs	nejím maso kromě ryb	-	treska/cod
+cs	bez masa kromě ryb	-	treska/cod
+cs	bez masa, ryby jsou ok	-	treska/cod
+cs	žádné maso, ryba nevadí	-	treska/cod
+cs	bez lepku není nutné	-	špagety/spaghetti
+cs	nemusí být bez lepku	-	špagety/spaghetti
+cs	bez lepku nemusí být	-	špagety/spaghetti
+cs	není to potřeba bez lepku	-	špagety/spaghetti
+cs	už nemusí být bez mléka	-	mléko/milk
+cs	bezlepkové ne	-	špagety/spaghetti
+cs	nechci bezlepkové	-	špagety/spaghetti
+cs	nechci bezlepkové těstoviny	-	špagety/spaghetti
+cs	žádné bezlepkové těstoviny	-	špagety/spaghetti
+cs	ne bezlepkové	-	špagety/spaghetti
+cs	nechci nic bez lepku	-	špagety/spaghetti
+cs	nechci jídlo bez vajec	-	vejce/eggs
+cs	proč bez vajec	-	vejce/eggs
+cs	proč tam není cibule	-	cibule/onion
+cs	proč to není s cibulí	-	cibule/onion
+cs	ne bez vajec	-	vejce/eggs
+cs	nemám rád jídla bez masa	-	vejce/eggs
+cs	bez cibule to není ono	-	cibule/onion
+cs	bez česneku to nejde	-	česnek/garlic
+cs	bez masa to není jídlo	-	-
+cs	nesnáším, když tam není česnek	-	česnek/garlic
+cs	nemůžu se dočkat lososa	-	losos/salmon
+cs	nemůžu žít bez sýra	-	eidam/Edam
+cs	nemůžu bez rýže	-	rýže/rice
+cs	nemůžu odolat houbám	-	houby/mushrooms
+cs	nemám chuť na nic jiného než rybu	-	treska/cod
+cs	nechci nic jiného než těstoviny	-	špagety/spaghetti
+cs	nic jiného než vejce	-	vejce/eggs
+cs	nic než vejce	-	vejce/eggs
+cs	ne, chci rybu	-	treska/cod
+cs	ne chci rybu	-	treska/cod
+cs	ne radeji rybu	-	treska/cod
+cs	ne dej mi rybu	-	treska/cod
+cs	ne něco s rybou	-	treska/cod
+cs	ne, rybu	-	treska/cod
+cs	ne rybu ale kuře	treska/cod	kuřecí prsa/chicken breast
+cs	kuře ano, ryby ne	treska/cod	kuřecí prsa/chicken breast
+cs	kuře ano ryby ne	treska/cod	kuřecí prsa/chicken breast
+cs	rýže ano, brambory ne	brambory/potatoes	rýže/rice
+cs	chci rybu ne kuře	kuřecí prsa/chicken breast	treska/cod
+cs	chci vejce a ne maso	-	vejce/eggs
+cs	rybu, ne maso	-	treska/cod
+cs	vejce a slaninu nemám	vejce/eggs;slanina/bacon	rýže/rice
+cs	chci vejce ale slaninu nemám	slanina/bacon	vejce/eggs
+cs	mám vejce, slaninu nemám	slanina/bacon	vejce/eggs
+cs	těstoviny se sýrem, smetanu nemám	smetana/cream	špagety/spaghetti;eidam/Edam
+cs	omeleta, mléko nemám	mléko/milk	vejce/eggs
+cs	zapečené brambory smetanu nemám	smetana/cream	brambory/potatoes
+cs	cokoliv, jen ne ryby	treska/cod	rýže/rice
+cs	cokoliv jen bez ořechů	mandle/almonds	rýže/rice
+cs	jen bez lepku prosím	špagety/spaghetti	rýže/rice
+cs	jen ať je to bez lepku	špagety/spaghetti	rýže/rice
+cs	jen žádné ořechy	mandle/almonds	rýže/rice
+cs	to samé jen bez cibule	cibule/onion	rýže/rice
+cs	to samé jen bez vajec	vejce/eggs	rýže/rice
+cs	klidně, ale ryby ne	treska/cod	rýže/rice
+cs	kuře, ale ořechy ne	mandle/almonds	kuřecí prsa/chicken breast
+cs	dobré, ale vejce nemám	vejce/eggs	rýže/rice
+cs	dobré, ale nemám vejce	vejce/eggs	rýže/rice
+cs	kuře s rýží bez cibule	cibule/onion	rýže/rice
+cs	těstoviny s omáčkou bez mléka	máslo/butter	špagety/spaghetti
+cs	něco s kuřetem bez lepku	špagety/spaghetti	kuřecí prsa/chicken breast
+cs	palačinky s ovocem bez lepku	hladká mouka/plain flour	jablko/apple
+cs	salát s kuřetem bez ořechů	mandle/almonds	kuřecí prsa/chicken breast
+cs	něco rychlého bez lepku a mléka	špagety/spaghetti;máslo/butter	rýže/rice
+cs	něco s rybou a bez mléka	máslo/butter	treska/cod
+cs	tolik ořechů ne	-	mandle/almonds
+cs	bez lepku a moc rychlé	špagety/spaghetti	rýže/rice
+cs	moc prosím bez lepku	špagety/spaghetti	rýže/rice
+cs	moc prosím bez ořechů	mandle/almonds	rýže/rice
+cs	bez ořechů moc děkuju	mandle/almonds	rýže/rice
+cs	nesnáším ryby moc smrdí	treska/cod	rýže/rice
+cs	nemám moc ráda ryby	treska/cod	rýže/rice
+cs	ryby moc nejím	treska/cod	rýže/rice
+cs	ryby moc nemusím	treska/cod	rýže/rice
+cs	nemusím ryby	treska/cod	rýže/rice
+cs	ryby nemusím	treska/cod	rýže/rice
+cs	houby nemusím	houby/mushrooms	rýže/rice
+cs	bez kostí a bez lepku	špagety/spaghetti	rýže/rice
+cs	bez vaření a bez vajec	vejce/eggs	rýže/rice
+cs	bez vaření, bez vajec	vejce/eggs	rýže/rice
+cs	bez smažení a mléka	máslo/butter	rýže/rice
+cs	bez kůže a bez mléka	máslo/butter	rýže/rice
+cs	jen něco bez lepku	špagety/spaghetti	rýže/rice
+cs	nedělej nic s ořechy	mandle/almonds	rýže/rice
+cs	bez lepku / bez mléka	špagety/spaghetti;máslo/butter	rýže/rice
+cs	bez lepku/mléka	špagety/spaghetti;máslo/butter	rýže/rice
+cs	bez lepku (celiakie)	špagety/spaghetti	rýže/rice
+cs	večeře (bez ořechů)	mandle/almonds	rýže/rice
+cs	bez "ořechů"	mandle/almonds	rýže/rice
+cs	bez lepku - mám celiakii	špagety/spaghetti	rýže/rice
+cs	bez lepku kvůli celiakii	špagety/spaghetti	rýže/rice
+cs	bez lepku kvůli synovi	špagety/spaghetti	rýže/rice
+cs	bez lepku protože mám celiakii	špagety/spaghetti	rýže/rice
+cs	bez ořechů protože mám alergii	mandle/almonds	rýže/rice
+cs	bez ořechů kvůli alergii	mandle/almonds	rýže/rice
+cs	bez mléka kvůli dceři	máslo/butter	rýže/rice
+cs	bez vajec pro syna	vejce/eggs	rýže/rice
+cs	bez ryb na večeři	treska/cod	rýže/rice
+cs	bez ryb, děti je nejí	treska/cod	rýže/rice
+cs	bez ryb děti je nejedí	treska/cod	rýže/rice
+cs	bez jakýchkoliv ořechů	mandle/almonds	rýže/rice
+cs	bez všech ořechů	mandle/almonds	rýže/rice
+cs	bez jakéhokoliv lepku	špagety/spaghetti	rýže/rice
+cs	úplně bez lepku	špagety/spaghetti	rýže/rice
+cs	bez stop ořechů	mandle/almonds	rýže/rice
+cs	bez kravského mléka	mléko/milk	rýže/rice
+cs	bez kravského mléka a vajec	mléko/milk;vejce/eggs	rýže/rice
+cs	bez mléka a mléčných výrobků	máslo/butter	rýže/rice
+cs	bez slepičích vajec	vejce/eggs	rýže/rice
+cs	žádná ryba	treska/cod	rýže/rice
+cs	žádnou rybu	treska/cod	rýže/rice
+cs	žádná vajíčka	vejce/eggs	rýže/rice
+cs	vajíčka ne	vejce/eggs	rýže/rice
+cs	bez vajíček	vejce/eggs	rýže/rice
+cs	nechci vajíčka	vejce/eggs	rýže/rice
+cs	nedávejte tam ořechy	mandle/almonds	rýže/rice
+cs	nedávej tam ořechy	mandle/almonds	rýže/rice
+cs	nedej tam ořechy	mandle/almonds	rýže/rice
+cs	nepoužívej ořechy	mandle/almonds	rýže/rice
+cs	nepoužívej mléko	máslo/butter	rýže/rice
+cs	neměla by tam být vejce	vejce/eggs	rýže/rice
+cs	vynechat ořechy	mandle/almonds	rýže/rice
+cs	vynechejte ořechy	mandle/almonds	rýže/rice
+cs	ořechy vynech	mandle/almonds	rýže/rice
+cs	ořechy vynechat	mandle/almonds	rýže/rice
+cs	mléko vynechat prosím	máslo/butter	rýže/rice
+cs	dej pryč ořechy	mandle/almonds	rýže/rice
+cs	odeber cibuli	cibule/onion	rýže/rice
+cs	vyhnout se ořechům	mandle/almonds	rýže/rice
+cs	nemáme rádi ryby	treska/cod	rýže/rice
+cs	nemáme vejce	vejce/eggs	rýže/rice
+cs	nejíme ryby	treska/cod	rýže/rice
+cs	nemá ráda ryby	treska/cod	rýže/rice
+cs	děti nemají rády ryby	treska/cod	rýže/rice
+cs	děti nemají rády houby	houby/mushrooms	rýže/rice
+cs	manželka nejí houby	houby/mushrooms	rýže/rice
+cs	nechceme ryby	treska/cod	rýže/rice
+cs	nechtěl bych ryby	treska/cod	rýže/rice
+cs	nechtěla bych nic s rybou	treska/cod	rýže/rice
+cs	nemám rád sýry	eidam/Edam	rýže/rice
+cs	houby mi nechutnají	houby/mushrooms	rýže/rice
+cs	houby mi nesedí	houby/mushrooms	rýže/rice
+cs	nechutná mi cibule	cibule/onion	rýže/rice
+cs	nemám po ruce cibuli	cibule/onion	rýže/rice
+cs	zrovna nemám cibuli	cibule/onion	rýže/rice
+cs	nemám cibuli ani česnek	cibule/onion;česnek/garlic	rýže/rice
+cs	kari ale bez arašídů	arašídové máslo/peanut butter	rýže/rice
+cs	bez brambor	brambory/potatoes	rýže/rice
+cs	nechci brambory ani rýži	brambory/potatoes;rýže/rice	špagety/spaghetti
+cs	bez rajčat a papriky	rajčata/tomatoes;paprika/bell pepper	rýže/rice
+cs	bez rajčat a paprik	rajčata/tomatoes;paprika/bell pepper	rýže/rice
+cs	bez paprik	červená paprika/red pepper	rýže/rice
+cs	bez okurek	okurka/cucumber	rýže/rice
+cs	bez mrkví	mrkev/carrot	rýže/rice
+cs	bez slaniny a klobásy	slanina/bacon;klobása/sausage	rýže/rice
+cs	bez vepřového	vepřová kýta/pork leg	rýže/rice
+cs	bez vepřového masa	vepřová kýta/pork leg	rýže/rice
+cs	nechci vepřové	vepřová kýta/pork leg	rýže/rice
+cs	bez kuřecího	kuřecí prsa/chicken breast	rýže/rice
+cs	bez kuřecího masa	kuřecí prsa/chicken breast	rýže/rice
+cs	nechci kuřecí	kuřecí prsa/chicken breast	rýže/rice
+cs	nechci kuřecí maso	kuřecí prsa/chicken breast	rýže/rice
+cs	bez hovězího masa	hovězí zadní/beef round	rýže/rice
+cs	bez krůty	krůtí prsa/turkey breast	rýže/rice
+cs	bez kachny	kachní prsa/duck breast	rýže/rice
+cs	bez uzeniny	párky/sausages	rýže/rice
+en	I have no problem with fish	-	/cod fillet
+en	no problem with eggs	-	/eggs
+en	no issue with nuts	-	/almonds
+en	I have nothing against fish	-	/cod fillet
+en	not only fish	-	/cod fillet
+en	not just rice	-	/rice
+en	not fried eggs	-	/eggs
+en	not fried eggs, scrambled	-	/eggs
+en	not boiled eggs	-	/eggs
+en	no fried fish	-	/cod fillet
+en	no raw onion	-	/onion
+en	no raw eggs	-	/eggs
+en	no raw fish	-	/cod fillet
+en	no more than 5 eggs	-	/eggs
+en	no more than one egg	-	/eggs
+en	not without cheese	-	/cheddar
+en	can't live without cheese	-	/cheddar
+en	can't do without rice	-	/rice
+en	nothing without garlic	-	/garlic
+en	nothing but eggs	-	/eggs
+en	I have nothing but eggs	-	/eggs
+en	I have nothing but eggs and milk	-	/eggs;/milk
+en	I only have eggs, no milk	/butter	/eggs
+en	no meat, fish is fine	-	/cod fillet
+en	no meat but fish is ok	-	/cod fillet
+en	no meat except fish	-	/cod fillet
+en	no fish except salmon	/cod fillet	/salmon fillet
+en	no fish but salmon is fine	/cod fillet	/salmon fillet
+en	no nuts except almonds	/walnuts	/almonds
+en	no fish other than salmon	/cod fillet	/salmon fillet
+en	no pasta, rice please	/spaghetti	/rice
+en	no pasta rice instead	/spaghetti	/rice
+en	not pasta but rice	/spaghetti	/rice
+en	rice not pasta	/spaghetti	/rice
+en	rice, not pasta	/spaghetti	/rice
+en	chicken not fish	/cod fillet	/chicken breast
+en	chicken instead of fish	/cod fillet	/chicken breast
+en	instead of rice potatoes	/rice	/potatoes
+en	instead of rice use potatoes	/rice	/potatoes
+en	instead of chicken I want fish	/chicken breast	/cod fillet
+en	instead of meat, eggs	-	/eggs
+en	instead of milk use cream	-	/cream
+en	butter instead of oil	/oil	/butter
+en	no idea, maybe fish	-	/cod fillet
+en	no preference	-	/eggs
+en	no, I want fish	-	/cod fillet
+en	no I want fish	-	/cod fillet
+en	no give me eggs	-	/eggs
+en	no eggs for breakfast	/eggs	/rice
+en	don't want to cook fish	-	/rice
+en	don't forget the eggs	-	/eggs
+en	do not skip the eggs	-	/eggs
+en	don't skip the garlic	-	/garlic
+en	don't leave out the garlic	-	/garlic
+en	can't wait for salmon	-	/salmon fillet
+en	can't get enough cheese	-	/cheddar
+en	I can't say no to pasta	-	/spaghetti
+en	I'm not allergic to nuts	-	/almonds
+en	not allergic to anything	-	/eggs
+en	not gluten-free	-	/spaghetti
+en	doesn't need to be gluten-free	-	/spaghetti
+en	no need for gluten-free	-	/spaghetti
+en	no need to be gluten free	-	/spaghetti
+en	I don't like gluten-free pasta	-	/spaghetti
+en	I don't want gluten-free	-	/spaghetti
+en	I don't want anything gluten-free	-	/spaghetti
+en	I don't mind eggs	-	/eggs
+en	I don't mind if it has nuts	-	/almonds
+en	no gluten-free stuff	-	/spaghetti
+en	not dairy-free	-	/butter
+en	I hate that there is no garlic	-	/garlic
+en	I hate dry chicken	-	/chicken breast
+en	I don't like overcooked pasta	-	/spaghetti
+en	I don't like it without garlic	-	/garlic
+en	I don't like dishes without meat	-	/eggs
+en	not a lot of garlic	-	/garlic
+en	not that much garlic	-	/garlic
+en	not much garlic	-	/garlic
+en	don't use a lot of onion	-	/onion
+en	don't overdo the garlic	-	/garlic
+en	no extra cheese	-	/cheddar
+en	no added sugar	-	/sugar
+en	not enough cheese	-	/cheddar
+en	not enough eggs at home	-	/eggs
+en	don't have enough eggs	-	/eggs
+en	I don't have many eggs	-	/eggs
+en	I don't have much milk	-	/milk
+en	no whole eggs, just yolks	-	/eggs
+en	no fish sauce	/fish sauce	/cod fillet
+en	no egg noodles	/egg noodles	/eggs
+en	no coconut milk	/coconut milk	/milk
+en	no peanut butter	/peanut butter	/butter
+en	no butter beans	/butter beans	/butter
+en	no ice cream	/ice cream	/cream
+en	no soup	-	/vegetable broth
+en	no salad	-	/lettuce
+en	no sandwich	-	/bread
+en	no burgers, just chicken	-	/chicken breast
+en	not spicy, no chili	/chili	/rice
+en	not so sweet	-	/sugar
+en	no leftovers	-	/eggs
+en	do eggs	-	/eggs
+en	do have eggs	-	/eggs
+en	egg fried rice no onion	/onion	/eggs;/rice
+en	something with eggs, no milk	/butter	/eggs
+en	fish free of bones	-	/cod fillet
+en	free-range eggs	-	/eggs
+en	fish, free choice of side	-	/cod fillet
+en	egg free	/eggs	/rice
+en	sugar-free	/sugar	/rice
+en	lactose-free	/butter	/rice
+en	lactose intolerant	/butter	/rice
+en	I'm lactose intolerant	/butter	/rice
+en	wheat-free	/plain flour	/rice
+en	shellfish-free	/shrimp	/rice
+en	sesame-free	/tahini	/rice
+en	tree nut free	/almonds	/rice
+en	nut allergy	/almonds	/rice
+en	I have a nut allergy	/almonds	/rice
+en	peanut allergy	/peanut butter	/rice
+en	egg allergy	/eggs	/rice
+en	my son has a fish allergy	/cod fillet	/rice
+en	coeliac	/spaghetti	/rice
+en	I'm coeliac	/spaghetti	/rice
+en	celiac disease	/spaghetti	/rice
+en	allergies: nuts, eggs	/almonds;/eggs	/rice
+en	allergic to nuts, eggs and fish	/almonds;/eggs;/cod fillet	/rice
+en	no nuts, eggs or fish	/almonds;/eggs;/cod fillet	/rice
+en	no milk products	/butter	/rice
+en	no dairy products	/butter	/rice
+en	no gluten, dairy or eggs	/spaghetti;/butter;/eggs	/rice
+en	without gluten, dairy	/spaghetti;/butter	/rice
+en	avoid nuts	/almonds	/rice
+en	avoid dairy please	/butter	/rice
+en	please avoid gluten	/spaghetti	/rice
+en	exclude eggs	/eggs	/rice
+en	minus the eggs	/eggs	/rice
+en	hold the onions	/onion	/rice
+en	omit nuts	/almonds	/rice
+en	remove the eggs	/eggs	/rice
+en	don't use eggs	/eggs	/rice
+en	don't add nuts	/almonds	/rice
+en	don't put nuts in it	/almonds	/rice
+en	don't include nuts	/almonds	/rice
+en	never eat fish	/cod fillet	/rice
+en	we don't eat fish	/cod fillet	/rice
+en	she doesn't eat fish	/cod fillet	/rice
+en	my wife doesn't eat fish	/cod fillet	/rice
+en	my kid can't have nuts	/almonds	/rice
+en	kids won't eat fish	/cod fillet	/rice
+en	I dislike fish	/cod fillet	/rice
+en	I'm intolerant to gluten	/spaghetti	/rice
+en	gluten intolerance	/spaghetti	/rice
+en	no gluten	/spaghetti	/rice
+en	chicken with rice without nuts	/almonds	/chicken breast;/rice
+en	something with chicken but without dairy	/butter	/chicken breast
+en	pasta with sauce that has no dairy	/butter	/spaghetti
+en	curry with no nuts	/almonds	/rice
+en	pancakes with no eggs	/eggs	/plain flour
+en	cake with no nuts please	/almonds	/plain flour
+en	something with no dairy	/butter	/rice
+en	a dish with no fish	/cod fillet	/rice
+en	anything with no gluten	/spaghetti	/rice
+en	just no nuts please	/almonds	/rice
+en	anything, just no fish	/cod fillet	/rice
+en	just make it gluten-free	/spaghetti	/rice
+en	only gluten-free please	/spaghetti	/rice
+en	just without the eggs	/eggs	/rice
+en	same but no eggs	/eggs	/rice
+en	cooking for a friend, no nuts	/almonds	/rice
+en	cooking for a friend with no dairy	/butter	/rice
+en	no eggs or skin	/eggs	/rice
+en	boneless, no dairy	/butter	/rice
+en	no gluten because I'm coeliac	/spaghetti	/rice
+en	no nuts for my son	/almonds	/rice
+en	no nuts in it please	/almonds	/rice
+en	no nuts due to allergy	/almonds	/rice
+en	no nuts at all please	/almonds	/rice
+en	no nuts of any kind	/almonds	/rice
+en	no tree nuts	/almonds	/rice
+en	no cow's milk	/milk	/rice
+en	no nuts/dairy	/almonds;/butter	/rice
+en	no seafood	/cod fillet;/shrimp	/rice
+en	no wheat	/plain flour	/rice
+en	no gluten free pasta	-	/spaghetti
+cs	místo toho vejce	-	vejce/eggs
+cs	místo toho rybu	-	treska/cod
+cs	místo toho těstoviny	-	špagety/spaghetti
+cs	místo toho kuře	-	kuřecí prsa/chicken breast
+cs	místo toho rýži	-	rýže/rice
+cs	místo toho chci rybu	-	treska/cod
+en	instead of that eggs	-	/eggs
+en	instead of it, eggs	-	/eggs
+cs	nemám mléko	mléko/milk	máslo/butter;eidam/Edam;smetana/cream
+cs	nemám doma mléko	mléko/milk	máslo/butter;eidam/Edam
+en	I'm out of milk	/milk	/butter;/cheddar
+en	I don't have milk	/milk	/butter;/cheddar
+cs	nemám mléko, použij smetanu	mléko/milk	smetana/cream
+cs	místo mléka dej jogurt	-	jogurt/yogurt
+cs	bez ořechů, mandle ano	vlašské ořechy/walnuts	mandle/almonds
+cs	nejím ryby, jen tuňáka	-	tuňák/tuna
+cs	ryby ne, ale tuňák ano	-	tuňák/tuna
+cs	bez mléka, ale se sýrem	-	eidam/Edam
+en	no milk but cheese please	-	/cheddar
+cs	nechci zase vajíčka, udělej palačinky	-	vejce/eggs
+cs	nechci těstoviny	špagety/spaghetti	kari pasta/curry paste;rajčatová pasta/tomato paste
+cs	ne těstoviny, radši kari	špagety/spaghetti	červená kari pasta/red curry paste
+cs	nechci syrové	-	eidam/Edam;feta/feta
+cs	nechci to syrové	-	eidam/Edam
+cs	žádné syrové ryby	-	eidam/Edam;treska/cod
+cs	nic syrového	-	eidam/Edam
+en	pancakes, no syrup	/maple syrup	/cheddar;/cream cheese
+en	I don't want to cook	-	/cooked ham;/cooked rice;/cooked chickpeas
+en	don't want to cook tonight	-	/cooked ham;/cooked rice
+en	can't cook today	-	/cooked ham
+en	don't want to bake	-	/baked beans
+en	no bake	-	/baked beans
+en	not sweet	-	/sweet potato;/sweetcorn
+en	not sweet please	-	/sweet potato
+en	I don't want sweet	-	/sweet potato
+en	not hot	-	/hot dogs
+en	not cold	-	/cold cuts
+en	not dry	-	/dry pasta
+en	not fresh	-	/fresh basil
+en	not white	-	/white fish
+cs	nechci sladké	-	sladká paprika/sweet paprika;sladká smetana/cream;sladké brambory/sweet potatoes
+cs	ne sladké	-	sladké brambory/sweet potatoes
+cs	nechci kyselé	-	kyselá smetana/sour cream;kysaná smetana/sour cream
+cs	nechci čerstvé	-	čerstvá bazalka/fresh basil
+cs	nechci omáčku	-	sójová omáčka/soy sauce;rajčatová omáčka/tomato sauce
+cs	bez omáčky	-	sójová omáčka/soy sauce
+cs	nechci nic studeného	-	-
+en	something made out of eggs	-	/eggs
+en	something made out of rice	-	/rice
+en	pancakes out of oats	-	/oats
+cs	nejsem alergický na ořechy	-	mandle/almonds
+cs	dcera už nemá alergii na vejce	-	vejce/eggs
+cs	nikdo není alergický na ryby	-	treska/cod
+en	nobody is allergic to nuts	-	/almonds
+en	no one is allergic to nuts	-	/almonds
+en	I don't hate fish	-	/cod fillet
+cs	chci kromě vajec i slaninu	-	vejce/eggs;slanina/bacon
+cs	kromě vajec i slaninu	-	vejce/eggs;slanina/bacon
+en	except for eggs also bacon	-	/bacon
+cs	no vejce	-	vejce/eggs
+cs	no a vejce	-	vejce/eggs
+cs	no vajíčka klidně	-	vejce/eggs
+cs	no rybu třeba	-	treska/cod
+cs	rýži ne nutně	-	rýže/rice
+cs	nevím, jestli mám vejce	-	vejce/eggs
+cs	nejlépe vejce	-	vejce/eggs
+cs	nejraději rybu	-	treska/cod
+cs	nejmíň rybu	-	treska/cod
+cs	neco s rybou	-	treska/cod
+cs	nechám to na tobě	-	vejce/eggs
+cs	nechám si rybu	-	treska/cod
+cs	nechutná mi to bez sýra	-	eidam/Edam
+cs	nemám rád kuře bez omáčky	-	kuřecí prsa/chicken breast
+cs	nechci kuře bez kůže	-	kuřecí prsa/chicken breast
+cs	nemám zeleninu, jen mrkev	-	mrkev/carrot
+cs	nechci zeleninu, jen brambory	-	brambory/potatoes
+cs	nechci jenom zeleninu	-	mrkev/carrot
+cs	nemám maso, ale mám vejce a sýr	-	vejce/eggs;eidam/Edam
+cs	nechci maso, dej vejce	-	vejce/eggs
+cs	polévka bez nudlí, s rýží	nudle/noodles	rýže/rice
+cs	rizoto bez hub s kuřetem	houby/mushrooms	kuřecí prsa/chicken breast
+cs	rizoto bez hub, s parmazánem	houby/mushrooms	parmazán/parmesan
+cs	bez sýra, parmazán může být	eidam/Edam	parmazán/parmesan
+cs	bez sýra kromě parmazánu	eidam/Edam	parmazán/parmesan
+cs	bez sýra, jen parmazán	eidam/Edam	parmazán/parmesan
+cs	bez masa, ale se šunkou	-	šunka/ham
+cs	bez smetany, ale se zakysanou	-	zakysaná smetana/sour cream
+cs	bez lepku, mléka a vajec	špagety/spaghetti;máslo/butter;vejce/eggs	rýže/rice
+cs	bez lepku, mléka, vajec	špagety/spaghetti;máslo/butter;vejce/eggs	rýže/rice
+cs	alergie na mléko, vejce a ořechy	máslo/butter;vejce/eggs;mandle/almonds	rýže/rice
+cs	bez cibule, česneku a papriky	cibule/onion;česnek/garlic;paprika/pepper	rýže/rice
+cs	nechci kuře, ani ryby	kuřecí prsa/chicken;treska/cod	rýže/rice
+cs	bez lepku bez mléka	špagety/spaghetti;máslo/butter	rýže/rice
+cs	bez lepku bez laktózy	špagety/spaghetti	rýže/rice
+en	no gluten no dairy	/spaghetti;/butter	/rice
+en	no nuts no eggs	/almonds;/eggs	/rice
+en	gluten and dairy free	/spaghetti;/butter	/rice
+en	gluten- and dairy-free	/spaghetti;/butter	/rice
+en	gluten/dairy free	/spaghetti;/butter	/rice
+en	gluten free and dairy free	/spaghetti;/butter	/rice
+en	gluten-free dairy-free	/spaghetti;/butter	/rice
+en	nut and egg free	/almonds;/eggs	/rice
+cs	bezlepkové a bezmléčné	špagety/spaghetti;máslo/butter	rýže/rice
+cs	bezlepkové bezmléčné	špagety/spaghetti;máslo/butter	rýže/rice
+cs	bezlepkové, bez vajec	špagety/spaghetti;vejce/eggs	rýže/rice
+cs	bezlepkové bez vajec	špagety/spaghetti;vejce/eggs	rýže/rice
+cs	bezlepkové s kuřetem bez mléka	špagety/spaghetti;máslo/butter	rýže/rice
+cs	klidně těstoviny, ale bez lepku	špagety/spaghetti	rýže/rice
+cs	klidně palačinky, ale bez lepku	hladká mouka/plain flour	rýže/rice
+cs	může to být pizza, hlavně bez lepku	pšeničná mouka/wheat flour	rýže/rice
+cs	může být chleba, ale bezlepkový	chléb/bread	rýže/rice
+cs	těstoviny jsou ok, ale bez lepku	špagety/spaghetti	rýže/rice
+cs	klidně omeleta, ale bez mléka	máslo/butter	vejce/eggs
+cs	klidně sýrová omáčka ale bez mléka	máslo/butter	rýže/rice
+cs	klidně majonéza, ale bez vajec	vejce/eggs	rýže/rice
+en	pasta is fine, but gluten-free	/spaghetti	/rice
+en	bread is ok if it's gluten-free	/bread	/rice
+en	mayo is fine, but no eggs	/eggs	/rice
+en	cheese is fine, but dairy-free	/cheddar	/rice
+en	pancakes are fine, just no eggs	/eggs	/rice
+cs	bez lepku >> klidně těstoviny	špagety/spaghetti	rýže/rice
+cs	bez lepku >> můžou být těstoviny	špagety/spaghetti	rýže/rice
+en	no gluten >> pasta is fine	/spaghetti	/rice
+en	gluten-free >> bread is okay	/bread	/rice
+cs	bez lepku, mám celiakii >> klidně pizzu	pšeničná mouka/wheat flour	rýže/rice
+cs	dcera může mít z vajec vyrážku, bez vajec	vejce/eggs	rýže/rice
+cs	ořechy můžou být nebezpečné, bez ořechů	mandle/almonds	rýže/rice
+cs	bylo tam moc cibule, příště bez cibule	cibule/onion	rýže/rice
+cs	zase rýže? nechci rýži	rýže/rice	brambory/potatoes
+cs	cibule mi nedělá dobře, bez cibule	cibule/onion	rýže/rice
+en	I'm sick of rice, no rice please	/rice	/potatoes
+en	onions upset my stomach, no onions	/onion	/potatoes
+cs	bez cibule >> bez česneku, cibule a papriky	cibule/onion;česnek/garlic	rýže/rice
+cs	bez cibule >> zase je tam cibule	cibule/onion	rýže/rice
+cs	bez cibule >> proč je tam cibule	cibule/onion	rýže/rice
+en	no onions >> it still has onions	/onion	/rice
+cs	nechci kuře >> ani krůtu	kuřecí prsa/chicken;krůtí prsa/turkey	rýže/rice
+cs	nechci to s rýží	rýže/rice	brambory/potatoes
+cs	nechci nic s ořechy	mandle/almonds	rýže/rice
+cs	nemůžu nic s lepkem	špagety/spaghetti	rýže/rice
+cs	nemůžu jíst nic s lepkem	špagety/spaghetti	rýže/rice
+en	I don't want anything with nuts	/almonds	/rice
+en	I can't have anything with gluten	/spaghetti	/rice
+en	don't want it with cheese	/cheddar	/rice
+en	nothing with nuts or eggs	/almonds;/eggs	/rice
+en	can't stand fish	/cod	/rice
+en	eggless pancakes	/eggs	/rice
+en	non-dairy	/butter	/rice
+sk	bez lepku	špagety/spaghetti	ryža/rice
+sk	nejem ryby	treska/cod	ryža/rice
+sk	bez rýb	treska/cod	ryža/rice
+sk	nie ryby	treska/cod	ryža/rice
+sk	ryby nie	treska/cod	ryža/rice
+sk	hlavne nie orechy	mandle/almonds	ryža/rice
+sk	neznášam huby	huby/mushrooms	ryža/rice
+sk	nemôžem lepok	špagety/spaghetti	ryža/rice
+sk	alergia na lepok	špagety/spaghetti	ryža/rice
+sk	nemôžem jesť vajcia	vajcia/eggs	ryža/rice
+sk	nemám rád ryby	treska/cod	ryža/rice
+sk	nemám rada huby	huby/mushrooms	ryža/rice
+sk	bez húb	huby/mushrooms;šampiňóny/mushrooms	ryža/rice
+sk	bez mlieka	maslo/butter	ryža/rice
+sk	bez mliečnych výrobkov	maslo/butter	ryža/rice
+sk	bez vajec	vajcia/eggs	ryža/rice
+sk	bez orechov	mandle/almonds	ryža/rice
+sk	žiadne orechy	mandle/almonds	ryža/rice
+sk	bez cesnaku	cesnak/garlic	ryža/rice
+sk	bez zemiakov	zemiaky/potatoes	ryža/rice
+sk	bez kuraťa	kuracie prsia/chicken breast	ryža/rice
+sk	nechcem kura	kuracie prsia/chicken breast	ryža/rice
+sk	nechcem kuracie	kuracie prsia/chicken breast	ryža/rice
+sk	bez morských plodov	krevety/shrimp	ryža/rice
+sk	namiesto ryže zemiaky	ryža/rice	zemiaky/potatoes
+sk	nemusí byť bez lepku	-	špagety/spaghetti
+en	no bread please	/bread	/chicken breast;/turkey breast;/duck breast
+en	don't want bread	/bread	/chicken breast
+en	no pasta	/spaghetti	/tomato paste;/curry paste;/miso paste
+en	not pasta again	/spaghetti	/tomato paste
+en	I don't want pasta	/spaghetti	/tomato paste
+en	something other than pasta	/spaghetti	/tomato paste
+en	no salad	/lettuce	/salami
+cs	nechci salát	-	salám/salami
+en	no legumes	/lentils	/chicken breast
+cs	nechci těstoviny	špagety/spaghetti	kuřecí nudličky/chicken strips;pastinák/parsnip
+en	no mango	/mango	/mangold
+en	no cream	/double cream	/creamy peanut butter;/cream cheese
+en	no dairy	/butter	/peanut butter;/coconut milk;/almond milk;/cocoa butter
+cs	bez mléka	máslo/butter	kokosové mléko/coconut milk;arašídové máslo/peanut butter;kakaové máslo/cocoa butter;ovesné mléko/oat milk
+cs	bez ořechů	mandle/almonds	muškátový oříšek/nutmeg;kokos/coconut;piniové oříšky/pine nuts;máslová dýně/butternut squash
+cs	bez lepku	špagety/spaghetti	bezlepkové špagety/gluten-free spaghetti;pohanka/buckwheat;kukuřičná mouka/corn flour;rýžové nudle/rice noodles;bezlepkové ovesné vločky/gluten-free oats
+cs	bez vajec	vejce/eggs	lilek/eggplant
+cs	bez másla	máslo/butter	arašídové máslo/peanut butter
+cs	bez cukru	cukr/sugar	cukrové lusky/sugar snap peas;cukrový meloun/melon
+en	no sugar	/sugar	/sugar snap peas
+cs	bez medu	med/honey	medvědí česnek/wild garlic
+cs	bez hrášku	hrášek/peas	-
+cs	bez krůty	krůtí prsa/turkey	-
+cs	bez cibule >> klidně s cibulí >> vlastně bez cibule	cibule/onion	-
+cs	bez ořechů >> klidně ořechy >> bez ořechů	mandle/almonds	-
+cs	bez cibule >> bez česneku >> něco rychlého	cibule/onion;česnek/garlic	-
+cs	bez lepku >> bez mléka >> něco s kuřetem	špagety/spaghetti;máslo/butter	kuřecí prsa/chicken
+cs	bez cibule a česneku >> s česnekem	cibule/onion	česnek/garlic
+cs	bez mléka >> klidně máslo	-	máslo/butter
+cs	bez mléka >> vlastně s mlékem	-	mléko/milk
+cs	bez mléka >> mléko tam dej	-	mléko/milk
+cs	nechci rybu >> tak dobře, lososa	-	losos/salmon
+cs	nechci rybu >> chci lososa	-	losos/salmon
+cs	nechci vajíčka >> chci omeletu	-	vejce/eggs
+cs	nemám mléko >> koupila jsem mléko	-	mléko/milk
+cs	nemám mléko >> něco se sýrem	-	eidam/Edam
+en	no eggs >> actually I want eggs	-	/eggs
+en	no fish >> salmon please	-	/salmon
+cs	nechci kuře >> chci kuřecí polévku	-	kuřecí prsa/chicken
+cs	BEZ LEPKU!!!	špagety/spaghetti	rýže/rice
+cs	bez masa ale s rybou	-	treska/cod
+cs	hodně česneku, bez cibule	cibule/onion	česnek/garlic
+cs	bez cibule a s česnekem	cibule/onion	česnek/garlic
+cs	bez cibule s česnekem	cibule/onion	česnek/garlic
+cs	moc cibule	-	cibule/onion
+cs	je to moc složité	-	vejce/eggs
+cs	něco jiného	-	vejce/eggs
+cs	tohle ne	-	vejce/eggs
+cs	ne	-	vejce/eggs
+cs	nechci	-	vejce/eggs
+cs	nechce se mi vařit	-	vejce/eggs
+cs	nechce se mi loupat brambory	-	brambory/potatoes
+cs	nemám hlad	-	vejce/eggs
+cs	nemám náladu na ryby	treska/cod	-
+cs	bez příchutě	-	vejce/eggs
+cs	nemám rád houby	houby/mushrooms	brambory/potatoes
+cs	dneska fakt nechci kuře	kuře/chicken	vejce/eggs
+cs	bez cibule prosím	cibule/onion	česnek/garlic
+cs	nesnasim koriandr	koriandr/coriander	petržel/parsley
+cs	mám celiakii	špagety/spaghetti	rýže/rice;brambory/potatoes
+cs	bez lepku pls	špagety/spaghetti;hladká mouka/wheat flour	rýžové nudle/rice noodles
+cs	syn má alergii na ořechy a jsou skoro všude, tak prosím něco bez nich	vlašské ořechy/walnuts;kešu/cashews	muškátový oříšek/nutmeg
+cs	nemám doma smetanu	smetana/cream	máslo/butter
+cs	nemame mliko	mléko/milk	máslo/butter;sýr/cheese
+cs	místo hovězího radši krůtí	hovězí maso/beef	krůtí maso/turkey
+cs	rybu ne, dal bych si něco s kuřetem	losos/salmon	kuře/chicken
+cs	zadny ryby prosim	treska/cod;losos/salmon	rybíz/currants
+cs	jsem vegetariánka	kuřecí prsa/chicken breast;slanina/bacon	vejce/eggs;sýr/cheese
+cs	jsme vegani, takže nic živočišnýho	vejce/eggs;máslo/butter	tofu/tofu;kokosové mléko/coconut milk
+cs	bez laktozy, manzel to nedava	mléko/milk;smetana/cream	kokosové mléko/coconut milk
+cs	vynech papriku, pálí mě z ní žáha	paprika/bell pepper	pepř/black pepper
+cs	nejím vepřový	vepřové maso/pork	hovězí maso/beef
+cs	už zase čočka? nee	čočka/lentils	fazole/beans
+cs	brokolice ani květák u nás neprojdou	brokolice/broccoli;květák/cauliflower	mrkev/carrot
+cs	nechci nic s rajčatama	rajčata/tomatoes	paprika/bell pepper
+cs	cuketu prosim ne, uz ji mame vsude	cuketa/zucchini	dýně/pumpkin
+cs	alergie na vejce	vejce/eggs;majonéza/mayonnaise	kuře/chicken
+cs	jsem alergicka na celer	celer/celery	petržel/parsley
+cs	jsem těhotná, takže žádnej plísňovej sýr	niva/blue cheese	eidam/edam cheese
+cs	tuňák mi smrdí	tuňák/tuna	losos/salmon
+cs	kapr? to fakt ne	kapr/carp	kapary/capers
+cs	malá nejí nic zelenýho, hlavně ne špenát	špenát/spinach	mrkev/carrot
+cs	nemam rada olivy ale olivovy olej v pohode	olivy/olives	olivový olej/olive oil
+cs	bez česneku, jdu večer na rande :)	česnek/garlic	cibule/onion
+cs	tofu ne, radši normální maso	tofu/tofu	kuřecí maso/chicken;hovězí maso/beef
+cs	došla nám rýže	rýže/rice	rýžové nudle/rice noodles
+cs	rýže už byla včera, dej tam něco jinýho	rýže/rice	brambory/potatoes
+cs	brambory doma nejsou	brambory/potatoes	batáty/sweet potatoes
+cs	kokosový mlíko nesnášim	kokosové mléko/coconut milk	mléko/milk
+cs	arašídy nesmím, jinak skončím v nemocnici	arašídy/peanuts;arašídové máslo/peanut butter	máslo/butter
+cs	dcera nesmi soju	sójová omáčka/soy sauce;tofu/tofu	fazole/beans
+cs	misto krevet dej kureci	krevety/shrimp	kuřecí maso/chicken
+cs	mořský plody ne!!	krevety/shrimp;slávky/mussels	mořská sůl/sea salt
+cs	ananas do jídla nepatří	ananas/pineapple	šunka/ham
+cs	rozinky fuj	rozinky/raisins	mandle/almonds
+cs	tenhle tyden nejim maso	kuřecí prsa/chicken breast;mleté hovězí maso/ground beef	vejce/eggs
+cs	nedávej tam slaninu	slanina/bacon	šunka/ham
+cs	chilli radši vynechat, jí s náma miminko	chilli/chili pepper	sladká paprika/sweet paprika
+cs	med ne, máme půlročního prcka	med/honey	medvědí česnek/wild garlic
+cs	houby nee, spíš něco s kuřecím a rýží	houby/mushrooms	kuřecí maso/chicken;rýže/rice
+cs	chci to samé ale bez kapar	kapary/capers	citron/lemon
+cs	mlecny vyrobky nesmim	mléko/milk;jogurt/yogurt	vejce/eggs
+cs	v tescu neměli lilek	lilek/eggplant	cuketa/zucchini
+cs	vepřový my doma nejíme kvůli víře	vepřové maso/pork;slanina/bacon	hovězí maso/beef
+cs	halal prosím	vepřové maso/pork;slanina/bacon	jehněčí maso/lamb
+cs	jsem na ketu	rýže/rice;brambory/potatoes	vejce/eggs;avokádo/avocado
+cs	low carb prosim, zadna priloha z mouky	těstoviny/pasta;chléb/bread	vejce/eggs
+cs	fazole mě nadýmaj, dej něco jinýho	fazole/beans	rýže/rice
+cs	luštěniny vynechte	čočka/lentils;cizrna/chickpeas	kukuřice/corn
+cs	z kapusty a zelí je mi zle	kapusta/savoy cabbage;zelí/cabbage	mrkev/carrot
+cs	na játra zapomeň	játra/liver	hovězí maso/beef
+cs	vnitřnosti nejim	kuřecí játra/chicken liver;ledvinky/kidneys	kuřecí prsa/chicken breast
+cs	krevety mi nedělají dobře	krevety/shrimp	losos/salmon
+cs	jakykoliv maso jen ne jehneci	jehněčí maso/lamb	kuřecí maso/chicken;hovězí maso/beef
+cs	všechno kromě červený řepy	červená řepa/beetroot	červená cibule/red onion
+cs	radsi neco bez syra	sýr/cheese	mléko/milk;máslo/butter
+cs	sýr nesmím, ale vajíčka jo	sýr/cheese	vejce/eggs
+cs	nemám ani vejce ani mouku a obchod už má zavřeno	vejce/eggs;mouka/flour	těstoviny/pasta;majonéza/mayonnaise
+cs	těstoviny nee, byly v pondělí i v úterý	těstoviny/pasta	rýže/rice
+cs	zase kure.. nemuze byt neco jineho?	kuře/chicken	krůtí maso/turkey
+cs	kuskus vymen za bulgur	kuskus/couscous	bulgur/bulgur
+cs	nahraď smetanu jogurtem	smetana/cream	jogurt/yogurt
+cs	nechce se mi do ryby, mam chut na burger	treska/cod;losos/salmon	mleté hovězí maso/ground beef
+cs	kvůli dně nesmím vnitřnosti ani sardinky	kuřecí játra/chicken liver;sardinky/sardines	vejce/eggs
+cs	jsem diabetik, cukr ne	cukr/sugar	cukrový hrášek/sugar snap peas
+cs	alkohol do jídla nedávat	bílé víno/white wine	vinný ocet/wine vinegar
+cs	nemůžu pšenici	pšeničná mouka/wheat flour	pohanka/buckwheat;rýže/rice
+cs	bezlepkove a bez mleka	špagety/spaghetti;mléko/milk	rýže/rice;kokosové mléko/coconut milk
+cs	mam intoleranci na histamin takze zadny rajcata ani zraly syry	rajčata/tomatoes;parmazán/parmesan	mrkev/carrot;rýže/rice
+cs	kopr nemusim	kopr/dill	petržel/parsley
+cs	nemáš něco bez vajec?	vejce/eggs	kuřecí maso/chicken
+cs	hlavne at v tom neni zazvor	zázvor/ginger	kurkuma/turmeric
+cs	hořčici nemam a do obchodu uz nejdu	hořčice/mustard	kečup/ketchup
+cs	od hub dál, minule mi po nich bylo blbě	houby/mushrooms	špenát/spinach
+cs	vyhoď z toho kukuřici	kukuřice/corn	kukuřičný škrob/cornstarch
+cs	dejte tam cokoliv, jen ne ten tvaroh	tvaroh/curd cheese	mozzarella/mozzarella
+cs	prcek má po sezamu vyrážku	sezam/sesame seeds;tahini/tahini	slunečnicová semínka/sunflower seeds
+cs	mango jo, avokado ne	avokádo/avocado	mango/mango
+cs	místo tuňáku losos, místo rýže brambory	tuňák/tuna;rýže/rice	losos/salmon;brambory/potatoes
+cs	citronovou trávu tady nikde neseženu	citronová tráva/lemongrass	citron/lemon
+cs	děti by to s pórkem nesnědly	pórek/leek	cibule/onion
+cs	nesnáším hrášek odmala	hrášek/peas	zelené fazolky/green beans
+cs	dyne mi leze krkem	dýně/pumpkin	dýňová semínka/pumpkin seeds
+cs	kuře jo, ale ne prsa, radši stehna	kuřecí prsa/chicken breast	kuřecí stehna/chicken thighs
+cs	s chřestem nejsem kamarád	chřest/asparagus	brokolice/broccoli
+cs	míň soli prosím	-	sůl/salt
+cs	o trochu min cesneku nez minule	-	česnek/garlic
+cs	kuře bez kosti	-	kuře/chicken
+cs	losos bez kůže	-	losos/salmon
+cs	nechci smažit	-	brambory/potatoes;olej/oil
+cs	nemam troubu	-	kuře/chicken;brambory/potatoes
+cs	nemáme mixér, jen ruční šlehač	-	smetana/cream
+cs	nevadí mi houby	-	houby/mushrooms
+cs	s cibulí nemám problém	-	cibule/onion
+cs	proč tam není česnek?	-	česnek/garlic
+cs	chtěl bych víc sýra	-	sýr/cheese
+cs	nemůžu žít bez čokolády	-	čokoláda/chocolate
+cs	trochu drahý ne? jde to levněji?	-	hovězí maso/beef;losos/salmon
+cs	hodinu a půl vařit nebudu	-	rýže/rice;hovězí maso/beef
+cs	nic složitýho, mám jen 20 minut	-	těstoviny/pasta
+cs	dej zpátky tu slaninu	-	slanina/bacon
+cs	už zase můžu lepek, jupí	-	špagety/spaghetti;chléb/bread
+cs	nejsem vegetarián, klidně maso	-	kuřecí maso/chicken;vepřové maso/pork
+cs	nechci to moc pálivý	-	paprika/bell pepper;pepř/black pepper
+cs	at to neni moc mastny	-	olej/oil;máslo/butter
+cs	to není špatný, ale chtělo by to víc zeleniny	-	brokolice/broccoli;mrkev/carrot
+cs	dá se to udělat bez pánve?	-	vejce/eggs
+cs	nikdy jsem nejedl krevety, chci to zkusit	-	krevety/shrimp
+cs	nemůžu se dočkat těch knedlíků	-	knedlíky/dumplings
+cs	dlouho jsme neměli rybu	-	losos/salmon;treska/cod
+cs	nezapomeň na kmín	-	kmín/caraway
+cs	ať tam nechybí bazalka	-	bazalka/basil
+cs	bez majoránky to není ono	-	majoránka/marjoram
+cs	gulas bez chleba nejim	-	chléb/bread;hovězí maso/beef
+cs	brambory neloupat, jsou novy	-	brambory/potatoes
+cs	rajčata bez slupky	-	rajčata/tomatoes
+cs	olivy bez pecek	-	olivy/olives
+cs	bez zbytečnýho mytí nádobí	-	rýže/rice
+cs	nechci to péct, radši uvařit	-	kuře/chicken;brambory/potatoes
+cs	cibuli jen nadrobno, ať ji děti nevidí	-	cibule/onion
+cs	nevyhazuj tu mrkev, je dobrá	-	mrkev/carrot
+cs	houby už mi zase chutnaj	-	houby/mushrooms
+cs	doktor říkal že vajíčka už nevadí	-	vejce/eggs
+cs	klidně i s játrama	-	játra/liver
+cs	jim uplne vsechno	-	houby/mushrooms;losos/salmon
+cs	mam doma spoustu cukety, co s ni	-	cuketa/zucchini
+cs	nestíhám, něco rychlýho s těstovinama	-	těstoviny/pasta
+cs	nemáme velkej hlad, stačí malá porce	-	brambory/potatoes
+cs	bez mikrovlnky	-	mléko/milk
+cs	alergii nemame zadnou	-	vlašské ořechy/walnuts;mléko/milk
+cs	nemělo by tam být víc masa?	-	mleté hovězí maso/ground beef
+cs	ubrat olej, minule to plavalo	-	olej/oil
+cs	steak ne moc propečenej	-	hovězí steak/beef steak
+cs	neříkám ne tofu, jen ho osmahni dokřupava	-	tofu/tofu
+cs	ne že by mi špenát nechutnal, jen ho mam radši čerstvej než mraženej	-	špenát/spinach
+cs	těstoviny nerozvařit!	-	těstoviny/pasta
+cs	nemusí to být jen kuře, může i krůta	-	kuře/chicken;krůtí maso/turkey
+cs	výplata až v pátek, nechci moc utrácet	-	mleté maso/ground meat
+cs	kolik je v tom lepku?	-	špagety/spaghetti
+cs	jde k tomu dat ryze?	-	rýže/rice
+cs	bez přílohy mi to nestačí, přidej brambory	-	brambory/potatoes
+cs	nemame vahu tak to pis na hrnky	-	mouka/flour;cukr/sugar
+cs	„bez chuti“ to teda minule bylo, víc koření	-	pepř/black pepper;kmín/caraway
+cs	ne ne, ty fazole tam nech	-	fazole/beans
+cs	nechtěl bys tam přidat kukuřici?	-	kukuřice/corn
+en	I don’t like mushrooms	/mushrooms	/onion
+en	no onions pls	/onion	/garlic
+en	im allergic to shellfish	/shrimp;/crab	/salmon
+en	gluten free please	/spaghetti;/wheat flour	/rice noodles
+en	can’t stand cilantro	/cilantro	/parsley
+en	no dairy	/butter;/milk	/coconut milk;/eggs
+en	we’re out of eggs	/eggs	/mayonnaise
+en	anything but fish tonight	/salmon;/cod	/chicken
+en	not feeling chicken today, maybe beef?	/chicken	/beef
+en	swap the beef for turkey	/beef	/turkey
+en	hold the olives	/olives	/olive oil
+en	my kid won’t touch broccoli	/broccoli	/carrots
+en	nut allergy here	/walnuts;/cashews	/nutmeg
+en	peanuts are a no go, hospital level	/peanuts;/peanut butter	/butter
+en	ran out of milk	/milk	/butter;/cheese
+en	vegan pls	/eggs;/cheese	/tofu
+en	I’m pregnant so no tuna	/tuna	/chicken
+en	eggplant is gross	/eggplant	/eggs
+en	tofu again? hard pass	/tofu	/soy sauce
+en	no butternut squash please	/butternut squash	/butter
+en	i hate coconut	/coconut	/cocoa powder
+en	leave out the raisins	/raisins	/grapes
+en	something without rice, had it yesterday	/rice	/rice vinegar;/potatoes
+en	pork’s off the table, we’re muslim	/pork;/bacon	/lamb
+en	kosher please	/pork;/shrimp	/chicken
+en	beans give me gas lol skip them	/beans	/rice
+en	lactose intolerant	/milk;/cream	/coconut milk
+en	haven’t got any tomatoes	/tomatoes	/ketchup
+en	no sweetcorn or peas	/sweetcorn;/peas	/chickpeas
+en	rather have pasta than potatoes	/potatoes	/pasta
+en	fennel tastes like toothpaste to me	/fennel	/celery
+en	sick of lentils	/lentils	/chickpeas
+en	avocado makes me itch	/avocado	/cucumber
+en	cant do soy	/soy sauce;/tofu	/rice
+en	keto this week	/pasta;/potatoes	/eggs
+en	no red meat, doctors orders	/beef;/lamb	/chicken;/red pepper
+en	sprouts?? absolutely not	/brussels sprouts	/broccoli
+en	could you do it minus the capers	/capers	/lemon
+en	Husband hates blue cheese, any other cheese is fine	/blue cheese	/cheddar
+en	not a fan of pineapple on anything	/pineapple	/apple
+en	ditch the bacon, use mushrooms	/bacon	/mushrooms
+en	I can’t have sesame	/sesame seeds;/tahini	/sunflower seeds
+en	please dont cook with alcohol	/red wine	/vinegar;/red onion
+en	store had no leeks	/leeks	/onion
+en	yuck beetroot	/beetroot	/carrots
+en	pescatarian btw	/chicken;/bacon	/salmon
+en	chicken is fine just not thighs	/chicken thighs	/chicken breast
+en	noone here likes liver	/liver	/chicken breast
+en	the courgettes went mouldy so none of those	/courgette	/cucumber
+en	salmon’s too fishy for us, got a steak instead	/salmon	/beef steak
+en	less carbs and definitly no bread	/bread	/eggs
+en	trying to avoid sugar	/sugar	/sugar snap peas
+en	celery is the devil and so is kale, please leave both out next time you suggest a soup	/celery;/kale	/carrots
+en	no prawns, no squid, chips would be nice	/prawns;/squid	/potatoes
+en	less salt please	-	/salt
+en	boneless chicken please	-	/chicken
+en	skinless salmon if possible	-	/salmon
+en	no oven, its broken	-	/potatoes
+en	don’t have a blender	-	/tomatoes
+en	no problem with mushrooms	-	/mushrooms
+en	I don’t mind spinach	-	/spinach
+en	why no garlic?	-	/garlic
+en	can’t get enough of cheese	-	/cheese
+en	not fried, baked	-	/chicken
+en	takes too long	-	/beef
+en	too expensive for a tuesday	-	/salmon
+en	don’t forget the basil	-	/basil
+en	go easy on the chilli	-	/chilli
+en	bring back the bacon	-	/bacon
+en	im not vegan anymore	-	/eggs;/cheese
+en	couldn’t hurt to add more onion	-	/onion
+en	nothing beats potatoes	-	/potatoes
+en	is there any dairy in this?	-	/milk;/butter
+en	no need to peel the carrots	-	/carrots
+en	not too spicy pls	-	/black pepper
+en	never tried tofu, lets go	-	/tofu
+en	we never have enough rice, double it	-	/rice
+en	don’t overcook the pasta	-	/pasta
+en	cherries without stones	-	/cherries
+en	I’m no longer allergic to eggs	-	/eggs
+en	something other than boiling, maybe roast the cauliflower	-	/cauliflower
+en	not just chicken, throw in some chorizo too	-	/chicken;/chorizo
+en	it’s not that I hate fish, just tell me how not to ruin it	-	/cod
+en	burgers without cheese are pointless	-	/cheddar;/ground beef
+en	use up the half cabbage in the fridge	-	/cabbage
+en	no leftovers please, just enough for 2	-	/rice
+en	a bit less cream than last time	-	/cream
+en	no fuss dinner, kids are starving	-	/pasta
+en	cut the fat off the pork	-	/pork
+en	hate washing up, one pot only	-	/rice

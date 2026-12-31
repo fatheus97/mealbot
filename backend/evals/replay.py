@@ -235,22 +235,27 @@ def _names(_: Sequence[Recording]) -> list[Number]:
 
 
 def _wishes(_: Sequence[Recording]) -> list[Number]:
-    """Typed wishes in ``wishes.tsv``, with a food the dish must not have then ("-": none
-    is turned down) and one it still may. Written for this, by somebody who did not know
-    the rule."""
-    right = Number("meal.wish", "typed wishes our check of the dish reads rightly")
+    """Typed wishes in ``wishes.tsv`` with what the dish must not have then and what it still
+    may, both as "máslo/butter" ("-": none). ">>" stands between two replies to one meal.
+    Made up by AIs, one of them told to break the rule."""
+    wrong = Number("meal.wish", "typed wishes that would refuse a food people did not turn down")
+    left = Number("meal.wish", "typed refusals of a food that only the AI keeps to")
     with (FOLDER / "wishes.tsv").open(encoding="utf-8", newline="") as rows:
         for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
-            req = leave_out(MealPlanRequest(language="Czech" if row["language"] == "cs" else "English"), [row["wish"]])
-            gone = [_refused(*food, req) for food in zip(row["gone"].split("; "), row["gone_en"].split("; "), strict=True) if food[0] != "-"]
-            right.count(all(gone) and not _refused(row["stays"], row["stays_en"], req))
-    return [right]
+            language = {"cs": "Czech", "sk": "Slovak"}.get(row["language"], "English")
+            req = leave_out(MealPlanRequest(language=language), row["wish"].split(" >> "))
+            gone, stays = ([_refused(food, req) for food in row[column].split(";") if food != "-"] for column in ("gone", "stays"))
+            wrong.count(any(stays), row["wish"])
+            if gone:
+                left.count(not all(gone), row["wish"])
+    return [wrong, left]
 
 
-def _refused(name: str, name_en: str, req: MealPlanRequest) -> bool:
-    food = IngredientAmount(name=name, name_en=name_en, quantity_grams=100)
-    dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, ingredients=[food], steps=[])
-    return holds_avoided(food, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
+def _refused(food: str, req: MealPlanRequest) -> bool:
+    name, _, english = food.partition("/")
+    ing = IngredientAmount(name=name or english, name_en=english or None, quantity_grams=100)
+    dish = PlannedMeal(name="Dish", meal_type=MealType.DINNER, ingredients=[ing], steps=[])
+    return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
 
 
 STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _wishes)
