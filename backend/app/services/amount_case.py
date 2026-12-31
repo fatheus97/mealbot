@@ -85,7 +85,7 @@ def decline_amounts(step: str) -> str:
 _NO_FOOD: Final = frozenset({
     "voda", "maso", "sůl", "pepř", "koření", "prášek", "nápoj", "šťáva", "omáčka", "filet", "filé", "nať", "plec", "kýta", "panenka",
     "koteleta", "stehno", "stehna", "prso", "prsa", "salát", "zelenina", "pečivo", "oříšek", "ořechy", "mléko", "sýr",
-    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony",
+    "těstoviny", "špagety", "nudle", "arašídy", "rajče", "rajčata", "žampiony", "houby", "kosti",
 })
 
 
