@@ -8,8 +8,10 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, NamedTuple, Protocol
 
+from fastapi import HTTPException
 from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
+from pydantic import ValidationError
 
 from app.core.ages import AgeBand
 from app.core.config import settings
@@ -742,6 +744,7 @@ async def generate_partial_day(
         made = made_as(response.meals[0], req.language)
         # A reply not read for sure is left to the model: sending back the dish they asked for is
         # worse than cooking one they just had.
+        # Nothing turned down yet is a no without words too.
         for_sure = open_to_any or wants_it_used_up(latest or "") and not asks_for(made, latest)
         before = [*(refused if open_to_any else []), *(eaten if for_sure else [])]
         again = next((dish for dish in before if same_dish(made, dish)), None)
@@ -756,7 +759,7 @@ async def generate_partial_day(
             try:
                 async with asyncio.timeout(left):
                     other = await generate({}, 0, _same_again_note(made, again))
-            except Exception as exc:
+            except (ScreenError, HTTPException, TimeoutError, ValidationError) as exc:
                 # The first dish passed every screen, so it stands.
                 logger.warning("The second try for another dish failed: %s", type(exc).__name__)
             else:

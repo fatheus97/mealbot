@@ -99,7 +99,7 @@ _USE_UP: Final = re.compile(
 #: because they are tired of it: "kuskus jsme měli včera".
 _WITH: Final = re.compile(
     r"\b(?:s|se|so|z|ze|zo|na|with|from|using|of|out of|chci|chtel\w*|chcem|dej|daj|want|spotrebovat|spotrebuj|spotrebovali|zpracovat|zuzitkovat|vyuzit|use|use up)"
-    r" (?:(?:to|ten|tu|nejak\w*|trochu|otevren\w*|nacat\w*|the|some|my|open|opened|that) )*(?:\w+ (?:\w+ )?(?:a|i|nebo|alebo|and|or) )*$"
+    r" (?:(?:to|ten|tu|nejak\w*|trochu|otevren\w*|nacat\w*|the|some|my|open|opened|that) )*(?:\w+ (?:\w+ )?(?:a|i|nebo|alebo|and|or) ){0,3}$"
 )
 _NO: Final = re.compile(r"\b(?:nic|ne|bez|nechc\w*|nez|krome|okrem|zase|zas|porad|furt|no|not|nothing|without|than|except|don't|tired|sick|enough|nemam\w*|nejim\w*|nejedi)\b")
 _FINE: Final = re.compile(r"^\W*(?:\w+ )?(?:klidne|jo|ano|muze byt|is fine|is ok)\b")
@@ -210,7 +210,8 @@ def _wanted(food: str, said: str) -> bool | None:
     for clause in _CLAUSE.split(said.casefold().replace("’", "'")):
         if (at := _named(food, clause)) is not None:
             words = _words(_plain(clause))
-            before = " ".join(words[:at]) + " "
+            # A few words are enough, and more of them could be made to match in too many ways.
+            before = " ".join(words[max(0, at - 12):at]) + " "
             if _USE_UP.search(_plain(clause)) or _FINE.search(" ".join(words[at + 1:])) or (
                 _WITH.search(before) and not _NO.search(" ".join(words))
             ):

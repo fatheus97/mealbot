@@ -1,10 +1,12 @@
 """„Asi si myslíš, že změna názvu je dostatečná změna, i když tam používá úplně stejné
 suroviny?" (the owner): another dish is made of other food (app/services/another_dish.py)."""
 
+import time
 from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, update
@@ -101,7 +103,7 @@ async def test_the_same_dish_under_another_name_is_asked_for_once_more(model: As
     model.side_effect = [SAME, SAME]
     assert await _instead(None, eaten=(DISH,), first=pork) == SAME.meals[0].name
     # Nor is the first one lost when the second must not be served.
-    for fault in (AllergenScreenError([]), RuntimeError("All models failed"), LlmDayResponse(meals=[])):
+    for fault in (AllergenScreenError([]), HTTPException(502, "All models failed"), TimeoutError(), LlmDayResponse(meals=[])):
         model.side_effect = [SAME, fault]
         assert await _instead(None, eaten=(DISH,), first=pork) == SAME.meals[0].name
 
@@ -236,3 +238,20 @@ async def test_a_favourite_cooked_this_week_counts_as_eaten(
     eaten = [dish.name for dish in model.await_args.kwargs["eaten"]]
     assert "Curry" in eaten and "Curry" in model.await_args.args[0].past_meals
     assert not any(name.startswith("Leftovers") for name in eaten)
+
+
+@pytest.mark.parametrize("words", [
+    "a ", "s a ", "i a nebo ", "to ", "the ", "neco ", "neco jineho ", "zase ", "use a ", "nechci ", "don't want ", "mlete ", "kuskus a ", "with and ", "something ", "same ",
+    "a, ", "s ", "x ", "1 ", " ", "'", "ne", "mam moc ", "too much ",
+])
+def test_no_reply_can_keep_the_server_busy(words: str) -> None:
+    """300 characters is the most one may type. One pattern took over two minutes on 125 of them."""
+    begun = time.perf_counter()
+    for start in ("", "s ", "chci ", "něco jiného s "):
+        for end in ("", "x kuskus", "x mleté maso!", "b couscous again"):
+            said = start + (words * 300)[:300 - len(start) - len(end)] + end
+            wants_another(said, DISH, [TurnedDown(dish=DISH.name, said=said)])
+            wants_it_used_up(said)
+            to_leave_out([DISH], [said, said], lambda _: True)
+            asks_for(DISH, said)
+    assert time.perf_counter() - begun < 2
