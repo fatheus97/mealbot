@@ -22,6 +22,7 @@ def _after(*steps: str, name: str = "x") -> list[str]:
     ("Transfer to an oven preheated to 200 C and bake for 8 minutes.", "Frittata", "Preheat the oven to 200 °C."),
     ("Bake 1 lb potatoes in the oven for 40 minutes.", "Potatoes", "Preheat the oven to 400 °F."),
     ("Roast in the oven at 375°F for 40 minutes.", "Chicken", "Preheat the oven to 375 °F."),
+    ("Bake the meringues in the oven at 100 °C for 90 minutes.", "Meringues", "Preheat the oven to 100 °C."),
     ("Roast in the oven until it is 165°F inside, about 40 minutes at 400°F.", "Chicken", "Preheat the oven to 400 °F."),
     ("Heat the pan, then put it in the oven and bake for 20 minutes.", "Frittata", "Preheat the oven to 200 °C."),
     ("Maso vložte do pekáče a pečení v troubě nastavte na 25 minut při 180 stupních.", "Ryba", "Předehřejte troubu na 180 °C."),

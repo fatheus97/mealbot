@@ -137,6 +137,37 @@ class TestSpelling:
         ]
         assert meal.name == "Vejce na pánvi"
 
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Zakryjte a vařte 10 minutes.", "Zakryjte a vařte 10 minut."),
+        ("Povařte 2 minut a odstavte.", "Povařte 2 minuty a odstavte."),
+        ("Opékejte 1 minute z každé strany.", "Opékejte 1 minutu z každé strany."),
+        ("Pečte 2 až 3 minutes.", "Pečte 2 až 3 minuty."),
+        ("Míchejte 1,5 minutes.", "Míchejte 1,5 minuty."),
+        ("Duste 2 hours.", "Duste 2 hodiny."),
+        ("Mixujte 30 seconds.", "Mixujte 30 sekund."),
+        ("Opékejte dalších 4 minut.", "Opékejte další 4 minuty."),
+        ("Během posledních 3 minutes přidejte česnek.", "Během posledních 3 minut přidejte česnek."),
+        ("Restujte po dobu 3 minutes.", "Restujte po dobu 3 minut."),
+        ("Nechte rozvonět po dobu 1 minute.", "Nechte rozvonět po dobu 1 minuty."),
+    ])
+    def test_a_time_is_said_in_czech(self, written: str, read: str) -> None:
+        assert _tidied("Nakrájejte cibuli.", written).steps[1] == read
+
+    @pytest.mark.parametrize("step", [
+        "Restujte po dobu 3 minut.", "Míchejte 3 minuty.", "Opékejte ještě 5 minut.", "Hotové do 2 minut, podávejte.", "Opékejte je po 3 minutách.",
+        "Nakrájejte je na 10 dílků.", "Pečte každých 5 minut z jedné strany.", "Vařte 10 min.", "Cook for 5 minutes until soft, nakrájejte.",
+    ])
+    def test_a_time_said_right_stays(self, step: str) -> None:
+        assert _tidied("Nakrájejte cibuli.", step).steps[1] == step
+
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Pridajte cibuľu a restujte ich 3 minutes.", "Pridajte cibuľu a restujte ich 3 minúty."),
+        ("Osoľte a varte po dobu 4 minutes.", "Osoľte a varte po dobu 4 minút."),
+        ("Pridajte soľ a opekajte ďalších 2 minút.", "Pridajte soľ a opekajte ďalšie 2 minúty."),
+    ])
+    def test_and_in_slovak(self, written: str, read: str) -> None:
+        assert _tidied("Osoľte vodu.", written).steps[1] == read
+
     def test_slovak_is_left_alone(self) -> None:
         steps = ["Na panvici rozohrejte olej.", "Nakrajajte cibuľu a dajte ju do panvice."]
         assert _tidied(*steps).steps == steps

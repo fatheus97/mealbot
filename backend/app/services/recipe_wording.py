@@ -323,8 +323,45 @@ def cook_through(meals: Iterable[PlannedMeal]) -> None:
                 break
 
 
+#: One, two to four, more: "1 minutu", "3 minuty", "5 minut".
+_CZECH_TIMES: Final = {"min": ("minutu", "minuty", "minut"), "h": ("hodinu", "hodiny", "hodin"), "s": ("sekundu", "sekundy", "sekund")}
+_SLOVAK_TIMES: Final = {"min": ("minútu", "minúty", "minút"), "h": ("hodinu", "hodiny", "hodín"), "s": ("sekundu", "sekundy", "sekúnd")}
+#: "Dalších 5 minut", but "další 3 minuty".
+_A_FEW: Final = {
+    "dalších": "další", "posledních": "poslední", "prvních": "první", "zbývajících": "zbývající", "následujících": "následující",
+    "zbylých": "zbylé", "každých": "každé", "celých": "celé", "ďalších": "ďalšie", "posledných": "posledné", "prvých": "prvé",
+}
+_TIME: Final = re.compile(
+    # What asks for "po dobu 3 minut".
+    r"(?P<of>\b(?:dob[uy]|během|behem|počas|průběhu|priebehu|do|od|z|ze|zo|kolem|okolo|bez|místo|namiesto) )?"
+    rf"(?:(?P<which>{'|'.join(_A_FEW)}) )?"
+    r"(?P<n>(?:\d+(?:[.,]\d+)? ?(?:[-–]|až|or|to) ?)?(?P<last>\d+(?:[.,]\d+)?))[ \u00a0]?"
+    r"(?P<unit>min(?:utes?|ut[uy]?|út[uy]?|s)|h(?:ours?|odin[uy]?|odín)|s(?:econds?|ekund[uy]?|ekúnd))\b", re.IGNORECASE,
+)
+_ENGLISH_STEP: Final = re.compile(r"\b(?:the|until|for|and|with)\b", re.IGNORECASE)
+#: What Slovak has and neither Czech nor another language does.
+_SLOVAK: Final = re.compile(r"[ľĺŕ]|[aeiu]jte\b|\bpodávajte\b")
+
+
+def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
+    """ "Vařte 10 minutes" and "povařte 2 minut" as one says it."""
+    def said(match: re.Match[str]) -> str:
+        last = float(match["last"].replace(",", "."))
+        one, few, many = words["min" if match["unit"][0] in "mM" else match["unit"][0].lower()]
+        which, of = match["which"], match["of"] or ""
+        if of:
+            unit = few if last == 1 or last % 1 else many
+        else:
+            unit = one if last == 1 else few if last < 5 or last % 1 else many
+        if which and not of and unit == few:
+            which = _A_FEW[which.lower()]
+        return f"{of}{which + ' ' if which else ''}{match['n']} {unit}"
+
+    return step if _ENGLISH_STEP.search(step) else _TIME.sub(said, step)
+
+
 def _czech(step: str) -> str:
-    step = _dry_meat(_MISSPELT.sub(_spelt, step))
+    step = _times(_dry_meat(_MISSPELT.sub(_spelt, step)), _CZECH_TIMES)
     # The case first: "2 g sůl" goes by the spoon only as "soli".
     return _WEIGHT_BESIDE_COUNT.sub(r"\1", _CZECH_EGGS.sub(_czech_eggs, czech_spoons(decline_amounts(step))))
 
@@ -368,4 +405,6 @@ def _tidy_steps(meal: PlannedMeal) -> None:
     elif english:
         meal.steps = [_english(step) for step in meal.steps]
         _drain_tins(meal, _ENGLISH_TINS)
+    elif _SLOVAK.search(text):
+        meal.steps = [_times(step, _SLOVAK_TIMES) for step in meal.steps]
     meal.wording = WORDING
