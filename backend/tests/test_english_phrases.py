@@ -43,6 +43,8 @@ def test_many_are_said_as_many(written: str, read: str) -> None:
     "Put a slice of cheese on each bread slice.",
     "Rinse 200 g rice and cook it for 15 minutes.",
     "Mince 1 garlic clove.",
+    "Put a 200 g potato in the oven and cut a 2 cm slice.",
+    "Fill each 120 g bagel.",
     "Rinse 400 g chickpeas and add them to the pan.",
 ])
 def test_the_rest_stays_as_written(written: str) -> None:

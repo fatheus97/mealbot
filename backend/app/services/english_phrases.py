@@ -52,9 +52,11 @@ _SPOONED: Final = re.compile(rf"(?P<n>(?:spoons?|handful|pinch)(?: of)?)(?P<unit
 #: The minced garlic was counted once, when it was minced.
 _THE_CLOVE: Final = re.compile(r"\b(?P<how>(?:the|remaining) (?:(?:finely|freshly) )?(?:minced|chopped|sliced|crushed|grated|pressed) garlic) cloves?\b", re.I)
 #: Another thing begins, and the weight is not of the noun: "with", "and".
-_ANOTHER: Final = re.compile(r"\b(?:and|or|with|in|into|on|onto|to|for|from|over|until|the|a|an|each|per)\b", re.I)
+_ANOTHER: Final = re.compile(r"\b(?:cm|mm|inch|minute|and|or|with|in|into|on|onto|to|for|from|over|until|the|a|an|each|per)\b", re.I)
 
 
+#: "A 200 g potato", "each 120 g bagel": one of them.
+_JUST_ONE: Final = re.compile(r"\b(?:an?|each|every|per|one|single|another) $", re.I)
 #: "Peel 300 g potato and cut it into cubes": what the sentence goes on to say of the food.
 _THAT_ONE: Final = re.compile(r"^(?P<until>[^.;\d]{0,40}?(?:\band|;|,)(?: then)? [a-z]+ (?:them and [a-z]+ )?)it\b(?! (?:is|has|all)\b)", re.I)
 _UNTIL_IT: Final = re.compile(r"^(?P<until>[^;]{0,60}?\buntil )it (?P<does>break|thicken|soften|brown|wilt)s\b", re.I)
@@ -63,6 +65,8 @@ _UNTIL_IT: Final = re.compile(r"^(?P<until>[^;]{0,60}?\buntil )it (?P<does>break
 def _plural(match: re.Match[str]) -> str:
     noun = match["noun"]
     small = noun.lower()
+    if _JUST_ONE.search(match.string[: match.start()]):
+        return match[0]
     if match.re is _WEIGHED and small == "leaf" and match["before"].lower().endswith("bay "):  # one leaf weighs next to nothing
         return match[0]
     if _ANOTHER.search(match["before"]) or (match.re is _WEIGHED and small in _FROM_TWO and "kg" not in match["unit"] and float(match["n"]) < _TWO_PIECES):
