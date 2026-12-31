@@ -32,6 +32,7 @@ from app.core.diet_foods import with_diet_allergens
 from app.core.meal_types import MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
+from app.core.shelf_names import in_table, shelf_name
 from app.core.tins import tin_of
 from app.models.plan_models import (
     GRAMS_BASIS,
@@ -286,6 +287,16 @@ def _refused(food: str, req: MealPlanRequest) -> bool:
     return holds_avoided(ing, req) or bool(screen_meals_for_allergens([dish], req.allergens, language=req.language))
 
 
+def _scanned(_: Sequence[Recording]) -> list[Number]:
+    """``scanned.tsv``: names the AI gave to foods of made-up receipts."""
+    unknown = Number("scan.names", "names a scan gave a food that our table does not know")
+    with (FOLDER / "scanned.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            kept = shelf_name(row["name"], row["name_en"], row["language"])
+            unknown.count(not in_table(kept, row["language"]), row["name"])
+    return [unknown]
+
+
 def _another(_: Sequence[Recording]) -> list[Number]:
     """What people answer to a dish they are shown, made up by an AI that did not know the rule."""
     missed = Number("meal.again", "replies wanting another dish and not read so, left to the AI")
@@ -306,7 +317,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _hidden, _another, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _nutrition, _names, _scanned, _hidden, _another, _wishes)
 
 
 @cache
