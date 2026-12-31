@@ -48,6 +48,7 @@ from app.services.allergen_screen import (
     label_free_from_products,
     without_free_from_label,
 )
+from app.services.cooking_time import WORK
 from app.services.diet_screen import foods_off_the_diet
 from app.services.fridge_service import get_fridge_items
 from app.services.infant_screen import screen_meals_for_infant
@@ -245,6 +246,8 @@ async def suggest_without(
         # already said about the foods that stay.
         rewritten.meal_type = recipe.meal_type
         rewritten.meal_type_label = recipe.meal_type_label
+        if recipe.total_time_minutes and rewritten.total_time_minutes == recipe.total_time_minutes + WORK:
+            rewritten.total_time_minutes = recipe.total_time_minutes  # added once, when the recipe was made
         before = {ing.name: ing for ing in recipe.ingredients}
         used = _used_of(rewritten)
         for ing in rewritten.ingredients:

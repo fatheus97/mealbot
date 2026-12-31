@@ -20,6 +20,7 @@ measured about it. It is only as true as the two lists it draws, so in the same 
 and compares the numbers with `numbers.txt`. A change of the screens, the wording, the names or
 the nutrition table changes them: look at what changed (`python -m evals.replay --examples 10`),
 then keep them (`--write`) and put a real before and after into `workflow_evals.py`.
+A fault seen in them may be one of an older prompt: check with `--since 2026-12-01` first.
 Paid runs reuse recorded answers (`evals.run --count` first); see `backend/evals/README.md`.
 
 ## A green run is only evidence if you know what it ran against
