@@ -128,7 +128,7 @@ _PLAN: Final = Flow(
                  back="Back to the recipes. After the last try the dish is served as it is"),
         ),
         (
-            Step("plan.wording", "Language", "Czech as a cookbook prints it, spoons and pinches instead of grams, "
+            Step("plan.wording", "Language", "Czech and English as a cookbook prints them, spoons and pinches instead of grams, "
                  "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan, "
                  "and time for cutting and boiling water in the total.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",

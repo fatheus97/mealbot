@@ -1,7 +1,7 @@
 plan.allergens   days sent back for an allergen                                        1 of 72     1 %
 plan.infants     days sent back for what a small child must not get                    0 of 6      0 %
 plan.diets       days sent back for food off the diet                                  0 of 27     0 %
-plan.wording     recipes whose steps our rules put right                             603 of 657   92 %
+plan.wording     recipes whose steps our rules put right                             607 of 657   92 %
 plan.wording     recipes with 15 g or less of something still in grams                25 of 1110   2 %
 plan.wording     pancakes and waffles whose batter would be like water                 0 of 38     0 %
 plan.title       dishes whose name our rules put right                                53 of 1182   4 %
