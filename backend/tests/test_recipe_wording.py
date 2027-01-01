@@ -37,7 +37,7 @@ class TestEggs:
         ("Uvařte 50 g vejce natvrdo.", "Uvařte 1 vejce natvrdo."),
         ("Vlijte 300 g vajec do pánve.", "Vlijte 5 vajec do pánve."),
         ("Rozklepněte 100 g vajíček do misky.", "Rozklepněte 2 vejce do misky."),
-        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a půl lžičky soli."),
+        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a čtvrt lžičky soli."),
         ("Přidejte 60 g rozšlehaného vejce.", "Přidejte 1 rozšlehané vejce."),
         ("Přidejte 300 g uvařených vajec.", "Přidejte 5 uvařených vajec."),
         ("Ušlehejte bílky ze 120 g vajec.", "Ušlehejte bílky ze 2 vajec."),

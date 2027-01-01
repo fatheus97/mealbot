@@ -64,7 +64,7 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
-from app.services.salt import salt_to_taste
+from app.services.salt import salt_to_taste, taste_a_main
 from app.services.step_amounts import BATTER, thicken_batter
 from app.services.step_order import pasta_waits, sauce_before_pasta
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
@@ -174,6 +174,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     heat_the_oven([meal])
     tidy_wording([meal])
     salt_to_taste([meal])
+    taste_a_main([meal])
     sauce_before_pasta([meal])
     allow_for_the_work([meal])
     return meal
