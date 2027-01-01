@@ -16,6 +16,10 @@ def _meal(total: int | None, *steps: str) -> PlannedMeal:
     (["Sear for 4 minutes per side.", "Rest 1 min."], 9),
     (["Varte 15 minút.", "Cook for 10-12 minutes."], 25),
     (["Peel 800 g potatoes.", "Bake at 200 °C."], 0),
+    (["Add 2 minced garlic cloves and 3 mint leaves.", "Wrap 1 mince patty."], 0),
+    (["Bake for 1 hour 30 minutes."], 90),
+    (["Nechte kynout 1 hodinu.", "Duste 1,5 hodiny.", "Rest 1 h."], 210),
+    (["Peel 2 ham hocks."], 0),
 ])
 def test_the_minutes_of_the_steps(steps: list[str], minutes: int) -> None:
     assert minutes_in_steps(_meal(None, *steps)) == minutes

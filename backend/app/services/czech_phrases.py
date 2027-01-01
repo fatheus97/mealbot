@@ -212,6 +212,21 @@ _LISTED_TOO: Final = re.compile(rf"(?P<verb>\b\w+te\b(?:(?!\b\w+te\b)[^.;:])*?, 
 #: "Namažte 2 lžícemi másla na chléb": the butter goes on, not the bread.
 _SPREAD: Final = re.compile(r"\b(?P<verb>(?:na|roze)(?:mažte|třete)) (?P<n>\d+) (?P<noun>lžic|lžíc|lžičk)\w+ (?P<what>\w+) (?=(?:rovnoměrně )?na\b)", re.I)
 _BREAD_WITH: Final = re.compile(r"^Mažte (?=\d+ )")
+#: "Namažte chléb pomocí 1,5 lžíce másla": one spreads butter on bread. Whole spoons have their case by then.
+#: Not "každý plátek": the amount is for all of them.
+_BUTTER_ON: Final = re.compile(r"\b(?P<na>[Nn]a)mažte (?!každ)(?P<on>[^.;,]{2,60}?)(?P<evenly> rovnoměrně)? pomocí (?=\d+(?:,\d+ lžíc|,\d+ lžičk| g )\w*)")
+_ON_IT: Final = {"jej": "něj", "ho": "něj", "je": "ně", "ji": "ni"}
+#: The turns that take one pattern each.
+_TURNS: Final = (
+    # Nobody salts with pepper.
+    (re.compile(r"\b(osolte (?:(?!opepř|okořeň|ochuť|přihoď|přidej|posyp|pokap|vmíchej|potř|pomocí)[^.;,]){0,60}?(?:lžičkou|špetkou|lžící) soli a) "
+                r"(?=(?:půl |\d+ |zbýv\w+ ){0,2}(?:lžičkou|špetkou|lžící) (?:mletého |čerstvě |černého ){0,3}pepře)", re.I), r"\1 opepřete "),
+    (re.compile(r"\b([Vv]) předehřáté troubě na (?=\d{2,3} ?(?:°|stup))"), r"\1 troubě předehřáté na "),
+    # Butter melts, oil gets hot.
+    (re.compile(r"\b([Rr])ozpuštěn(?=(?:ém|ých|ého) (?:(?!másl|sádl|tuk|čokol)[^\s.;,]+ ){0,4}?olej)"), r"\1ozehřát"),
+    (re.compile(r"(\bjáh(?:el|ly)\b[^.;]{0,60}\babyste) zbavili"), r"\1 je zbavili"),
+    (re.compile(r"\bdo (?=(?:zlatova|růžova|měkka|křupava|hněda)\b)"), "do"),
+)
 #: The model breaks into a capital in the middle of a sentence.
 _CAPITAL: Final = re.compile(r"(?<=[^\W\d_A-ZÁ-Ž] )[A-ZČŘŠŽ](?=\w+te\b)")
 #: "Pečené kuřecí prsa": breasts and legs are neuter.
@@ -251,8 +266,14 @@ def phrases(step: str) -> str:
     step = _BEFORE_AMOUNT.sub(_amount_first, _CLOVES.sub(_cloves, step))
     step = _SALTED_INTO.sub(lambda m: f"do {m['hot'] or m['hot2'] or ''}vody ", _SALTED_IN.sub(lambda m: f"ve {m['hot'] or m['hot2'] or ''}vodě ", step))
     step = _CLOVES_IT.sub(r"\1 je", _BY_MEANS_OF.sub(_by_means_of, step))
-    step = _BREAD_WITH.sub("Namažte ", _SPREAD.sub(_spread, step))
+    step = _BREAD_WITH.sub("Namažte ", _BUTTER_ON.sub(_butter_on, _SPREAD.sub(_spread, step)))
+    for wrong, right in _TURNS:
+        step = wrong.sub(right, step)
     return sayings(_CAPITAL.sub(lambda m: m[0].lower(), step))
+
+
+def _butter_on(match: re.Match[str]) -> str:
+    return f"{match['na']} {_ON_IT.get(match['on'], match['on'])}{match['evenly'] or ''} namažte "
 
 
 def _spread(match: re.Match[str]) -> str:
