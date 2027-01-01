@@ -17,7 +17,7 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import edit_warnings
 from app.services.meal_planner import generate_partial_day
-from app.services.step_amounts import follow_the_list, say_amount, thicken_batter
+from app.services.step_amounts import follow_the_list, lemon_as_listed, say_amount, thicken_batter
 
 POUR = "Přidejte k banánu 120 g ovesných vloček, 1 vejce, špetku soli a přilijte 600 ml ovesného nápoje."
 
@@ -123,3 +123,18 @@ async def test_a_new_recipe_comes_with_batter_that_holds(monkeypatch: pytest.Mon
     [meal] = (await generate_partial_day(req, [], ["sweet_breakfast"])).meals
     assert {i.name: i.quantity_grams for i in meal.ingredients}["ovesný nápoj"] == 240
     assert "240 ml ovesného nápoje" in meal.steps[0]
+
+
+@pytest.mark.parametrize(("foods", "step", "read"), [
+    ({"lemon": 50}, "Whisk the oil with the juice of 1 lemon.", "Whisk the oil with the juice of half a lemon."),
+    ({"fresh lemon": 20}, "Squeeze one lemon over the fish.", "Squeeze half a lemon over the fish."),
+    ({"citron": 50}, "Zakápněte šťávou z 1 citronu.", "Zakápněte šťávou z půlky citronu."),
+    # A whole one on the list, a second one in the steps, its juice by the spoon, and another fruit.
+    ({"lemon": 100}, "Add the juice of 1 lemon.", None), ({"lemon": 50}, "Add the juice of 1 lemon and cut 1 lemon into wedges.", None),
+    ({"lemon juice": 30}, "Add the juice of 1 lemon.", None), ({"lemon": 50}, "Add 1 lemon wedge.", None), ({"lime": 50}, "Add the juice of 1 lime.", None),
+])
+def test_half_a_lemon_is_not_a_whole_one(foods: dict[str, float], step: str, read: str | None) -> None:
+    meal = _meal("x", foods, step)
+    lemon_as_listed([meal])
+    lemon_as_listed([meal])
+    assert meal.steps == [read or step]
