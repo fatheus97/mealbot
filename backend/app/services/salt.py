@@ -119,9 +119,12 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
 def salt_as_listed(meals: Iterable[PlannedMeal]) -> None:
     """A dish that comes out too salty is salted as its list says, in place, and meat by its weight. The model lists
     3 to 4 g for two, as it is told, and then puts a teaspoon on the meat and another on the vegetables.
-    What is poured away with the water for potatoes and pasta does not count."""
+    What is poured away with the water for potatoes and pasta does not count, nor does what goes into the water of a soup."""
     for meal in meals:
-        most = _MOST_ON_MEAT * sum(ing.quantity_grams for ing in meal.ingredients if _MEAT.search(ing.name)) / _TEASPOON
+        most = _MOST_ON_MEAT * sum(
+            ing.quantity_grams for ing in meal.ingredients
+            if _MEAT.search(ing.name) and not any(names.search(ing.name) for names, _ in _SALTY)  # not "chicken broth"
+        ) / _TEASPOON
         meal.steps = ["".join(_less_on_meat(said, most) for said in _SENTENCE.findall(step)) for step in meal.steps]
         weight = sum(ing.quantity_grams for ing in meal.ingredients)
         listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))

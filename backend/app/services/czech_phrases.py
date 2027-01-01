@@ -185,7 +185,7 @@ _STIR_UNTIL: Final = re.compile(r"(?P<added>\b(?:vmíchejte|přidejte|přimíche
 # ── v, s, z ─────────────────────────────────────────────────────────────────
 #: Two, three, four, twelve to fourteen, twenty to forty-nine, a hundred to four hundred and ninety-nine.
 _CLUSTER: Final = r"(?:[234]|1[234]|[234]\d|[1234]\d\d)(?![\d])"
-_WITH_CLUSTER: Final = r"(?:7|17|7\d|1\d\d|7\d\d)(?!\d)"
+_WITH_CLUSTER: Final = r"(?:[234]|7|17|7\d|1\d\d|7\d\d)(?!\d)"
 _PREPOSITIONS: Final = (
     (re.compile(rf"\b([vV]) (?={_CLUSTER})"), r"\1e "), (re.compile(r"\b([vV])e (?=(?:[15-9]|1[015-9]|[5-9]\d|[5-9]\d\d|1000)(?!\d))"), r"\1 "),
     # Never "se" to "s": "těsto se 10 minut hněte".
@@ -211,7 +211,6 @@ _SCRAMBLED: Final = re.compile(r"\b(za (?:občasného|stálého|neustálého) m�
 _LISTED_TOO: Final = re.compile(rf"(?P<verb>\b\w+te\b(?:(?!\b\w+te\b)[^.;:])*?, )(?P<adjectives>(?:\w+á )+)(?P<noun>{'|'.join(_OBJECTS)})\b(?=[,.]| a )", re.I)
 #: "Namažte 2 lžícemi másla na chléb": the butter goes on, not the bread.
 _SPREAD: Final = re.compile(r"\b(?P<verb>(?:na|roze)(?:mažte|třete)) (?P<n>\d+) (?P<noun>lžic|lžíc|lžičk)\w+ (?P<what>\w+) (?=(?:rovnoměrně )?na\b)", re.I)
-_BREAD_WITH: Final = re.compile(r"^Mažte (?=\d+ )")
 #: "Namažte chléb pomocí 1,5 lžíce másla": one spreads butter on bread. Whole spoons have their case by then.
 #: Not "každý plátek": the amount is for all of them.
 _BUTTER_ON: Final = re.compile(r"\b(?P<na>[Nn]a)mažte (?!každ)(?P<on>[^.;,]{2,60}?)(?P<evenly> rovnoměrně)? pomocí (?=\d+(?:,\d+ lžíc|,\d+ lžičk| g )\w*)")
@@ -225,6 +224,9 @@ _TURNS: Final = (
     # Butter melts, oil gets hot.
     (re.compile(r"\b([Rr])ozpuštěn(?=(?:ém|ých|ého) (?:(?!másl|sádl|tuk|čokol)[^\s.;,]+ ){0,4}?olej)"), r"\1ozehřát"),
     (re.compile(r"(\bjáh(?:el|ly)\b[^.;]{0,60}\babyste) zbavili"), r"\1 je zbavili"),
+    (re.compile(r"\b([Oo])dvažte (?=\d+(?:,\d+)? m?l\b)"), r"\1dměřte "),
+    # "1 plechovku (400 g) rajčat v plechovce".
+    (re.compile(r"(\bplechovk\w*(?: \(\d+ g\))?(?: [^\W\d]+){1,3}?) v (?:plechovce|konzervě)\b", re.I), r"\1"),
     (re.compile(r"\bdo (?=(?:zlatova|růžova|měkka|křupava|hněda)\b)"), "do"),
 )
 #: The model breaks into a capital in the middle of a sentence.
@@ -266,7 +268,7 @@ def phrases(step: str) -> str:
     step = _BEFORE_AMOUNT.sub(_amount_first, _CLOVES.sub(_cloves, step))
     step = _SALTED_INTO.sub(lambda m: f"do {m['hot'] or m['hot2'] or ''}vody ", _SALTED_IN.sub(lambda m: f"ve {m['hot'] or m['hot2'] or ''}vodě ", step))
     step = _CLOVES_IT.sub(r"\1 je", _BY_MEANS_OF.sub(_by_means_of, step))
-    step = _BREAD_WITH.sub("Namažte ", _BUTTER_ON.sub(_butter_on, _SPREAD.sub(_spread, step)))
+    step = _BUTTER_ON.sub(_butter_on, _SPREAD.sub(_spread, step))
     for wrong, right in _TURNS:
         step = wrong.sub(right, step)
     return sayings(_CAPITAL.sub(lambda m: m[0].lower(), step))

@@ -18,6 +18,7 @@ def _fried(food: str, *steps: str) -> list[str]:
      "Kuřecí prsa opékejte 8 minut dozlatova. Maso už uvnitř nesmí být růžové."),
     ("krůtí prsa", "Krůtí prsa nakrájejte na plátky.", "Opékejte krůtí prsa 6 minut z každé strany, dokud nejsou propečená.",
      "Opékejte krůtí prsa 4 minut z každé strany, dokud nejsou propečená."),
+    ("kuřecí prsa", "Kuřecí prsa nakrájejte na plátky.", "Smažte kuřecí prsa 6 minut na každé straně, nesmí být růžová.", "Smažte kuřecí prsa 4 minut na každé straně, nesmí být růžová."),
     ("kuracie prsia", "Kuracie prsia nakrájajte na tenké plátky.", "Opekajte mäso 10 až 12 minút.", "Opekajte mäso 8 minút. Mäso už vnútri nesmie byť ružové."),
     ("kuřecí prsa", "Kuřecí prsa nakrájejte na nudličky.", "Osmahněte kuřecí prsa 10 minut, už nesmí být růžová.", "Osmahněte kuřecí prsa 8 minut, už nesmí být růžová."),
     ("chicken breast", "Slice 300 g chicken breast.", "Heat the oil and fry the chicken for 12 minutes.", "Heat the oil and fry the chicken for 8 minutes. No pink may be left inside."),

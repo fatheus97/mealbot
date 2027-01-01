@@ -1,10 +1,10 @@
 plan.allergens   days sent back for an allergen                                        1 of 96     1 %
 plan.infants     days sent back for what a small child must not get                    1 of 8     12 %
 plan.diets       days sent back for food off the diet                                  0 of 36     0 %
-plan.wording     recipes whose steps our rules put right                             522 of 612   85 %
+plan.wording     recipes whose steps our rules put right                             526 of 612   86 %
 plan.wording     recipes with 15 g or less of something still in grams                33 of 1095   3 %
 plan.wording     pancakes and waffles whose batter would be like water                 0 of 39     0 %
-plan.title       dishes whose name our rules put right                                29 of 1137   3 %
+plan.title       dishes whose name our rules put right                                46 of 1137   4 %
 plan.wording     mistakes in Czech the rules were written from, still there           41 of 179   23 %
 plan.wording     mistakes in Czech the rules had not seen, still there                35 of 77    45 %
 plan.wording     correct Czech sentences our rules change all the same                 6 of 300    2 %

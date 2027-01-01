@@ -98,6 +98,10 @@ _CUT_UNIT: Final = re.compile(r"\b(\d+) m (?=(?:[a-z]+ )?(?:milk|water|cream|bro
 _NO_UNIT: Final = re.compile(r"(?<![\w.,/-])(\d+) (?=(?:sea |table |fine )?salt\b)")
 
 
+#: "1 can (400 g) of canned chickpeas".
+_CAN_OF_CANNED: Final = re.compile(r"(\b(?:cans?|tins?)(?: \([^)]*\))?(?: of)? )(?:canned|tinned) ", re.I)
+
+
 def units(step: str) -> str:
-    """The letters missing from a unit, before the weights are turned into spoons."""
-    return _NO_UNIT.sub(r"\1 g ", _CUT_UNIT.sub(r"\1 ml ", step))
+    """The letters missing from a unit, before the weights are turned into spoons, and a can said once."""
+    return _CAN_OF_CANNED.sub(r"\1", _NO_UNIT.sub(r"\1 g ", _CUT_UNIT.sub(r"\1 ml ", step)))

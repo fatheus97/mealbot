@@ -133,6 +133,8 @@ def test_a_dish_too_salty_is_salted_as_listed(foods: dict[str, float], steps: tu
 
 @pytest.mark.parametrize(("foods", "step", "read"), [
     ({"chicken breast": 300, "potatoes": 1000, "salt": 8}, "Season 300 g chicken breast with 1 tsp of salt and 1 tsp paprika.", "Season 300 g chicken breast with half a teaspoon of salt and 1 tsp paprika."),
+    # Broth is no meat to salt.
+    ({"chicken breast": 300, "chicken broth": 500, "potatoes": 1000, "salt": 8}, "Season the chicken with 1 tsp salt.", "Season the chicken with half a teaspoon of salt."),
     ({"losos": 300, "brambory": 1000, "sůl": 8}, "Lososa osolte 1 lžičkou soli.", "Lososa osolte půl lžičkou soli."),
     ({"cod": 120, "potatoes": 1000, "salt": 8}, "Season the cod with 0.75 tsp salt.", "Season the cod with a quarter teaspoon of salt."),
     ({"kuřecí prsa": 600, "sůl": 8}, "Kuřecí prsa osolte 1 lžičkou soli.", None),  # enough meat for it
