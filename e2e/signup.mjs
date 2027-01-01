@@ -217,7 +217,7 @@ try {
   await page.getByRole("dialog").getByRole("checkbox").first().check();
   await scan("something is missing");
   await button("Jak si poradit?").click();
-  await see("Klidně to vynechte");
+  await see("Klidně vynechte");
   await scan("what to use instead");
   await button("Nechat, jak je").click();
   // The walk's plan has few meals, so the five go into a copy of the tabs.

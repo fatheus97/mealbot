@@ -43,7 +43,7 @@ describe('DietarySelector', () => {
       />,
     );
     expect(screen.getByText('Diety (lze kombinovat)')).toBeInTheDocument();
-    expect(screen.getByText('Alergeny, kterým se vyhnout')).toBeInTheDocument();
+    expect(screen.getByText('Alergeny, kterým se chcete vyhnout')).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
 

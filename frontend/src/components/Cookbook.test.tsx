@@ -324,7 +324,7 @@ describe("Cookbook", () => {
     render(<Cookbook />, { wrapper: createWrapper() });
     await waitFor(() => screen.getByText(/Your cookbook is empty/));
     expect(screen.queryByText(/into your plans now and then/)).toBeNull();
-    expect(screen.getByText(/Tap the heart on a recipe in the planner/)).toBeInTheDocument();
+    expect(screen.getByText(/Tap the heart on a recipe and you'll find it here/)).toBeInTheDocument();
     expect(screen.queryByRole("article")).not.toBeInTheDocument();
   });
 

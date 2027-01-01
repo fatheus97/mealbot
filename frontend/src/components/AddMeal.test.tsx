@@ -54,7 +54,7 @@ describe("a meal added to a day", () => {
     show(PLAN, { onAdded });
     await userEvent.click(screen.getByRole("button", { name: "Next day" }));
     await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
-    expect(screen.getByText(/^Mealbot writes one meal for Day 2, for the same people/)).toBeInTheDocument();
+    expect(screen.getByText(/^Mealbot suggests one meal for Day 2, for the same people.* only when you say yes/)).toBeInTheDocument();
     // The first day has a light lunch, this one has none.
     expect(screen.getByRole("combobox", { name: "Meal type" })).toHaveValue("light_lunch");
     await userEvent.selectOptions(screen.getByRole("combobox"), "soup");

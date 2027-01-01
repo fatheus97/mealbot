@@ -273,9 +273,9 @@ describe('Fridge', () => {
     render(<Fridge />, { wrapper: createWrapper() });
     await user.click(await screen.findByRole('button', { name: /edit milk/i }));
     const open = screen.getByRole('switch', { name: 'Open pack' });
-    expect(open).toHaveAccessibleDescription(/we shorten its date/);
+    expect(open).toHaveAccessibleDescription(/we bring the date forward/);
     await user.click(open);
-    expect(open).toHaveAccessibleDescription(before ? /The date stays as it is/ : /we shorten its date/);
+    expect(open).toHaveAccessibleDescription(before ? /The date stays as it is/ : /we bring the date forward/);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     const put = mockedAuthFetch.mock.calls.find(([, init]) => init?.method === 'PUT')!;
     const [row] = JSON.parse(String(put[1]!.body)) as { opened_on: string | null }[];
@@ -626,7 +626,7 @@ describe('Fridge', () => {
 
     // Edit only the quantity: the stored kind rides through the modal.
     await user.click(screen.getByRole('button', { name: /edit/i }));
-    expect(screen.getByRole('radio', { name: 'Yes, Best before' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Yes, "best before"' })).toBeChecked();
     const qty = screen.getByDisplayValue('500');
     await user.clear(qty);
     await user.type(qty, '250');
@@ -653,7 +653,7 @@ describe('Fridge', () => {
     fireEvent.change(container.ownerDocument.querySelector('input[type="date"]') as HTMLInputElement, {
       target: { value: '2099-05-01' },
     });
-    await user.click(screen.getByRole('radio', { name: 'Yes, Best before' }));
+    await user.click(screen.getByRole('radio', { name: 'Yes, "best before"' }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
       expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge', {
@@ -1657,9 +1657,9 @@ describe('the fridge in the new look', () => {
     it('switches to what is left, which is only read, and back', async () => {
       const { user } = await show(PLANNED);
       await user.click(screen.getByRole('button', { name: /^Rice/ }));
-      await user.click(screen.getByRole('button', { name: 'After planned meals' }));
+      await user.click(screen.getByRole('button', { name: 'Left after cooking' }));
 
-      expect(screen.getByRole('button', { name: 'After planned meals' })).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: 'Left after cooking' })).toHaveAttribute('aria-pressed', 'true');
       expect(amount('Carrots')).toBe('150 g');
       expect(rowOf('Carrots').querySelector('.' + styles.when)).toHaveTextContent('550 g at home');
       expect(amount('Milk')).toBe('500 g');
@@ -1683,7 +1683,7 @@ describe('the fridge in the new look', () => {
       const { user } = await show(PLANNED);
       await user.click(screen.getByRole('button', { name: /^Qty/ }));
       expect(rowNames()).toEqual(['Leek', 'Milk', 'Carrots', 'Rice']);
-      await user.click(screen.getByRole('button', { name: 'After planned meals' }));
+      await user.click(screen.getByRole('button', { name: 'Left after cooking' }));
       expect(rowNames()).toEqual(['Leek', 'Carrots', 'Milk', 'Rice']);
     });
 
@@ -1702,9 +1702,9 @@ describe('the fridge in the new look', () => {
       serve(PLANNED.map((row, i) => ({ ...row, name: `Mrkev ${i}` })));
       const { container } = render(<Fridge />, { wrapper: createWrapper() });
       await screen.findByText('Mrkev 1');
-      expect(screen.getAllByText('na plán 400 g')).toHaveLength(2);
+      expect(screen.getAllByText('z toho 400 g na jídelníček')).toHaveLength(2);
       expect(untranslatedEnglishIn(container)).toEqual([]);
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Po jídlech z\u00a0plánu' }));
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Zbude po uvaření' }));
       expect(untranslatedEnglishIn(container)).toEqual([]);
     });
   });
@@ -2518,7 +2518,7 @@ describe('the right panel\'s "+" for use-soon food (B6)', () => {
     useUseUpStore.getState().claim('cook_now');
     useUseUpStore.getState().edit('cook_now', ['apple']);
     const { panel } = await show();
-    expect(within(panel!).getByRole('button', { name: 'Add Apple to the ingredients to feature' }))
+    expect(within(panel!).getByRole('button', { name: 'Add Apple to the ingredients to use' }))
       .toHaveAttribute('aria-pressed', 'true');
   });
 

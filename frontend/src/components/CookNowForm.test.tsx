@@ -127,7 +127,7 @@ describe('CookNowForm', () => {
       expect(screen.getByRole('heading', { name: 'Rajská polévka' })).toBeInTheDocument(),
     );
     expect(
-      screen.getByText('Vynechali jsme 3 položky po uvedeném datu. Zkontrolujte je v sekci Lednice.'),
+      screen.getByText('3 položky jsme vynechali, jsou po datu. Najdete je v Lednici.'),
     ).toBeInTheDocument();
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
 
@@ -150,12 +150,12 @@ describe('CookNowForm', () => {
       .mockResolvedValueOnce({ recipe, generation_id: 2 });
     const user = userEvent.setup();
     render(<CookNowForm />, { wrapper: createWrapper() });
-    const line = '1 item past its date was left out. Check it in the Fridge panel.';
+    const line = '1 item past its date was left out. You\'ll find it in the Fridge.';
 
     await user.click(screen.getByRole('button', { name: 'Generate recipe' }));
     await waitFor(() => expect(screen.getByText(line)).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.click(screen.getByRole('button', { name: 'Generate recipe' }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Porridge' })).toBeInTheDocument());
@@ -172,12 +172,12 @@ describe('CookNowForm', () => {
     await user.type(screen.getByPlaceholderText('Type an ingredient and press Enter'), 'pumpkin{Enter}');
     expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
 
-    await user.click(screen.getByText('Ingredients to feature'));
+    await user.click(screen.getByText('Ingredients to use'));
     await user.click(screen.getByText('pumpkin'));
 
     expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
     // And the field keeps its name once the placeholder is gone.
-    expect(screen.getByRole('textbox', { name: 'Ingredients to feature' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ingredients to use' })).toBeInTheDocument();
   });
 
   it('does not offer past-dated fridge food as a "use up" suggestion', async () => {
@@ -362,7 +362,7 @@ describe('CookNowForm', () => {
     // The user starts on the NEXT recipe's form, and a running timer's bubble
     // brings the soup back over it: the one way to the old recipe now that the
     // recipe takes the form's place.
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.selectOptions(screen.getByLabelText('Meal type'), 'dessert');
     const people = screen.getByLabelText('People');
     await user.clear(people);
@@ -438,7 +438,7 @@ describe('CookNowForm', () => {
     await user.click(screen.getByRole('switch', { name: /add to cookbook/i }));
     await screen.findByRole('alert');
 
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: 'Slow Soup' })).toBeInTheDocument(),
@@ -448,7 +448,7 @@ describe('CookNowForm', () => {
 
   it('collects "ingredients to avoid" as chips and sends them in the request', async () => {
     // Ticket #2 (mealbot-tickets): the avoid field now uses the same chip input as
-    // "ingredients to feature". Each committed chip must land in avoid_ingredients.
+    // "ingredients to use". Each committed chip must land in avoid_ingredients.
     loginUser();
     // Diets, allergens and avoid-chips are only sent after the consent
     // (HealthConsentCheckbox), so this runs as a consenting user.
@@ -560,7 +560,7 @@ describe('CookNowForm', () => {
     mockedGenerate.mockResolvedValue({ recipe: bowl, generation_id: null });
     const user = userEvent.setup();
     render(<CookNowForm />, { wrapper: createWrapper() });
-    await user.type(screen.getByLabelText('Ingredients to feature'), 'leek{Enter}');
+    await user.type(screen.getByLabelText('Ingredients to use'), 'leek{Enter}');
     const generate = screen.getByRole('button', { name: /generate recipe/i });
     await user.click(generate);
 
@@ -570,11 +570,11 @@ describe('CookNowForm', () => {
     // with the form, and moves to the recipe.
     await waitFor(() => expect(title).toHaveFocus());
 
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     expect(generate).toBeVisible();
     expect(title).not.toBeVisible();
     expect(screen.getByRole('button', { name: /remove leek/i })).toBeVisible();
-    expect(screen.getByText(/generate one recipe for what you're cooking/i)).toHaveFocus();
+    expect(screen.getByText(/^Get one recipe for right now/)).toHaveFocus();
 
     await user.click(generate);
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
@@ -595,7 +595,7 @@ describe('CookNowForm', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await user.click(await screen.findByRole('button', { name: '10 minutes' }));
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     expect(screen.getByRole('heading', { name: 'Quick Soup', hidden: true })).not.toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Back to cooking Quick Soup' }));
@@ -671,7 +671,7 @@ describe('CookNowForm', () => {
     expect(screen.getByText(/^Even traces must be avoided: Eggs\./)).toBeInTheDocument();
     act(() => usePreferencesStore.setState({ leftOut: [] }));
 
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.click(screen.getByLabelText('partner@example.com'));
     await user.click(screen.getByRole('button', { name: /generate recipe/i }));
     await waitFor(() => expect(mockedGenerate).toHaveBeenCalledTimes(2));
@@ -934,7 +934,7 @@ describe('the Cook now result', () => {
 
   it('says on an accent line what was left out past its date', async () => {
     const { article } = await showRecipe({ past_dated_left_out: 2 });
-    const note = within(article).getByText('2 items past their date were left out. Check them in the Fridge panel.');
+    const note = within(article).getByText('2 items past their date were left out. You\'ll find them in the Fridge.');
     expect(note).toHaveClass(card.notice);
     expect(moduleRule('.article .notice')).toMatch(/background: var\(--accent-soft\)/);
     expect(moduleRule('.article .notice')).toMatch(/color: var\(--accent-text\)/);
@@ -1164,7 +1164,7 @@ describe('CookNowForm colours come from the module', () => {
   it('gives the intro the muted module style', () => {
     loginUser();
     render(<CookNowForm />, { wrapper: createWrapper() });
-    const intro = screen.getByText(/generate one recipe for what/i);
+    const intro = screen.getByText(/^Get one recipe for right now/);
     expect(intro).toHaveClass(newForm.intro);
     expect(intro.getAttribute('style')).toBeNull();
   });
@@ -1292,7 +1292,7 @@ describe('CookNowForm: use-soon prefill (B6)', () => {
     await screen.findByRole('heading', { name: 'Bowl' });
     expect(useUseUpStore.getState().target).toBeNull();
 
-    await user.click(screen.getByRole('button', { name: 'New recipe' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     expect(useUseUpStore.getState().target).toBe('cook_now');
     // The Plan tab unmounts the form: its claim goes with it.
     unmount();

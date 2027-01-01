@@ -5,7 +5,7 @@ import { FIELD_LIMITS } from "../constants/fieldLimits";
 import { MEAL_TYPES, lackingMeal, type MealType } from "../constants/mealTypes";
 import type { MealPlanResponse, MealProposal } from "../types";
 import { formatDuration } from "../utils/duration";
-import { dayDateLabel } from "../utils/planDates";
+import { dayDateLabel, dayInSentence } from "../utils/planDates";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { IngredientsList } from "./recipe/IngredientsList";
 import { RecipeSteps } from "./recipe/RecipeSteps";
@@ -101,7 +101,7 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
         ? t("addMeal.againMessage", { name: offer.meal.name })
         : old
           ? t("addMeal.anotherMessage", { name: old.name })
-          : t("addMeal.message", { day: dayName(day) })}
+          : t("addMeal.message", { day: dayInSentence(plan.start_date, day, locale, true) ?? dayName(day) })}
       confirmLabel={t(offer ? "addMeal.again" : "addMeal.confirm")}
       loadingLabel={t("addMeal.making")}
       destructive={false}

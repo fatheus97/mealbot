@@ -823,7 +823,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(screen.queryByText('What are you scanning?')).not.toBeInTheDocument();
     expect(screen.queryByText('Select receipt image or PDF')).not.toBeInTheDocument();
     expect(screen.queryByText('Review the extracted items before adding to your fridge.')).not.toBeInTheDocument();
-    expect(screen.getByText('Check what you bought before adding it to the fridge.')).toBeInTheDocument();
+    expect(screen.getByText('The dates are our estimate of how long things keep. Correct what the pack says otherwise, then add it all to the fridge.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'About these amounts' }));
     expect(await screen.findByText(/start as the shopping list has them/)).toBeInTheDocument();
   });
@@ -837,7 +837,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       await screen.findByText('1 of 3 in the basket');
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
       await user.click(screen.getByRole('button', { name: 'Add ticked to the fridge' }));
-      const intro = await screen.findByText('Check what you bought before adding it to the fridge.');
+      const intro = await screen.findByText('The dates are our estimate of how long things keep. Correct what the pack says otherwise, then add it all to the fridge.');
       expect(intro).toHaveFocus();
       expect(scrollTo.mock.calls).toEqual(phone ? [[0, 0]] : []);
       expect(screen.getByRole('button', { name: 'Add to Fridge' }).parentElement?.style.bottom).toBe(below);
@@ -1180,7 +1180,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(within(ask).getByRole('button', { name: 'Ne' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
     await user.click(within(ask).getByRole('button', { name: 'Ano' }));
-    expect(screen.getByText('Než nákup přidáte do lednice, zkontrolujte ho.')).toBeInTheDocument();
+    expect(screen.getByText('Data jsou náš odhad, do kdy co vydrží. Co nesedí s obalem, opravte, a nákup přidejte do lednice.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Přidat do lednice' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });
