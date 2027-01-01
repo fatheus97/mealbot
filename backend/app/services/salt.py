@@ -62,10 +62,10 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
             steps.append(told)
         if not language:
             continue
-        meal.steps = [*steps[:-1], f"{steps[-1].rstrip().removesuffix('.')}. {_TO_TASTE[language]}"]
+        meal.steps = [*steps[:-1], f"{steps[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}"]
         for ing in meal.ingredients:
             if _SALT.fullmatch(ing.name.strip()):
-                ing.quantity_grams = max(0.5, round(ing.quantity_grams * after / before, 1))
+                ing.quantity_grams = min(ing.quantity_grams, max(0.5, round(ing.quantity_grams * after / before, 1)))
 
 
 def in_broth_and_sauces(meal: PlannedMeal) -> float:
