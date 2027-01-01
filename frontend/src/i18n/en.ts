@@ -245,11 +245,13 @@ export const en = {
   // ─── Diet/allergy consent (HealthConsentCheckbox, GDPR Art. 9) ────────────
   // The label IS the consent text: changing what it says about recipients or
   // purpose means bumping HEALTH_CONSENT_VERSION (src/legal.ts + backend).
+  "healthConsent.why":
+    "Mealbot needs your consent to leave out what you can't eat. What you enter goes to the AI as one list; we add no names or email addresses.",
   "healthConsent.label":
     "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the people I cook for, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of my household. This information can reveal my health or religion, or theirs. I can withdraw this consent at any time in Settings. More in the {privacy}.",
   "healthConsent.privacyLink": "Privacy Policy",
   "healthConsent.note":
-    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
+    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can make plans too, but they won't take diets, allergies or foods to avoid into account, and people you saved any of these for can't be added to them.",
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
@@ -619,6 +621,10 @@ export const en = {
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
   "settings.healthConsent.changed":
     "The consent text has changed since then. Until you confirm it again, your saved diets and allergies are not used.",
+  "settings.healthConsent.where":
+    "You set the diets and allergies themselves when you make a plan.",
+  "settings.healthConsent.wherePeople":
+    "Those of the people you cook for can be saved in Household.",
   "settings.healthConsent.withdraw": "Withdraw consent",
   "settings.healthConsent.confirmPeople":
     "What you filled in about the children and guests you cook for is deleted too. Until somebody fills it in again, you can't cook for them.",

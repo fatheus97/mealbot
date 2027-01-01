@@ -36,6 +36,7 @@ describe("HealthConsentCheckbox", () => {
       expect(label).toContain(part);
     }
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByText(/^Mealbot needs your consent to leave out what you can't eat\./)).toBeInTheDocument();
   });
 
   it("stays hidden when the form carries no diet data", () => {
