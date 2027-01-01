@@ -1009,10 +1009,19 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             fewerLabel={t("form.fewerPeople")}
             moreLabel={t("form.morePeople")}
           />
+          <DietChoice
+            dietTypes={dietTypes}
+            allergens={allergens}
+            onToggleDiet={toggleDietType}
+            onToggleAllergen={toggleAllergen}
+            traces={avoidTraces}
+            onTraces={setAvoidTraces}
+            unused={eaterChoice.unusedProfile}
+          />
           <SwitchRow
             used="own_days"
             label={t("planner.customizeDays")}
-            note={t("planner.customizeDaysHint")}
+            note={t(profile?.default_day_layout?.length ? "planner.customizeDaysSaved" : "planner.customizeDaysHint")}
             checked={customizeDays}
             onChange={setCustomizeDays}
           />
@@ -1081,15 +1090,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             onChange={setStockOnly}
           />
           {stockOnly && <HomeMeals choice={homeMeals} startDate={startDate} />}
-          <DietChoice
-            dietTypes={dietTypes}
-            allergens={allergens}
-            onToggleDiet={toggleDietType}
-            onToggleAllergen={toggleAllergen}
-            traces={avoidTraces}
-            onTraces={setAvoidTraces}
-            unused={eaterChoice.unusedProfile}
-          />
           <MoreWishes summary={t("form.morePlan")}>
             <div className={newForm.block}>
               <span className={newForm.label}>
@@ -1266,7 +1266,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       <div hidden={!showForm}>
         <div className={newForm.screen}>
           <div className={newForm.head}>
-            <h2 className={newForm.title}>{t("planner.heading")}</h2>
+            <h2 className={newForm.title}>{t(mode === "cook_now" ? "nav.newMeal" : "planner.heading")}</h2>
             {/* Either tab leaves an opened plan for that mode's fresh form,
                 the highlighted one included: the bar's only way out of it. */}
             <div

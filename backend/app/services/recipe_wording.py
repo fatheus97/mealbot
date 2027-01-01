@@ -120,9 +120,10 @@ _MISSPELT: Final = re.compile(rf"\b(?:{'|'.join(_SPELLING)})\b", re.IGNORECASE)
 
 # Only as what the verb washes. After "po" and "s" it stands in another case
 # ("po kuřecím mase omyjte ruce"), and washing hands and boards then is right.
+# Bones go from the tap into a pot of water, so they are not dried.
 _MEAT: Final = (
     r"(?:(?:kuřec|krůt|kach[nň]|hus|telec|hověz|jehněč|králič)(?:í|ího|ích)|vepřov(?:é|ého|ou|á|ých)"
-    r"|(?:krůt|kachn|hus)[auy]|kuře(?:te)?|králíka?|mas[oa])\b"
+    r"|(?:krůt|kachn|hus)[auy]|kuře(?:te)?|králíka?|mas[oa])\b(?! kost)"
 )
 _ADJECTIVES: Final = r"(?:(?!uzen)\w+(?:é|ého|ou|í|ího|ích|ých) ){0,2}?"
 _WASH: Final = r"(?P<wash>omyjte|umyjte|opláchněte|propláchněte)\b"

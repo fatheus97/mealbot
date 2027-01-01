@@ -250,6 +250,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "verify.cardTitle": "Potvrďte e-mail, než vytvoříte první jídelníček",
   "verify.cardSentTo": "Odkaz jsme poslali na {email}.",
   "verify.cardSpam": "Podívejte se i\u00a0do spamu.",
+  "verify.cardMeanwhile": "Mezitím můžete pokračovat.",
   "verify.cardResend": "Poslat znovu",
 
   // ─── Policy-change banner (TermsUpdateBanner) ─────────────────────────────
@@ -596,7 +597,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.close": "Zavřít",
   "tastes.newLead": "Tohle jsme se vás při registraci ještě neptali. Odpovídat nemusíte a\u00a0kdykoli to změníte v\u00a0Předvolbách.",
   "tastes.step": "Vaše chutě, {n} ze {total}",
-  "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas uvaří a\u00a0přidá jídla v\u00a0podobném duchu.",
+  "tastes.lead": "Vyberte, co vám chutná, nebo připište vlastní. Mealbot to občas zařadí a\u00a0přidá jídla v\u00a0podobném duchu.",
   "tastes.breakfasts.title": "Co rádi snídáte?",
   "tastes.breakfasts.examples":
     "míchaná vajíčka, ovesná kaše, jogurt s müsli, chléb se sýrem a šunkou, chléb s pomazánkou, palačinky, lívance, tvaroh s ovocem, vejce natvrdo, sladké pečivo",
@@ -609,7 +610,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.likes.title": "Jaké kuchyně vám chutnají?",
   "tastes.likes.examples":
     "česká klasika, italská kuchyně, asijská kuchyně, indická kuchyně, mexická kuchyně, středomořská kuchyně, francouzská kuchyně, řecká kuchyně, jídla jako z restaurace, poctivá domácí jídla, lehčí jídla, pikantní jídla, hodně zeleniny, hodně masa, jídla bez masa, rychlá jídla, jídla pro děti",
-  "tastes.quick.title": "Kdy má být jídlo rychle hotové?",
+  "tastes.quick.title": "Které dny chcete mít jídlo rychle hotové?",
   "tastes.quick.lead": "Na označené dny Mealbot naplánuje snídani nejvýš na 15\u00a0minut, oběd nebo večeři nejvýš na 30. V\u00a0ostatní dny může být snídaně pracnější, třeba lívance.",
   "tastes.quick.breakfasts": "Snídaně do 15\u00a0minut",
   "tastes.quick.lunches": "Oběd do 30\u00a0minut",
@@ -630,8 +631,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   "welcome.eyebrow": "Vítejte v\u00a0Mealbotu",
   "welcome.title": "Čím začneme?",
-  "welcome.fridgeEmpty": "Lednice je zatím prázdná.",
-  "welcome.cooksFromHome": "Mealbot vaří z\u00a0toho, co máte doma, takže nejvíc pomůže začít nákupem.",
+  "welcome.lead": "Naplánujte si jídla na víc dní, nebo začněte tím, co máte doma.",
+  "welcome.planTitle": "Naplánovat jídla na víc dní",
+  "welcome.planWhat": "Recepty i\u00a0nákupní seznam najednou.",
+  "welcome.planNext": "V\u00a0dalším kroku nastavíte počet lidí, diety a\u00a0alergie.",
   "welcome.recommended": "Doporučujeme",
   "welcome.scanTitle": "Naskenovat nákup",
   "welcome.scanPhoto": "Vyfoťte účtenku nebo potraviny.",
@@ -852,9 +855,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.tastes": "Chuťové preference (oddělené čárkou)",
   "planner.tastesPlaceholder": "např. pikantní, slané, asijské",
   "planner.avoid": "Suroviny, kterým se vyhnout",
-  "planner.avoidPlaceholder": "Napište surovinu a stiskněte Enter",
-  "planner.useUp": "Suroviny ke spotřebování (jen pro toto generování)",
-  "planner.useUpPlaceholder": "Napište surovinu a stiskněte Enter (položky z lednice se napovídají)",
+  "planner.avoidPlaceholder": "Napište surovinu a potvrďte",
+  "planner.useUp": "Co potřebujete spotřebovat (jen pro tento jídelníček)",
+  "planner.useUpPlaceholder": "Napište surovinu a potvrďte",
   "planner.customizeDays": "Upravit typy jídel pro jednotlivé dny",
   // Info hints (ROADMAP U-9). Vykání ("dostanete", "vaše") jako ve zbytku aplikace.
   // "Nápověda: X" keeps X in the nominative, so the interpolated label never has
@@ -873,8 +876,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.tastesHint":
     "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. „Bez hub“ platí jako surovina, které se vyhnout. Použije se prvních 20.",
 
-  "planner.customizeDaysHint":
-    "Vypnuto: použije se vaše uložené výchozí rozvržení, a pokud žádné nemáte, počet z „Jídel denně“ · Zapnuto: přepíše se po dnech",
+  "planner.customizeDaysHint": "Třeba v neděli jen oběd.",
+  "planner.customizeDaysSaved": "Třeba v\u00a0neděli jen oběd. Když je volba vypnutá, platí rozvržení uložené v\u00a0Nastavení.",
   "planner.day": "{n}. den",
   "planner.dayEmpty": "Na tento den není nic naplánováno.",
   "planner.dayLayoutLabel": "Rozvržení {n}. dne",
@@ -1243,9 +1246,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.tastes": "Chuťové preference (oddělené čárkou)",
   "cookNow.tastesPlaceholder": "např. pikantní, lehké, středomořské",
   "cookNow.avoid": "Suroviny, kterým se vyhnout",
-  "cookNow.avoidPlaceholder": "Napište surovinu a stiskněte Enter",
+  "cookNow.avoidPlaceholder": "Napište surovinu a potvrďte",
   "cookNow.feature": "Suroviny, které použít",
-  "cookNow.featurePlaceholder": "Napište surovinu a stiskněte Enter",
+  "cookNow.featurePlaceholder": "Napište surovinu a potvrďte",
   "cookNow.note": "Poznámka (nepovinné)",
   "cookNow.notePlaceholder": "např. těstoviny, rychlovka, spotřebovat koriandr",
   "cookNow.generate": "Vytvořit recept",
@@ -1272,6 +1275,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.resume": "Pokračovat",
   "cook.addAnotherTimer": "Přidat další:",
   "cook.firstTimerHint": "Klepněte na čas v kroku, nebo si nastavte vlastní:",
+  "cook.ownTimerHint": "Nastavte si časovač:",
   "cook.minutesAbbrev": "min",
   "cook.customTimerLabel": "Vlastní čas v minutách",
   "cook.setTimer": "Nastavit časovač",
@@ -1281,7 +1285,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cook.timerRemaining": "Časovač, zbývá {clock}",
   "cook.back": "Zpět",
   "cook.next": "Další",
-  "cook.coreTemperature": "Teplota uvnitř",
+  "cook.coreTemperature": "Teplota uvnitř jídla",
   "cook.screenAwake": "Obrazovka zůstane rozsvícená, dokud vaříte.",
   "cook.progress": "Postup vaření",
   "cook.backToCooking": "Zpět k vaření: {label}",
@@ -1577,10 +1581,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.groupReceipt_few": "Účtenka · {count} položky",
   "receipt.groupReceipt_many": "Účtenka · {count} položky",
   "receipt.groupReceipt_other": "Účtenka · {count} položek",
-  "receipt.groupFoodPhoto_one": "Fotka jídla · {count} položka",
-  "receipt.groupFoodPhoto_few": "Fotka jídla · {count} položky",
-  "receipt.groupFoodPhoto_many": "Fotka jídla · {count} položky",
-  "receipt.groupFoodPhoto_other": "Fotka jídla · {count} položek",
+  "receipt.groupFoodPhoto_one": "Fotka potravin · {count} položka",
+  "receipt.groupFoodPhoto_few": "Fotka potravin · {count} položky",
+  "receipt.groupFoodPhoto_many": "Fotka potravin · {count} položky",
+  "receipt.groupFoodPhoto_other": "Fotka potravin · {count} položek",
   "receipt.itemName": "Název položky {n}",
   "receipt.itemQty": "Množství položky {n}",
   "receipt.itemExpiration": "Datum položky {n}",
@@ -1610,10 +1614,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "receipt.unnamed": "bez názvu",
   "receipt.sourceLabel": "Co skenujete?",
   "receipt.sourceReceipt": "Účtenku",
-  "receipt.sourceFoodPhoto": "Fotku jídla",
-  "receipt.foodPhotoHintLabel": "O fotkách jídla",
+  "receipt.sourceFoodPhoto": "Potraviny",
+  "receipt.foodPhotoHintLabel": "O fotkách potravin",
   "receipt.foodPhotoHint": "Vyfoťte přímo jídlo: polici, tašku s nákupem nebo jedno balení. Množství jsou odhady, proto je zkontrolujte. U otevřeného balení se zeptáme, kolik zbývá, a označíme ho jako „spotřebovat brzy“.",
-  "receipt.selectFoodPhoto": "Vyberte fotku jídla",
+  "receipt.selectFoodPhoto": "Vyberte fotku potravin",
   "receipt.scanningFoodPhoto": "Prohlížím fotku... Může to pár sekund trvat.",
   "receipt.noItemsFoodPhoto": "Na fotce nebylo nalezeno žádné jídlo.",
   "receipt.addAnother": "Přidat další fotku nebo účtenku",
@@ -1775,6 +1779,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "today.menu": "Akce jídelníčku",
   "today.back": "Zpět na den",
   "today.mealsLabel": "Jídla dne",
+  "draft.madeFor": "Dieta a alergeny: {list}",
+  "draft.madeForNone": "Dieta ani alergeny nejsou nastavené.",
   "draft.toApprove": "Návrh ke schválení",
   "draft.days_one": "{count} den",
   "draft.days_few": "{count} dny",
@@ -1832,7 +1838,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.addLabel": "Přidat do kuchařky",
 
   // ─── Planner heading ──────────────────────────────────────────────────────
-  "planner.heading": "Nové jídlo",
+  "planner.heading": "Nový jídelníček",
 
   // ─── Planner: an edit that brought a declared allergen back ───────────────
   "planner.editAllergenHeadline": "Pozor, v\u00a0receptu je: {allergens}.",

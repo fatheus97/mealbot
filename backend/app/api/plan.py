@@ -104,6 +104,7 @@ from app.services.fridge_service import (
 from app.services.health_consent import (
     CONTRIBUTORS,
     ToWarnAbout,
+    made_for,
     merged_request_json,
     plan_health_rows,
     request_to_store,
@@ -243,6 +244,7 @@ async def _with_row(
     response.finished_at = plan.finished_at
     response.content_version = content_version(plan.response_json)
     response.traces = await traces_to_avoid(session, user, [plan])
+    response.diet_types, response.allergens = await made_for(session, plan) or (None, None)
     return response
 
 

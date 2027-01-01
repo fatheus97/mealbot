@@ -247,11 +247,22 @@ describe('MealPlanner', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('calls the form a plan or a meal, whichever it makes', () => {
+    loginUser();
+    onTestFinished(() => void usePreferencesStore.setState({ mode: 'plan_ahead' })); // remembered across tests
+    render(<MealPlanner />, { wrapper: createWrapper() });
+
+    expect(screen.getByRole('heading', { name: 'New meal plan' })).toBeInTheDocument();
+    expect(screen.getByText('Only lunch on Sunday, for example.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Cook Now' }));
+    expect(screen.getByRole('heading', { name: 'New meal' })).toBeInTheDocument();
+  });
+
   it('renders form inputs when logged in', () => {
     loginUser();
     render(<MealPlanner />, { wrapper: createWrapper() });
 
-    expect(screen.getByRole('heading', { name: 'New meal' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'New meal plan' })).toBeInTheDocument();
     expect(screen.getByLabelText('Days to plan')).toBeInTheDocument();
     expect(screen.getByText('Diets and allergies')).toBeInTheDocument();
     expect(screen.getByText('Diets (combine any)')).toBeInTheDocument();
@@ -444,12 +455,12 @@ describe('MealPlanner', () => {
     await user.type(screen.getByPlaceholderText(/fridge items auto-suggest/), 'pumpkin{Enter}');
     expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
 
-    await user.click(screen.getByText('Ingredients to use up (this run only)'));
+    await user.click(screen.getByText('Ingredients to use up (this plan only)'));
     await user.click(screen.getByText('pumpkin'));
 
     expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
     // And the field keeps its name once the placeholder is gone.
-    expect(screen.getByRole('textbox', { name: 'Ingredients to use up (this run only)' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Ingredients to use up (this plan only)' })).toBeInTheDocument();
   });
 
   it('does not offer past-dated fridge food as a "use up" suggestion', async () => {
@@ -4630,7 +4641,7 @@ describe('MealPlanner: use-soon prefill (B6)', () => {
     const wrapper = createWrapper();
     const { unmount } = render(<MealPlanner />, { wrapper });
     await user.click(await screen.findByRole('button', { name: 'Remove chicken' }));
-    await user.type(screen.getByLabelText('Ingredients to use up (this run only)'), 'pasta{Enter}');
+    await user.type(screen.getByLabelText('Ingredients to use up (this plan only)'), 'pasta{Enter}');
 
     unmount();
     render(<MealPlanner />, { wrapper });
@@ -4663,7 +4674,7 @@ describe('MealPlanner: use-soon prefill (B6)', () => {
     fridge = fridge.map((item) => ({ ...item, need_to_use: false }));
     render(<MealPlanner />, { wrapper: createWrapper() });
     await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge'));
-    await screen.findByLabelText('Ingredients to use up (this run only)');
+    await screen.findByLabelText('Ingredients to use up (this plan only)');
     expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument();
   });
 });

@@ -51,6 +51,7 @@ from app.services.another_dish import wants_another, wants_it_used_up
 from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
+from app.services.egg_dishes import EGG_DISH, enough_eggs
 from app.services.fridge_dates import shipped_dates
 from app.services.grains import cover_or_drain
 from app.services.infant_screen import screen_meals_for_infant
@@ -183,6 +184,8 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     heat_the_oven([meal])
     fry_pieces_briefly([meal])
     tidy_wording([meal])
+    if not req.stock_only:
+        enough_eggs([meal], [req.portions or req.people_count], req.youngest)
     salt_as_listed([meal], req.youngest)
     salt_to_taste([meal])
     toast_before_eggs([meal])
@@ -341,6 +344,7 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
     hot = Number("plan.wording", "recipes for two with a teaspoon of pepper or more, now half a one")
     cold = Number("plan.wording", "egg dishes whose bread is toasted after the eggs, now before")
     wet = Number("plan.wording", "recipes that boil rice, quinoa or bulgur with no lid and no draining, now said")
+    small = Number("plan.wording", "scrambled eggs and omelettes with one egg a head, now with two")
     listed = Number("plan.wording", "recipes whose list has other salt, spices or oil than the steps, now the same")
     for r in recordings:
         for meal in r.answer.meals:
@@ -348,6 +352,10 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             foods = "; ".join(ing.name for ing in meal.ingredients)
             tidy_wording([tidy])
             steps = list(tidy.steps)
+            if EGG_DISH.search(meal.name) and not r.request.stock_only:
+                enough_eggs([tidy], [r.request.portions or r.request.people_count], r.request.youngest)
+                small.count(tidy.steps != steps, meal.name)
+                steps = list(tidy.steps)
             salt_as_listed([tidy], r.request.youngest)
             if re.search(r"\b(?:sůl|soľ|salt)(?:;|$)", foods, re.IGNORECASE):
                 salty.count(tidy.steps != steps, meal.name)
@@ -377,7 +385,7 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             list_what_is_used([tidy])
             off = [f"{name} {grams:g} g, in the steps {ing.quantity_grams:g} g" for (name, grams), ing in zip(amounts, tidy.ingredients, strict=True) if grams != ing.quantity_grams]
             listed.count(bool(off), f"{meal.name}: {'; '.join(off)}")
-    return [salty, dry, plain, cold, wet, hot, listed]
+    return [salty, dry, plain, small, cold, wet, hot, listed]
 
 
 #: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is

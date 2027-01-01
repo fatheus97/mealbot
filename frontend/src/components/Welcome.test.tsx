@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -60,7 +60,6 @@ const fridgeReply = (items: unknown[]) =>
     headers: new Headers({ 'X-Fridge-Version': '1:3' }),
     json: () => Promise.resolve(items),
   }) as Response;
-let fridgeItems: unknown[] = [];
 
 function signIn({ verified }: { verified: boolean }) {
   localStorage.setItem('mealbot_user_id', '1');
@@ -93,10 +92,9 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/app');
   useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
   usePreferencesStore.setState({ mode: 'plan_ahead' });
-  fridgeItems = [];
   mockedAuthFetch.mockReset();
   mockedAuthFetch.mockImplementation((url: string) => {
-    if (url === '/fridge') return Promise.resolve(fridgeReply(fridgeItems));
+    if (url === '/fridge') return Promise.resolve(fridgeReply([]));
     if (url === '/config') return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
     // The bootstrap's GET /users: the session hints above stand.
     return Promise.reject(new Error(`Unexpected authFetch: ${url}`));
@@ -110,19 +108,32 @@ beforeEach(() => {
 });
 
 describe('Welcome', () => {
-  it('offers three ways in, and asks for no other preferences first', async () => {
+  it('offers the plan for several days first, and asks for no other preferences first', async () => {
     signIn({ verified: true });
     renderWelcome();
 
     expect(screen.getByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
     expect(screen.getByText('Welcome to Mealbot')).toBeInTheDocument();
-    expect(card(/Recommended Scan your shopping/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button')[0]).toBe(card(/Recommended Plan meals for several days/));
+    expect(card(/Scan your shopping/)).toBeInTheDocument();
     expect(card(/Come up with a meal right away/)).toBeInTheDocument();
     expect(card(/Country, cuisine style, units Set preferences/)).toBeInTheDocument();
     // No forced step: no preferences form, no dialog, nothing saved yet.
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mockedUpdateProfile).not.toHaveBeenCalled();
+  });
+
+  it('the plan completes onboarding and opens New in Plan ahead mode', async () => {
+    usePreferencesStore.setState({ mode: 'cook_now' });
+    signIn({ verified: true });
+    renderWelcome();
+    await userEvent.setup().click(card(/Plan meals for several days/));
+
+    expect(screen.getByText('ONBOARDING_DONE')).toBeInTheDocument();
+    expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({ onboarding_completed: true });
+    expect(window.location.pathname).toBe('/app/new');
+    expect(usePreferencesStore.getState().mode).toBe('plan_ahead');
   });
 
   it('Scan completes onboarding and opens the scan screen, with the fridge list behind it', async () => {
@@ -176,21 +187,6 @@ describe('Welcome', () => {
     expect(onShown).toHaveBeenLastCalledWith(true);
     unmount();
     expect(onShown).toHaveBeenLastCalledWith(false);
-  });
-
-  it('says the fridge is empty only when it is', async () => {
-    signIn({ verified: true });
-    const empty = renderWelcome();
-    expect(await screen.findByText(/^Your fridge is empty so far\. Mealbot cooks/)).toBeInTheDocument();
-    empty.unmount();
-
-    // An admin reset, or a new member of a household, can arrive to food.
-    fridgeItems = [{ name: 'Milk', quantity: 1, unit: 'l' }];
-    renderWelcome();
-    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge'));
-    await act(async () => {});
-    expect(screen.getByText(/^Mealbot cooks from what you have at home/)).toBeInTheDocument();
-    expect(screen.queryByText(/Your fridge is empty/)).not.toBeInTheDocument();
   });
 });
 
@@ -335,14 +331,16 @@ describe('Welcome in Czech', () => {
     renderWelcome();
 
     expect(screen.getByRole('heading', { name: 'Čím začneme?' })).toBeInTheDocument();
-    await screen.findByText(/^Lednice je zatím prázdná\./);
+    await screen.findByText('Naplánujte si jídla na víc dní, nebo začněte tím, co máte doma.');
     // Raw textContent: Testing Library's matchers fold the no-break spaces
     // after single-letter prepositions into plain ones, and those are copy.
     const text = document.body.textContent ?? '';
     for (const exact of [
       'Vítejte v\u00a0Mealbotu',
-      'Lednice je zatím prázdná. Mealbot vaří z\u00a0toho, co máte doma, takže nejvíc pomůže začít nákupem.',
+      'Naplánujte si jídla na víc dní, nebo začněte tím, co máte doma.',
       'Doporučujeme',
+      'Naplánovat jídla na víc dní',
+      'Recepty i\u00a0nákupní seznam najednou. V\u00a0dalším kroku nastavíte počet lidí, diety a\u00a0alergie.',
       'Naskenovat nákup',
       'Vyfoťte účtenku nebo potraviny. Položky zkontrolujete a\u00a0přidáte do lednice.',
       'Rovnou vymyslet jídlo',

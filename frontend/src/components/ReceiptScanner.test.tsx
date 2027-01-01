@@ -162,7 +162,7 @@ describe('ReceiptScanner', () => {
       const user = userEvent.setup();
       renderWithProviders(<ReceiptScanner currentFridge={[]} />);
 
-      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.click(screen.getByRole('radio', { name: /^food$/i }));
       const input = screen.getByLabelText(/select a photo of your food/i);
       expect(input).toHaveAttribute('accept', 'image/jpeg,image/png');
       await user.upload(input, createFile('food.jpg'));
@@ -187,7 +187,7 @@ describe('ReceiptScanner', () => {
       const user = userEvent.setup();
       renderWithProviders(<ReceiptScanner currentFridge={[]} />);
 
-      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.click(screen.getByRole('radio', { name: /^food$/i }));
       await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
 
       // Two packs are said in the row, so a misread shows.
@@ -228,7 +228,7 @@ describe('ReceiptScanner', () => {
           currentFridge={[{ ...olives, quantity_grams: 700 }, { ...olives, quantity_grams: 40, opened_on: '2026-12-29' }]}
         />,
       );
-      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.click(screen.getByRole('radio', { name: /^food$/i }));
       await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
       await user.click(await screen.findByRole('button', { name: 'Item 1: ½ left' }));
 
@@ -245,7 +245,7 @@ describe('ReceiptScanner', () => {
       const user = userEvent.setup();
       renderWithProviders(<ReceiptScanner currentFridge={[]} />);
 
-      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.click(screen.getByRole('radio', { name: /^food$/i }));
       await user.click(screen.getByRole('button', { name: /take photo/i }));
       fireEvent.loadedMetadata(await screen.findByLabelText(/camera preview/i));
       await user.click(screen.getByRole('button', { name: /^capture$/i }));
@@ -649,7 +649,7 @@ describe('ReceiptScanner', () => {
     mockedMergeFridge.mockResolvedValue([]);
     const user = userEvent.setup();
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
-    await user.click(screen.getByRole('radio', { name: /food photo/i }));
+    await user.click(screen.getByRole('radio', { name: /^food$/i }));
     await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
 
     expect(await screen.findByText('Opened package (10 pcs). How much is left?')).toBeInTheDocument();
@@ -780,7 +780,7 @@ describe('ReceiptScanner', () => {
 
       expect(screen.getByText('Add another photo or receipt')).toBeInTheDocument();
       // The source can change between scans.
-      await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      await user.click(screen.getByRole('radio', { name: /^food$/i }));
       await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
       await screen.findByDisplayValue('milk');
       expect(screen.getByDisplayValue('rice')).toBeInTheDocument();
@@ -1005,7 +1005,7 @@ describe('ReceiptScanner', () => {
       const user = userEvent.setup();
       renderWithProviders(<ReceiptScanner currentFridge={[]} />);
       await firstScan(user);
-      if (kind === 'food photo') await user.click(screen.getByRole('radio', { name: /food photo/i }));
+      if (kind === 'food photo') await user.click(screen.getByRole('radio', { name: /^food$/i }));
       await user.upload(screen.getByLabelText(label), createFile());
 
       await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(message));
@@ -1336,7 +1336,7 @@ describe('from the clipboard', () => {
     const user = userEvent.setup();
     clipboard({ 'text/html': '<img>', 'image/png': 'png-bytes' });
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
-    await user.click(screen.getByLabelText('Food photo'));
+    await user.click(screen.getByLabelText('Food'));
     await user.click(button()!);
 
     const { file, source } = await scanned();
@@ -1363,7 +1363,7 @@ describe('from the clipboard', () => {
     const user = userEvent.setup();
     clipboard({ 'text/plain': '  2x milk 1 l\nbread  ', 'text/html': '<p>' });
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
-    await user.click(screen.getByLabelText('Food photo'));
+    await user.click(screen.getByLabelText('Food'));
     await user.click(button()!);
 
     const { file, source } = await scanned();
@@ -1411,7 +1411,7 @@ describe('from the clipboard', () => {
   it('scans a PDF pasted with the keyboard as a receipt, whatever is chosen', async () => {
     const user = userEvent.setup();
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
-    await user.click(screen.getByLabelText('Food photo'));
+    await user.click(screen.getByLabelText('Food'));
     paste(document.activeElement!, { files: [pdf] }); // the radio has the focus
     const { file, source } = await scanned();
     expect([file, source]).toEqual([pdf, 'receipt']);
@@ -1511,7 +1511,7 @@ describe('ReceiptScanner in the new look', () => {
     await scanOnce(user, 'rice');
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: /food photo/i }));
+    await user.click(screen.getByRole('radio', { name: /^food$/i }));
     await user.upload(screen.getByLabelText(/select a photo of your food/i), createFile('food.jpg'));
     await screen.findByDisplayValue('apples');
     expect(screen.getByRole('heading', { name: 'Receipt · 2 items' })).toHaveClass(styles.group);
@@ -1652,11 +1652,11 @@ describe('ReceiptScanner in the new look', () => {
     renderWithProviders(<ReceiptScanner currentFridge={[]} />);
     await user.upload(screen.getByLabelText(/vyberte obrázek/i), createFile());
     await screen.findByDisplayValue('rýže');
-    await user.click(screen.getByRole('radio', { name: 'Fotku jídla' }));
-    await user.upload(screen.getByLabelText('Vyberte fotku jídla'), createFile('food.jpg'));
+    await user.click(screen.getByRole('radio', { name: 'Potraviny' }));
+    await user.upload(screen.getByLabelText('Vyberte fotku potravin'), createFile('food.jpg'));
     await screen.findByDisplayValue('jablko e');
     expect(screen.getByRole('heading', { name: 'Účtenka · 3 položky' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Fotka jídla · 5 položek' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Fotka potravin · 5 položek' })).toBeInTheDocument();
     expect(screen.getAllByText('Nová položka')).toHaveLength(8);
   });
 });
