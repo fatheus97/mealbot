@@ -156,6 +156,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Cooking ------------------------------------------------------------------------
     Measured("cook.mode", date(2026, 12, 25), "Timers that rang on a locked iPhone and iPad", None, "40 of 40", "simulators", 1014),
     Measured("release.android", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
+    Measured("cook.mode", _JAN1, "Ordinary names of meat, fish and eggs with no temperature to cook them to, in Czech or in English", "45 of 99", "11 of 99",
+             "chicken wings, duck, ribs or a plain 'minced meat' had none. Left: rabbit, venison, mussels, and dishes such as a meatloaf"),
     Measured("cook.mode", _JAN1, "Times in the steps of a recipe that one tap turns into a timer", "2,442 of 2,469", "2,465 of 2,469",
              "recorded test recipes. '2 more minutes' was missed. The four left: 'in the last minute', 8 hours in the fridge, and twice 'after 20 minutes of baking' in Czech"),
     Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "0.03 s", "one timer on a real phone", 1156),

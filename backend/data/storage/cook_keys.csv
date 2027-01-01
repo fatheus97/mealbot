@@ -5,6 +5,60 @@ en,whole turkey,poultry
 en,"chicken breast, bone-in",poultry
 en,"pork chops, bone-in",pork
 en,whole fish,fish
+en,chicken,poultry
+en,poultry,poultry
+en,chicken wing,poultry
+en,chicken strip,poultry
+en,chicken cutlet,poultry
+en,chicken steak,poultry
+en,chicken piece,poultry
+en,turkey,poultry
+en,turkey thigh,poultry
+en,turkey leg,poultry
+en,turkey wing,poultry
+en,turkey drumstick,poultry
+en,turkey strip,poultry
+en,duck,poultry
+en,duck meat,poultry
+en,duck leg,poultry
+en,duck thigh,poultry
+en,duck quarter,poultry
+en,goose,poultry
+en,goose breast,poultry
+en,goose leg,poultry
+en,goose thigh,poultry
+en,pheasant,poultry
+en,quail,poultry
+en,partridge,poultry
+en,guinea fowl,poultry
+en,pork,pork
+en,pork meat,pork
+en,diced pork,pork
+en,pork cube,pork
+en,pork cutlet,pork
+en,pork steak,pork
+en,pork schnitzel,pork
+en,pork rib,pork
+en,pork spare rib,pork
+en,spare rib,pork
+en,baby back rib,pork
+en,pork knuckle,pork
+en,pork shank,pork
+en,minced meat,minced
+en,mince,minced
+en,ground meat,minced
+en,mixed minced meat,minced
+en,mixed ground meat,minced
+en,ground pork belly,minced
+en,beef patty,minced
+en,beef burger patty,minced
+en,raw sausage,minced
+en,raw pork sausage,minced
+en,fish,fish
+en,fish fillet,fish
+en,catfish,fish
+en,pangasius,fish
+en,eel,fish
 cs,celá kachna,poultry
 cs,celá husa,poultry
 cs,celá krůta,poultry
@@ -13,3 +67,58 @@ cs,vepřová kotleta s kostí,pork
 cs,celá ryba,fish
 cs,celý kapr,fish
 cs,celý pstruh,fish
+cs,kuřecí,poultry
+cs,drůbež,poultry
+cs,drůbeží maso,poultry
+cs,kuřecí křídlo,poultry
+cs,kuřecí křídla,poultry
+cs,kuřecí křidélka,poultry
+cs,kuřecí steak,poultry
+cs,kuřecí steaky,poultry
+cs,kuřecí kousky,poultry
+cs,krůta,poultry
+cs,krůtí stehno,poultry
+cs,krůtí stehna,poultry
+cs,krůtí křídla,poultry
+cs,krůtí paličky,poultry
+cs,krůtí kousky,poultry
+cs,kachna,poultry
+cs,kachní maso,poultry
+cs,kachní stehno,poultry
+cs,kachní stehna,poultry
+cs,kachní čtvrtky,poultry
+cs,husa,poultry
+cs,husí maso,poultry
+cs,husí prsa,poultry
+cs,husí stehno,poultry
+cs,husí stehna,poultry
+cs,bažant,poultry
+cs,křepelka,poultry
+cs,křepelky,poultry
+cs,koroptev,poultry
+cs,celá slepice,poultry
+cs,vepřové,pork
+cs,vepřové maso,pork
+cs,vepřové kostky,pork
+cs,vepřové plátky,pork
+cs,vepřový steak,pork
+cs,vepřové steaky,pork
+cs,vepřová žebra,pork
+cs,vepřové žebra,pork
+cs,vepřová žebírka,pork
+cs,vepřové koleno,pork
+cs,vepřová kolena,pork
+cs,mleté maso,minced
+cs,mleté maso mix,minced
+cs,míchané mleté maso,minced
+cs,mletý bůček,minced
+cs,syrová klobása,minced
+cs,syrové klobásy,minced
+cs,bílé klobásy,minced
+cs,ryba,fish
+cs,ryby,fish
+cs,filé z ryby,fish
+cs,sumec,fish
+cs,filet ze sumce,fish
+cs,pangasius,fish
+cs,úhoř,fish
