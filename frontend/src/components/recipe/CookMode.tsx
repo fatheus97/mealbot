@@ -276,6 +276,7 @@ export function CookMode({
   // changes on navigation, so memoize on it rather than redoing the work 60x
   // a minute for an identical result.
   const stepSegments = useMemo(() => tokenizeStepTimers(step), [step]);
+  const stepHasTime = stepSegments.some((seg) => seg.seconds != null);
   const isLast = current >= total - 1;
   const manualSeconds = Math.round(Number(manualMin) * 60);
   const manualOk = manualSeconds > 0 && manualSeconds <= 6 * 3600;
@@ -452,7 +453,7 @@ export function CookMode({
           <LockNote />
           <div className={styles.custom}>
             <span className={styles.customHint}>
-              {timers.length > 0 ? t("cook.addAnotherTimer") : t(stepSegments.some((seg) => seg.seconds != null) ? "cook.firstTimerHint" : "cook.ownTimerHint")}
+              {timers.length > 0 ? t("cook.addAnotherTimer") : t(stepHasTime ? "cook.firstTimerHint" : "cook.ownTimerHint")}
             </span>
             <input
               type="number"
