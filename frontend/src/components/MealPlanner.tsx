@@ -1009,6 +1009,15 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             fewerLabel={t("form.fewerPeople")}
             moreLabel={t("form.morePeople")}
           />
+          <DietChoice
+            dietTypes={dietTypes}
+            allergens={allergens}
+            onToggleDiet={toggleDietType}
+            onToggleAllergen={toggleAllergen}
+            traces={avoidTraces}
+            onTraces={setAvoidTraces}
+            unused={eaterChoice.unusedProfile}
+          />
           <SwitchRow
             label={t("planner.customizeDays")}
             note={t(profile?.default_day_layout?.length ? "planner.customizeDaysSaved" : "planner.customizeDaysHint")}
@@ -1079,15 +1088,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             onChange={setStockOnly}
           />
           {stockOnly && <HomeMeals choice={homeMeals} startDate={startDate} />}
-          <DietChoice
-            dietTypes={dietTypes}
-            allergens={allergens}
-            onToggleDiet={toggleDietType}
-            onToggleAllergen={toggleAllergen}
-            traces={avoidTraces}
-            onTraces={setAvoidTraces}
-            unused={eaterChoice.unusedProfile}
-          />
           <MoreWishes summary={t("form.morePlan")}>
             <div className={newForm.block}>
               <span className={newForm.label}>
