@@ -237,6 +237,16 @@ def test_broken_letters_are_mended() -> None:
     assert meal.ingredients[0].name == "rostlinný olej"
 
 
+@pytest.mark.parametrize(("written", "read"), [
+    (";apple cider vinegar", "apple cider vinegar"), (".olive oil", "olive oil"), ("canonical_name_onion", "onion"),
+    ("7 up", "7 up"), ("žampiony", "žampiony"), ("—", "—"),
+])
+def test_what_stands_before_a_name_by_mistake_goes(written: str, read: str) -> None:
+    meal = _tidied("Cook.", **{written: 10})
+    mend_letters([meal])
+    assert meal.ingredients[0].name == read
+
+
 @patch("app.services.meal_planner.llm_client")
 async def test_the_allergen_screen_reads_the_mended_word(llm: MagicMock) -> None:
     llm.chat_json = AsyncMock(return_value=LlmDayResponse(meals=[GeneratedMeal(

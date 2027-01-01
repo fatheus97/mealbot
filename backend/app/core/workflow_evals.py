@@ -113,6 +113,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "1,182 recorded recipes. The other way round, no step weighs a food that the list lacks (7,232 amounts, water left out)"),
 
     # --- One meal ---------------------------------------------------------------------
+    Measured("plan.fridge", _JAN1, "Share of a lunch or dinner that was at home already, with cooking only from home switched off", "90 %", "34 to 45 %",
+             f"a made-up kitchen with 11 foods, one plan for four days before and three after, {_LITE}. With nothing at home it is 21 to 24 %", 1221),
     Measured("plan.fridge", _DEC31, "Names in the fridge of a food somebody does not eat that the AI still saw", "725 of 1,419", "412 of 1,419",
              "105 foods and what belongs to them, by an AI that had not seen the rule, at first sight"),
     Measured("plan.fridge", _DEC31, "Foods hidden for a food they are not, like chicken for chickpeas", "97 of 908", "19 of 1,275", "the same 105 foods"),
@@ -180,8 +182,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "All 42 tables of one to three grown-ups with one or two children from 1 to 10 years, a dish for one meal and for two: portions cooked against the sum of what each eats. Too much by 15 % or more: 40 of 84 before, 5 after"),
     Measured("plan.wording", _JAN1, "Dishes a cook finds too salty with level spoons", "18 of 60", "1 of 60",
              "December's recipes with two grams of salt and more, judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too bland: 11 before, 19 after, all 19 now told to taste and add salt, which the cooks did not see"),
-    Measured("plan.wording", _JAN1, "Drained pasta or rice that waits 10 minutes or more for the rest", "20 of 32", "13 of 32",
-             "December's recorded recipes that boil and drain it. Left: fish, fried food and stir-fries, which cannot wait for the pasta either"),
+    Measured("plan.wording", _JAN1, "Drained pasta or rice that waits 10 minutes or more for the rest", "20 of 31", "3 of 14",
+             "December's recorded recipes that boil and drain it, as the AI wrote them, and those of 1 January with a line about it in the prompt and our rule. Left: three stir-fries"),
     Measured("plan.wording", _DEC31, "Dishes with broth or soy sauce a cook finds too salty or too bland", "14 of 54", "3 of 54",
              "December's recorded recipes judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too salty: 8 before, 1 after"),
     Measured("plan.wording", _DEC31, "Breaded dishes that say how deep the oil has to be", "0 of 6", "6 of 6",
