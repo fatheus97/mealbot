@@ -709,7 +709,7 @@ def briefs_at_once(
     has it, so that the days know its name. ``covered``: the days with every dish
     settled, which need no food."""
     fridge = split_fridge(
-        req.stock_items, week, [req.people_count * n for n in batches],
+        req.stock_items, week, [req.cooked_for(n) for n in batches],
         supplied=[*covered, *(d for d, day in enumerate(home) if day and all(day.foods))],
     )
     briefs = []

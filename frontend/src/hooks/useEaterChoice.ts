@@ -55,6 +55,8 @@ export interface EaterChoice {
   unusedProfile: DietaryProfile | null;
   /** How many portions the people ticked come to. */
   portions: number;
+  /** That is fewer than are ticked: small children eat only a part of one. */
+  childrenInPart: boolean;
   /** Which people that is, for headCount. Empty while it is every member and
    *  nobody without an account. */
   who: string;
@@ -126,8 +128,9 @@ export function useNotChecked(): { yours: boolean; others: string[] } {
   };
 }
 
-/** Rounded up, but a tenth of a portion over is not another person. As people_to_cook_for on the server. */
-const peopleFor = (portions: number) => Math.min(10, Math.max(1, Math.ceil(Number((portions - 0.1).toFixed(2)))));
+/** To the nearest, unless that is over a fifth too little. As people_to_cook_for on the server. */
+const peopleFor = (portions: number) =>
+  Math.min(10, Math.max(1, Math.round(portions), Math.ceil(Number((portions * 0.8).toFixed(2)))));
 
 /** Who a plan or a Cook Now recipe is cooked for, for the form that sends it.
  *
@@ -153,6 +156,7 @@ export function useEaterChoice(): EaterChoice {
   const all = picked.some((e) => e.ticked) ? picked : picked.map((e) => ({ ...e, ticked: !isBaby(e) }));
 
   const ticked = all.filter((e) => e.ticked);
+  const portions = peopleFor(ticked.reduce((sum, e) => sum + e.portion, 0));
   const idsOf = (isPerson: boolean) => ticked.filter((e) => e.isPerson === isPerson).map((e) => e.id);
   const eaters = idsOf(false);
   const everyMember = eaters.length === members.length;
@@ -172,7 +176,8 @@ export function useEaterChoice(): EaterChoice {
     },
     youNeedConsent: ticked.some((e) => e.stops === "yours"),
     unusedProfile: all.length === 0 ? (household?.members[0]?.profile ?? null) : null,
-    portions: peopleFor(ticked.reduce((sum, e) => sum + e.portion, 0)),
+    portions,
+    childrenInPart: portions < ticked.length && ticked.some((e) => e.portion < 1),
     who: people.length === 0 && everyMember ? "" : ticked.map((e) => e.key).join(),
   };
 }

@@ -15,7 +15,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.core.ages import AgeBand
+from app.core.ages import AgeBand, whole_portions
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
@@ -580,8 +580,9 @@ class MealPlanRequest(WhoEats):
     # withdrawal. A client setting it only makes its own plan stricter.
     child_age: AgeBand | None = None
     # Server-set, from the same people: how many grown-up portions they eat of a dish
-    # together, when a child among them makes it less than people_count. For the
-    # figures only. A client setting it only changes those of its own plan.
+    # together, when a child among them makes it another number than people_count.
+    # For the figures and for a dish of two meals. A client setting it only changes
+    # those of its own plan.
     portions: float | None = Field(default=None, gt=0, le=10)
     # What the person making this plan likes (User.tastes). Server-owned: the
     # endpoint overwrites what a client sends. Never stored with the plan
@@ -675,6 +676,11 @@ class MealPlanRequest(WhoEats):
         default=None,
         max_length=7,
     )
+
+    def cooked_for(self, meals: int) -> int:
+        """How many people a dish is cooked for that makes ``meals`` meals. Of the
+        exact portions, or a small child is a whole person in two dinners."""
+        return whole_portions((self.portions or self.people_count) * meals)
 
     @property
     def youngest(self) -> AgeBand | None:
