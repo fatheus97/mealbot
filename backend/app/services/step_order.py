@@ -41,7 +41,7 @@ def sauce_before_pasta(meals: Iterable[PlannedMeal]) -> None:
 
 def pasta_waits(meal: PlannedMeal) -> int | None:
     """How many minutes drained pasta, noodles or rice wait for the rest. None where nothing is drained.
-    What is done "meanwhile" is done while it boils."""
+    What is done "meanwhile" is done while it boils, however much follows it: a rough count."""
     boiled, used = _pasta(meal.steps)
     between = meal.steps[boiled + 1:used]
     boiling = minutes_in(meal.steps[boiled]) if between and _AT_ONCE.search(between[0]) else 0

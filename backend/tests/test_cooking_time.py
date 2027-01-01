@@ -43,3 +43,16 @@ def test_a_recipe_without_any_minutes_gets_no_time() -> None:
     meal = _meal(None, "Butter the bread.")
     allow_for_the_work([meal])
     assert meal.total_time_minutes is None
+
+
+@pytest.mark.parametrize(("said", "step", "after"), [
+    (15, "Pečte v troubě 10 minut.", 25),  # a toast, and the oven is cold
+    (None, "Bake in the oven for 20 minutes.", 35),
+    (45, "Bake in the oven for 30 minutes.", 45),
+    (15, "Fry for 10 minutes.", 15),
+    (600, "Roast in the oven for 595 minutes.", 600),
+])
+def test_an_oven_has_to_get_hot(said: int | None, step: str, after: int) -> None:
+    meal = _meal(said, "Butter the bread.", step)
+    allow_for_the_work([meal])
+    assert meal.total_time_minutes == after

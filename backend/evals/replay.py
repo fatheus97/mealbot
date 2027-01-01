@@ -64,10 +64,11 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
-from app.services.salt import salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
 from app.services.step_amounts import BATTER, thicken_batter
 from app.services.step_order import pasta_waits, sauce_before_pasta
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
+from app.services.white_meat import fry_pieces_briefly
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -172,7 +173,9 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     thicken_batter([meal])
     cook_through([meal])
     heat_the_oven([meal])
+    fry_pieces_briefly([meal])
     tidy_wording([meal])
+    salt_as_listed([meal])
     salt_to_taste([meal])
     taste_a_main([meal])
     sauce_before_pasta([meal])
@@ -309,6 +312,26 @@ def _ovens(recordings: Sequence[Recording]) -> list[Number]:
             if bakes(meal):
                 cold.count(len(tidy.steps) > len(meal.steps), meal.name)
     return [cold]
+
+
+def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
+    """How often the model makes two faults a cook named most in January 2027, which our rules put right."""
+    salty = Number("plan.wording", "recipes that salt the meat or the dish too much, now as listed")
+    dry = Number("plan.wording", "recipes that fry pieces of chicken breast too long, now 8 minutes")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = meal.model_copy(deep=True)
+            foods = "; ".join(ing.name for ing in meal.ingredients)
+            tidy_wording([tidy])
+            steps = list(tidy.steps)
+            salt_as_listed([tidy])
+            if re.search(r"\b(?:sůl|soľ|salt)(?:;|$)", foods, re.IGNORECASE):
+                salty.count(tidy.steps != steps, meal.name)
+            steps = list(tidy.steps)
+            fry_pieces_briefly([tidy])
+            if re.search(r"(?:kuřecí|krůtí|kuracie|chicken|turkey) (?:prs|breast)", foods, re.IGNORECASE):
+                dry.count(tidy.steps != steps, meal.name)
+    return [salty, dry]
 
 
 #: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
@@ -595,7 +618,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _by_the_cook, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
 
 
 @cache

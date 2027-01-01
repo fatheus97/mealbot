@@ -4,7 +4,7 @@ import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.salt import salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
 
 CZ = "Jídlo ochutnejte a podle potřeby dosolte."
 EN = "Taste the dish and add salt if it needs any."
@@ -101,3 +101,69 @@ def test_a_savoury_main_meal_is_tasted(meal_type: MealType, foods: dict[str, flo
     taste_a_main([meal])
     taste_a_main([meal])
     assert meal.steps == [f"Přidejte čtvrt lžičky soli.{' ' + CZ if tasted else ''}", last]
+
+
+def _listed(foods: dict[str, float], *steps: str) -> list[str]:
+    meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name=n, quantity_grams=g) for n, g in foods.items()])
+    salt_as_listed([meal])
+    once = list(meal.steps)
+    salt_as_listed([meal])
+    assert meal.steps == once
+    return once
+
+
+@pytest.mark.parametrize(("foods", "steps", "read"), [
+    # Two teaspoons of six grams where the list has three: a quarter each.
+    ({"brambory": 500, "mrkev": 300, "sůl": 3}, ("Brambory osolte 1 lžičkou soli.", "Mrkev osolte 1 lžičkou soli."), ("Brambory osolte čtvrt lžičkou soli.", "Mrkev osolte čtvrt lžičkou soli.")),
+    ({"potatoes": 300, "carrots": 200, "salt": 2}, ("Add 1 tsp salt to the potatoes.", "Add 1 tsp salt to the carrots."),
+     ("Add a quarter teaspoon of salt to the potatoes.", "Add a quarter teaspoon of salt to the carrots.")),  # between a pinch and a quarter
+    # The rice drinks up its water.
+    ({"rice": 160, "chicken breast": 300, "salt": 4}, ("Rinse the rice, pour in 320 ml water and add 1 teaspoon of salt.", "Season the chicken with half a teaspoon of salt."),
+     ("Rinse the rice, pour in 320 ml water and add half a teaspoon of salt.", "Season the chicken with a quarter teaspoon of salt.")),
+    ({"zemiaky": 600, "soľ": 3}, ("Pridajte 1 lyžičku soli.", "Zemiaky osoľte 1 lyžičkou soli."), ("Pridajte štvrť lyžičky soli.", "Zemiaky osoľte štvrť lyžičkou soli.")),
+    ({"rye bread": 200, "salt": 1.5}, ("1 teaspoon of salt goes on top.",), ("A quarter teaspoon of salt goes on top.",)),
+    ({"tvaroh": 250, "sůl": 0.5}, ("Smíchejte tvaroh s půl lžičkou soli.",), ("Smíchejte tvaroh se špetkou soli.",)),
+    ({"eggs": 220, "salt": 3}, ("Whisk the eggs with 1 tsp salt and 1 tsp paprika.",), ("Whisk the eggs with half a teaspoon of salt and 1 tsp paprika.",)),
+])
+def test_a_dish_too_salty_is_salted_as_listed(foods: dict[str, float], steps: tuple[str, ...], read: tuple[str, ...]) -> None:
+    assert _listed(foods, *steps) == list(read)
+
+
+@pytest.mark.parametrize(("foods", "step", "read"), [
+    ({"chicken breast": 300, "potatoes": 1000, "salt": 8}, "Season 300 g chicken breast with 1 tsp of salt and 1 tsp paprika.", "Season 300 g chicken breast with half a teaspoon of salt and 1 tsp paprika."),
+    ({"losos": 300, "brambory": 1000, "sůl": 8}, "Lososa osolte 1 lžičkou soli.", "Lososa osolte půl lžičkou soli."),
+    ({"cod": 120, "potatoes": 1000, "salt": 8}, "Season the cod with 0.75 tsp salt.", "Season the cod with a quarter teaspoon of salt."),
+    ({"kuřecí prsa": 600, "sůl": 8}, "Kuřecí prsa osolte 1 lžičkou soli.", None),  # enough meat for it
+    ({"chicken breast": 300, "potatoes": 1000, "salt": 8}, "Toss the chicken and the potatoes with 1 tsp salt.", None),
+])
+def test_meat_is_salted_by_its_weight(foods: dict[str, float], step: str, read: str | None) -> None:
+    assert _listed(foods, step) == [read or step]
+
+
+@pytest.mark.parametrize(("foods", "steps"), [
+    ({"potatoes": 600, "salt": 3}, ("Boil the potatoes in water with 1 teaspoon of salt.", "Add half a teaspoon of salt to the mash.")),  # poured away
+    ({"rýže": 160, "sůl": 3}, ("Zalijte rýži 800 ml vody, přidejte 1 lžičku soli, uvařte a sceďte.", "Přidejte čtvrt lžičky soli.")),
+    ({"lentils": 300, "salt": 6}, ("Add 1 teaspoon of salt.",)),
+    ({"zucchini": 1000, "salt": 2}, ("Add 1 teaspoon of salt.",)),  # more than listed, and right for a kilo
+    ({"tvaroh": 200}, ("Přidejte 1 lžičku soli.",)),  # nothing listed to go by
+    ({"butter": 20, "salt": 1}, ("Add a pinch of salt.", "Add a pinch of salt.", "Add a pinch of salt.")),
+    ({"jablka": 200, "sůl": 0.5}, ("Přidejte 1 lžičku cukru a špetku soli.",)),
+])
+def test_other_salt_stays(foods: dict[str, float], steps: tuple[str, ...]) -> None:
+    assert _listed(foods, *steps) == list(steps)
+
+
+@pytest.mark.parametrize(("steps", "read"), [
+    (("Mash 600 g potatoes with half a teaspoon of salt.", "Toss the salad and serve alongside the mash."),
+     (f"Mash 600 g potatoes with half a teaspoon of salt. {EN}", "Toss the salad and serve alongside the mash.")),
+    (("Fry the beef.", "Add half a teaspoon of salt and toss for 2 minutes. Serve hot with the rice."),
+     ("Fry the beef.", f"Add half a teaspoon of salt and toss for 2 minutes. {EN} Serve hot with the rice.")),
+    (("Maso osolte půl lžičkou soli.", "Brambory sceďte a podávejte s masem."), (f"Maso osolte půl lžičkou soli. {CZ}", "Brambory sceďte a podávejte s masem.")),
+    (("Maso osolte půl lžičkou soli.", "Špagety na talíři posypte 50 g parmazánu."), (f"Maso osolte půl lžičkou soli. {CZ}", "Špagety na talíři posypte 50 g parmazánu.")),
+    (("Mix it with half a teaspoon of salt and serve.",), (f"{EN} Mix it with half a teaspoon of salt and serve.",)),
+    (("Add a pinch of salt.", "Divide it between 2 bowls, then bake for 10 minutes."), (f"Add a pinch of salt. {EN}", "Divide it between 2 bowls, then bake for 10 minutes.")),
+])
+def test_it_is_tasted_before_the_sentence_that_serves(steps: tuple[str, ...], read: tuple[str, ...]) -> None:
+    meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name="salt", quantity_grams=2)])
+    taste_a_main([meal])
+    assert meal.steps == list(read)
