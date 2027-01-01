@@ -8,7 +8,7 @@ import { reportFeatures } from "../api";
 /** Taps close together go in one request. Short, because Chrome drops what is sent while the page gives way
  *  to another one; closing the app or switching to another sends them (measured in a real Chrome). */
 const WAIT_MS = 5_000;
-/** The server takes no more at once. */
+/** The server takes no more at once. Who taps more often in five seconds is counted as fifty. */
 const AT_ONCE = 50;
 
 /** Start listening. Returns how to stop, for the tests. */

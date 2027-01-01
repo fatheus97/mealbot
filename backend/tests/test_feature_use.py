@@ -18,7 +18,7 @@ async def _counted(session: AsyncSession) -> dict[str, int]:
 
 
 async def test_taps_add_up_and_unknown_names_are_left_out(client: AsyncClient, db_session: AsyncSession, test_user: User) -> None:
-    for names in (["swap", "swap", "scan"], ["swap", "gone_since", "x" * 500], []):
+    for names in (["swap", "swap", "scan"], ["swap", "gone_since"], []):
         assert (await client.post(ENDPOINT, json={"names": names})).status_code == 204
     assert await _counted(db_session) == {"used.scan": 1, "used.swap": 3}
 
@@ -31,8 +31,9 @@ async def test_our_own_taps_are_kept_apart(client: AsyncClient, db_session: Asyn
     assert await _counted(db_session) == {"ours.swap": 1}
 
 
-async def test_nobody_taps_signed_out_or_fifty_one_at_once(unauthed_client: AsyncClient, client: AsyncClient, db_session: AsyncSession) -> None:
-    assert (await client.post(ENDPOINT, json={"names": ["swap"] * 51})).status_code == 422
+async def test_too_many_or_too_long_is_refused(client: AsyncClient, db_session: AsyncSession) -> None:
+    for names in (["swap"] * 51, ["x" * 31]):
+        assert (await client.post(ENDPOINT, json={"names": names})).status_code == 422
     assert await _counted(db_session) == {}
 
 

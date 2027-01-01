@@ -4,6 +4,8 @@ The names travel in the body, never in the address, so the access logs, which do
 IP addresses, never say what was tapped.
 """
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +21,7 @@ router = APIRouter(prefix="/feature-use", tags=["feature-use"])
 
 class FeatureUseBody(BaseModel):
     # One for every tap, in no order that is kept.
-    names: list[str] = Field(max_length=50)
+    names: list[Annotated[str, Field(max_length=30)]] = Field(max_length=50)
 
 
 @router.post("", status_code=status.HTTP_204_NO_CONTENT)
