@@ -3,7 +3,7 @@
 // landings (adLandings.test.ts), which must stay out of search. What is special
 // to a page has its own check: weeklyPlanPage.test.ts for the gluten-free week,
 // .github/scripts/check-opened-page.py for the times of the two pages about how long food keeps,
-// perPerson.test.ts for the grams per person.
+// perPerson.test.ts for the grams per person, pieceWeights.test.ts for the weight of one piece.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -29,6 +29,11 @@ const PAGES = [
     NAME: "kolik-ryze-testovin-a-masa-na-osobu",
     h1: "Kolik rýže, těstovin, brambor a masa na osobu",
     title: "Kolik rýže, těstovin a masa na osobu: tabulka i pro děti | Mealbot",
+  },
+  {
+    NAME: "kolik-vazi-cibule-mrkev-a-vejce",
+    h1: "Kolik váží cibule, mrkev, brambora nebo vejce",
+    title: "Kolik váží cibule, mrkev a vejce: tabulka v gramech | Mealbot",
   },
 ];
 
