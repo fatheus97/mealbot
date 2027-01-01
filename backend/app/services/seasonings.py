@@ -11,7 +11,6 @@ from typing import Final
 
 from app.core.food_words import words_of
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.nutrition import is_placeholder
 from app.services.spoons import seasoning_spoon
 from app.services.step_amounts import same_word
 
@@ -46,7 +45,7 @@ def list_what_is_used(meals: Iterable[PlannedMeal]) -> None:
     for meal in meals:
         text = _TO_TASTE.sub("", " ".join(meal.steps))
         vegetables = [ing.name for ing in meal.ingredients if ing.quantity_grams > _MOST]
-        seasonings = [ing for ing in meal.ingredients if ing.quantity_grams <= _MOST and not is_placeholder(ing)]
+        seasonings = [ing for ing in meal.ingredients if ing.quantity_grams <= _MOST and not (ing.is_spice and ing.quantity_grams == 1)]  # 1 g: "to taste"
         used: dict[int, float] = {}
         rest, done, at = "", 0, 0
         while said := _SAID.search(text, at):
