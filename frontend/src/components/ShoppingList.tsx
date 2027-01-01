@@ -125,7 +125,8 @@ function copyWithoutClipboard(text: string): boolean {
   }
 }
 
-function CopyShare({ items }: { items: IngredientAmount[] }) {
+/** `quiet`: another button is the next step, and only one is green. */
+function CopyShare({ items, quiet = false }: { items: IngredientAmount[]; quiet?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const showPieces = useShowPieces();
@@ -162,7 +163,7 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
         {t(copied ?? "planner.copy")}
       </button>
       {canShare && (
-        <button type="button" onClick={share} aria-label={t("planner.shareLabel")} className={ui.primary}>
+        <button type="button" onClick={share} aria-label={t("planner.shareLabel")} className={quiet ? ui.secondary : ui.primary}>
           {t("planner.share")}
         </button>
       )}
@@ -504,7 +505,7 @@ export function SharedShoppingList() {
         )
       )}
       <StaplesNote />
-      <CopyShare items={items} />
+      <CopyShare items={items} quiet={ask} />
     </ListScreen>
   );
 }

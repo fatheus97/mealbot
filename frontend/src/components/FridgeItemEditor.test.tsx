@@ -196,6 +196,20 @@ describe("FridgeItemEditor", () => {
     });
   });
 
+  it("starts a new item with no amount, and asks for one before it saves", async () => {
+    const onOk = vi.fn();
+    render(<FridgeItemEditor mode="add" initialValues={{ ...defaultValues, quantity_grams: 0 }} onOk={onOk} onCancel={vi.fn()} />);
+    const amount = screen.getByRole("textbox", { name: "Quantity" });
+    expect(amount).toHaveValue("");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "rice");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(onOk).not.toHaveBeenCalled();
+    await userEvent.type(amount, "500");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "rice", quantity_grams: 500 }));
+  });
+
   it("says under the need-to-use switch that New meal puts the item first (B6)", () => {
     render(
       <FridgeItemEditor mode="edit" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />,

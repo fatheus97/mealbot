@@ -495,6 +495,7 @@ describe('Fridge', () => {
     expect(screen.getByRole('heading', { name: 'Add ingredient' })).toBeInTheDocument();
 
     await user.type(screen.getByPlaceholderText(/chicken breast/i), 'Butter');
+    await user.type(screen.getByLabelText('Quantity'), '100');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByText('Butter')).toBeInTheDocument();
@@ -650,6 +651,7 @@ describe('Fridge', () => {
 
     await user.click(screen.getByRole('button', { name: /add ingredient/i }));
     await user.type(screen.getByPlaceholderText(/chicken breast/i), 'Rice');
+    await user.type(screen.getByLabelText('Quantity'), '100');
     fireEvent.change(container.ownerDocument.querySelector('input[type="date"]') as HTMLInputElement, {
       target: { value: '2099-05-01' },
     });
@@ -979,6 +981,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(addButton()).toBeEnabled());
     await user.click(addButton());
     await user.type(screen.getAllByRole('textbox')[0], name);
+    await user.type(screen.getByLabelText('Quantity'), '100');
     await user.click(screen.getByRole('button', { name: 'Save' }));
   }
 
@@ -1085,6 +1088,7 @@ describe('Fridge — changed on another device', () => {
     await waitFor(() => expect(screen.getByText('Apple')).toBeInTheDocument());
 
     await user.type(screen.getAllByRole('textbox')[0], 'Pear');
+    await user.type(screen.getByLabelText('Quantity'), '100');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(names(server.items)).toEqual(['Apple', 'Milk', 'Pear']));

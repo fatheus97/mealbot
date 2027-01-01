@@ -458,6 +458,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileHintLabel": "K čemu slouží uložené diety a alergie",
   "household.profileHint":
     "Plány pro sdílenou domácnost se vaří pro všechny, kdo jedí, s uloženými dietami, alergiemi a surovinami k vynechání každého z nich. Ostatní v domácnosti vidí, co si tu uložíte. Dokud vaříte jen pro sebe, počítá se jen to, co zadáte před generováním.",
+  "household.profileAutosave": "Změny se ukládají samy.",
   "household.profileSaving": "Ukládám…",
   "household.profileSaved": "Uloženo.",
   "household.profileSavedOn": "Naposledy uloženo {date}.",
@@ -996,6 +997,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.people_other": "{count}\u00a0osob",
   "meal.cooked": "Uvařeno",
   "meal.notCooked": "Neuvařeno",
+  "meal.cookedNote": "Suroviny jsme odečetli z\u00a0lednice. Dalším klepnutím na Uvařeno je vrátíte.",
   "meal.markCooked": "Označit jako uvařené",
   "meal.markNotCooked": "Označit jako neuvařené",
   "meal.eaten": "Snědeno",

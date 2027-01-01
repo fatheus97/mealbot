@@ -107,6 +107,19 @@
 }
 
 /* The buttons under the ingredients: something is missing, not cooking today. */
+/* The buttons and the line that takes their place: one cell, as tall as the taller. */
+.aside {
+  display: grid;
+}
+
+.aside > * {
+  grid-area: 1 / 1;
+}
+
+.article .aside > .cookedNote {
+  margin-top: 12px;
+}
+
 .missing {
   display: flex;
   flex-wrap: wrap;
