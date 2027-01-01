@@ -63,6 +63,7 @@ from app.services.diet_screen import (
     takes_a_diet_back,
 )
 from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
+from app.services.grains import cover_or_drain
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -79,7 +80,14 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.rule_counts import count_rule
-from app.services.salt import salt_as_listed, salt_the_water, salt_to_taste, taste_a_main
+from app.services.salt import (
+    salt_as_listed,
+    salt_the_eggs,
+    salt_the_water,
+    salt_to_taste,
+    taste_a_main,
+)
+from app.services.seasonings import list_what_is_used
 from app.services.step_amounts import thicken_batter
 from app.services.step_order import sauce_before_pasta
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
@@ -444,6 +452,9 @@ async def ask_and_screen[A: _DayAnswer](
         salt_to_taste(day.meals)
         taste_a_main(day.meals)
         salt_the_water(day.meals, youngest, diet_types)
+        salt_the_eggs(day.meals)
+        cover_or_drain(day.meals)
+        list_what_is_used(day.meals)  # last: the steps say what is put in
         sauce_before_pasta(day.meals)
         allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)

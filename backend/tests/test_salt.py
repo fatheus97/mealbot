@@ -6,7 +6,13 @@ from app.core.ages import AgeBand
 from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.salt import salt_as_listed, salt_the_water, salt_to_taste, taste_a_main
+from app.services.salt import (
+    salt_as_listed,
+    salt_the_eggs,
+    salt_the_water,
+    salt_to_taste,
+    taste_a_main,
+)
 
 CZ = "Jídlo ochutnejte a podle potřeby dosolte."
 EN = "Taste the dish and add salt if it needs any."
@@ -220,3 +226,28 @@ def test_noodles_for_soy_sauce_and_sweet_rice_need_no_salt() -> None:
     step = "Cook 160 g noodles in boiling water for 6 minutes, then drain."
     assert _boiled(step, soy_sauce=30) == [step]
     assert _boiled(step.replace("noodles", "rice"), sugar=40, rice=160) == [step.replace("noodles", "rice")]
+
+
+@pytest.mark.parametrize(("foods", "step", "read"), [
+    ({"eggs": 220, "salt": 3}, "Crack 4 eggs into a bowl, add a pinch of salt and a pinch of pepper.", "Crack 4 eggs into a bowl, add a quarter teaspoon of salt and a pinch of pepper."),
+    ({"vejce": 165, "sůl": 2}, "Rozšlehejte 3 vejce se špetkou soli a špetkou pepře.", "Rozšlehejte 3 vejce s čtvrt lžičkou soli a špetkou pepře."),
+    ({"vejce": 220, "sůl": 3}, "Rozklepněte 4 vejce a přidejte 1 špetku soli.", "Rozklepněte 4 vejce a přidejte čtvrt lžičky soli."),
+    ({"vajcia": 220, "soľ": 3}, "Rozbite 4 vajcia a pridajte štipku soli.", "Rozbite 4 vajcia a pridajte štvrť lyžičky soli."),
+    ({"eggs": 220, "cheddar cheese": 60, "salt": 4}, "Whisk 4 eggs with half a teaspoon of salt.", "Whisk 4 eggs with a quarter teaspoon of salt."),
+    ({"vejce": 220, "párky": 200, "sůl": 3}, "Přidejte k vejcím 1 lžičku soli.", "Přidejte k vejcím čtvrt lžičky soli."),
+    # It stays: two eggs, a child's little salt, ham beside, other salt, pancakes, the water for the eggs.
+    ({"eggs": 110, "salt": 2}, "Whisk 2 eggs with a pinch of salt.", None), ({"eggs": 220, "salt": 1}, "Whisk 4 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "ham": 80, "salt": 2}, "Whisk 4 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with a pinch of salt. Mash the potatoes with half a teaspoon of salt.", None),
+    ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with half a teaspoon of salt.", None),
+    ({"eggs": 165, "plain flour": 150, "salt": 2}, "Whisk 3 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "sugar": 60, "salt": 2}, "Whisk 4 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "salt": 3}, "Boil 4 eggs in water with a pinch of salt.", None), ({"eggs": 220, "salt": 3}, "Peel the eggs. Season the tomatoes with a pinch of salt.", None),
+])
+def test_eggs_get_a_quarter_of_a_teaspoon(foods: dict[str, float], step: str, read: str | None) -> None:
+    meal = PlannedMeal(
+        name="x", meal_type=MealType.BREAKFAST, steps=[step], ingredients=[IngredientAmount(name=name, quantity_grams=grams) for name, grams in foods.items()],
+    )
+    salt_the_eggs([meal])
+    salt_the_eggs([meal])
+    assert meal.steps == [read or step]

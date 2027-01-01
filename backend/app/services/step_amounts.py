@@ -27,7 +27,7 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
             re.split(r"[\d,.;:()]", text[:match.start() - 1])[-1] if text[:match.start()].endswith("(")
             else _NEXT.split(text[match.end():].strip(), maxsplit=1)[0]
         )
-        if abs(grams - old) > 0.5 or not any(_same_word(name, word) for name in names for word in words_of(beside)):
+        if abs(grams - old) > 0.5 or not any(same_word(name, word) for name in names for word in words_of(beside)):
             return match[0]
         said = True
         unit = "ml" if match["unit"] in ("dl", "l") else match["unit"]
@@ -36,7 +36,7 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
     return [_AMOUNT.sub(written, step) for step in steps], said
 
 
-def _same_word(name: str, word: str) -> bool:
+def same_word(name: str, word: str) -> bool:
     """In any form: "mléko" and "mléka", "vločky" and "vloček". Not "cukr" and "cuketa", nor
     "ryba" and "rybíz"."""
     name, word = name.removesuffix("s"), word.removesuffix("s")
@@ -72,7 +72,7 @@ def _says(step: str, food: str) -> bool:
     if food.strip().casefold() in ("sůl", "soľ"):
         return re.search(r"\b(?:o?sol|sůl)", step, re.IGNORECASE) is not None
     return said_at(food, step, listed=True) is not None or any(
-        _same_word(name, word) for name in words_of(food) if len(name) > 2 for word in words_of(step)
+        same_word(name, word) for name in words_of(food) if len(name) > 2 for word in words_of(step)
     )
 
 
