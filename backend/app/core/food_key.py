@@ -59,7 +59,7 @@ _ONE_PURCHASE: Final = frozenset({
     "20308",  # sauerkraut
     "20172",  # cherry tomato
     "20068",  # tomato paste
-    "20170",  # passata
+    "usda:170460",  # passata
     "20532",  # chickpeas, canned
     "4101",  # sweet potato
     "2007",  # lemon juice
@@ -70,7 +70,8 @@ _ONE_PURCHASE: Final = frozenset({
     "19417",  # whipping cream
     "19431",  # sour cream
     "19600",  # plain yoghurt
-    "19860",  # Greek yoghurt
+    "19860",  # Greek-style yoghurt
+    "usda:171304",  # Greek yoghurt
     "26036",  # salmon, fresh
     "20009",  # carrot
     "20020",  # courgette

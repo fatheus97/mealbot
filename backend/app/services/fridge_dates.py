@@ -37,7 +37,7 @@ _ANY_TIN: Final = "20511"
 
 #: Counted in pieces, slices or sheets, sold several in a pack: tortillas,
 #: rollmops, frankfurters, raclette, filo and bread dumplings.
-_SEVERAL_A_PACK: Final = frozenset({"7813", "7815", "26010", "30134", "12749", "51550", "off:houskovy-knedlik"})
+_SEVERAL_A_PACK: Final = frozenset({"7813", "usda:175036", "7815", "26010", "30134", "12749", "51550", "off:houskovy-knedlik"})
 
 #: Read for minced meat the tables have no time for ("mleté vepřové a hovězí
 #: maso"): minced beef. All minced meat keeps as long.
