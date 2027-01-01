@@ -55,7 +55,8 @@ def test_what_has_to_be_eaten() -> None:
 @pytest.mark.parametrize(("said", "home"), [
     ("něco z toho, co máme doma", True), ("co máš v lednici", True), ("nechci nakupovat", True), ("z mražáku", True),
     ("potřebuju spotřebovat to otevřené maso", True), ("something from the fridge", True), ("use what we have", True),
-    ("něco asijského", False), ("nemám chuť na rýži", False), ("rychlejší", False), ("something lighter", False), (None, False),
+    ("něco asijského", False), ("nemám chuť na rýži", False), ("rychlejší", False), ("something lighter", False),
+    ("something we have never tried", False), ("the food I already have", True), (None, False),
 ])
 def test_who_asks_for_food_from_home(said: str | None, home: bool) -> None:
     assert speaks_of_home(said) is home
