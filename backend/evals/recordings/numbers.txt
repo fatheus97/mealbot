@@ -24,16 +24,16 @@ plan.nutrition   English meals with no figure at all                            
 plan.nutrition   Slovak meals with every figure                                       61 of 63    97 %
 plan.nutrition   Slovak meals with no figure at all                                    0 of 63     0 %
 nutrition.table  Czech names of our fridge without figures                           599 of 1738  34 %
-nutrition.table  English names of our fridge without figures                         229 of 1051  22 %
+nutrition.table  English names of our fridge without figures                         229 of 1052  22 %
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
-plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1421   1 %
-plan.fridge      fridge names hidden for a food they are not                           3 of 1755   0 %
-safe.diets       foods not for a diet that stay in sight                               1 of 2360   0 %
-safe.diets       foods hidden from a diet that need not be                             7 of 2271   0 %
+plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1422   1 %
+plan.fridge      fridge names hidden for a food they are not                           3 of 1756   0 %
+safe.diets       foods not for a diet that stay in sight                               1 of 2361   0 %
+safe.diets       foods hidden from a diet that need not be                             7 of 2272   0 %
 safe.children    foods not for a child that stay in sight                              1 of 421    0 %
-safe.children    foods hidden from a child that need not be                            1 of 1011   0 %
-safe.allergens   allergens in a food by its name that the lists do not see            49 of 2189   2 %
-safe.allergens   allergens the lists see in a food that has none of them              21 of 2322   1 %
+safe.children    foods hidden from a child that need not be                            1 of 1010   0 %
+safe.allergens   allergens in a food by its name that the lists do not see            49 of 2190   2 %
+safe.allergens   allergens the lists see in a food that has none of them              21 of 2323   1 %
 safe.storage     fridge names of meat and fish our table has no storage time for     298 of 507   59 %
 cook.list        foods of two meals the shopping list would show on two lines          3 of 1241   0 %
 cook.taken       foods named almost like one at home that cooking does not take from it    1 of 1217   0 %

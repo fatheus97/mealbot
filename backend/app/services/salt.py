@@ -27,6 +27,7 @@ _SPOON: Final = re.compile(
 )
 _PINCH: Final = re.compile(r"(?:špetk\w+|štipk\w+) soli\b|pinch(?:es)? of (?:\w+ )?salt\b", re.IGNORECASE)
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
+_SERVES: Final = re.compile(r"(?:serve|ladle|garnish|plate|divide|spoon|podávejte|podávajte|rozdělte|rozdeľte|nalijte do (?:misek|misiek|talířů)|dobrou chuť|dobrú chuť)\b", re.IGNORECASE)
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
 #: What a spoon counts for, in teaspoons.
 _PINCHED: Final = 0.2
@@ -62,7 +63,9 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
             steps.append(told)
         if not language:
             continue
-        meal.steps = [*steps[:-1], f"{steps[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}"]
+        # Before the plates, not after them, where the last step only serves.
+        *cooked, last = steps if len(steps) > 1 and _SERVES.match(steps[-1]) else [*steps, ""]
+        meal.steps = [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", *([last] if last else [])]
         for ing in meal.ingredients:
             if _SALT.fullmatch(ing.name.strip()):
                 ing.quantity_grams = min(ing.quantity_grams, max(0.5, round(ing.quantity_grams * after / before, 1)))
