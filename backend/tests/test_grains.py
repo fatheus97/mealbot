@@ -19,6 +19,8 @@ def _said(*steps: str, name: str = "x", kind: MealType = MealType.DINNER, grain:
     ("Cook 140 g rice in 420 ml of water for 15 minutes", "Cook 140 g rice in 420 ml of water for 15 minutes. Drain off any water that is left."),
     ("Rinse the rice, then boil in water for 20 minutes. Taste it.", "Rinse the rice, then boil in water for 20 minutes. Drain off any water that is left. Taste it."),
     ("Vsypte 140 g rýže do hrnce, zalijte 300 ml vody a vařte 15 minut.", "Vsypte 140 g rýže do hrnce, zalijte 300 ml vody a vařte 15 minut. Hrnec mějte přikrytý."),
+    ("Rýži zalijte dvojnásobným množstvím vody a vařte 18 minut.", "Rýži zalijte dvojnásobným množstvím vody a vařte 18 minut. Hrnec mějte přikrytý."),
+    ("Put the rice in a pot with twice as much water and simmer for 15 minutes.", "Put the rice in a pot with twice as much water and simmer for 15 minutes. Keep the lid on."),
     ("Rýži zalijte vodou a vařte 18 minut.", "Rýži zalijte vodou a vařte 18 minut. Zbylou vodu slijte."),
     ("Ryžu dajte do 280 ml vody a varte 15 minút.", "Ryžu dajte do 280 ml vody a varte 15 minút. Hrniec majte prikrytý."),
 ])

@@ -182,6 +182,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
     Measured("plan.who", _JAN1, "How far the portions cooked are off from what a family with children eats", "16 %", "8 %",
              "All 42 tables of one to three grown-ups with one or two children from 1 to 10 years, a dish for one meal and for two: portions cooked against the sum of what each eats. Too much by 15 % or more: 40 of 84 before, 5 after"),
+    Measured("plan.day", _JAN1, "Recipes with a fault a strict cook is sure would annoy or spoil the dish", "51 of 195", "40 of 195",
+             "The same recipes of 1 January read twice by the same two AIs in the role of a cook, which did not know our code: with our rules of that morning and with those of that noon. Recipes with no fault at all: 32, then 66. What is left is mostly the model's: portions too big or too small, a salad with no dressing, a broth cooked too short"),
     Measured("plan.day", _JAN1, "Recipes with a fault that would annoy a cook or spoil the dish", "63 of 226", "31 of 182",
              "December's recipes, and those of 1 January, both after our rules of the day and read by two AIs in the role of a cook that did not know our code. Not the same dishes. Most often: pieces of chicken breast fried too long, too much salt on the meat, no time for the oven to get hot"),
     Measured("plan.wording", _JAN1, "Egg dishes whose bread is toasted after the eggs", "6 of 12", "0 of 12",

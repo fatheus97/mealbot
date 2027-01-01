@@ -75,6 +75,11 @@ POUR = "Pour the eggs into the pan and stir for 4 minutes until softly set."
     # An omelette is not left while it sets.
     (("Pour the eggs into the skillet.", "Cook the omelet for 3 minutes.", "Fold the omelet and cook for 2 minutes.", "Toast 2 slices of bread, then serve hot with the omelet."),
      ("Toast 2 slices of bread.", "Pour the eggs into the skillet.", "Cook the omelet for 3 minutes.", "Fold the omelet and cook for 2 minutes.", "Serve the toast hot with the omelet.")),
+    # Nor do spring onions wait in hot butter, if the toast does not wait too long for it.
+    (("Melt 1 tbsp butter in a pan.", "Add the scallions and cook for 2 minutes.", "Whisk 4 eggs.", POUR, "Toast 2 slices of bread and serve the scrambled eggs and scallions on top."),
+     ("Toast 2 slices of bread.", "Melt 1 tbsp butter in a pan.", "Add the scallions and cook for 2 minutes.", "Whisk 4 eggs.", POUR, "Serve the scrambled eggs and scallions on the toast.")),
+    (("Melt 1 tbsp butter in a pan.", "Add the onions and cook for 9 minutes.", POUR, "Toast 2 slices of bread."),
+     ("Melt 1 tbsp butter in a pan.", "Add the onions and cook for 9 minutes.", "Toast 2 slices of bread.", POUR)),
     (("Rozšlehejte 4 vejce.", "Vejce vlijte na pánev a smažte 5 minut.", "Opečte 2 krajíce chleba a podávejte s omeletou."),
      ("Rozšlehejte 4 vejce.", "Opečte 2 krajíce chleba.", "Vejce vlijte na pánev a smažte 5 minut.", "Opečený chléb podávejte s omeletou.")),
     (("Vajcia vlejte na panvicu a miešajte 4 minúty.", "Opečte 2 krajce chleba a podávajte s praženicou."),

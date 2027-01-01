@@ -20,6 +20,8 @@ _SETTLED: Final = re.compile(
 #: In one pot with the rest of the dish there is nothing to pour away.
 _WITH_MORE: Final = re.compile(r"\bmas[oa]|kuř|hověz|vepř|zelenin|mrkv|cibul|hráš|čočk|chicken|beef|pork|vegetab|carrot|onion|\bpeas?\b|lentil|vývar|broth|stock|tomat|rajč", re.IGNORECASE)
 _MEASURED: Final = re.compile(r"(?P<n>\d+(?:[.,]\d+)?) ?(?P<unit>ml|g|l) (?:\w+ ){0,2}(?:vod|water)", re.IGNORECASE)
+#: "Zalijte dvojnásobným množstvím vody".
+_TWICE: Final = re.compile(r"dvojnásob|dvojitým množ|\b(?:twice|double)\b", re.IGNORECASE)
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
 #: So much water to one part of grain is gone when it is soft.
 _DRUNK_UP: Final = 2.5
@@ -44,6 +46,6 @@ def cover_or_drain(meals: Iterable[PlannedMeal]) -> None:
             water = _MEASURED.search(step)
             ml = float(water["n"].replace(",", ".")) * (1000 if water["unit"].lower() == "l" else 1) if water else None
             language = "en" if re.search(r"\bwater\b", step, re.IGNORECASE) else "cs" if re.search("[řěů]", step) else "sk"
-            sentence = _SAYS[language][0 if ml and grain and ml <= _DRUNK_UP * grain else 1]
+            sentence = _SAYS[language][0 if _TWICE.search(step) or ml and grain and ml <= _DRUNK_UP * grain else 1]
             meal.steps[n] = f"{''.join(said[:at + 1]).rstrip().rstrip('.;')}. {sentence}{''.join(said[at + 1:])}"
             break

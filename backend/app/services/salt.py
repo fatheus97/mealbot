@@ -68,7 +68,7 @@ _BEATEN: Final = re.compile(r"vej|vajc|vajíč|\beggs?\b", re.IGNORECASE)
 _THREE_EGGS: Final = 150
 _FIVE_EGGS: Final = 290
 _BRINGS_SALT: Final = re.compile(
-    r"\bsýr|\bsyr|eidam|gouda|čedar|cheddar|parmez|parmaz|\bfeta|balkán|halloumi|cheese|šunk|ham\b|párk|párok|sausage|klobás|slanin|bacon|salám|salami|prosciut|chorizo|oliv[ay]\b|olives",
+    r"\bsýr|\bsyr|eidam|gouda|čedar|cheddar|parmez|parmaz|\bfeta|balkán|halloumi|(?<!ricotta )cheese|šunk|ham\b|párk|párok|sausage|klobás|slanin|bacon|salám|salami|prosciut|chorizo|oliv[ay]\b|olives",
     re.IGNORECASE,
 )
 _SALTY_BESIDE: Final = 40
@@ -176,7 +176,7 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
 def salt_the_eggs(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets: Container[DietType]) -> None:
     """A pinch is little for three eggs and more, and half a teaspoon is much where ham, sausages or cheese
     salt them too: a level quarter of a teaspoon in both, in place. A small child and a diet low
-    in salt never get more, nor does a dish whose list has as little."""
+    in salt never get more, nor does a dish that is salted by the spoon elsewhere."""
     spared = _with_small_child(youngest) or DietType.DASH in diets
     for meal in meals:
         eggs = sum(ing.quantity_grams for ing in meal.ingredients if _EGG.fullmatch(ing.name.strip()))
@@ -184,9 +184,9 @@ def salt_the_eggs(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets:
         salty = sum(ing.quantity_grams for ing in meal.ingredients if _BRINGS_SALT.search(ing.name)) >= _SALTY_BESIDE
         said = " ".join(meal.steps)
         dough = any(_FLOUR.search(ing.name) and ing.quantity_grams >= _EGGS_IN_DOUGH for ing in meal.ingredients)
-        if not _THREE_EGGS <= eggs <= _FIVE_EGGS or listed < 2 or dough or _sweet(meal):
+        if not _THREE_EGGS <= eggs <= _FIVE_EGGS or not listed or dough or _sweet(meal):
             continue
-        few = not spared and len(_PINCH.findall(said)) == 1 and not _SPOON.search(said) and not salty
+        few = not spared and len(_PINCH.findall(said)) <= 2 and not _SPOON.search(said) and not salty and in_broth_and_sauces(meal) < 1
         for n, step in enumerate(meal.steps):
             meal.steps[n] = "".join(
                 sentence if not _BEATEN.search(sentence) or _IN_WATER.search(sentence)
@@ -249,6 +249,10 @@ def _tasted(steps: list[str], language: str) -> list[str]:
         done, serve = serving_apart(serve)
     before = " ".join(filter(None, ("".join(said[:serving]).strip(), done)))
     after = " ".join(filter(None, (serve, "".join(said[serving + 1:]).strip())))
+    if re.fullmatch(r"\w+\W*", before):  # "Nakrájejte a podávejte teplé": what is cut is not said twice
+        before, after = "", last.strip()
+    elif before and re.fullmatch(r"(?:serve|podávejte|podávajte|servírujte)[.!]?", after, re.IGNORECASE):
+        after = ""  # Nothing is lost with a lone "Serve."
     return [*cooked, " ".join(filter(None, (f"{before.rstrip('.!')}." if before else "", _TO_TASTE[language], after)))]
 
 

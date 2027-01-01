@@ -4,7 +4,7 @@ import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.seasonings import list_what_is_used, pepper_gently
+from app.services.seasonings import list_what_is_used, paprika_for_goulash, pepper_gently
 
 
 def _listed(foods: dict[str, float], *steps: str, spice: bool = False) -> dict[str, float]:
@@ -44,7 +44,7 @@ def test_the_list_follows_the_steps(foods: dict[str, float], steps: tuple[str, .
     ({"sůl": 2}, ("Přidejte třetinu lžičky soli.",)), ({"salt": 2}, ("Add 1/2 tsp salt.",)), ({"salt": 2}, ("Add 1-2 tsp salt.",)), ({"salt": 2}, ("Add three quarters of a teaspoon of salt.",)),
     ({"sweet paprika": 4, "smoked paprika": 4}, ("Add a pinch of paprika.",)),  # which one?
     ({"mletá paprika": 2.5}, ("Přidejte 1 lžičku mleté papriky.",)),  # as near as a spoon is
-    ({"olive oil": 30}, ("Heat 1 tbsp of olive oil.", "Brush the fish with oil.")), ({"butter": 30}, ("Melt 1 tbsp butter.", "Spread the remaining butter.")),
+    ({"olive oil": 30}, ("Heat 1 tbsp of olive oil.", "Brush the fish with oil.")), ({"butter": 30}, ("Melt 1 tbsp butter.", "Spread the remaining butter.")), ({"peanut butter": 30}, ("Stir in 1 tbsp peanut butter.",)),
     ({"butter": 150, "flour": 300}, ("Rub 1 tbsp butter into the tin.",)), ({"peanut butter": 40}, ("Add 1 tbsp peanut butter.",)), ({"garlic": 10}, ("Add 1 tsp garlic powder.",)),
     ({"salt": 4}, ("Put the meat in the pan.",)),
 ])
@@ -54,6 +54,24 @@ def test_what_is_not_clear_stays(foods: dict[str, float], steps: tuple[str, ...]
 
 def test_a_seasoning_without_an_amount_stays_one() -> None:
     assert _listed({"black pepper": 1}, "Add 2 tsp black pepper.", spice=True) == {"black pepper": 1}
+
+
+@pytest.mark.parametrize(("name", "listed", "step", "read"), [
+    ("Hovězí guláš s knedlíkem", {"mletá sladká paprika": 10}, "Cibuli orestujte a vmíchejte 2 lžičky mleté sladké papriky.", "Cibuli orestujte a vmíchejte 1,5 lžíce mleté sladké papriky."),
+    ("Kuřecí prsa na paprice", {"mletá červená paprika": 5}, "Maso posypte 1 lžičkou mleté červené papriky a osolte.", "Maso posypte 2,5 lžičky mleté červené papriky a osolte."),
+    ("Beef goulash", {"sweet paprika": 5}, "Stir in 1 teaspoon of sweet paprika.", "Stir in 2.5 teaspoons of sweet paprika."),
+    # As listed, another dish, the hot one, not clear which, and the vegetable.
+    ("Beef goulash", {"sweet paprika": 5}, "Stir in 2 teaspoons of sweet paprika.", None), ("Chicken with potatoes", {"sweet paprika": 5}, "Stir in 1 teaspoon of sweet paprika.", None),
+    ("Guláš", {"mletá pálivá paprika": 5}, "Přidejte 1 lžičku pálivé papriky.", None), ("Guláš", {"mletá sladká paprika": 5, "uzená paprika": 5}, "Přidejte 1 lžičku mleté papriky.", None),
+    ("Guláš", {"paprika": 150}, "Přidejte 1 lžičku mleté papriky.", None), ("Guláš", {"mletá paprika": 5}, "Přidejte 1 lžičku mleté papriky.", "Přidejte 2,5 lžičky mleté papriky."),
+    ("Guláš", {"mletá paprika": 60}, "Přidejte 1 lžičku mleté papriky.", None),
+    ("Guláš", {"mletá paprika": 10}, "Přidejte 1 lžičku mleté papriky, pak ještě 1 lžičku mleté papriky.", None),
+])
+def test_a_goulash_gets_the_paprika_on_its_list(name: str, listed: dict[str, float], step: str, read: str | None) -> None:
+    meal = PlannedMeal(name=name, meal_type=MealType.DINNER, steps=["Boil.", step], ingredients=[IngredientAmount(name=food, quantity_grams=grams) for food, grams in listed.items()])
+    paprika_for_goulash([meal])
+    paprika_for_goulash([meal])
+    assert meal.steps == ["Boil.", read or step]
 
 
 @pytest.mark.parametrize(("step", "read"), [
