@@ -31,6 +31,7 @@ export function HealthImport() {
         className={ui.secondary}
         // Not disabled: that would drop the focus the dialog gives back.
         aria-disabled={cooked.isPending}
+        data-used="health_import"
         onClick={() => {
           if (cooked.isPending) return;
           add.reset();

@@ -274,6 +274,9 @@ inherits the other's CSS** (`vite.config.ts` has four HTML entry points; only
   browser preview (see the mandatory two-theme check above).
 
 ## Other conventions
+- A button or switch that is a function of its own gets `data-used="<name>"` and a line in
+  `backend/app/services/feature_use.py` (`FEATURES`). The admin reads there what nobody uses. The CI job
+  "locale parity" compares the two. Plain navigation, closing and saving need none.
 - Responsiveness is JS-driven via `useIsMobile()` (the app is 100% inline
   `style={}`, so CSS `@media` can't reach it). Test mobile with
   `setMobileViewport(true)` and the preview at 375px.

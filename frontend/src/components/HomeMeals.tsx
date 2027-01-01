@@ -12,6 +12,7 @@ export function HomeMeals({ choice, startDate }: { choice: ReturnType<typeof use
   return (
     <>
       <SwitchRow
+        used="home_meals"
         label={t("planner.homeMeals")}
         note={t(some && asked === 0 ? "planner.homeMealsNone" : "planner.homeMealsHint")}
         checked={some}

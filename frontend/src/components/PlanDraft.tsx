@@ -165,6 +165,7 @@ export function PlanDraft({
         aria-pressed={on}
         // The name too: a day can hold two meals of one type.
         aria-label={t("draft.lock", { meal: `${m.name} (${typeOf(m)}, ${dayShort(d)})` })}
+        data-used="lock"
         onClick={() => onToggleLock(d, mi)}
         className={`${ui.iconButton} ${styles.lock}`}
       >
@@ -207,6 +208,7 @@ export function PlanDraft({
       {/* Always there, so the first lock does not push the days down. */}
       <button
         type="button"
+        data-used="draft_again"
         onClick={onRegenerate}
         // Nothing to keep yet; and a regenerate swaps the meals under an open editor.
         disabled={locked.size === 0 || regenerating || editing != null}
@@ -221,6 +223,7 @@ export function PlanDraft({
     <div className={isMobile ? `${styles.confirm} ${styles.confirmWide}` : styles.confirm}>
       <button
         type="button"
+        data-used="confirm_plan"
         onClick={onConfirm}
         // Confirm swaps the draft for Today, which remounts every card.
         disabled={confirming || editing != null}

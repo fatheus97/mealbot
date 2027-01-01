@@ -78,13 +78,15 @@ export function Stepper({ label, hint, note, value, min, max, onChange, fewerLab
 }
 
 /** An on/off choice drawn as a switch: a checkbox with role="switch". */
-export function SwitchRow({ label, hint, note, checked, onChange }: {
+export function SwitchRow({ label, hint, note, checked, onChange, used }: {
   label: string;
   hint?: ReactNode;
   /** A muted line under the label. */
   note?: string;
   checked: boolean;
   onChange: (next: boolean) => void;
+  /** Its name in the daily totals (utils/featureUse.ts). */
+  used?: string;
 }) {
   const id = useId();
   const noteId = useId();
@@ -102,6 +104,7 @@ export function SwitchRow({ label, hint, note, checked, onChange }: {
         type="checkbox"
         role="switch"
         className={newForm.switch}
+        data-used={used}
         aria-describedby={note ? noteId : undefined}
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}

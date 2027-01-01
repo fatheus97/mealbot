@@ -109,6 +109,7 @@ export function RestButton({ mealEntryId, dayOver = false }: {
         type="button"
         // Until the list is here, a rest already known would be asked for as new.
         disabled={data === undefined}
+        data-used="rest"
         onClick={() => {
           set.reset();
           setAsking({ count: rest?.portions ?? 1, frozen: rest?.until === null, cookedToday: false });

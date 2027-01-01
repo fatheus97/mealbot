@@ -181,7 +181,7 @@ export function PantryStaples() {
           aria-label={t("staples.newStapleLabel")}
           className={ui.field}
         />
-        <button type="button" onClick={addStaple} disabled={editsFrozen} className={ui.secondary}>
+        <button type="button" data-used="staples" onClick={addStaple} disabled={editsFrozen} className={ui.secondary}>
           {t("staples.add")}
         </button>
         <InfoHint label={t("staples.matchHintLabel")} text={t("staples.matchHint")} />

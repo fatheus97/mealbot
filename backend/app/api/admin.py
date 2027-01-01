@@ -38,6 +38,7 @@ from app.models.admin_schemas import (
     AdminUserUpdate,
     AdMoneyResponse,
     AdMoneyRow,
+    FeatureUseResponse,
     FoodNameDecision,
     FoodNameRow,
     FoodNamesResponse,
@@ -93,6 +94,7 @@ from app.services import (
 from app.services.access_request import count_pending, emails_with_accounts
 from app.services.ad_money import ad_money_report
 from app.services.admin_audit import record_admin_action
+from app.services.feature_use import feature_report
 from app.services.food_names import decide, hidden_allergens, to_decide
 from app.services.fridge_service import lock_kitchen
 from app.services.health_consent import forget_before_delete
@@ -414,6 +416,12 @@ async def stats_steps(session: AsyncSession = Depends(get_session)) -> PageSteps
     """Where visitors stop before they have an account: the anonymous daily
     totals of app.services.page_steps, last 30 Prague days."""
     return PageStepsResponse(days=REPORT_DAYS, rows=await step_report(session))
+
+
+@router.get("/stats/features", response_model=FeatureUseResponse)
+async def stats_features(session: AsyncSession = Depends(get_session)) -> FeatureUseResponse:
+    """Which buttons of the app were tapped in the last 30 days, and which were not."""
+    return await feature_report(session)
 
 
 @router.get("/stats/ads", response_model=AdMoneyResponse)

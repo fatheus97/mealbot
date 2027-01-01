@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/test-utils";
 import { AdminDashboard } from "./AdminDashboard";
@@ -22,6 +22,7 @@ vi.mock("../../api", () => ({
   fetchAdminRevenue: vi.fn(),
   fetchAdminFunnel: vi.fn(),
   fetchAdminAds: vi.fn(),
+  fetchAdminFeatures: vi.fn(),
   fetchAdminSteps: vi.fn(),
 }));
 
@@ -91,8 +92,11 @@ beforeEach(() => {
   vi.mocked(api.fetchAdminRevenue).mockResolvedValue(REVENUE);
   vi.mocked(api.fetchAdminFunnel).mockResolvedValue(FUNNEL);
   vi.mocked(api.fetchAdminAds).mockResolvedValue({ window_days: 60, ads: [] });
+  vi.mocked(api.fetchAdminFeatures).mockResolvedValue({ days: 30, since: null, rows: [] });
   vi.mocked(api.fetchAdminSteps).mockResolvedValue({ days: 30, rows: [] });
 });
+
+const section = (title: string): HTMLElement => screen.getByRole("heading", { name: title }).closest("section")!;
 
 describe("AdminDashboard", () => {
   it("renders Overview metrics by default for an admin", async () => {
@@ -160,9 +164,16 @@ describe("AdminDashboard", () => {
     window.localStorage.setItem("mealbot_is_admin", "true");
     const user = userEvent.setup();
     renderWithProviders(<AdminDashboard onExit={() => {}} />);
-    expect(await screen.findByText("Nothing counted yet.")).toBeInTheDocument();
+    expect(await within(section("Before sign-up, last 30 days")).findByText("Nothing counted yet.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "About the steps before sign-up" }));
     expect(screen.getByText(/Openings, not people/)).toBeInTheDocument();
+  });
+
+  it("lists the buttons people use", async () => {
+    window.localStorage.setItem("mealbot_is_admin", "true");
+    vi.mocked(api.fetchAdminFeatures).mockResolvedValue({ days: 30, since: "2027-01-04", rows: [{ screen: "Recipe", label: "Heart", customers: 2, ours: 1 }] });
+    renderWithProviders(<AdminDashboard onExit={() => {}} />);
+    expect(await within(section("Buttons people use, last 30 days")).findByRole("row", { name: "Heart Recipe 2 1" })).toBeInTheDocument();
   });
 
   it("explains who the activation funnel counts, on the Overview tab only", async () => {

@@ -669,6 +669,7 @@ export function Fridge({
         aria-pressed={added}
         aria-disabled={!added && useUpChips.length >= FIELD_LIMITS.ingredientsToUse}
         aria-label={t(useUpTarget === "plan_ahead" ? "fridge.addToPlan" : "fridge.addToCook", { name })}
+        data-used="use_up"
         onClick={() => useUseUpStore.getState().toggle(useUpTarget, name)}
         className={styles.add}
       >
@@ -821,7 +822,7 @@ export function Fridge({
         {onStartRestock && (
           <Menu label={t("fridge.actions")}>
             <div className={ui.menuRow}>
-              <button type="button" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
+              <button type="button" data-used="start_fresh" onClick={onStartRestock} disabled={!serverFridge} className={ui.menuItem}>
                 {t("fridge.startFresh")}
               </button>
               <InfoHint label={t("fridge.startFreshHintLabel")} text={t("fridge.startFreshHint")} />
@@ -838,6 +839,7 @@ export function Fridge({
               fridge with what was added, with no version to refuse it by. */}
           <button
             type="button"
+            data-used="fridge_add"
             onClick={openAddModal}
             disabled={!serverFridge}
             aria-label={t("fridge.addIngredient")}
@@ -848,6 +850,7 @@ export function Fridge({
           <button
             type="button"
             ref={scanButton}
+            data-used="scan"
             onClick={openScan}
             aria-label={t("fridge.scan")}
             className={`${ui.primary} ${styles.action}`}

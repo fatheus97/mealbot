@@ -341,7 +341,7 @@ export function Settings() {
       body: (
         <div className={styles.stack}>
           <div>
-            <button type="button" onClick={() => void handleExport()} disabled={exporting} className={ui.secondary}>
+            <button type="button" data-used="data_export" onClick={() => void handleExport()} disabled={exporting} className={ui.secondary}>
               {exporting ? t("settings.exporting") : t("settings.exportData")}
             </button>
           </div>

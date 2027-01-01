@@ -726,6 +726,21 @@ jobs:
               sys.exit(1)
           PY
 
+      # A button without a label is counted and never shown; a label without a
+      # button reads as a function nobody uses.
+      - name: The buttons the app counts are the ones the admin lists
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          web = "".join(p.read_text(encoding="utf-8") for p in pathlib.Path("frontend/src").rglob("*.tsx") if ".test." not in p.name)
+          app = set(re.findall(r'\b(?:data-)?used="(\w+)"', web)) | {"calendar", "cookbook"}  # the two of Navigation.tsx: usedView
+          admin = set(re.findall(r'^    "(\w+)": \(', pathlib.Path("backend/app/services/feature_use.py").read_text(encoding="utf-8"), re.MULTILINE))
+          if len(app) < 20 or app != admin:
+              print(f"::error::only in the app: {sorted(app - admin)}, only in the admin's list: {sorted(admin - app)}")
+              sys.exit(1)
+          PY
+
       - name: The pages on how long food keeps show FoodKeeper's times
         run: python3 .github/scripts/check-opened-page.py
 

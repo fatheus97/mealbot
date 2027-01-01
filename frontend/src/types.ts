@@ -1222,6 +1222,13 @@ export interface PageStepsResponse {
   rows: PageStepRow[];
 }
 
+// GET /admin/stats/features (backend FeatureUseResponse): taps, never who.
+export interface FeatureUseResponse {
+  days: number;
+  since: string | null; // the first day anything was counted
+  rows: { screen: string; label: string; customers: number; ours: number }[];
+}
+
 // --- Revenue & VAT (mirror backend admin_schemas RevenueStats) ---
 
 export interface ThresholdProgress {

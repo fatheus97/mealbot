@@ -385,7 +385,7 @@ export function CookNowForm() {
                 />
                 {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
               </div>
-              <SwitchRow label={t("cookNow.stockOnly")} note={atHome.note} checked={stockOnly} onChange={setStockOnly} />
+              <SwitchRow used="only_from_home" label={t("cookNow.stockOnly")} note={atHome.note} checked={stockOnly} onChange={setStockOnly} />
               <DietChoice
                 dietTypes={dietTypes}
                 allergens={allergens}
@@ -456,6 +456,7 @@ export function CookNowForm() {
             <button
               ref={generateRef}
               type="button"
+              data-used="cook_now"
               onClick={() => atHome.start(handleGenerate)}
               disabled={generateMutation.isPending || (needsConsent && !healthConsent)}
               className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}
@@ -562,6 +563,7 @@ export function CookNowForm() {
                     <div className={card.missing} style={cookedEntry || savedEntry ? { visibility: "hidden" } : undefined}>
                       <button
                         type="button"
+                        data-used="missing"
                         onClick={() => setMissing(true)}
                         // The recipe on its way to the server has to stay the one here.
                         disabled={favoriteRecipeMutation.isPending || cookMutation.isPending}

@@ -410,6 +410,7 @@ export function Cookbook() {
             <button
               ref={startRef}
               type="button"
+              data-used="cook_mode"
               onClick={() => startCooking(shown)}
               title={t("meal.startCookingTitle")}
               className={isMobile ? `${ui.primary} ${ui.tall} ${card.grow}` : `${ui.primary} ${card.grow}`}
@@ -421,6 +422,7 @@ export function Cookbook() {
         )}
         <button
           type="button"
+          data-used="copy_recipe"
           onClick={() => void copyRecipe(shown)}
           aria-label={t("cookbook.copyLabel")}
           className={ui.secondary}

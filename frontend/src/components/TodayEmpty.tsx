@@ -60,7 +60,7 @@ export function TodayEmpty({ onOpenPlan }: { onOpenPlan: OnOpenPlan }) {
           {t(ended ? "today.planNext" : "nav.newMeal")}
         </button>
         {ended && (
-          <button type="button" onClick={() => setFinishingId(ended.id)} className={ui.secondary}>
+          <button type="button" data-used="finish_plan" onClick={() => setFinishingId(ended.id)} className={ui.secondary}>
             {t("plans.finish")}
           </button>
         )}

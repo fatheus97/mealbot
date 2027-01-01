@@ -61,6 +61,7 @@ export function RecipeSteps({ steps, timerLabel, reopenKey }: Props) {
               type="button"
               style={inlineTimer}
               title={t("cook.startTimer")}
+              data-used="timer"
               onClick={() => actions?.start(secs, timerLabel!, reopenKey)}
             >
               {seg.text}

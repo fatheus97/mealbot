@@ -924,7 +924,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // screen, which says what finishing does before anything happens: no
   // confirmation needed beside it.
   const finishAction = !isFinished ? (
-    <button type="button" onClick={() => setFinishOpen(true)} className={ui.primary}>
+    <button type="button" data-used="finish_plan" onClick={() => setFinishOpen(true)} className={ui.primary}>
       {t("planner.finish")}
     </button>
   ) : null;
@@ -1010,6 +1010,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             moreLabel={t("form.morePeople")}
           />
           <SwitchRow
+            used="own_days"
             label={t("planner.customizeDays")}
             note={t("planner.customizeDaysHint")}
             checked={customizeDays}
@@ -1072,6 +1073,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
           </div>
           <SwitchRow
+            used="only_from_home"
             label={t("planner.stockOnly")}
             hint={<InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />}
             note={atHome.note}
@@ -1142,6 +1144,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         <button
           ref={generateRef}
           type="button"
+          data-used="new_plan"
           onClick={() => atHome.start(handleGenerate)}
           disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
           className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}

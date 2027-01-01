@@ -28,6 +28,7 @@ import type {
   FunnelStatsResponse,
   AdMoneyResponse,
   FoodNamesResponse,
+  FeatureUseResponse,
   PageStepsResponse,
   FavoriteRecipeRequest,
   InviteCreateRequest,
@@ -606,6 +607,17 @@ export async function fetchAdminFunnel(): Promise<FunnelStatsResponse> {
   const res = await authFetch("/admin/stats/funnel");
   if (!res.ok) throw new Error(`Admin funnel failed: ${res.status}`);
   return res.json();
+}
+
+export async function fetchAdminFeatures(): Promise<FeatureUseResponse> {
+  const res = await authFetch("/admin/stats/features");
+  if (!res.ok) throw new Error(`Admin features failed: ${res.status}`);
+  return res.json();
+}
+
+/** The names of the buttons tapped since the last call (utils/featureUse.ts). `keepalive` lets it outlive the page. */
+export async function reportFeatures(names: string[]): Promise<void> {
+  await authFetch("/feature-use", { method: "POST", keepalive: true, body: JSON.stringify({ names }) });
 }
 
 export async function fetchAdminSteps(): Promise<PageStepsResponse> {

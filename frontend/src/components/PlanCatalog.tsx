@@ -238,6 +238,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
                 where the copy is dated and confirmed. */}
             <button
               type="button"
+              data-used="repeat_plan"
               onClick={() => handleRepeat(plan, plan.start_date ?? null)}
               disabled={repeating || (needsConsent && !healthConsent)}
               className={ui.menuItem}
@@ -254,7 +255,7 @@ export function PlanCatalog({ onOpenPlan }: PlanCatalogProps) {
             {/* Opens the finish screen, which says what finishing does
                 before anything happens (board P-Plans). */}
             {confirmed && (
-              <button type="button" onClick={() => setFinishingId(plan.id)} className={ui.menuItem}>
+              <button type="button" data-used="finish_plan" onClick={() => setFinishingId(plan.id)} className={ui.menuItem}>
                 {t("plans.finish")}
               </button>
             )}

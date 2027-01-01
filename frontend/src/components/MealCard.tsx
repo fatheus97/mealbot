@@ -292,15 +292,15 @@ export function MealCard({
                 {showCookToggle && (
                   <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
                     {onAnother && (
-                      <button type="button" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
+                      <button type="button" data-used="swap" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
                     )}
                     {onMissing && meal.ingredients.length > 0 && (
-                      <button type="button" onClick={onMissing} className={ui.secondary}>
+                      <button type="button" data-used="missing" onClick={onMissing} className={ui.secondary}>
                         {t("missing.button")}
                       </button>
                     )}
                     {onMove && (
-                      <button type="button" onClick={onMove} className={ui.secondary}>
+                      <button type="button" data-used="move_meal" onClick={onMove} className={ui.secondary}>
                         {t(isToday ? "move.today" : "move.other")}
                       </button>
                     )}
@@ -327,6 +327,7 @@ export function MealCard({
           {showStart && (
             <button
               type="button"
+              data-used="cook_mode"
               onClick={onStartCooking}
               title={t("meal.startCookingTitle")}
               className={wide ? `${ui.primary} ${styles.grow}` : `${ui.primary} ${ui.tall} ${styles.grow}`}
@@ -337,6 +338,7 @@ export function MealCard({
           {showCookToggle && (
             <button
               type="button"
+              data-used="cooked"
               onClick={onCookToggle}
               disabled={cookTogglePending}
               aria-pressed={isCooked}
@@ -360,6 +362,7 @@ export function MealCard({
           {showLock && (
             <button
               type="button"
+              data-used="lock"
               onClick={onToggleFreeze}
               aria-pressed={isFrozen}
               title={isFrozen ? t("meal.unfreezeTitle") : t("meal.freezeTitle")}
@@ -369,7 +372,7 @@ export function MealCard({
             </button>
           )}
           {showEdit && (
-            <button type="button" onClick={onStartEdit} title={t("meal.editTitle")} className={ui.secondary}>
+            <button type="button" data-used="edit_recipe" onClick={onStartEdit} title={t("meal.editTitle")} className={ui.secondary}>
               {t("meal.edit")}
             </button>
           )}
