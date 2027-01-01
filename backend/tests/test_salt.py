@@ -173,6 +173,8 @@ def test_other_salt_stays(foods: dict[str, float], steps: tuple[str, ...]) -> No
     (("Mix it with half a teaspoon of salt and serve.",), (f"Mix it with half a teaspoon of salt. {EN}",)),  # a lone "Serve." says nothing
     (("Add a pinch of salt.", "Toss the salad with the dressing, top with the chicken, and serve."), ("Add a pinch of salt.", f"Toss the salad with the dressing and top with the chicken. {EN}")),
     (("Add a pinch of salt.", "Cook the peas, carrots, and serve hot."), ("Add a pinch of salt.", f"Cook the peas, carrots. {EN} Serve hot.")),
+    (("Add a pinch of salt.", "Toss the spinach, white beans, and serve."), ("Add a pinch of salt.", f"Toss the spinach, white beans. {EN}")),  # no Czech verb
+    (("Add a pinch of salt.", "Cook the rice, add the peas, stir and serve."), ("Add a pinch of salt.", f"Cook the rice, add the peas and stir. {EN}")),
     (("Přidejte špetku soli.", "Panenku nechte odpočinout, nakrájejte ji na plátky a podávejte s omáčkou."), ("Přidejte špetku soli.", f"Panenku nechte odpočinout a nakrájejte ji na plátky. {CZ} Podávejte s omáčkou.")),
     (("Přidejte špetku soli.", "Nakrájejte a podávejte teplé."), ("Přidejte špetku soli.", f"{CZ} Nakrájejte a podávejte teplé.")),
     (("Add a pinch of salt.", "Divide it between 2 bowls, then bake for 10 minutes."), ("Add a pinch of salt.", f"{EN} Divide it between 2 bowls, then bake for 10 minutes.")),

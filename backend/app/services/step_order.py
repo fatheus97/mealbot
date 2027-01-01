@@ -33,10 +33,11 @@ _TO_FINISH: Final = 3
 
 
 #: "Toss with the dressing, top with the chicken": its "and" went with "and serve".
-_CZECH_VERB: Final = re.compile(r", \w+te\b[^,]*$", re.IGNORECASE)
 _LAST_OF_THREE: Final = re.compile(
-    r",(?: and)? (?=(?:\w+te|toss|top|stir|mix|sprinkle|drizzle|garnish|add|season|dress|pour|fold|spoon|cook|simmer|bake|arrange|combine|scatter|squeeze)\b[^,]*$)", re.IGNORECASE,
+    r",(?: and)? (?=(?:toss|top|stir|mix|sprinkle|drizzle|garnish|add|season|dress|pour|fold|spoon|cook|simmer|bake|arrange|combine|scatter|squeeze)\b[^,]*$)", re.IGNORECASE,
 )
+#: "nakrájejte", but in Czech and Slovak only: "white beans" end the same way.
+_LAST_OF_THREE_CS: Final = re.compile(r", (?=\w+te\b[^,]*$)", re.IGNORECASE)
 
 
 def sauce_before_pasta(meals: Iterable[PlannedMeal]) -> None:
@@ -61,7 +62,7 @@ def serving_apart(sentence: str) -> tuple[str, str]:
     said = sentence.strip()
     if found := _SERVING.search(said):
         before, after = said[:found.start()].rstrip(" ,;"), said[found.end():]
-        before = _LAST_OF_THREE.sub(" a " if _CZECH_VERB.search(before) else " and ", before)
+        before = _LAST_OF_THREE.sub(" and ", before) if after.lower().startswith("serve") else _LAST_OF_THREE_CS.sub(" a ", before)
         return f"{before}." if before else "", after[:1].upper() + after[1:]
     return "", said
 
