@@ -72,7 +72,7 @@ from app.services.salt import (
     salt_to_taste,
     taste_a_main,
 )
-from app.services.seasonings import list_what_is_used, pepper_gently
+from app.services.seasonings import list_what_is_used, paprika_for_goulash, pepper_gently
 from app.services.step_amounts import BATTER, lemon_as_listed, thicken_batter
 from app.services.step_order import pasta_waits, sauce_before_pasta, toast_before_eggs
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
@@ -191,6 +191,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     salt_the_eggs([meal], req.youngest, req.diet_types)
     cover_or_drain([meal])
     pepper_gently([meal])
+    paprika_for_goulash([meal])
     lemon_as_listed([meal])
     list_what_is_used([meal])
     sauce_before_pasta([meal])

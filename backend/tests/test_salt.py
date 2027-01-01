@@ -170,7 +170,13 @@ def test_other_salt_stays(foods: dict[str, float], steps: tuple[str, ...]) -> No
      ("Fry the beef.", f"Add half a teaspoon of salt and toss for 2 minutes. {EN} Serve hot with the rice.")),
     (("Maso osolte půl lžičkou soli.", "Brambory sceďte a podávejte s masem."), ("Maso osolte půl lžičkou soli.", f"Brambory sceďte. {CZ} Podávejte s masem.")),
     (("Maso osolte půl lžičkou soli.", "Špagety na talíři posypte 50 g parmazánu."), ("Maso osolte půl lžičkou soli.", f"{CZ} Špagety na talíři posypte 50 g parmazánu.")),
-    (("Mix it with half a teaspoon of salt and serve.",), (f"Mix it with half a teaspoon of salt. {EN} Serve.",)),
+    (("Mix it with half a teaspoon of salt and serve.",), (f"Mix it with half a teaspoon of salt. {EN}",)),  # a lone "Serve." says nothing
+    (("Add a pinch of salt.", "Toss the salad with the dressing, top with the chicken, and serve."), ("Add a pinch of salt.", f"Toss the salad with the dressing and top with the chicken. {EN}")),
+    (("Add a pinch of salt.", "Cook the peas, carrots, and serve hot."), ("Add a pinch of salt.", f"Cook the peas, carrots. {EN} Serve hot.")),
+    (("Add a pinch of salt.", "Toss the spinach, white beans, and serve."), ("Add a pinch of salt.", f"Toss the spinach, white beans. {EN}")),  # no Czech verb
+    (("Add a pinch of salt.", "Cook the rice, add the peas, stir and serve."), ("Add a pinch of salt.", f"Cook the rice, add the peas and stir. {EN}")),
+    (("Přidejte špetku soli.", "Panenku nechte odpočinout, nakrájejte ji na plátky a podávejte s omáčkou."), ("Přidejte špetku soli.", f"Panenku nechte odpočinout a nakrájejte ji na plátky. {CZ} Podávejte s omáčkou.")),
+    (("Přidejte špetku soli.", "Nakrájejte a podávejte teplé."), ("Přidejte špetku soli.", f"{CZ} Nakrájejte a podávejte teplé.")),
     (("Add a pinch of salt.", "Divide it between 2 bowls, then bake for 10 minutes."), ("Add a pinch of salt.", f"{EN} Divide it between 2 bowls, then bake for 10 minutes.")),
     # Raw lentils and a salad in two bowls cannot be tasted.
     (("Add the lentils and half a teaspoon of salt.", "Simmer for 25 minutes until tender, then serve hot."), ("Add the lentils and half a teaspoon of salt.", f"Simmer for 25 minutes until tender. {EN} Serve hot.")),
@@ -238,9 +244,14 @@ def test_noodles_for_soy_sauce_and_sweet_rice_need_no_salt() -> None:
     ({"vajcia": 220, "soľ": 3}, "Rozbite 4 vajcia a pridajte štipku soli.", "Rozbite 4 vajcia a pridajte štvrť lyžičky soli."),
     ({"eggs": 220, "cheddar cheese": 60, "salt": 4}, "Whisk 4 eggs with half a teaspoon of salt.", "Whisk 4 eggs with a quarter teaspoon of salt."),
     ({"vejce": 220, "párky": 200, "sůl": 3}, "Přidejte k vejcím 1 lžičku soli.", "Přidejte k vejcím čtvrt lžičky soli."),
-    # It stays: two eggs, a child's little salt, ham beside, other salt, pancakes, the water for the eggs.
-    ({"eggs": 110, "salt": 2}, "Whisk 2 eggs with a pinch of salt.", None), ({"eggs": 220, "salt": 1}, "Whisk 4 eggs with a pinch of salt.", None),
+    # However little is on the list, and with a pinch for the tomatoes beside.
+    ({"eggs": 220, "salt": 0.5}, "Whisk 4 eggs with a pinch of salt.", "Whisk 4 eggs with a quarter teaspoon of salt."),
+    ({"eggs": 165, "ricotta cheese": 80, "salt": 0.5}, "Whisk 3 eggs with a pinch of salt.", "Whisk 3 eggs with a quarter teaspoon of salt."),
+    ({"eggs": 220, "salt": 1}, "Mash the avocado with a pinch of salt. Whisk 4 eggs with a pinch of salt.", "Mash the avocado with a pinch of salt. Whisk 4 eggs with a quarter teaspoon of salt."),
+    # It stays: two eggs, ham or soy sauce beside, other salt, pancakes, the water for the eggs.
+    ({"eggs": 110, "salt": 2}, "Whisk 2 eggs with a pinch of salt.", None), ({"eggs": 220, "soy sauce": 15, "salt": 2}, "Whisk 4 eggs with the soy sauce and a pinch of salt.", None),
     ({"eggs": 220, "ham": 80, "salt": 2}, "Whisk 4 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "salt": 2}, "Salt the avocado with a pinch of salt and the tomatoes with a pinch of salt. Whisk 4 eggs with a pinch of salt.", None),
     ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with a pinch of salt. Mash the potatoes with half a teaspoon of salt.", None),
     ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with half a teaspoon of salt.", None),
     ({"eggs": 165, "plain flour": 150, "salt": 2}, "Whisk 3 eggs with a pinch of salt.", None),

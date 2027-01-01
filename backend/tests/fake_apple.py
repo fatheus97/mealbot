@@ -7,7 +7,6 @@ environment all go through Apple's own library.
 """
 
 import json
-import time
 from base64 import b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -41,8 +40,12 @@ _LEAF_OID = "1.2.840.113635.100.6.11.1"
 _INTERMEDIATE_OID = "1.2.840.113635.100.6.2.1"
 
 
+#: One clock for what Apple signs and for when we ask.
+_CLOCK = steady_clock()
+
+
 def now_ms() -> int:
-    return int(time.time() * 1000)
+    return int(_CLOCK.time() * 1000)
 
 
 class Chain(NamedTuple):
@@ -226,7 +229,7 @@ class FakeApple:
 def install(monkeypatch: pytest.MonkeyPatch) -> FakeApple:
     """Configure Apple and answer for it."""
     fake = FakeApple()
-    monkeypatch.setattr(apple_service, "time", steady_clock())
+    monkeypatch.setattr(apple_service, "time", _CLOCK)
     key = ec.generate_private_key(ec.SECP256R1()).private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,
