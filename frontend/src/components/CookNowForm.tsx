@@ -357,6 +357,7 @@ export function CookNowForm() {
               </div>
               <Stepper
                 label={t("cookNow.people")}
+                note={eaterChoice.childrenInPart && peopleCount === eaterChoice.portions ? t("eaters.childrenInPart") : undefined}
                 value={peopleCount}
                 min={1}
                 max={10}

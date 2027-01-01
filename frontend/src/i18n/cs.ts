@@ -386,6 +386,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
   "eaters.hintRepeat":
     "Opakovaný jídelníček se zkopíruje pro všechny, kdo jsou tu zaškrtnutí. Jeho jídla se zkontrolují podle jejich uložených alergií a dětské stravy, a pokud některé nevyhovuje, kopie se odmítne. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
+  "eaters.childrenInPart": "Malé dítě sní jen část porce, proto je tu méně osob, než je zaškrtnutých.",
   "eaters.you": "{email} (vy)",
   "eaters.summaryTitle": "Jejich uložené diety a alergie, přidané k tomu, co vyberete níže:",
   "eaters.summaryTitleRepeat": "Jejich uložené diety a alergie, pro které se kopie vytvoří:",
