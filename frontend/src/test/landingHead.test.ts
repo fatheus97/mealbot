@@ -20,6 +20,15 @@ import tokens from "../../public/brand/tokens.json";
 const distIndexPath = resolve(process.cwd(), "dist/index.html");
 const hasBuiltOutput = existsSync(distIndexPath);
 
+describe.each(["index.html", "cs/index.html"])("the iPhone app on %s", (file) => {
+  const page = readFileSync(resolve(process.cwd(), file), "utf-8");
+
+  it("is offered by Safari's banner and by a link, both to the same app", () => {
+    const ids = [/<meta name="apple-itunes-app" content="app-id=(\d+)" \/>/, /<a href="https:\/\/apps\.apple\.com\/app\/id(\d+)"/, /"installUrl": "https:\/\/apps\.apple\.com\/app\/id(\d+)"/];
+    expect(ids.map((id) => page.match(id)?.[1])).toEqual(Array(3).fill("6852156242"));
+  });
+});
+
 describe("landing <head> (built dist/index.html)", () => {
   // Nothing enforces build-before-test ordering here — `npm test` is plain
   // `vitest run` with no pretest step, so this only holds today because

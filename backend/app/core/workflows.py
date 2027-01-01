@@ -240,7 +240,7 @@ _COOK: Final = Flow(
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
             Step("cook.health", "Apple Health and Health Connect", "An adult's serving, only when every figure is known. "
-                 "Only in the phone apps. Meals cooked before can be added in Settings. The phone does not tell us, so there is no number.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
+                 "Only in the phone apps. Meals cooked before can be added in Settings. The phone does not tell us, so there is no number.", OUTSIDE, "frontend/src/health/appleHealth.ts"),
             Step("cook.waste", "Thrown away", "What went to waste and why. Not counted here on purpose.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
         ),
@@ -338,8 +338,8 @@ _CUSTOMER: Final = Flow(
         (Step("customer.trial", "Trial", "Starts with a card. One for a household and for a card.", PERSON, "app/services/trial_guard.py:capture_and_enforce"),),
         (
             Step("customer.web", "Pays on the web", "Stripe.", OUTSIDE, "app/services/stripe_service.py:create_checkout_session"),
-            Step("customer.apple", "Pays in the iPhone app", "Waits for the release in the App Store.",
-                 OUTSIDE, "app/services/apple_service.py:apply_state", READY),
+            Step("customer.apple", "Pays in the iPhone app", "Apple takes the payment and tells our server, which gives the access.",
+                 OUTSIDE, "app/services/apple_service.py:apply_state"),
             Step("customer.google", "Pays in the Android app", "Waits for the release on Google Play.",
                  OUTSIDE, "app/services/google_play_service.py:sync", READY),
         ),
@@ -391,7 +391,7 @@ _RELEASE: Final = Flow(
               JOB, ".github/workflows/uptime.yml"),),
         (
             Step("release.iphone", "The iPhone app", "Shows the live app, so most changes need no new version.",
-                 OUTSIDE, ".github/workflows/ios.yml", READY),
+                 OUTSIDE, ".github/workflows/ios.yml"),
             Step("release.android", "The Android app", "In Google's internal test.",
                  OUTSIDE, ".github/workflows/android.yml", READY),
         ),
