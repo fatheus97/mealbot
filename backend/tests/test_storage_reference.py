@@ -186,7 +186,7 @@ class TestShippedCookKeys:
         ("cs", "vepřová žebra", "pork"),
         ("en", "pork gravy", None),
         ("cs", "vepřové sádlo", None),  # the whole name has to match, not its first word
-        ("en", "sausages", None),  # as often cooked already
+        ("en", "sausages", None),  # the nutrition table has them
         ("cs", "whole duck", None),  # one list per index
     ])
     def test_word_order_and_punctuation_fold(self, lang: str, name: str, category: str | None) -> None:
