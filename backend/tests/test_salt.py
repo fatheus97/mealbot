@@ -251,6 +251,7 @@ def test_noodles_for_soy_sauce_and_sweet_rice_need_no_salt() -> None:
     # It stays: two eggs, ham or soy sauce beside, other salt, pancakes, the water for the eggs.
     ({"eggs": 110, "salt": 2}, "Whisk 2 eggs with a pinch of salt.", None), ({"eggs": 220, "soy sauce": 15, "salt": 2}, "Whisk 4 eggs with the soy sauce and a pinch of salt.", None),
     ({"eggs": 220, "ham": 80, "salt": 2}, "Whisk 4 eggs with a pinch of salt.", None),
+    ({"eggs": 220, "salt": 2}, "Salt the avocado with a pinch of salt and the tomatoes with a pinch of salt. Whisk 4 eggs with a pinch of salt.", None),
     ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with a pinch of salt. Mash the potatoes with half a teaspoon of salt.", None),
     ({"eggs": 220, "potatoes": 400, "salt": 4}, "Whisk 4 eggs with half a teaspoon of salt.", None),
     ({"eggs": 165, "plain flour": 150, "salt": 2}, "Whisk 3 eggs with a pinch of salt.", None),
