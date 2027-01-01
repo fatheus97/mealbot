@@ -182,6 +182,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "All 42 tables of one to three grown-ups with one or two children from 1 to 10 years, a dish for one meal and for two: portions cooked against the sum of what each eats. Too much by 15 % or more: 40 of 84 before, 5 after"),
     Measured("plan.day", _JAN1, "Recipes with a fault that would annoy a cook or spoil the dish", "63 of 226", "31 of 182",
              "December's recipes, and those of 1 January, both after our rules of the day and read by two AIs in the role of a cook that did not know our code. Not the same dishes. Most often: pieces of chicken breast fried too long, too much salt on the meat, no time for the oven to get hot"),
+    Measured("plan.wording", _JAN1, "Recipes that boil potatoes, pasta or grains in unsalted water", "8 of 65", "0 of 65",
+             "recorded recipes of 1 January with salt on the list. A cook called such a dish bland even when it is tasted at the end. Where a small child eats, the water stays as it is"),
     Measured("plan.wording", _JAN1, "Recipes that salt the meat or the whole dish too much", "34 of 173", "0 of 173",
              "recorded recipes of 1 January with salt, over 1.25 % of the meat's weight or 0.7 % of the dish's. 24 of them English: the model now writes “1 tsp salt” on 300 g of chicken where the list has 4 g for everything"),
     Measured("plan.wording", _JAN1, "Recipes that fry pieces of chicken or turkey breast for more than 8 minutes", "13 of 160", "0 of 160",

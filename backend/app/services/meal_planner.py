@@ -79,7 +79,7 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.rule_counts import count_rule
-from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_the_water, salt_to_taste, taste_a_main
 from app.services.step_amounts import thicken_batter
 from app.services.step_order import sauce_before_pasta
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
@@ -443,6 +443,7 @@ async def ask_and_screen[A: _DayAnswer](
         salt_as_listed(day.meals)  # after it: the salt is in spoons by then
         salt_to_taste(day.meals)
         taste_a_main(day.meals)
+        salt_the_water(day.meals, youngest, diet_types)
         sauce_before_pasta(day.meals)
         allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)

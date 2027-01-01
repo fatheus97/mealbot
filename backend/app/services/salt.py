@@ -4,10 +4,12 @@ Grams of salt in 100 g are the American table's (USDA FoodData Central, SR Legac
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Container, Iterable
 from functools import partial
 from typing import Final
 
+from app.core.ages import AgeBand
+from app.core.dietary import DietType
 from app.core.meal_types import MAIN_MEALS
 from app.models.plan_models import PlannedMeal
 
@@ -60,6 +62,21 @@ _SIZES: Final = {
     _PINCHED: ("špetku", "špetkou", "a pinch of "), 0.25: ("čtvrt lžičky", "čtvrt lžičkou", "a quarter teaspoon of "),
     0.5: ("půl lžičky", "půl lžičkou", "half a teaspoon of "), 1.0: ("1 lžičku", "1 lžičkou", "1 teaspoon of "),
 }
+#: What is boiled in water that is poured away, or in as much as it takes.
+_BOILED: Final = re.compile(
+    r"brambor|batát|zemiak|potato|těstovin|cestovin|špaget|penne|nudl|rezanc|pasta\b|spaghetti|macaroni|noodle|rýž|ryž|\brice|quino|bulgur", re.IGNORECASE,
+)
+_BOILS: Final = re.compile(r"\b(?:u|po|do)?vař|\b(?:u|po)?var[ít]|\bboil|\bcook\b|\bsimmer", re.IGNORECASE)
+_THE_WATER: Final = re.compile(
+    r"\b(?:(?:ve?|vo|so?|se) )?(?:(?:vroucí|vařící|vriac\w+|studen\w+|horkou|horké) )?(?P<cz>vod(?:ou|ě|e))\b"
+    r"|\bdo (?:(?:vroucí|vařící|vriacej|studené|studenej|horké) )?(?P<into>vody)\b"
+    r"|\b(?:in|of|with|bring) (?:(?:boiling|simmering|cold|hot|fresh|a pot of|plenty of|enough) )*(?P<en>water)\b", re.IGNORECASE,
+)
+_WASHED: Final = re.compile(r"(?:rins|wash|soak|proplách|opláchn|omyj|umyj|namoč|\bpod\b|under)(?:(?! (?:and|then|a|poté|pak|potom) )[^,;])*$", re.IGNORECASE)
+_STEAMED: Final = re.compile(r"steam|\bpář|\bpar[eou]|vej|vajc|\begg", re.IGNORECASE)
+_SAID_SALT: Final = re.compile(r"\bsol|\bsůl|\bsoľ|osol|\bsalt", re.IGNORECASE)
+_MEASURED: Final = re.compile(r"\d ?(?:ml|l|g|cups?) (?:(?:of|cold|hot|boiling|studen\w+|hork\w+|vroucí|vriac\w+|teplé|teplej) ){0,2}(?:vod|water)", re.IGNORECASE)
+_SALTED: Final = {"vodou": "osolenou vodou", "vodě": "osolené vodě", "vode": "osolenej vode", "water": "salted water"}
 _TO_TASTE: Final = {
     "cz": "Jídlo ochutnejte a podle potřeby dosolte.",
     "sk": "Jedlo ochutnajte a podľa potreby dosoľte.",
@@ -128,12 +145,44 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
     teaspoon is right for eggs and toast and little for a pound of potatoes."""
     for meal in meals:
         said = " ".join(meal.steps)
-        sugar = sum(ing.quantity_grams for ing in meal.ingredients if _SWEET.search(ing.name))
-        sweet = sugar > _SWEET_DISH * sum(ing.quantity_grams for ing in meal.ingredients)
-        if meal.meal_type not in MAIN_MEALS or _TASTED.search(said) or sweet:
+        if meal.meal_type not in MAIN_MEALS or _TASTED.search(said) or _sweet(meal):
             continue
         if amount := _SPOON.search(said) or _PINCH.search(said):
             meal.steps = _tasted(meal.steps, "en" if amount["en"] else "sk" if amount["sk"] else "cz")
+
+
+def salt_the_water(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets: Container[DietType]) -> None:
+    """Potatoes, pasta and grains are boiled in salted water, in place. Salt on top later does not get into them.
+    Not for a small child (prompts/_portions.jinja) nor for a diet low in salt, and not where the
+    water is measured, because then it is eaten."""
+    if youngest not in (None, AgeBand.SCHOOL) or DietType.DASH in diets:
+        return
+    for meal in meals:
+        listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))
+        if not listed or in_broth_and_sauces(meal) >= listed or _sweet(meal):
+            continue
+        for n, step in enumerate(meal.steps):
+            after = " ".join(said for said in meal.steps[n + 1:n + 2] if not _MEAT.search(said))  # the salt there is the meat's
+            if not _BOILED.search(step) or _SAID_SALT.search(f"{step} {after}") or _MEASURED.search(step):
+                continue
+            meal.steps[n] = "".join(_in_salted_water(said) for said in _SENTENCE.findall(step))
+
+
+def _in_salted_water(said: str) -> str:
+    if not _BOILS.search(said) or _STEAMED.search(said):
+        return said
+    for water in _THE_WATER.finditer(said):
+        if not _WASHED.search(said[:water.start()] + water[0]):
+            noun = water.lastgroup or ""
+            salted = _SALTED[water[noun].lower()] if noun != "into" else "osolené vody" if re.search("[řěů]", said) else "osolenej vody"
+            before = re.sub(r"\b([vV])[eo] $", r"\1 ", said[:water.start(noun)])
+            return f"{before}{salted}{said[water.end(noun):]}"
+    return said
+
+
+def _sweet(meal: PlannedMeal) -> bool:
+    sugar = sum(ing.quantity_grams for ing in meal.ingredients if _SWEET.search(ing.name))
+    return sugar > _SWEET_DISH * sum(ing.quantity_grams for ing in meal.ingredients)
 
 
 def _tasted(steps: list[str], language: str) -> list[str]:

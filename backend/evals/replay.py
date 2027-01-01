@@ -64,7 +64,7 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
-from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_the_water, salt_to_taste, taste_a_main
 from app.services.step_amounts import BATTER, thicken_batter
 from app.services.step_order import pasta_waits, sauce_before_pasta
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
@@ -178,6 +178,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     salt_as_listed([meal])
     salt_to_taste([meal])
     taste_a_main([meal])
+    salt_the_water([meal], req.youngest, req.diet_types)
     sauce_before_pasta([meal])
     allow_for_the_work([meal])
     return meal
@@ -314,10 +315,14 @@ def _ovens(recordings: Sequence[Recording]) -> list[Number]:
     return [cold]
 
 
+_BOILED_IN_WATER: Final = re.compile(r"(?:potato|pasta|noodle|\brice|quinoa|brambor|těstovin|nudl|rýž)[^.]*(?:\bwater|\bvod)", re.IGNORECASE)
+
+
 def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
-    """How often the model makes two faults a cook named most in January 2027, which our rules put right."""
+    """How often the model makes three faults a cook named in January 2027, which our rules put right."""
     salty = Number("plan.wording", "recipes that salt the meat or the dish too much, now as listed")
     dry = Number("plan.wording", "recipes that fry pieces of chicken breast too long, now 8 minutes")
+    plain = Number("plan.wording", "recipes that boil potatoes, pasta or grains in unsalted water, now salted")
     for r in recordings:
         for meal in r.answer.meals:
             tidy = meal.model_copy(deep=True)
@@ -327,11 +332,15 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             salt_as_listed([tidy])
             if re.search(r"\b(?:sůl|soľ|salt)(?:;|$)", foods, re.IGNORECASE):
                 salty.count(tidy.steps != steps, meal.name)
+                steps = list(tidy.steps)
+                salt_the_water([tidy], r.request.youngest, r.request.diet_types)
+                if _BOILED_IN_WATER.search(" ".join(steps)):
+                    plain.count(tidy.steps != steps, meal.name)
             steps = list(tidy.steps)
             fry_pieces_briefly([tidy])
             if re.search(r"(?:kuřecí|krůtí|kuracie|chicken|turkey) (?:prs|breast)", foods, re.IGNORECASE):
                 dry.count(tidy.steps != steps, meal.name)
-    return [salty, dry]
+    return [salty, dry, plain]
 
 
 #: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
