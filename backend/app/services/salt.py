@@ -62,6 +62,18 @@ _SIZES: Final = {
     _PINCHED: ("špetku", "špetkou", "a pinch of "), 0.25: ("čtvrt lžičky", "čtvrt lžičkou", "a quarter teaspoon of "),
     0.5: ("půl lžičky", "půl lžičkou", "half a teaspoon of "), 1.0: ("1 lžičku", "1 lžičkou", "1 teaspoon of "),
 }
+_EGG: Final = re.compile(r"(?:\w+ )?(?:vejce|vajc(?:e|ia)|vajíčk[oa]|eggs?)", re.IGNORECASE)
+_BEATEN: Final = re.compile(r"vej|vajc|vajíč|\beggs?\b", re.IGNORECASE)
+_THREE_EGGS: Final = 150
+_FIVE_EGGS: Final = 290
+_BRINGS_SALT: Final = re.compile(
+    r"\bsýr|\bsyr|eidam|gouda|čedar|cheddar|parmez|parmaz|\bfeta|balkán|halloumi|cheese|šunk|ham\b|párk|párok|sausage|klobás|slanin|bacon|salám|salami|prosciut|chorizo|oliv[ay]\b|olives",
+    re.IGNORECASE,
+)
+_SALTY_BESIDE: Final = 40
+_FLOUR: Final = re.compile(r"\bmouk|\bmúk|flour|vločk|\boats?\b", re.IGNORECASE)
+_EGGS_IN_DOUGH: Final = 50
+_ONE_PINCH: Final = re.compile(r"(?:\b(?:1|a|one) )?(?:\bpinch of (?=(?:\w+ )?salt\b)|\b(?:špetku|špetkou|štipku|štipkou)(?= soli\b))", re.IGNORECASE)
 #: What is boiled in water that is poured away, or in as much as it takes.
 _BOILED: Final = re.compile(
     r"brambor|batát|zemiak|potato|těstovin|cestovin|špaget|penne|nudl|rezanc|pasta\b|spaghetti|macaroni|noodle|rýž|ryž|\brice|quino|bulgur", re.IGNORECASE,
@@ -152,6 +164,36 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
             continue
         if amount := _SPOON.search(said) or _PINCH.search(said):
             meal.steps = _tasted(meal.steps, "en" if amount["en"] else "sk" if amount["sk"] else "cz")
+
+
+def salt_the_eggs(meals: Iterable[PlannedMeal]) -> None:
+    """A pinch is little for three eggs and more, and half a teaspoon is much where ham, sausages or cheese
+    salt them too: a level quarter of a teaspoon in both, in place. Where the list has as little, it stays:
+    there a small child eats."""
+    for meal in meals:
+        eggs = sum(ing.quantity_grams for ing in meal.ingredients if _EGG.fullmatch(ing.name.strip()))
+        listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))
+        salty = sum(ing.quantity_grams for ing in meal.ingredients if _BRINGS_SALT.search(ing.name)) >= _SALTY_BESIDE
+        said = " ".join(meal.steps)
+        dough = any(_FLOUR.search(ing.name) and ing.quantity_grams >= _EGGS_IN_DOUGH for ing in meal.ingredients)
+        if not _THREE_EGGS <= eggs <= _FIVE_EGGS or listed < 2 or dough or _sweet(meal):
+            continue
+        few = len(_PINCH.findall(said)) == 1 and not _SPOON.search(said) and not salty
+        for n, step in enumerate(meal.steps):
+            meal.steps[n] = "".join(
+                sentence if not _BEATEN.search(sentence) or _IN_WATER.search(sentence)
+                else _with(_ONE_PINCH.sub(_quarter, sentence)) if few
+                else _with(_SPOON.sub(lambda spoon: _spoon_of(min(0.25, _teaspoons(spoon[0])), spoon), sentence)) if salty else sentence
+                for sentence in _SENTENCE.findall(step)
+            )
+
+
+def _quarter(pinch: re.Match[str]) -> str:
+    said = pinch[0].lower()
+    if "pinch" in said:
+        return "a quarter teaspoon of "
+    spoon = "štvrť lyžič" if "štip" in said else "čtvrt lžič"
+    return f"{spoon}{'kou' if said.endswith('ou') else 'ky'}"
 
 
 def salt_the_water(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets: Container[DietType]) -> None:
