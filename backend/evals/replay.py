@@ -492,6 +492,24 @@ def _listed(days: Sequence[Recording]) -> list[Number]:
     return [twice]
 
 
+def _stand_ins(_: Sequence[Recording]) -> list[Number]:
+    """``stand_ins.tsv``: 745 foods recipes ask for, each with what two AIs in the role of a cook would
+    take instead from a full kitchen rather than go to the shop ("-": nothing would do)."""
+    bought = Number("plan.shopping", "foods a cook has something for at home and the list buys anyway")
+    spoiled = Number("plan.shopping", "foods the list leaves out that a cook would go to the shop for")
+    with (FOLDER / "stand_ins.tsv").open(encoding="utf-8", newline="") as file:
+        rows = [(row["lang"], row["asked"], row["home"].split(", ")) for row in csv.DictReader(file, delimiter="\t")]
+    kitchen = {lang: {food for other, _, home in rows if other == lang for food in home} - {"-"} for lang in ("cs", "en")}
+    for lang, asked, home in rows:
+        does = {food_key(asked), *does_as_well(food_key(asked))}
+        ours = {food for food in kitchen[lang] if food_key(food) in does}
+        if home != ["-"]:
+            bought.count(not ours & set(home), f"{asked} / {home[0]}")
+        wrong = sorted(food for food in ours - set(home) if food_key(food) != food_key(asked))
+        spoiled.count(bool(wrong), f"{asked} / {', '.join(wrong)}")
+    return [bought, spoiled]
+
+
 def _taken(recordings: Sequence[Recording]) -> list[Number]:
     """A name that shares a word with a food at home and still counts as another: "rajče" beside
     "rajčata" would leave food in the fridge for ever. "Mletá paprika" beside "červená paprika" is
@@ -563,7 +581,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _taken, _another, _tastes, _wishes)
 
 
 @cache

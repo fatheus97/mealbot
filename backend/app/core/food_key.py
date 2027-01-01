@@ -320,10 +320,53 @@ _HARD_CHEESE: Final = (*_ITALIAN_HARD, *_EMMENTAL, *_CHEDDAR)
 _SEMI_HARD_CHEESE: Final = (*_EDAM, *_GOUDA)
 _BLACK_OLIVES: Final = ("černé olivy", "kalamata olivy", "black olives", "kalamata olives")
 _GREEN_OLIVES: Final = ("zelené olivy", "green olives")
+_SHORT_PASTA: Final = ("penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "macaroni", "macaroni pasta")
+_LONG_PASTA: Final = ("špagety", "linguine", "spaghetti", "linguine pasta")
+_MILK: Final = ("mléko", "plnotučné mléko", "vlažné mléko", "milk", "whole milk")
+_CREAM: Final = ("smetana ke šlehání", "heavy cream", "double cream", "whipping cream")
+_LETTUCE: Final = ("listový salát", "hlávkový salát", "salát", "ledový salát", "římský salát", "lettuce", "lettuce leaf", "romaine lettuce", "iceberg lettuce")
+_LEAVES: Final = ("mixed salad leaves", "mixed salad greens", "mixed greens", "salad leaves")
+_BREAD: Final = (
+    "bread", "white bread", "bread loaf", "sandwich bread", "toast bread", "bread slice", "white bread slice", "wheat bread",
+    "whole wheat bread", "whole wheat bread slice", "whole grain bread", "brown bread",
+)
+_SUGAR: Final = ("cukr", "třtinový cukr", "sugar", "brown sugar", "light brown sugar", "cane sugar")
+_VEGETABLE_STOCK: Final = ("zeleninový vývar", "vegetable broth", "vegetable stock")
+_BEEF: Final = ("hovězí maso", "hovězí zadní", "beef", "beef chuck", "diced beef chuck")
+_MUSTARD: Final = ("hořčice", "mustard")
+# What two cooks said they use in place of each other without going to the shop
+# (evals/recordings/stand_ins.tsv). Nothing that could bring an allergen or meat the name
+# asked for does not have: no other plant milk, no meat stock for "stock".
 _ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
-    _EDAM, _GOUDA, _EMMENTAL, _CHEDDAR, _ITALIAN_HARD, _BLACK_OLIVES, _GREEN_OLIVES,
-    ("listový salát", "hlávkový salát", "salát"),
+    (*_EDAM, *_GOUDA, "sýr gouda", "edam cheese"), _EMMENTAL, (*_CHEDDAR, "cheddar cheese", "irish cheddar cheese"), _ITALIAN_HARD,
+    _BLACK_OLIVES, _GREEN_OLIVES, _LETTUCE, _LEAVES, _BREAD, _MILK, _CREAM, _SUGAR, _BEEF, _VEGETABLE_STOCK,
     ("toustový chléb", "celozrnný toustový chléb"),
+    ("bageta", "bagueta", "baguette"),
+    ("rohlíky", "houska"),
+    ("tortilly", "tortillas", "flour tortilla", "tortilla wrap"),
+    ("rýže", "jasmínová rýže", "basmati rýže", "dlouhozrnná rýže", "rice", "jasmine rice", "basmati rice", "long grain rice", "long grain white rice"),
+    ("kulatozrnná rýže", "rýže arborio", "arborio rice"),
+    ("mouka", "pšeničná mouka", "hladká mouka", "polohrubá mouka", "flour", "plain flour", "all-purpose flour", "wheat flour"),
+    ("olej", "rostlinný olej", "slunečnicový olej", "řepkový olej", "vegetable oil", "sunflower oil", "rapeseed oil"),
+    ("sádlo", "vepřové sádlo", "lard"),
+    ("moučkový cukr", "cukr moučka", "powdered sugar"),
+    ("ocet", "octa", "jablečný ocet", "vinný ocet", "vinegar", "white vinegar", "apple cider vinegar", "white wine vinegar", "red wine vinegar"),
+    ("tvaroh", "měkký tvaroh", "jemný tvaroh", "tučný tvaroh"),
+    ("zakysaná smetana", "kysaná smetana", "sour cream"),
+    ("hermelín", "sýr hermelín"),
+    ("tofu", "neochucené tofu"),
+    ("mandlové mléko", "mandlový nápoj", "almond milk"), ("sójové mléko", "sójový nápoj", "soy milk"),
+    ("cibule", "červená cibule", "šalotka", "onions", "red onion", "shallots"),
+    ("jarní cibulka", "čerstvá jarní cibulka", "green onions", "spring onion", "scallion"),
+    ("rajčata", "cherry rajčata", "tomatoes", "cherry tomatoes", "roma tomato"),
+    ("loupaná rajčata v plechovce", "drcená rajčata v plechovce", "rajčatové pyré", "drť z rajčat"),
+    ("hrášek", "mražený hrášek", "green peas", "frozen peas", "frozen green peas"),
+    ("canned corn", "frozen corn", "sweet corn"),
+    ("bílé zelí", "hlávkové zelí", "cabbage"),
+    ("tuňák v konzervě", "konzervovaný tuňák v oleji", "tuňák v oleji", "tuňák ve vlastní šťávě"),
+    ("cod", "cod fillet", "white fish fillets"),
+    ("frozen berries", "mixed berries", "frozen mixed berries"),
+    ("rolled oats", "oat flakes"), ("breadcrumbs", "bread crumbs"),
 )
 # What a recipe asks for, and what else does. One way: "olives" are any olives,
 # but black ones are not green.
@@ -333,12 +376,47 @@ _ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     # The one a kitchen grates by the handful first, Parmesan after it.
     (("strouhaný sýr", "grated cheese", "sýr", "cheese"), ("polotvrdý sýr", *_SEMI_HARD_CHEESE, "tvrdý sýr", *_HARD_CHEESE)),
     (("olivy", "olives"), ("olivy", "olives", *_BLACK_OLIVES, *_GREEN_OLIVES)),
-    (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), _PASTA),
+    (("těstoviny", "suché těstoviny", "sušené těstoviny", "pasta", "dried pasta"), ("těstoviny", "pasta", *_PASTA, "celozrnné těstoviny", "whole wheat pasta")),
+    ((*_SHORT_PASTA, "celozrnné těstoviny", "whole wheat pasta"), ("těstoviny", "pasta", *_SHORT_PASTA)),
+    (_LONG_PASTA, (*_LONG_PASTA, "těstoviny", "pasta")),
     # Not poultry: a recipe that means it says so.
     (("mleté maso", "ground meat", "minced meat"), ("mleté vepřové a hovězí maso", "mleté hovězí maso", "mleté vepřové maso",
                                                     "ground pork and beef", "ground beef", "ground pork")),
-    (("chléb",), ("žitný chléb", "kváskový chléb", "kmínový chléb", "celozrnný chléb")),
-    (("listový salát", "hlávkový salát", "salát"), ("ledový salát", "římský salát")),
+    (("chléb", "celozrnný chléb"), ("chléb", "žitný chléb", "kváskový chléb", "kmínový chléb", "celozrnný chléb")),
+    (("crusty bread", "crusty bread loaf", "sourdough bread", "sourdough bread slice"), ("bread", "baguette")),
+    (("bread",), ("baguette",)),
+    (("celozrnná bageta",), ("bageta",)),
+    (_LEAVES, _LETTUCE),
+    (("lettuce",), _LEAVES),
+    # Skimmed milk does for plain milk, but whole milk may be meant for a small child.
+    (("skimmed milk",), _MILK),
+    (("mléko", "milk"), ("skimmed milk",)),
+    (("smetana na vaření",), _CREAM),
+    # Strained yoghurt thins with a spoon of water, the other way it does not work.
+    (("bílý jogurt", "plain yogurt", "natural irish yogurt"), ("řecký jogurt", "greek yogurt")),
+    (("caster sugar",), ("sugar",)),
+    (("vývar", "kuřecí vývar", "drůbeží vývar", "hovězí vývar", "stock", "broth", "chicken broth"), _VEGETABLE_STOCK),
+    (("drůbeží vývar",), ("kuřecí vývar",)),
+    (("houby", "čerstvé houby"), ("žampiony",)),
+    (("citronová šťáva", "citronová kůra", "lemon juice"), ("citron", "lemon")),
+    (("limetková šťáva", "lime juice"), ("limetka", "lime")),
+    (("pažitka",), ("jarní cibulka",)),
+    (("mražený špenát", "frozen spinach", "baby spinach"), ("špenát", "spinach")),
+    (("red bell pepper",), ("bell pepper",)),
+    (("baby potato",), ("potatoes",)),
+    (("savoy cabbage",), ("cabbage",)),
+    (("crisp apple", "honeycrisp apple"), ("apples",)),
+    (("frozen banana",), ("bananas",)),
+    (("sliced almonds",), ("almonds",)),
+    (("roasted peanut",), ("peanuts",)),
+    (("hrubozrnná hořčice", "dijon mustard", "yellow mustard", "english mustard"), _MUSTARD),
+    (("marmeláda", "ovocná marmeláda", "jam"), ("jahodový džem", "strawberry jam")),
+    (("mixed berries", "frozen berries", "frozen mixed berries", "frozen mixed berry", "mražené ovoce"), ("strawberries", "blueberries", "jahody", "borůvky")),
+    (("smoked ham", "honey glazed ham", "cooked gammon ham"), ("ham",)),
+    (("bacon slice", "smoked bacon lardons", "back bacon", "irish bacon"), ("bacon",)),
+    (("gruyere cheese",), ("swiss cheese",)),
+    (("red leicester cheese",), _CHEDDAR),
+    (("canned butterbeans",), ("canned white beans",)),
 )
 
 
