@@ -52,6 +52,7 @@ def test_every_other_title_stays(title: str, said: str) -> None:
     ("Grilled Chicken and Quinoa Salad", "Heat the oil in a skillet and cook the chicken breast for 8 minutes.", "Pan-Fried Chicken and Quinoa Salad"),
     ("Roasted chicken breast with rice", "Sear the chicken in a pan.", "Pan-fried chicken breast with rice"),
     ("Salad with roasted broccoli", "Heat the oil and sauté the broccoli.", "Salad with pan-fried broccoli"),
+    ("Roasted chickpeas with rice", "Mix the drained chickpeas with the rice.", "Chickpeas with rice"),
     ("Quinoa Salad with Roasted Chickpeas", "Combine the quinoa and the drained chickpeas.", "Quinoa Salad with Chickpeas"),
 ])
 def test_a_title_says_how_it_is_cooked(title: str, said: str, read: str) -> None:
@@ -66,6 +67,7 @@ def test_a_title_says_how_it_is_cooked(title: str, said: str, read: str) -> None
     ("Grilled chicken salad", "Grill the chicken in a grill pan."), ("Roast beef sandwich", "Spread butter on the bread."),
     ("Roast beef sandwich", "roast beef. Fry the onion in a pan and add the beef."), ("Pan-roasted duck breast", "Cook the duck in a skillet."),
     ("Roasted turkey breast sandwich", "turkey breast. Put the turkey on the bread."), ("Salad with roasted chickpeas", "Fry the chickpeas until crisp."),
+    ("Salad with roasted chickpeas", "Bake the chickpeas at 200 degrees."), ("Grilled Cheese and Chicken Sandwich", "Fry the chicken in a skillet."),
     ("Grilled cheese", "Cook the sandwich in a pan."), ("", ""),
 ])
 def test_every_other_way_of_cooking_stays(title: str, said: str) -> None:

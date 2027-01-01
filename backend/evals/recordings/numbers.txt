@@ -18,6 +18,7 @@ safe.cooked      recipes where our rule has meat cooked through                 
 plan.wording     recipes that bake and never said to heat the oven, now they do       39 of 142   27 %
 plan.wording     recipes that salt the meat or the dish too much, now as listed       39 of 873    4 %
 plan.wording     recipes that fry pieces of chicken breast too long, now 8 minutes    13 of 160    8 %
+plan.wording     recipes that boil potatoes, pasta or grains in unsalted water, now salted   36 of 216   17 %
 plan.day         main meals under 300 or over 1,300 kcal a person                     17 of 548    3 %
 plan.nutrition   Czech meals with every figure                                       303 of 337   90 %
 plan.nutrition   Czech meals with no figure at all                                    12 of 337    4 %

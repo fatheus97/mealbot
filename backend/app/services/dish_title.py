@@ -143,12 +143,12 @@ _COOKED_MEAT: Final = r"(?:chicken|turkey|duck|beef|pork|lamb|veal|steak|sausage
 #: The name says so, the steps say nothing of it, and they say this instead.
 _NAMED: Final = (
     (re.compile(rf"\b(?P<how>pečen)(?=(?:é|á|ý|ým|ými|ou|ého|ých) (?:\w+ )?{_MEAT})", re.I), "opečen",
-     re.compile(r"troub|gril|rošt|horkovzd|\b(?:u|do|za)?peč", re.I),
+     re.compile(r"troub|gril|rošt|horkovzd|\b(?:u|do|za)?peč(?!liv)", re.I),
      re.compile(rf"(?=[^.;]*(?:opék|opeč|restuj|smaž))[^.;]*\b{_MEAT}", re.I)),
-    (re.compile(rf"(?<!-)\b(?P<how>grilled|roast(?:ed)?|baked) (?=(?:\w+ ){{0,2}}{_COOKED_MEAT})", re.I), "pan-fried ",
+    (re.compile(rf"(?<!-)\b(?P<how>grilled|roast(?:ed)?|baked) (?=(?:(?!and |with |cheese )\w+ ){{0,2}}{_COOKED_MEAT})", re.I), "pan-fried ",
      re.compile(r"\boven|broil|grill|roast|\bbak(?:e|ing)|air.?fry|cold cuts|deli\b|cooked (?:chicken|turkey|beef)", re.I),
      re.compile(rf"(?=[^.;]*\b(?:skillet|pan|wok|oil)\b)(?=[^.;]*\b(?:cook|fry|sear|brown|saut[eé]))[^.;]*\b{_COOKED_MEAT}", re.I)),
-    (re.compile(r"\b(?P<how>roasted) (?=chickpeas\b)", re.I), "", re.compile(r"\boven|roast|fry|skillet|\bpan\b|crisp", re.I), re.compile("chickpea", re.I)),
+    (re.compile(r"\b(?P<how>roasted) (?=chickpeas\b)", re.I), "", re.compile(r"\boven|broil|grill|roast|\bbak(?:e|ing)|fry|skillet|\bpan\b|crisp", re.I), re.compile("chickpea", re.I)),
 )
 
 
@@ -161,7 +161,8 @@ def title_as_cooked(title: str, said: Iterable[str]) -> str:
             word = instead[:1].upper() + instead[1:] if how["how"][0].isupper() else instead
             if word == "Pan-fried " and title[how.end()].isupper():
                 word = "Pan-Fried "  # as the rest of the title is written
-            title = f"{title[:how.start()]}{word}{title[how.end():]}"
+            read = f"{title[:how.start()]}{word}{title[how.end():]}"
+            title = read[:1].upper() + read[1:] if title[0].isupper() else read
     return title
 
 

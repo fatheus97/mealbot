@@ -2,9 +2,11 @@
 
 import pytest
 
+from app.core.ages import AgeBand
+from app.core.dietary import DietType
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_the_water, salt_to_taste, taste_a_main
 
 CZ = "Jídlo ochutnejte a podle potřeby dosolte."
 EN = "Taste the dish and add salt if it needs any."
@@ -169,3 +171,52 @@ def test_it_is_tasted_before_the_sentence_that_serves(steps: tuple[str, ...], re
     meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name="salt", quantity_grams=2)])
     taste_a_main([meal])
     assert meal.steps == list(read)
+
+
+def _boiled(*steps: str, youngest: AgeBand | None = None, diets: tuple[DietType, ...] = (), **grams: float) -> list[str]:
+    foods = {"salt": 4.0} | grams
+    meal = PlannedMeal(
+        name="x", meal_type=MealType.DINNER, steps=list(steps),
+        ingredients=[IngredientAmount(name=name.replace("_", " "), quantity_grams=g) for name, g in foods.items() if g],
+    )
+    salt_the_water([meal], youngest, diets)
+    salt_the_water([meal], youngest, diets)
+    return meal.steps
+
+
+@pytest.mark.parametrize(("step", "read"), [
+    ("Rinse 140 g quinoa and cook in boiling water for 15 minutes, then drain.", "Rinse 140 g quinoa and cook in boiling salted water for 15 minutes, then drain."),
+    ("Peel 500 g potatoes, place in a pot of water, and boil for 20 minutes.", "Peel 500 g potatoes, place in a pot of salted water, and boil for 20 minutes."),
+    ("Rinse the rice under cold water, then boil it in water until tender.", "Rinse the rice under cold water, then boil it in salted water until tender."),
+    ("Bring water to a boil and cook 160 g spaghetti. Drain.", "Bring salted water to a boil and cook 160 g spaghetti. Drain."),
+    ("Vařte 600 g brambor ve vodě 20 minut.", "Vařte 600 g brambor v osolené vodě 20 minut."),
+    ("Vložte brambory do hrnce s vařící vodou a vařte 10 minut.", "Vložte brambory do hrnce s vařící osolenou vodou a vařte 10 minut."),
+    ("Nasypte do vroucí vody 160 g těstovin a vařte 10 minut.", "Nasypte do vroucí osolené vody 160 g těstovin a vařte 10 minut."),
+    ("Zemiaky varte vo vode 20 minút.", "Zemiaky varte v osolenej vode 20 minút."),
+    ("Nasypte cestoviny do vriacej vody a varte 10 minút.", "Nasypte cestoviny do vriacej osolenej vody a varte 10 minút."),
+])
+def test_potatoes_pasta_and_grains_get_salted_water(step: str, read: str) -> None:
+    assert _boiled(step, "Season 300 g chicken with a quarter teaspoon of salt.") == [read, "Season 300 g chicken with a quarter teaspoon of salt."]
+    for youngest in (AgeBand.BABY, AgeBand.ONE, AgeBand.TWO, AgeBand.THREE_AND_FOUR):
+        assert _boiled(step, youngest=youngest) == [step]
+    assert _boiled(step, youngest=AgeBand.SCHOOL) == [read]
+    assert _boiled(step, diets=(DietType.DASH,)) == [step]
+    assert _boiled(step, salt=0) == [step]
+
+
+@pytest.mark.parametrize("steps", [
+    ("Cook 160 g rice in 320 ml water for 15 minutes.",),  # it is drunk up
+    ("Uvařte rýži v 320 ml vody.",), ("Zalijte 200 g rýže 500 ml studené vody a vařte ji ve vodě 15 minut.",), ("Vařte brambory v osolené vodě.",), ("Boil the potatoes in water with half a teaspoon of salt.",),
+    ("Boil the potatoes in water for 20 minutes.", "Mash them with butter and a quarter teaspoon of salt."),
+    ("Rinse the rice with cold water, then cook it in the sauce.",), ("Propláchněte rýži ve studené vodě a vařte ji v mléce.",),
+    ("Steam the potatoes over a pot of water for 15 minutes.",), ("Boil the eggs in water, then slice the potatoes.",),
+    ("Boil the carrots in water for 8 minutes.",), ("Zalijte brambory vodou, přidejte kmín a duste.",), ("Nakrájejte brambory a dejte je do studené vody.",),
+])
+def test_other_water_stays(steps: tuple[str, ...]) -> None:
+    assert _boiled(*steps) == list(steps)
+
+
+def test_noodles_for_soy_sauce_and_sweet_rice_need_no_salt() -> None:
+    step = "Cook 160 g noodles in boiling water for 6 minutes, then drain."
+    assert _boiled(step, soy_sauce=30) == [step]
+    assert _boiled(step.replace("noodles", "rice"), sugar=40, rice=160) == [step.replace("noodles", "rice")]
