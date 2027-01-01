@@ -140,7 +140,8 @@ _PLAN: Final = Flow(
         (
             Step("plan.nutrition", "Energy and nutrients", "Worked out from the amounts and the official French table of foods. "
                  "Says nothing when it would have to guess.", RULE, "app/services/nutrition.py:plan_nutrition"),
-            Step("plan.shopping", "Shopping list", "What the recipes need minus what is at home, in packs as they are sold.",
+            Step("plan.shopping", "Shopping list", "What the recipes need minus what is at home, in packs as they are sold. "
+                 "Onions, eggs and the like by the piece: our own table says which, and the AI only for a food it does not have.",
                  RULE, "app/services/shopping.py:draft_shopping_list"),
         ),
         (Step("plan.review", "Looks at it", "Changes a recipe by hand, or taps the arrow beside a dish they do not like. "

@@ -32,6 +32,7 @@ from app.core.food_key import food_key
 from app.core.language_whitelist import normalize_language
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.core.nutrition_reference import NutritionReference, nutrition_reference, sorted_form
+from app.core.piece_key import piece_key
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
 from app.core.storage_reference import CookCategory, StorageReference, storage_reference
@@ -2339,7 +2340,8 @@ def _keep_english_keys(
     is never trusted for the same reason: the screen reads it, and a client
     could call milk "water". Nor is a `canonical_name` in the body: both keys
     are the model's, the editor sends neither, and a crafted one would show
-    pieces of the wrong thing.
+    pieces of the wrong thing. A food we know how to count gets its own key
+    from our table, a new one too.
 
     Names match trimmed, case-insensitive and in NFC, so an editor that sends
     a decomposed "é" still finds its ingredient.
@@ -2355,7 +2357,7 @@ def _keep_english_keys(
             ing.model_copy(
                 update={
                     "name_en": same.name_en if same else None,
-                    "canonical_name": same.canonical_name if same else None,
+                    "canonical_name": same.canonical_name if same else piece_key(ing.name),
                 }
             )
         )

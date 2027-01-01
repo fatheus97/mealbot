@@ -200,7 +200,7 @@ export function Fridge({
         existing.plannedQuantity += plannedOf(item);
         const unit = shownUnit(item.unit, item.piece_grams);
         const alike = item.piece_grams === existing.pieceGrams;
-        if (unit === "ks" && existing.unit === "ks" && !alike && !item.tin && existing.pieceGrams && item.piece_grams) {
+        if (unit === "ks" && existing.unit === "ks" && !alike && !item.tin && !existing.tin && existing.pieceGrams && item.piece_grams) {
           // Two onions and three bigger ones are five onions.
           existing.pieceGrams = existing.totalQuantity / (before / existing.pieceGrams + item.quantity_grams / item.piece_grams);
         } else if (unit !== existing.unit || (unit === "ks" && !alike)) {
