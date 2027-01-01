@@ -46,7 +46,7 @@ from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
 from app.services.czech_phrases import phrases, sayings, verbs
-from app.services.dish_title import honest_title
+from app.services.dish_title import honest_title, title_as_cooked
 from app.services.english_phrases import plurals, units
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
@@ -108,7 +108,7 @@ _SPELLING: Final = {
     "stehien": "stehen", "gouláš": "guláš", "jížku": "jíšku", "omlety": "omelety", "guda": "gouda", "chute": "chutě",
     "rozpustěného": "rozpuštěného", "zapekací": "zapékací", "zapekacího": "zapékacího", "nezhustne": "nezhoustne", "nezhustnou": "nezhoustnou",
     "zhustne": "zhoustne", "dorůstova": "dorůžova", "vmíkejte": "vmíchejte", "lidicí": "pokličkou", "oloupte": "oloupejte", "naklapněte": "naklepejte", "stehem": "stehen",
-    "opečádané": "opečené", "toastovém": "toustovém", "toastový": "toustový", "toastového": "toustového", "quinoi": "quinoy", "kracherů": "krekrů", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "stálého", "konstantního": "stálého",
+    "opečádané": "opečené", "toasty": "tousty", "mažte": "namažte", "sladkej": "sladké", "eidami": "eidamu", "mozzaarelly": "mozzarelly", "vyzmažte": "vymažte", "toastovém": "toustovém", "toastový": "toustový", "toastového": "toustového", "quinoi": "quinoy", "kracherů": "krekrů", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "stálého", "konstantního": "stálého",
     # In the names of dishes.
     **dict.fromkeys(("jahlová", "jehlová"), "jáhlová"), "talír": "talíř", "duřenou": "dušenou", "síčková": "svíčková",
 }
@@ -433,11 +433,12 @@ def _tidy_steps(meal: PlannedMeal) -> None:
     if re.search(r"[dhjk]ejte\b" if english else r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
         said = [*(ing.name for ing in meal.ingredients), *meal.steps]
-        name = honest_title(sayings(_MISSPELT.sub(_spelt, meal.name)), said)
+        name = title_as_cooked(honest_title(sayings(_MISSPELT.sub(_spelt, meal.name)), said), said)
         meal.name = name[:1].upper() + name[1:]
         _drain_tins(meal, _CZECH_TINS)
     elif english:
         meal.steps = [_english(step) for step in meal.steps]
+        meal.name = title_as_cooked(meal.name, [*(ing.name for ing in meal.ingredients), *meal.steps])
         _drain_tins(meal, _ENGLISH_TINS)
     elif _SLOVAK.search(text):
         meal.steps = [_times(step, _SLOVAK_TIMES) for step in meal.steps]

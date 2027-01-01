@@ -27,7 +27,7 @@ _LONGER: Final = re.compile(
     r"|brambor|zemiak|potato|batát|mrkv|carrot|celer|zelenin|vegetable|rýž|ryž|rice)", re.IGNORECASE,
 )
 _MINUTES: Final = re.compile(r"\b(?P<n>\d{1,2})(?: ?(?:-|–|až|to) ?(?P<to>\d{1,2}))?(?= (?:min|minut\w*|minút\w*)\b)", re.IGNORECASE)
-_A_SIDE: Final = re.compile(r"z každé strany|z každej strany|(?:per|each|every|a) side", re.IGNORECASE)
+_A_SIDE: Final = re.compile(r"z každé strany|z každej strany|(?:na|po) každé straně|na každej strane|(?:per|each|every|a) side", re.IGNORECASE)
 _MOST: Final = 8
 _MOST_A_SIDE: Final = 4
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")

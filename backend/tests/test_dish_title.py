@@ -3,7 +3,7 @@ import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.dish_title import honest_title
+from app.services.dish_title import honest_title, title_as_cooked
 from app.services.recipe_wording import tidy_wording
 
 
@@ -44,6 +44,32 @@ def test_a_food_the_dish_lacks_leaves_the_title(title: str, foods: str, honest: 
 ])
 def test_every_other_title_stays(title: str, said: str) -> None:
     assert honest_title(title, [said]) == title
+
+
+@pytest.mark.parametrize(("title", "said", "read"), [
+    ("Pečené kuřecí prso s rýží", "Na pánvi opékejte kuřecí prso 12 minut.", "Opečené kuřecí prso s rýží"),
+    ("Salát s pečeným kuřecím masem", "Kuřecí prsa opékejte 8 minut.", "Salát s opečeným kuřecím masem"),
+    ("Grilled Chicken and Quinoa Salad", "Heat the oil in a skillet and cook the chicken breast for 8 minutes.", "Pan-Fried Chicken and Quinoa Salad"),
+    ("Roasted chicken breast with rice", "Sear the chicken in a pan.", "Pan-fried chicken breast with rice"),
+    ("Salad with roasted broccoli", "Heat the oil and sauté the broccoli.", "Salad with pan-fried broccoli"),
+    ("Quinoa Salad with Roasted Chickpeas", "Combine the quinoa and the drained chickpeas.", "Quinoa Salad with Chickpeas"),
+])
+def test_a_title_says_how_it_is_cooked(title: str, said: str, read: str) -> None:
+    assert title_as_cooked(title, [said]) == read
+    assert title_as_cooked(read, [said]) == read
+
+
+@pytest.mark.parametrize(("title", "said"), [
+    ("Pečené kuřecí prso", "Kuřecí prso opečte na pánvi a dejte do trouby."), ("Pečené kuře", "Kuře pečte 60 minut."),
+    ("Hovězí pečeně se smetanou", "Hovězí maso opékejte 5 minut a duste."), ("Chléb s pečenými párky", "Párky opékejte 5 minut."),
+    ("Pečené brambory s kuřetem", "Kuřecí prsa opékejte 8 minut."),  # of the potatoes the steps say nothing
+    ("Grilled chicken salad", "Grill the chicken in a grill pan."), ("Roast beef sandwich", "Spread butter on the bread."),
+    ("Roast beef sandwich", "roast beef. Fry the onion in a pan and add the beef."), ("Pan-roasted duck breast", "Cook the duck in a skillet."),
+    ("Roasted turkey breast sandwich", "turkey breast. Put the turkey on the bread."), ("Salad with roasted chickpeas", "Fry the chickpeas until crisp."),
+    ("Grilled cheese", "Cook the sandwich in a pan."), ("", ""),
+])
+def test_every_other_way_of_cooking_stays(title: str, said: str) -> None:
+    assert title_as_cooked(title, [said]) == title
 
 
 def test_a_generated_recipe_gets_it() -> None:
