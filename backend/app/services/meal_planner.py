@@ -448,11 +448,11 @@ async def ask_and_screen[A: _DayAnswer](
         heat_the_oven(day.meals)
         fry_pieces_briefly(day.meals)  # before it: "4 minut" becomes "4 minuty" there
         tidy_wording(day.meals)
-        salt_as_listed(day.meals)  # after it: the salt is in spoons by then
+        salt_as_listed(day.meals, youngest)  # after it: the salt is in spoons by then
         salt_to_taste(day.meals)
         taste_a_main(day.meals)
         salt_the_water(day.meals, youngest, diet_types)
-        salt_the_eggs(day.meals)
+        salt_the_eggs(day.meals, youngest, diet_types)
         cover_or_drain(day.meals)
         pepper_gently(day.meals)
         lemon_as_listed(day.meals)

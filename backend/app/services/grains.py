@@ -11,7 +11,7 @@ from app.core.meal_types import MealType
 from app.models.plan_models import PlannedMeal
 
 _GRAIN: Final = re.compile(r"rýž[eiy]|ryž[aeiu]|\brice\b(?! (?:vinegar|noodle|flour|cake|paper|milk|drink|wine))|quino|bulgur", re.IGNORECASE)
-_RISOTTO: Final = re.compile(r"ri[sz]o[tt]|nákyp|nákup|kaše|kaša|pudding|porridge|paella|pilaf", re.IGNORECASE)
+_RISOTTO: Final = re.compile(r"ri[sz]ot|nákyp|kaše|kaša|pudding|porridge|paella|pilaf", re.IGNORECASE)
 _IN_WATER: Final = re.compile(r"\bvod[aouyě]|\bwater\b", re.IGNORECASE)
 _COOKED: Final = re.compile(r"(?:\b(?:u|po)?vař|\bvar[ít]|\bboil|\bsimmer|\bcook\b).*?\d+ ?(?:min|hod|hour)", re.IGNORECASE)
 _SETTLED: Final = re.compile(

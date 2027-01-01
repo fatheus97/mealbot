@@ -27,6 +27,7 @@ def _listed(foods: dict[str, float], *steps: str, spice: bool = False) -> dict[s
      {"sůl": 4, "mletý černý pepř": 0.5, "kmín": 2}),
     ({"sůl": 2, "mletá sladká paprika": 10, "mletá uzená paprika": 2}, ("Vmíchejte 2 lžičky sladké papriky, 1 lžičku uzené papriky a 1 lžičku soli.",), {"sůl": 6, "mletá sladká paprika": 4, "mletá uzená paprika": 2}),
     ({"sušená majoránka": 3, "sůl": 1}, ("Přisypte 1 lžičku majoránky a půl lžičky soli.",), {"sušená majoránka": 1, "sůl": 3}),
+    ({"salt": 6}, ("Add half an teaspoon of salt.",), {"salt": 3}),
     ({"soľ": 3}, ("Pridajte 1 lyžičku soli a štipku soli.",), {"soľ": 6.5}),
 ])
 def test_the_list_follows_the_steps(foods: dict[str, float], steps: tuple[str, ...], read: dict[str, float]) -> None:

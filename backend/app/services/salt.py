@@ -128,10 +128,15 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
                 ing.quantity_grams = min(ing.quantity_grams, max(0.5, round(ing.quantity_grams * after / before, 1)))
 
 
-def salt_as_listed(meals: Iterable[PlannedMeal]) -> None:
+def _with_small_child(youngest: AgeBand | None) -> bool:
+    return youngest not in (None, AgeBand.SCHOOL)
+
+
+def salt_as_listed(meals: Iterable[PlannedMeal], youngest: AgeBand | None = None) -> None:
     """A dish that comes out too salty is salted as its list says, in place, and meat by its weight. The model lists
     3 to 4 g for two, as it is told, and then puts a teaspoon on the meat and another on the vegetables.
-    What is poured away with the water for potatoes and pasta does not count, nor does what goes into the water of a soup."""
+    What is poured away with the water for potatoes and pasta does not count, nor does what goes into the water of a soup.
+    Where a small child eats, the little on the list is the most there is."""
     for meal in meals:
         most = _MOST_ON_MEAT * sum(
             ing.quantity_grams for ing in meal.ingredients
@@ -145,7 +150,8 @@ def salt_as_listed(meals: Iterable[PlannedMeal]) -> None:
         kept = [said for step in steps for said, stays in step if stays]
         spoons = sum(_teaspoons(spoon[0]) for said in kept for spoon in _SPOON.finditer(said))
         pinches = sum(2 if pinch["two"] else 1 for said in kept for pinch in _PINCH.finditer(said)) * _PINCHED
-        if not listed or not spoons or (spoons + pinches) * _TEASPOON <= max(listed, _WELL_SALTED * weight):
+        enough = listed if _with_small_child(youngest) else max(listed, _WELL_SALTED * weight)
+        if not listed or not spoons or (spoons + pinches) * _TEASPOON <= enough:
             continue
         share = max(0.0, listed / _TEASPOON - pinches) / spoons
 
@@ -166,10 +172,11 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
             meal.steps = _tasted(meal.steps, "en" if amount["en"] else "sk" if amount["sk"] else "cz")
 
 
-def salt_the_eggs(meals: Iterable[PlannedMeal]) -> None:
+def salt_the_eggs(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets: Container[DietType]) -> None:
     """A pinch is little for three eggs and more, and half a teaspoon is much where ham, sausages or cheese
-    salt them too: a level quarter of a teaspoon in both, in place. Where the list has as little, it stays:
-    there a small child eats."""
+    salt them too: a level quarter of a teaspoon in both, in place. A small child and a diet low
+    in salt never get more, nor does a dish whose list has as little."""
+    spared = _with_small_child(youngest) or DietType.DASH in diets
     for meal in meals:
         eggs = sum(ing.quantity_grams for ing in meal.ingredients if _EGG.fullmatch(ing.name.strip()))
         listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))
@@ -178,7 +185,7 @@ def salt_the_eggs(meals: Iterable[PlannedMeal]) -> None:
         dough = any(_FLOUR.search(ing.name) and ing.quantity_grams >= _EGGS_IN_DOUGH for ing in meal.ingredients)
         if not _THREE_EGGS <= eggs <= _FIVE_EGGS or listed < 2 or dough or _sweet(meal):
             continue
-        few = len(_PINCH.findall(said)) == 1 and not _SPOON.search(said) and not salty
+        few = not spared and len(_PINCH.findall(said)) == 1 and not _SPOON.search(said) and not salty
         for n, step in enumerate(meal.steps):
             meal.steps[n] = "".join(
                 sentence if not _BEATEN.search(sentence) or _IN_WATER.search(sentence)
@@ -200,7 +207,7 @@ def salt_the_water(meals: Iterable[PlannedMeal], youngest: AgeBand | None, diets
     """Potatoes, pasta and grains are boiled in salted water, in place. Salt on top later does not get into them.
     Not for a small child (prompts/_portions.jinja) nor for a diet low in salt, and not where the
     water is measured, because then it is eaten."""
-    if youngest not in (None, AgeBand.SCHOOL) or DietType.DASH in diets:
+    if _with_small_child(youngest) or DietType.DASH in diets:
         return
     for meal in meals:
         listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))

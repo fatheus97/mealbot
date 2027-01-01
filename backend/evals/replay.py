@@ -183,11 +183,11 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     heat_the_oven([meal])
     fry_pieces_briefly([meal])
     tidy_wording([meal])
-    salt_as_listed([meal])
+    salt_as_listed([meal], req.youngest)
     salt_to_taste([meal])
     taste_a_main([meal])
     salt_the_water([meal], req.youngest, req.diet_types)
-    salt_the_eggs([meal])
+    salt_the_eggs([meal], req.youngest, req.diet_types)
     cover_or_drain([meal])
     pepper_gently([meal])
     lemon_as_listed([meal])
@@ -345,7 +345,7 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             foods = "; ".join(ing.name for ing in meal.ingredients)
             tidy_wording([tidy])
             steps = list(tidy.steps)
-            salt_as_listed([tidy])
+            salt_as_listed([tidy], r.request.youngest)
             if re.search(r"\b(?:sůl|soľ|salt)(?:;|$)", foods, re.IGNORECASE):
                 salty.count(tidy.steps != steps, meal.name)
                 steps = list(tidy.steps)
@@ -361,7 +361,7 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             if re.search(r"\b(?:rýž|ryž|rice|quino|bulgur)", foods, re.IGNORECASE):
                 wet.count(tidy.steps != steps, meal.name)
             salt_to_taste([tidy])
-            salt_the_eggs([tidy])
+            salt_the_eggs([tidy], r.request.youngest, r.request.diet_types)
             steps = list(tidy.steps)
             pepper_gently([tidy])
             if re.search(r"pepř|pepper", foods, re.IGNORECASE):

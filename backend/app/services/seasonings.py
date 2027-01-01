@@ -20,7 +20,7 @@ _SAID: Final = re.compile(
     r"(?P<unit>lžičk\w*|lyžičk\w*|lžíc\w*|lžic\w*|lyžic\w*|špet\w+|štip\w+|teaspoons?|tsp|tablespoons?|tbsp|pinch(?:es)?)(?: of)? "
     r"(?P<food>[^\W\d]+(?: [^\W\d]+){0,3})", re.IGNORECASE,
 )
-_NUMBERS: Final = {"půl": 0.5, "pol": 0.5, "half a": 0.5, "čtvrt": 0.25, "štvrť": 0.25, "a quarter": 0.25, "quarter": 0.25}
+_NUMBERS: Final = {"půl": 0.5, "pol": 0.5, "half a": 0.5, "half an": 0.5, "čtvrt": 0.25, "štvrť": 0.25, "a quarter": 0.25, "quarter": 0.25}
 #: From here on the words are no longer the seasoning.
 _FOOD_ENDS: Final = re.compile(
     r" (?:a|i|and|or|nebo|alebo|s|se|so|with|do|into|in|v|ve|vo|na|on|onto|over|to|from|for|until|while|then|evenly|pak|poté|podle|dokud)\b.*", re.IGNORECASE,

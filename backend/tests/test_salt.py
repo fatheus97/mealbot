@@ -248,6 +248,32 @@ def test_eggs_get_a_quarter_of_a_teaspoon(foods: dict[str, float], step: str, re
     meal = PlannedMeal(
         name="x", meal_type=MealType.BREAKFAST, steps=[step], ingredients=[IngredientAmount(name=name, quantity_grams=grams) for name, grams in foods.items()],
     )
-    salt_the_eggs([meal])
-    salt_the_eggs([meal])
+    salt_the_eggs([meal], None, ())
+    salt_the_eggs([meal], None, ())
     assert meal.steps == [read or step]
+
+
+def test_eggs_get_no_more_salt_for_a_small_child_or_a_diet_low_in_salt() -> None:
+    def after(step: str, youngest: AgeBand | None, *diets: DietType, **foods: float) -> str:
+        meal = PlannedMeal(
+            name="x", meal_type=MealType.BREAKFAST, steps=[step], ingredients=[IngredientAmount(name=name, quantity_grams=grams) for name, grams in foods.items()],
+        )
+        salt_the_eggs([meal], youngest, diets)
+        return meal.steps[0]
+
+    step = "Whisk 4 eggs with a pinch of salt."
+    assert after(step, AgeBand.ONE, eggs=220, salt=3) == step
+    assert after(step, None, DietType.DASH, eggs=220, salt=3) == step
+    assert after(step, AgeBand.SCHOOL, eggs=220, salt=3) == "Whisk 4 eggs with a quarter teaspoon of salt."
+    # Less is right for everybody.
+    assert after("Whisk 4 eggs with half a teaspoon of salt.", AgeBand.ONE, eggs=220, ham=100, salt=3) == "Whisk 4 eggs with a quarter teaspoon of salt."
+
+
+def test_a_small_child_gets_the_salt_on_the_list_and_no_more() -> None:
+    for youngest, read in ((AgeBand.TWO, "Add a quarter teaspoon of salt."), (AgeBand.SCHOOL, "Add half a teaspoon of salt."), (None, "Add half a teaspoon of salt.")):
+        meal = PlannedMeal(
+            name="x", meal_type=MealType.DINNER, steps=["Add half a teaspoon of salt."],
+            ingredients=[IngredientAmount(name="salt", quantity_grams=1), IngredientAmount(name="potatoes", quantity_grams=700)],
+        )
+        salt_as_listed([meal], youngest)
+        assert meal.steps == [read]
