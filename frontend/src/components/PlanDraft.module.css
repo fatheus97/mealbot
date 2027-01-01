@@ -58,14 +58,17 @@
    at the start of the footer on a desktop. Room for two lines, so that a longer
    sentence moves nothing below it. */
 .againStatus {
-  flex: 1 1 240px;
-  min-width: 0;
   min-height: 40px;
   margin: 0;
   font-size: 14px;
   line-height: 20px;
   color: var(--fg-muted);
   overflow-wrap: anywhere;
+}
+
+.footer .againStatus {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .footer {
@@ -336,6 +339,10 @@
 .cell .name {
   font-size: 14px;
   line-height: 19px;
+}
+
+.cell .failed {
+  padding-inline: 8px;
 }
 
 .cellLeftover .open {
