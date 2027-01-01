@@ -4,7 +4,7 @@ import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.seasonings import list_what_is_used
+from app.services.seasonings import list_what_is_used, pepper_gently
 
 
 def _listed(foods: dict[str, float], *steps: str, spice: bool = False) -> dict[str, float]:
@@ -27,6 +27,7 @@ def _listed(foods: dict[str, float], *steps: str, spice: bool = False) -> dict[s
      {"sůl": 4, "mletý černý pepř": 0.5, "kmín": 2}),
     ({"sůl": 2, "mletá sladká paprika": 10, "mletá uzená paprika": 2}, ("Vmíchejte 2 lžičky sladké papriky, 1 lžičku uzené papriky a 1 lžičku soli.",), {"sůl": 6, "mletá sladká paprika": 4, "mletá uzená paprika": 2}),
     ({"sušená majoránka": 3, "sůl": 1}, ("Přisypte 1 lžičku majoránky a půl lžičky soli.",), {"sušená majoránka": 1, "sůl": 3}),
+    ({"salt": 6}, ("Add half an teaspoon of salt.",), {"salt": 3}),
     ({"soľ": 3}, ("Pridajte 1 lyžičku soli a štipku soli.",), {"soľ": 6.5}),
 ])
 def test_the_list_follows_the_steps(foods: dict[str, float], steps: tuple[str, ...], read: dict[str, float]) -> None:
@@ -49,3 +50,30 @@ def test_what_is_not_clear_stays(foods: dict[str, float], steps: tuple[str, ...]
 
 def test_a_seasoning_without_an_amount_stays_one() -> None:
     assert _listed({"black pepper": 1}, "Add 2 tsp black pepper.", spice=True) == {"black pepper": 1}
+
+
+@pytest.mark.parametrize(("step", "read"), [
+    ("Season with 1 tsp black pepper and a pinch of salt.", "Season with half a teaspoon of black pepper and a pinch of salt."),
+    ("Add 1.5 teaspoons of freshly ground black pepper.", "Add half a teaspoon of freshly ground black pepper."),
+    ("Add 1 tbsp of pepper.", "Add half a teaspoon of pepper."),
+    ("Maso opepřete 1 lžičkou mletého černého pepře.", "Maso opepřete půl lžičkou mletého černého pepře."),
+    ("Přidejte 2 lžičky pepře a smíchejte se 2 lžičkami bílého pepře.", "Přidejte půl lžičky pepře a smíchejte s půl lžičkou bílého pepře."),
+    # As much as a dish of two takes, another pepper, and what is not read.
+    ("Add half a teaspoon of black pepper.", None), ("Add 1 tsp pepper flakes and 1 tsp cayenne pepper.", None), ("Add 1/2 tsp black pepper.", None),
+    ("Přidejte 1 lžičku papriky a půl lžičky pepře.", None), ("Dice 1 red pepper.", None),
+])
+def test_a_dish_for_two_gets_half_a_teaspoon_of_pepper(step: str, read: str | None) -> None:
+    for name, grams, expected in (("Chicken with bell pepper", 800, read or step), ("Peppered steak", 800, step)):
+        meal = PlannedMeal(name=name, meal_type=MealType.DINNER, steps=[step], ingredients=[IngredientAmount(name="chicken", quantity_grams=grams)])
+        pepper_gently([meal])
+        pepper_gently([meal])
+        assert meal.steps == [expected]
+
+
+def test_a_pot_for_four_takes_a_whole_teaspoon() -> None:
+    meal = PlannedMeal(
+        name="Guláš", meal_type=MealType.DINNER, steps=["Přidejte 1 lžičku pepře.", "Add 2 teaspoons of pepper.", "Posypte 2 lžičkami pepře.", "Add 1 tbsp pepper."],
+        ingredients=[IngredientAmount(name="hovězí", quantity_grams=1600)],
+    )
+    pepper_gently([meal])
+    assert meal.steps == ["Přidejte 1 lžičku pepře.", "Add 1 teaspoon of pepper.", "Posypte 1 lžičkou pepře.", "Add 1 teaspoon of pepper."]

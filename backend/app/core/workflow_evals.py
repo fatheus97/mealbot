@@ -184,6 +184,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "All 42 tables of one to three grown-ups with one or two children from 1 to 10 years, a dish for one meal and for two: portions cooked against the sum of what each eats. Too much by 15 % or more: 40 of 84 before, 5 after"),
     Measured("plan.day", _JAN1, "Recipes with a fault that would annoy a cook or spoil the dish", "63 of 226", "31 of 182",
              "December's recipes, and those of 1 January, both after our rules of the day and read by two AIs in the role of a cook that did not know our code. Not the same dishes. Most often: pieces of chicken breast fried too long, too much salt on the meat, no time for the oven to get hot"),
+    Measured("plan.wording", _JAN1, "Recipes for two with a teaspoon of ground pepper or more", "12 of 101", "0 of 101",
+             "recorded recipes of 1 January with pepper, now half a teaspoon. A pot of 1.5 kg and a dish named after its pepper may have more"),
     Measured("plan.wording", _JAN1, "Recipes whose list has other salt and spices than the steps put in", "138 of 225", "0 of 225",
              "recorded recipes of 1 January, over 30 % apart. Two AIs in the role of a cook, new ones that had read none before, named this most often in 195 recipes. A seasoning without an amount in the steps stays as listed and is not counted"),
     Measured("plan.wording", _JAN1, "Recipes with rice, quinoa or bulgur boiled with no lid and no draining", "13 of 28", "0 of 28",

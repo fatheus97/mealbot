@@ -20,7 +20,7 @@ _SAID: Final = re.compile(
     r"(?P<unit>lžičk\w*|lyžičk\w*|lžíc\w*|lžic\w*|lyžic\w*|špet\w+|štip\w+|teaspoons?|tsp|tablespoons?|tbsp|pinch(?:es)?)(?: of)? "
     r"(?P<food>[^\W\d]+(?: [^\W\d]+){0,3})", re.IGNORECASE,
 )
-_NUMBERS: Final = {"půl": 0.5, "pol": 0.5, "half a": 0.5, "čtvrt": 0.25, "štvrť": 0.25, "a quarter": 0.25, "quarter": 0.25}
+_NUMBERS: Final = {"půl": 0.5, "pol": 0.5, "half a": 0.5, "half an": 0.5, "čtvrt": 0.25, "štvrť": 0.25, "a quarter": 0.25, "quarter": 0.25}
 #: From here on the words are no longer the seasoning.
 _FOOD_ENDS: Final = re.compile(
     r" (?:a|i|and|or|nebo|alebo|s|se|so|with|do|into|in|v|ve|vo|na|on|onto|over|to|from|for|until|while|then|evenly|pak|poté|podle|dokud)\b.*", re.IGNORECASE,
@@ -34,10 +34,37 @@ _FRESH_TOO: Final = re.compile(r"garlic|česne|cesnak|onion|cibul|ginger|zázvor
 _POWDERED: Final = re.compile(r"powder|dried|ground|suš|mlet|granul", re.IGNORECASE)
 _SALT: Final = re.compile(r"\b(?:sůl|sol[ií]|soľ|salt)\b", re.IGNORECASE)
 _TO_TASTE: Final = re.compile(r"[^.]*(?:\btaste\b|ochutn|dle chuti|podle chuti|podľa chuti)[^.]*", re.IGNORECASE)
+_PEPPER: Final = re.compile(
+    r"(?<![\w/.,–-])(?P<number>\d+(?:[.,]\d+)?) (?:(?P<case>lžičk(?:u|y|ou|ami)|(?P<table>lžíc(?:e|i|í|emi)))"
+    r"|(?P<en>(?:teaspoons?|tsp|(?P<entable>tablespoons?|tbsp))(?: of)?)) "
+    r"(?=(?:(?:čerstvě|mlet\w+|černého|bílého|freshly|ground|black|white|cracked) )*(?:pepře|pepper)\b(?! (?:flakes|paste|sauce)))", re.IGNORECASE,
+)
+_NAMED_PEPPER: Final = re.compile(r"pepřov|na pepři|peppered|black pepper|pepper(?:corn)? (?:steak|sauce|chicken|beef|crab)|poivre", re.IGNORECASE)
+#: A dish for four. So much weighs what goes into the pot, water not counted where it is not listed.
+_A_TEASPOON_FOR: Final = 1500
 #: More than this is food: 100 g of red pepper.
 _MOST: Final = 20
 #: So much the list may be off: a teaspoon of paprika is anything between 2 and 2.5 g.
 _CLOSE: Final = 0.3
+
+
+def pepper_gently(meals: Iterable[PlannedMeal]) -> None:
+    """Half a teaspoon of ground pepper for a dish of two, in place, where the model writes one or two: a level one is
+    2 g and a stew for four gets so much. A dish named after its pepper keeps it."""
+    for meal in meals:
+        if _NAMED_PEPPER.search(meal.name):
+            continue
+        enough = 1.0 if sum(ing.quantity_grams for ing in meal.ingredients) >= _A_TEASPOON_FOR else 0.5
+
+        def less(said: re.Match[str], enough: float = enough) -> str:
+            if float(said["number"].replace(",", ".")) * (3 if said["table"] or said["entable"] else 1) <= enough:
+                return said[0]
+            if said["en"]:
+                return "1 teaspoon of " if enough == 1 else "half a teaspoon of "
+            with_it = said["case"].endswith(("ou", "í", "mi"))
+            return f"{'1' if enough == 1 else 'půl'} lžič{'kou' if with_it else 'ku' if enough == 1 else 'ky'} "
+
+        meal.steps = [re.sub(r"\b([Ss])e (?=(?:půl|1) lžičkou)", r"\1 ", _PEPPER.sub(less, step)) for step in meal.steps]
 
 
 def list_what_is_used(meals: Iterable[PlannedMeal]) -> None:
