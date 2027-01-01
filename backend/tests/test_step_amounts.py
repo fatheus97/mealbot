@@ -125,6 +125,22 @@ async def test_a_new_recipe_comes_with_batter_that_holds(monkeypatch: pytest.Mon
     assert "240 ml ovesného nápoje" in meal.steps[0]
 
 
+@pytest.mark.parametrize("steps", [[], [""], ["."], [" "], ["Salt."], ["Toast"], ["Serve."], ["Podávejte."], ["Vejce", ""]])
+@pytest.mark.parametrize("foods", [{}, {"vejce": 220.0, "sůl": 2.0, "olej": 15.0, "rýže": 140.0, "chléb": 100.0}, {"salt": 0.1}])
+@pytest.mark.parametrize("meal_type", [MealType.DINNER, MealType.BREAKFAST, MealType.SOUP])
+async def test_a_recipe_with_hardly_any_steps_goes_through_all_the_rules(
+    meal_type: MealType, foods: dict[str, float], steps: list[str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The model may leave the steps out. One such dish must not cost the whole day."""
+    monkeypatch.setattr(settings, "llm_mock", False)
+    monkeypatch.setattr(llm_client, "chat_json", AsyncMock(return_value=LlmDayResponse(meals=[GeneratedMeal(
+        name="x", meal_type=meal_type, steps=steps, ingredients=[IngredientAmount(name=food, quantity_grams=grams) for food, grams in foods.items()],
+    )])))
+    for language in ("Czech", "English", "Slovak"):
+        answer = await generate_partial_day(MealPlanRequest(language=language, stock_only=False), [], [meal_type.value])
+        assert len(answer.meals) == 1
+
+
 @pytest.mark.parametrize(("foods", "step", "read"), [
     ({"lemon": 50}, "Whisk the oil with the juice of 1 lemon.", "Whisk the oil with the juice of half a lemon."),
     ({"fresh lemon": 20}, "Squeeze one lemon over the fish.", "Squeeze half a lemon over the fish."),

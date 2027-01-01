@@ -12,6 +12,7 @@ from app.core.ages import AgeBand
 from app.core.dietary import DietType
 from app.core.meal_types import MAIN_MEALS
 from app.models.plan_models import PlannedMeal
+from app.services.step_order import serving_apart
 
 _SALT: Final = re.compile(r"(?:\w+ )?(?:sůl|soľ|salt)", re.IGNORECASE)
 _UNSALTED: Final = re.compile(r"nesolen|neslan|bez soli|unsalted|no.salt|low.(?:sodium|salt)|reduced.(?:sodium|salt)|snížen", re.IGNORECASE)
@@ -132,7 +133,7 @@ def _with_small_child(youngest: AgeBand | None) -> bool:
     return youngest not in (None, AgeBand.SCHOOL)
 
 
-def salt_as_listed(meals: Iterable[PlannedMeal], youngest: AgeBand | None = None) -> None:
+def salt_as_listed(meals: Iterable[PlannedMeal], youngest: AgeBand | None) -> None:
     """A dish that comes out too salty is salted as its list says, in place, and meat by its weight. The model lists
     3 to 4 g for two, as it is told, and then puts a teaspoon on the meat and another on the vegetables.
     What is poured away with the water for potatoes and pasta does not count, nor does what goes into the water of a soup.
@@ -238,14 +239,17 @@ def _sweet(meal: PlannedMeal) -> bool:
 
 
 def _tasted(steps: list[str], language: str) -> list[str]:
-    """Before the sentence of the last step that serves, and with the step before it where that is the first."""
+    """Before the last step serves. Where one sentence finishes the dish and serves it, between the two: raw
+    lentils and a salad that is not mixed yet cannot be tasted."""
     *cooked, last = steps
     said = [sentence for sentence in _SENTENCE.findall(last) if sentence.strip()]
     serving = next((n for n, sentence in enumerate(said) if _SERVES.match(sentence.strip()) or _AND_SERVES.search(sentence)), len(said))
-    if serving or not cooked:
-        before, after = "".join(said[:serving]), "".join(said[serving:]).strip()
-        return [*cooked, " ".join(filter(None, (f"{before.strip().rstrip('.!')}." if before else "", _TO_TASTE[language], after)))]
-    return [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", last]
+    done, serve = "", said[serving].strip() if serving < len(said) else ""
+    if not _SERVES.match(serve):
+        done, serve = serving_apart(serve)
+    before = " ".join(filter(None, ("".join(said[:serving]).strip(), done)))
+    after = " ".join(filter(None, (serve, "".join(said[serving + 1:]).strip())))
+    return [*cooked, " ".join(filter(None, (f"{before.rstrip('.!')}." if before else "", _TO_TASTE[language], after)))]
 
 
 def in_broth_and_sauces(meal: PlannedMeal) -> float:

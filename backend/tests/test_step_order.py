@@ -4,7 +4,7 @@ import pytest
 
 from app.core.meal_types import MealType
 from app.models.plan_models import PlannedMeal
-from app.services.step_order import pasta_waits, sauce_before_pasta
+from app.services.step_order import pasta_waits, sauce_before_pasta, toast_before_eggs
 
 
 def _meal(*steps: str) -> PlannedMeal:
@@ -55,3 +55,39 @@ def test_the_rest_stays_in_its_order(steps: tuple[str, ...]) -> None:
     meal = _meal(*steps)
     sauce_before_pasta([meal])
     assert meal.steps == list(steps)
+
+
+def _breakfast(*steps: str) -> list[str]:
+    meal = PlannedMeal(name="Eggs", meal_type=MealType.BREAKFAST, steps=list(steps), ingredients=[])
+    toast_before_eggs([meal])
+    toast_before_eggs([meal])
+    return meal.steps
+
+
+POUR = "Pour the eggs into the pan and stir for 4 minutes until softly set."
+
+
+@pytest.mark.parametrize(("steps", "read"), [
+    (("Whisk 4 eggs.", POUR, "Toast 4 slices of bread.", "Serve the eggs on the toast."), ("Whisk 4 eggs.", "Toast 4 slices of bread.", POUR, "Serve the eggs on the toast.")),
+    # Butter does not burn while the bread is in the toaster, and what is served is named again.
+    (("Whisk 4 eggs.", "Melt 1 tbsp butter in a pan.", POUR, "Toast 100 g bread and serve alongside the eggs."),
+     ("Whisk 4 eggs.", "Toast 100 g bread.", "Melt 1 tbsp butter in a pan.", POUR, "Serve the toast alongside the eggs.")),
+    # An omelette is not left while it sets.
+    (("Pour the eggs into the skillet.", "Cook the omelet for 3 minutes.", "Fold the omelet and cook for 2 minutes.", "Toast 2 slices of bread, then serve hot with the omelet."),
+     ("Toast 2 slices of bread.", "Pour the eggs into the skillet.", "Cook the omelet for 3 minutes.", "Fold the omelet and cook for 2 minutes.", "Serve the toast hot with the omelet.")),
+    (("Rozšlehejte 4 vejce.", "Vejce vlijte na pánev a smažte 5 minut.", "Opečte 2 krajíce chleba a podávejte s omeletou."),
+     ("Rozšlehejte 4 vejce.", "Opečte 2 krajíce chleba.", "Vejce vlijte na pánev a smažte 5 minut.", "Opečený chléb podávejte s omeletou.")),
+    (("Vajcia vlejte na panvicu a miešajte 4 minúty.", "Opečte 2 krajce chleba a podávajte s praženicou."),
+     ("Opečte 2 krajce chleba.", "Vajcia vlejte na panvicu a miešajte 4 minúty.", "Opečený chlieb podávajte s praženicou.")),
+])
+def test_the_bread_is_toasted_before_the_eggs_go_into_the_pan(steps: tuple[str, ...], read: tuple[str, ...]) -> None:
+    assert _breakfast(*steps) == list(read)
+
+
+@pytest.mark.parametrize("steps", [
+    (), (POUR,), ("Toast 2 slices of bread.", POUR), (POUR, "Meanwhile, toast 2 slices of bread."), ("Cook 2 eggs in a pan of simmering water for 8 minutes.", "Toast 2 slices of bread."),
+    (POUR, "Toast 2 slices of bread and spread with the remaining butter."), ("Fry the eggs in the pan for 15 minutes.", "Toast 2 slices of bread."),
+    ("Fry the bacon in a pan for 5 minutes.", "Toast 2 slices of bread."), ("Cook the eggs in the pan for 4 minutes.", "Dice the tomatoes.", "Toast 2 slices of bread."),
+])
+def test_toast_that_is_early_enough_or_tied_stays(steps: tuple[str, ...]) -> None:
+    assert _breakfast(*steps) == list(steps)

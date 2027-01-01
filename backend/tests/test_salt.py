@@ -42,18 +42,18 @@ def _salt(meal: PlannedMeal) -> float:
 ])
 def test_the_teaspoon_becomes_a_pinch(foods: dict[str, float], step: str, read: str, salt: float) -> None:
     meal = _after(foods, step, "Podávejte" if "sůl" in foods else "Serve.")
-    assert meal.steps == [f"{read} {CZ if 'sůl' in foods else EN}", "Podávejte" if "sůl" in foods else "Serve."]
+    assert meal.steps == [read, f"{CZ} Podávejte" if "sůl" in foods else f"{EN} Serve."]
     assert _salt(meal) == salt
 
 
 def test_a_half_spoon_more_and_a_cheerful_end() -> None:
     meal = _after({"vývar": 1000, "sůl": 6}, "Zalijte vývarem a přidejte 1,5 lžičky soli.", "Dobrou chuť!")
-    assert meal.steps == [f"Zalijte vývarem a přidejte špetku soli. {CZ}", "Dobrou chuť!"]
+    assert meal.steps == ["Zalijte vývarem a přidejte špetku soli.", f"{CZ} Dobrou chuť!"]
 
 
 def test_it_is_tasted_before_it_is_on_the_plates() -> None:
     meal = _after({"chicken broth": 1000, "salt": 6}, "Add the broth and 1 teaspoon of salt.", "Simmer for 20 minutes!", "Ladle into bowls and serve.")
-    assert meal.steps[1:] == ["Simmer for 20 minutes. Taste the dish and add salt if it needs any.", "Ladle into bowls and serve."]
+    assert meal.steps[1:] == ["Simmer for 20 minutes!", f"{EN} Ladle into bowls and serve."]
 
 
 def test_the_list_never_goes_up() -> None:
@@ -108,14 +108,14 @@ def test_a_savoury_main_meal_is_tasted(meal_type: MealType, foods: dict[str, flo
                        ingredients=[IngredientAmount(name=n, quantity_grams=g) for n, g in foods.items()])
     taste_a_main([meal])
     taste_a_main([meal])
-    assert meal.steps == [f"Přidejte čtvrt lžičky soli.{' ' + CZ if tasted else ''}", last]
+    assert meal.steps == ["Přidejte čtvrt lžičky soli.", f"{CZ if tasted else ''} {last}".strip()]
 
 
 def _listed(foods: dict[str, float], *steps: str) -> list[str]:
     meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name=n, quantity_grams=g) for n, g in foods.items()])
-    salt_as_listed([meal])
+    salt_as_listed([meal], None)
     once = list(meal.steps)
-    salt_as_listed([meal])
+    salt_as_listed([meal], None)
     assert meal.steps == once
     return once
 
@@ -165,13 +165,16 @@ def test_other_salt_stays(foods: dict[str, float], steps: tuple[str, ...]) -> No
 
 @pytest.mark.parametrize(("steps", "read"), [
     (("Mash 600 g potatoes with half a teaspoon of salt.", "Toss the salad and serve alongside the mash."),
-     (f"Mash 600 g potatoes with half a teaspoon of salt. {EN}", "Toss the salad and serve alongside the mash.")),
+     ("Mash 600 g potatoes with half a teaspoon of salt.", f"Toss the salad. {EN} Serve alongside the mash.")),
     (("Fry the beef.", "Add half a teaspoon of salt and toss for 2 minutes. Serve hot with the rice."),
      ("Fry the beef.", f"Add half a teaspoon of salt and toss for 2 minutes. {EN} Serve hot with the rice.")),
-    (("Maso osolte půl lžičkou soli.", "Brambory sceďte a podávejte s masem."), (f"Maso osolte půl lžičkou soli. {CZ}", "Brambory sceďte a podávejte s masem.")),
-    (("Maso osolte půl lžičkou soli.", "Špagety na talíři posypte 50 g parmazánu."), (f"Maso osolte půl lžičkou soli. {CZ}", "Špagety na talíři posypte 50 g parmazánu.")),
-    (("Mix it with half a teaspoon of salt and serve.",), (f"{EN} Mix it with half a teaspoon of salt and serve.",)),
-    (("Add a pinch of salt.", "Divide it between 2 bowls, then bake for 10 minutes."), (f"Add a pinch of salt. {EN}", "Divide it between 2 bowls, then bake for 10 minutes.")),
+    (("Maso osolte půl lžičkou soli.", "Brambory sceďte a podávejte s masem."), ("Maso osolte půl lžičkou soli.", f"Brambory sceďte. {CZ} Podávejte s masem.")),
+    (("Maso osolte půl lžičkou soli.", "Špagety na talíři posypte 50 g parmazánu."), ("Maso osolte půl lžičkou soli.", f"{CZ} Špagety na talíři posypte 50 g parmazánu.")),
+    (("Mix it with half a teaspoon of salt and serve.",), (f"Mix it with half a teaspoon of salt. {EN} Serve.",)),
+    (("Add a pinch of salt.", "Divide it between 2 bowls, then bake for 10 minutes."), ("Add a pinch of salt.", f"{EN} Divide it between 2 bowls, then bake for 10 minutes.")),
+    # Raw lentils and a salad in two bowls cannot be tasted.
+    (("Add the lentils and half a teaspoon of salt.", "Simmer for 25 minutes until tender, then serve hot."), ("Add the lentils and half a teaspoon of salt.", f"Simmer for 25 minutes until tender. {EN} Serve hot.")),
+    (("Whisk the oil with a pinch of salt.", "Toss the salad with it, scatter the basil on top to serve."), ("Whisk the oil with a pinch of salt.", f"{EN} Toss the salad with it, scatter the basil on top to serve.")),
 ])
 def test_it_is_tasted_before_the_sentence_that_serves(steps: tuple[str, ...], read: tuple[str, ...]) -> None:
     meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name="salt", quantity_grams=2)])

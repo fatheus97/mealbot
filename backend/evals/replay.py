@@ -74,7 +74,7 @@ from app.services.salt import (
 )
 from app.services.seasonings import list_what_is_used, pepper_gently
 from app.services.step_amounts import BATTER, lemon_as_listed, thicken_batter
-from app.services.step_order import pasta_waits, sauce_before_pasta
+from app.services.step_order import pasta_waits, sauce_before_pasta, toast_before_eggs
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
 from app.services.white_meat import fry_pieces_briefly
 
@@ -185,6 +185,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     tidy_wording([meal])
     salt_as_listed([meal], req.youngest)
     salt_to_taste([meal])
+    toast_before_eggs([meal])
     taste_a_main([meal])
     salt_the_water([meal], req.youngest, req.diet_types)
     salt_the_eggs([meal], req.youngest, req.diet_types)
@@ -337,8 +338,9 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
     dry = Number("plan.wording", "recipes that fry pieces of chicken breast too long, now 8 minutes")
     plain = Number("plan.wording", "recipes that boil potatoes, pasta or grains in unsalted water, now salted")
     hot = Number("plan.wording", "recipes for two with a teaspoon of pepper or more, now half a one")
+    cold = Number("plan.wording", "egg dishes whose bread is toasted after the eggs, now before")
     wet = Number("plan.wording", "recipes that boil rice, quinoa or bulgur with no lid and no draining, now said")
-    listed = Number("plan.wording", "recipes whose list has other salt and spices than the steps, now the same")
+    listed = Number("plan.wording", "recipes whose list has other salt, spices or oil than the steps, now the same")
     for r in recordings:
         for meal in r.answer.meals:
             tidy = meal.model_copy(deep=True)
@@ -360,6 +362,10 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             cover_or_drain([tidy])
             if re.search(r"\b(?:rýž|ryž|rice|quino|bulgur)", foods, re.IGNORECASE):
                 wet.count(tidy.steps != steps, meal.name)
+            steps = list(tidy.steps)
+            toast_before_eggs([tidy])
+            if re.search(r"\b(?:toast|opečte)", " ".join(steps), re.IGNORECASE) and re.search(r"\b(?:egg|vejce|vajce)", foods, re.IGNORECASE):
+                cold.count(tidy.steps != steps, meal.name)
             salt_to_taste([tidy])
             salt_the_eggs([tidy], r.request.youngest, r.request.diet_types)
             steps = list(tidy.steps)
@@ -370,7 +376,7 @@ def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
             list_what_is_used([tidy])
             off = [f"{name} {grams:g} g, in the steps {ing.quantity_grams:g} g" for (name, grams), ing in zip(amounts, tidy.ingredients, strict=True) if grams != ing.quantity_grams]
             listed.count(bool(off), f"{meal.name}: {'; '.join(off)}")
-    return [salty, dry, plain, wet, hot, listed]
+    return [salty, dry, plain, cold, wet, hot, listed]
 
 
 #: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
