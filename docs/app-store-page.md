@@ -168,7 +168,7 @@ can change an answer here.
 | Other User Content | fridge, plans, recipes, shopping list, tastes and notes. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | App Functionality, Analytics |
 | User ID | the number of the account | App Functionality |
 | Purchase History | the state of the subscription | App Functionality |
-| Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
+| Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups and of tapped buttons | Analytics, App Functionality |
 | Other Usage Data | how much AI a household used, counted in tokens for the monthly allowance, never what was in it | App Functionality |
 | Other Data Types | the month and year of birth of a child somebody cooks for. Apple has no type for it | App Functionality |
 | Other Diagnostic Data | the last errors of the page, sent only with feedback, and the server's access log with the IP address. Apple wants an IP address declared by what it is used for, and ours keeps the service running and safe | App Functionality |
