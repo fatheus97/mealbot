@@ -7,6 +7,7 @@ import re
 from collections.abc import Iterable
 from typing import Final
 
+from app.core.meal_types import MAIN_MEALS
 from app.models.plan_models import PlannedMeal
 
 _SALT: Final = re.compile(r"(?:\w+ )?(?:sůl|soľ|salt)", re.IGNORECASE)
@@ -25,12 +26,14 @@ _SPOON: Final = re.compile(
     r"(?P<cz>(?:půl|čtvrt|\d+(?:,\d)?) lžičk(?P<case>u|y|ou|ami)|(?:pol|štvrť|\d+(?:,\d)?) lyžičk(?P<sk>u|y|ou|ami)) soli\b"
     r"|(?P<en>(?:half a teaspoon|(?:a )?quarter teaspoon|(?:\d+(?:\.\d)?|a|one) teaspoons?) of) (?=(?:\w+ ){0,2}salt\b)", re.IGNORECASE,
 )
-_PINCH: Final = re.compile(r"(?:špetk\w+|štipk\w+) soli\b|pinch(?:es)? of (?:\w+ )?salt\b", re.IGNORECASE)
+_PINCH: Final = re.compile(r"(?P<two>2 )?(?:(?P<cz>špet\w+)|(?P<sk>štip\w+)|(?P<en>pinch(?:es)?))(?: soli\b| of (?:\w+ )?salt\b)", re.IGNORECASE)
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
 _SERVES: Final = re.compile(r"(?:serve|ladle|garnish|plate|divide|spoon|podávejte|podávajte|rozdělte|rozdeľte|nalijte do (?:misek|misiek|talířů)|dobrou chuť|dobrú chuť)\b", re.IGNORECASE)
+_TASTED: Final = re.compile(r"ochutn|dle chuti|podle chuti|podľa chuti|\btaste\b", re.IGNORECASE)
+_SWEET: Final = re.compile(r"\b(?:cuk[er]\w*|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|sugar|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
-#: What a spoon counts for, in teaspoons.
-_PINCHED: Final = 0.2
+#: A pinch is half a gram, in teaspoons.
+_PINCHED: Final = 0.5 / 6
 _TO_TASTE: Final = {
     "cz": "Jídlo ochutnejte a podle potřeby dosolte.",
     "sk": "Jedlo ochutnajte a podľa potreby dosoľte.",
@@ -52,8 +55,9 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
         for step in meal.steps:
             told = ""
             for sentence in _SENTENCE.findall(step):
-                before += len(_PINCH.findall(sentence)) * _PINCHED
-                after += len(_PINCH.findall(sentence)) * _PINCHED
+                pinches = sum(2 if pinch["two"] else 1 for pinch in _PINCH.finditer(sentence)) * _PINCHED
+                before += pinches
+                after += pinches
                 for spoon in _SPOON.finditer(sentence):
                     before += _teaspoons(spoon[0])
                     after += _teaspoons(spoon[0]) if _IN_WATER.search(sentence) else _PINCHED
@@ -63,12 +67,27 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
             steps.append(told)
         if not language:
             continue
-        # Before the plates, not after them, where the last step only serves.
-        *cooked, last = steps if len(steps) > 1 and _SERVES.match(steps[-1]) else [*steps, ""]
-        meal.steps = [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", *([last] if last else [])]
+        meal.steps = _tasted(steps, language)
         for ing in meal.ingredients:
             if _SALT.fullmatch(ing.name.strip()):
                 ing.quantity_grams = min(ing.quantity_grams, max(0.5, round(ing.quantity_grams * after / before, 1)))
+
+
+def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
+    """A savoury lunch or dinner with salt in it is tasted at the end, in place: a level quarter of a
+    teaspoon is right for eggs and toast and little for a pound of potatoes."""
+    for meal in meals:
+        said = " ".join(meal.steps)
+        if meal.meal_type not in MAIN_MEALS or _TASTED.search(said) or any(_SWEET.search(ing.name) for ing in meal.ingredients):
+            continue
+        if amount := _SPOON.search(said) or _PINCH.search(said):
+            meal.steps = _tasted(meal.steps, "en" if amount["en"] else "sk" if amount["sk"] else "cz")
+
+
+def _tasted(steps: list[str], language: str) -> list[str]:
+    """Before the plates, not after them, where the last step only serves."""
+    *cooked, last = steps if len(steps) > 1 and _SERVES.match(steps[-1]) else [*steps, ""]
+    return [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", *([last] if last else [])]
 
 
 def in_broth_and_sauces(meal: PlannedMeal) -> float:

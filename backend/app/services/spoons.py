@@ -32,8 +32,9 @@ _WET: Final = _Kind(5, 15)
 _HONEY: Final = _Kind(7, 21, most=63)
 _SUGAR: Final = _Kind(4.2, 12.6)
 #: A level teaspoon of salt is 6 g (https://www.nhs.uk/live-well/eat-well/food-types/salt-in-your-diet/).
-#: It always goes by the spoon, and the smaller one of two as near: more salt is added easily, none is taken out.
-_SALT: Final = _Kind(6, 18, pinch=1.4)
+#: Less than a quarter of it goes by pinches of half a gram, and the smaller one of two spoons as near: more salt is added easily, none is taken out.
+_SALT: Final = _Kind(6, 18, pinch=0.75)
+_TWO_PINCHES: Final = 1.3
 _SPICE: Final = _Kind(2, 6, most=18, pinch=0.7)
 _DRIED: Final = _Kind(1, 3, most=6, pinch=0.3)
 _POWDER: Final = _Kind(2.7, 8, most=24)
@@ -127,9 +128,10 @@ _CZECH_GARLIC: Final = re.compile(r"(?!.*(?:sušen|mlet))(?:.* )?česneku")
 _ENGLISH_GARLIC: Final = re.compile(r"((?:(?:finely|roughly|minced|crushed|chopped|sliced|grated|peeled|fresh) )*)garlic(?: cloves?)?")
 _HRST: Final = ("hrst", "hrsti", "hrsti", "hrsti", "hrstí")
 _SPETKA: Final = ("špetku", "špetky", "špetce", "špetce", "špetkou")
+_TWO_SPETKY: Final = ("2 špetky", "2 špetek", "2 špetkám", "2 špetkách", "2 špetkami")
 # What the model writes where it forgets the case.
 _AS_SAID: Final = {
-    "1 lžíce": _LZICE[1.0], "1 lžička": _LZICKA[1.0], "špetka": _SPETKA, "1 špetka": tuple(f"1 {form}" for form in _SPETKA),
+    "1 lžíce": _LZICE[1.0], "1 lžička": _LZICKA[1.0], "špetka": _SPETKA, "2 špetky": _TWO_SPETKY, "1 špetka": tuple(f"1 {form}" for form in _SPETKA),
     "půl lžičky": _LZICKA[0.5], "čtvrt lžičky": _LZICKA[0.25],
 }
 _ACCUSATIVE, _GENITIVE, _DATIVE, _LOCATIVE, _INSTRUMENTAL = range(5)
@@ -163,6 +165,8 @@ def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: 
         return None
     if grams <= kind.pinch:
         return "pinch", 1
+    if kind is _SALT and grams < _TWO_PINCHES:
+        return "pinch", 2
     if kind is _HERB and grams >= _HANDFUL:
         return "hand", 1
     sizes = [("tea", n, n * kind.teaspoon) for n in _LZICKA if n >= 0.5 or kind is _SALT] + [("table", n, n * kind.tablespoon) for n in _LZICE]
@@ -232,7 +236,7 @@ def _czech_sentence(sentence: str) -> str:
             count, text = float(length), f"{length} cm"
         elif spoons := _spoons(food, _CZECH_FOODS, grams):
             spoon, count = spoons
-            text = (_SPETKA if spoon == "pinch" else _HRST if spoon == "hand" else _LZICKA[count] if spoon == "tea" else _LZICE[count])[case]
+            text = (_TWO_SPETKY if spoon == "pinch" and count == 2 else _SPETKA if spoon == "pinch" else _HRST if spoon == "hand" else _LZICKA[count] if spoon == "tea" else _LZICE[count])[case]
         else:
             continue
         lead = sentence[done : amount.start()]
@@ -268,7 +272,7 @@ def _english(match: re.Match[str]) -> str:
         return match[0]
     spoon, count = spoons
     if spoon == "pinch":
-        text = f"{article}pinch"
+        text = f"{article}pinch" if count == 1 else "2 pinches"
     elif spoon == "hand":
         text = f"{article}handful"
     elif count == 0.5:

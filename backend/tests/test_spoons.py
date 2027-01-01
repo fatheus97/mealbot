@@ -16,7 +16,7 @@ from app.services.spoons import czech_spoons, english_spoons
      "V hrnci rozehřejte 1 lžíci řepkového oleje a orestujte cibuli."),
     ("Vmíchejte 16 g kakaa a 12 g cukru.", "Vmíchejte 2 lžíce kakaa a 1 lžíci cukru."),
     ("Přilijte 30 ml citronové šťávy.", "Přilijte 2 lžíce citronové šťávy."),
-    ("Přidejte 5 g sušené majoránky a 1 g soli.", "Přidejte 1,5 lžíce sušené majoránky a špetku soli."),
+    ("Přidejte 5 g sušené majoránky a 1 g soli.", "Přidejte 1,5 lžíce sušené majoránky a 2 špetky soli."),
     ("15 g másla rozpusťte.", "1 lžíci másla rozpusťte."),
     ("2 g soli rozmíchejte ve vodě.", "Čtvrt lžičky soli rozmíchejte ve vodě."),
     # What to do it with: instrumental.
@@ -51,7 +51,7 @@ from app.services.spoons import czech_spoons, english_spoons
     ("Smíchejte tvaroh s 30 g medu a 1 g skořice.", "Smíchejte tvaroh s 1,5 lžíce medu a půl lžičkou skořice."),
     ("Cibuli orestujte na 30 g oleje.", "Cibuli orestujte na 2 lžících oleje."),
     ("Z 30 g másla a 20 g hladké mouky připravte jíšku.", "Ze 2 lžic másla a 2,5 lžíce hladké mouky připravte jíšku."),
-    ("Vařte ve vodě s 1 g soli.", "Vařte ve vodě se špetkou soli."),
+    ("Vařte ve vodě s 1 g soli.", "Vařte ve vodě se 2 špetkami soli."),
     ("Namažte rohlík pomocí 30 g másla.", "Namažte rohlík pomocí 2 lžic másla."),
     # "The remaining" goes by the number.
     ("Vmíchejte zbylých 15 g másla.", "Vmíchejte zbývající 1 lžíci másla."),
@@ -101,12 +101,13 @@ def test_czech_steps_left_as_written(step: str) -> None:
 @pytest.mark.parametrize(("written", "read"), [
     ("Melt 30 g butter in a pan.", "Melt 2 tablespoons of butter in a pan."),
     ("Add 2 g salt and 1 g of ground black pepper.", "Add a quarter teaspoon of salt and half a teaspoon of ground black pepper."),
+    ("Add 0.5 g salt.", "Add a pinch of salt."),
     ("Add 3 g salt.", "Add half a teaspoon of salt."),
     ("Add 4 g salt.", "Add half a teaspoon of salt."),  # as near to a whole one: the cook can add some
     ("Add 5 g salt.", "Add 1 teaspoon of salt."),
     ("Drizzle with 20 g honey and 40 g maple syrup.", "Drizzle with 1 tablespoon of honey and 2 tablespoons of maple syrup."),
     ("Drizzle with 5 ml olive oil, then serve.", "Drizzle with 1 teaspoon of olive oil, then serve."),
-    ("Stir in the remaining 1 g salt.", "Stir in the remaining pinch of salt."),
+    ("Stir in the remaining 1 g salt.", "Stir in the remaining 2 pinches of salt."),
     ("Season with the remaining 2 g salt.", "Season with the remaining quarter teaspoon of salt."),
     ("Fry 10 g minced garlic and 5 g garlic clove.", "Fry 2 minced garlic cloves and 1 garlic clove."),
     ("Mince 5 g garlic (1 garlic clove).", "Mince 1 garlic clove."),
