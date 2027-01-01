@@ -274,6 +274,13 @@ describe('parseDurationSeconds', () => {
     expect(parseDurationSeconds('2 minuty 30 sekund')).toBe(150);
   });
 
+  it('reads over the one word between the number and its unit', () => {
+    expect(parseDurationSeconds('Add the garlic and cook for 2 more minutes.')).toBe(120);
+    expect(parseDurationSeconds('Roast for 1 additional hour')).toBe(3600);
+    expect(parseDurationSeconds('Vařte 5 dalších minut')).toBe(300);
+    expect(parseDurationSeconds('Add 2 more eggs and stir for a minute')).toBeNull();
+  });
+
   it('accepts seconds and the European decimal comma', () => {
     expect(parseDurationSeconds('Rest for 30 seconds')).toBe(30);
     expect(parseDurationSeconds('Odpočívat 45 sekund')).toBe(45);
