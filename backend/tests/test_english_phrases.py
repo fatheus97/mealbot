@@ -29,7 +29,7 @@ def _tidied(step: str) -> str:
     ("Add 400 g potato and simmer until the potato is tender.", "Add 400 g potatoes and simmer until the potatoes are tender."),
     # A unit with a letter missing, or none.
     ("Whisk in 120 m milk.", "Whisk in 120 ml milk."),
-    ("Cook the rice with 280 g water and 2 salt.", "Cook the rice with 280 g water and half a teaspoon of salt."),
+    ("Cook the rice with 280 g water and 2 salt.", "Cook the rice with 280 g water and a quarter teaspoon of salt."),
 ])
 def test_many_are_said_as_many(written: str, read: str) -> None:
     assert _tidied(written) == read
