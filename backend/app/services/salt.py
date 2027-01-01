@@ -22,8 +22,8 @@ _SALTY: Final = tuple((re.compile(names, re.IGNORECASE), share) for names, share
     (r"vývar|\bbroth\b|\bstock\b", 0.008),
 ))
 _SPOON: Final = re.compile(
-    r"(?P<cz>(?:půl|\d+(?:,\d)?) lžičk(?P<case>u|y|ou|ami)|(?:pol|\d+(?:,\d)?) lyžičk(?P<sk>u|y|ou|ami)) soli\b"
-    r"|(?P<en>(?:half a teaspoon|(?:\d+(?:\.\d)?|a|one) teaspoons?) of) (?=(?:\w+ ){0,2}salt\b)", re.IGNORECASE,
+    r"(?P<cz>(?:půl|čtvrt|\d+(?:,\d)?) lžičk(?P<case>u|y|ou|ami)|(?:pol|štvrť|\d+(?:,\d)?) lyžičk(?P<sk>u|y|ou|ami)) soli\b"
+    r"|(?P<en>(?:half a teaspoon|(?:a )?quarter teaspoon|(?:\d+(?:\.\d)?|a|one) teaspoons?) of) (?=(?:\w+ ){0,2}salt\b)", re.IGNORECASE,
 )
 _PINCH: Final = re.compile(r"(?:špetk\w+|štipk\w+) soli\b|pinch(?:es)? of (?:\w+ )?salt\b", re.IGNORECASE)
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
@@ -78,7 +78,9 @@ def in_broth_and_sauces(meal: PlannedMeal) -> float:
 
 def _teaspoons(said: str) -> float:
     number = re.match(r"\d+(?:[.,]\d)?", said)
-    return float(number[0].replace(",", ".")) if number else 0.5 if re.match(r"půl|pol|half", said, re.IGNORECASE) else 1.0
+    if number:
+        return float(number[0].replace(",", "."))
+    return 0.5 if re.match(r"půl|pol|half", said, re.IGNORECASE) else 0.25 if re.match(r"čtvrt|štvrť|(?:a )?quarter", said, re.IGNORECASE) else 1.0
 
 
 def _a_pinch(spoon: re.Match[str]) -> str:

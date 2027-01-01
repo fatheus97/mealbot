@@ -47,6 +47,10 @@ def test_the_list_never_goes_up() -> None:
     assert _salt(_after({"vývar": 1000, "sůl": 0.4}, "Zalijte vývarem a přidejte půl lžičky soli.")) == 0.4
 
 
+def test_a_quarter_of_a_teaspoon_is_a_spoon_too() -> None:
+    assert _after({"vývar": 1000, "sůl": 2}, "Zalijte vývarem a přidejte čtvrt lžičky soli.", "Podávejte.").steps[0].startswith("Zalijte vývarem a přidejte špetku soli.")
+
+
 def test_slovak_is_told_in_slovak() -> None:
     meal = _after({"zeleninový vývar": 800, "soľ": 4}, "Prilejte vývar a pridajte 1 lyžičku soli.")
     assert meal.steps == ["Prilejte vývar a pridajte štipku soli. Jedlo ochutnajte a podľa potreby dosoľte."]

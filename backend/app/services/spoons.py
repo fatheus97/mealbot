@@ -31,7 +31,9 @@ _WET: Final = _Kind(5, 15)
 #: Honey and syrup are heavier than water: USDA has 21 g and 20 g to a tablespoon.
 _HONEY: Final = _Kind(7, 21, most=63)
 _SUGAR: Final = _Kind(4.2, 12.6)
-_SALT: Final = _Kind(5, 15, pinch=1.5)
+#: A level teaspoon of salt is 6 g (https://www.nhs.uk/live-well/eat-well/food-types/salt-in-your-diet/).
+#: It always goes by the spoon, and the smaller one of two as near: more salt is added easily, none is taken out.
+_SALT: Final = _Kind(6, 18, pinch=1.4)
 _SPICE: Final = _Kind(2, 6, most=18, pinch=0.7)
 _DRIED: Final = _Kind(1, 3, most=6, pinch=0.3)
 _POWDER: Final = _Kind(2.7, 8, most=24)
@@ -100,6 +102,7 @@ _ENGLISH: Final = re.compile(
 
 # n spoons: accusative, genitive, dative, locative, instrumental.
 _LZICKA: Final = {
+    0.25: ("čtvrt lžičky", "čtvrt lžičky", "čtvrt lžičce", "čtvrt lžičce", "čtvrt lžičkou"),  # only salt
     0.5: ("půl lžičky", "půl lžičky", "půl lžičce", "půl lžičce", "půl lžičkou"),
     1.0: ("1 lžičku", "1 lžičky", "1 lžičce", "1 lžičce", "1 lžičkou"),
     1.5: ("1,5 lžičky",) * 5,
@@ -127,7 +130,7 @@ _SPETKA: Final = ("špetku", "špetky", "špetce", "špetce", "špetkou")
 # What the model writes where it forgets the case.
 _AS_SAID: Final = {
     "1 lžíce": _LZICE[1.0], "1 lžička": _LZICKA[1.0], "špetka": _SPETKA, "1 špetka": tuple(f"1 {form}" for form in _SPETKA),
-    "půl lžičky": _LZICKA[0.5], "čtvrt lžičky": tuple(form.replace("půl", "čtvrt") for form in _LZICKA[0.5]),
+    "půl lžičky": _LZICKA[0.5], "čtvrt lžičky": _LZICKA[0.25],
 }
 _ACCUSATIVE, _GENITIVE, _DATIVE, _LOCATIVE, _INSTRUMENTAL = range(5)
 _CASE_AFTER: Final = {
@@ -154,7 +157,7 @@ _CLAUSE: Final = re.compile(r", | a (?=(?:pak |poté |potom )?\w+te\b)")
 
 def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: float) -> tuple[str, float] | None:
     """("tea" | "table" | "pinch" | "hand", how many) for ``grams`` of the food, or None
-    when it does not go by the spoon or no spoon comes within a fifth of it."""
+    when it does not go by the spoon or no spoon comes within a fifth of it, a third for salt."""
     kind = next((kind for name, kind in foods if name.fullmatch(food)), None)
     if kind is None or not 0 < grams <= kind.most:
         return None
@@ -162,10 +165,10 @@ def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: 
         return "pinch", 1
     if kind is _HERB and grams >= _HANDFUL:
         return "hand", 1
-    sizes = [("tea", n, n * kind.teaspoon) for n in _LZICKA] + [("table", n, n * kind.tablespoon) for n in _LZICE]
+    sizes = [("tea", n, n * kind.teaspoon) for n in _LZICKA if n >= 0.5 or kind is _SALT] + [("table", n, n * kind.tablespoon) for n in _LZICE]
     # The nearest for its own size: 10 g is as far from 8 as from 12, and only the 12 is within a fifth.
     spoon, count, weight = min(sizes, key=lambda size: abs(size[2] - grams) / size[2])
-    return (spoon, count) if abs(weight - grams) <= weight / 5 + 0.01 else None
+    return (spoon, count) if abs(weight - grams) <= weight / (3 if kind is _SALT else 5) + 0.01 else None
 
 
 def _cloves(grams: float) -> int:
@@ -270,6 +273,8 @@ def _english(match: re.Match[str]) -> str:
         text = f"{article}handful"
     elif count == 0.5:
         text = f"half {article}teaspoon"
+    elif count == 0.25:
+        text = f"{article}quarter teaspoon"
     else:
         text = f"{count:g} {spoon}spoon{'' if count == 1 else 's'}"
     if not before.strip():

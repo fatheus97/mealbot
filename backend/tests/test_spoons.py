@@ -11,18 +11,18 @@ from app.services.spoons import czech_spoons, english_spoons
 @pytest.mark.parametrize(("written", "read"), [
     # What to add: accusative.
     ("Přidejte 2 g soli, 1 g mletého černého pepře a 30 g másla.",
-     "Přidejte půl lžičky soli, půl lžičky mletého černého pepře a 2 lžíce másla."),
+     "Přidejte čtvrt lžičky soli, půl lžičky mletého černého pepře a 2 lžíce másla."),
     ("V hrnci rozehřejte 15 g řepkového oleje a orestujte cibuli.",
      "V hrnci rozehřejte 1 lžíci řepkového oleje a orestujte cibuli."),
     ("Vmíchejte 16 g kakaa a 12 g cukru.", "Vmíchejte 2 lžíce kakaa a 1 lžíci cukru."),
     ("Přilijte 30 ml citronové šťávy.", "Přilijte 2 lžíce citronové šťávy."),
     ("Přidejte 5 g sušené majoránky a 1 g soli.", "Přidejte 1,5 lžíce sušené majoránky a špetku soli."),
     ("15 g másla rozpusťte.", "1 lžíci másla rozpusťte."),
-    ("2 g soli rozmíchejte ve vodě.", "Půl lžičky soli rozmíchejte ve vodě."),
+    ("2 g soli rozmíchejte ve vodě.", "Čtvrt lžičky soli rozmíchejte ve vodě."),
     # What to do it with: instrumental.
     ("Maso osolte 5 g soli a potřete 30 g oleje.", "Maso osolte 1 lžičkou soli a potřete 2 lžícemi oleje."),
     ("Osolte 300 g kuřecích prsou 2 g soli a opepřete 2 g pepře.",
-     "Osolte 300 g kuřecích prsou půl lžičkou soli a opepřete 1 lžičkou pepře."),
+     "Osolte 300 g kuřecích prsou čtvrt lžičkou soli a opepřete 1 lžičkou pepře."),
     ("Osolte 800 g kuřete 5 g soli.", "Osolte 800 g kuřete 1 lžičkou soli."),
     ("Kaši přelijte 40 g rozpuštěného másla.", "Kaši přelijte 2,5 lžíce rozpuštěného másla."),
     ("Chléb namažte 30 g másla.", "Chléb namažte 2 lžícemi másla."),
@@ -100,11 +100,14 @@ def test_czech_steps_left_as_written(step: str) -> None:
 
 @pytest.mark.parametrize(("written", "read"), [
     ("Melt 30 g butter in a pan.", "Melt 2 tablespoons of butter in a pan."),
-    ("Add 2 g salt and 1 g of ground black pepper.", "Add half a teaspoon of salt and half a teaspoon of ground black pepper."),
+    ("Add 2 g salt and 1 g of ground black pepper.", "Add a quarter teaspoon of salt and half a teaspoon of ground black pepper."),
+    ("Add 3 g salt.", "Add half a teaspoon of salt."),
+    ("Add 4 g salt.", "Add half a teaspoon of salt."),  # as near to a whole one: the cook can add some
+    ("Add 5 g salt.", "Add 1 teaspoon of salt."),
     ("Drizzle with 20 g honey and 40 g maple syrup.", "Drizzle with 1 tablespoon of honey and 2 tablespoons of maple syrup."),
     ("Drizzle with 5 ml olive oil, then serve.", "Drizzle with 1 teaspoon of olive oil, then serve."),
     ("Stir in the remaining 1 g salt.", "Stir in the remaining pinch of salt."),
-    ("Season with the remaining 2 g salt.", "Season with the remaining half teaspoon of salt."),
+    ("Season with the remaining 2 g salt.", "Season with the remaining quarter teaspoon of salt."),
     ("Fry 10 g minced garlic and 5 g garlic clove.", "Fry 2 minced garlic cloves and 1 garlic clove."),
     ("Mince 5 g garlic (1 garlic clove).", "Mince 1 garlic clove."),
     ("Whisk in 10 g sugar and 10 g baking powder.", "Whisk in 2.5 teaspoons of sugar and 2.5 teaspoons of baking powder."),
@@ -139,7 +142,7 @@ def test_an_english_recipe_with_a_czech_food_is_english() -> None:
     meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[],
                        steps=["Season the 300 g kuřecích prsou with 2 g salt.", "Fry until golden."])
     tidy_wording([meal])
-    assert meal.steps[0] == "Season the 300 g kuřecích prsou with half a teaspoon of salt."
+    assert meal.steps[0] == "Season the 300 g kuřecích prsou with a quarter teaspoon of salt."
 
 
 def test_a_short_czech_recipe_is_known_by_its_verb() -> None:
