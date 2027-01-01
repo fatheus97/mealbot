@@ -200,11 +200,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.acceptTerms.privacyLink": "Zásadami ochrany osobních údajů",
 
   // ─── Souhlas se zpracováním údajů o stravě (HealthConsentCheckbox) ────────
+  "healthConsent.why":
+    "Aby Mealbot vynechal, co nesmíte jíst, potřebuje váš souhlas. AI to od nás dostane jako jeden seznam, jména ani e-maily k\u00a0němu nepřidáváme.",
   "healthConsent.label":
     "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny k vynechání), používal ke generování a kontrole jídelníčků a receptů pro mě a pro lidi, pro které vařím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je členům mé domácnosti. Tyto údaje mohou vypovídat o zdraví nebo náboženském vyznání, mém i těchto lidí. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
   "healthConsent.privacyLink": "Zásadách ochrany osobních údajů",
   "healthConsent.note":
-    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení. Lidi, u kterých jste nějaké omezení uložili, do nich ale nezařadíte.",
+    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Jídelníčky můžete tvořit i\u00a0bez souhlasu, jen nebudou brát ohled na diety, alergie ani na to, čemu se chcete vyhnout. Lidi, u\u00a0kterých máte něco z\u00a0toho uložené, do nich přidat nepůjde.",
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
@@ -573,6 +575,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
   "settings.healthConsent.changed":
     "Text souhlasu se od té doby změnil. Dokud ho nepotvrdíte znovu, uložené diety a\u00a0alergie nepoužíváme.",
+  "settings.healthConsent.where":
+    "Samotné diety a\u00a0alergie nastavíte při tvorbě jídelníčku.",
+  "settings.healthConsent.wherePeople":
+    "U\u00a0lidí, pro které vaříte, je můžete uložit v\u00a0části Domácnost.",
   "settings.healthConsent.withdraw": "Odvolat souhlas",
   "settings.healthConsent.confirmPeople":
     "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Dokud to někdo nevyplní znovu, nepůjde pro ně vařit.",

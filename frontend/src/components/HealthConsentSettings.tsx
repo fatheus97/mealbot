@@ -47,6 +47,9 @@ export function HealthConsentSettings() {
             : t("settings.healthConsent.given")
           : t("settings.healthConsent.none")}
       </p>
+      <p>
+        {t("settings.healthConsent.where")} {peopleEnabled && t("settings.healthConsent.wherePeople")}
+      </p>
       {onRecord && !healthConsent && <p>{t("settings.healthConsent.changed")}</p>}
       {!healthConsent && <HealthConsentCheckbox active id="health-consent-settings" />}
       {onRecord && !confirming && (

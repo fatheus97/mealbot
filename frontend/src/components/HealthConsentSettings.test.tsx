@@ -77,6 +77,8 @@ describe("HealthConsentSettings", () => {
     expect(screen.queryByRole("button")).toBeNull();
     await userEvent.setup().click(screen.getByRole("checkbox", { name: /i consent/i }));
     expect(grantHealthConsent).toHaveBeenCalledTimes(1);
+    // The reader looked for the allergy itself here.
+    expect(screen.getByText(/^You set the diets and allergies themselves when you make a plan\./)).toBeInTheDocument();
   });
 
   it("still offers withdrawal of a consent to an older text", () => {
