@@ -6,6 +6,9 @@ of sausages and eggs (the owner, 2026-12-30). About one Czech recipe in ninety d
 of 4,201 generated ones. The food goes from the title: that is exact and costs nothing,
 where asking again would cost a wait and could bring another slip.
 
+The way it is cooked has to be true too: a cook found "Pečené kuřecí prso" that is fried in a pan and "Roasted
+Chickpeas" straight from the tin (2027-01-01, 21 of 1,137 recorded recipes).
+
 Only foods this table knows, only after "s", and only when neither the ingredients
 nor the steps say the food or one that does for it. English titles did it in two
 recipes of a thousand and are left alone."""
@@ -133,6 +136,33 @@ def _promised(part: str) -> frozenset[str] | None:
     """The line of the food a part of a title ends with: "zelenou cibulkou"."""
     words = _words(part)
     return next((line for line in _STEMS if _stem(words[-1]) in line), None) if words else None
+
+
+_MEAT: Final = r"(?:kuřec|krůt|kachn|vepř|hověz|telec|jehn|mas[oae]|prs|steak|řízk|filet|ryb|los[oe]s|tresk|pstruh)"
+_COOKED_MEAT: Final = r"(?:chicken|turkey|duck|beef|pork|lamb|veal|steak|sausages?|salmon|cod|trout|tuna|fish|fillet|broccoli|zucchini|peppers?)\b"
+#: The name says so, the steps say nothing of it, and they say this instead.
+_NAMED: Final = (
+    (re.compile(rf"\b(?P<how>pečen)(?=(?:é|á|ý|ým|ými|ou|ého|ých) (?:\w+ )?{_MEAT})", re.I), "opečen",
+     re.compile(r"troub|gril|rošt|horkovzd|\b(?:u|do|za)?peč", re.I),
+     re.compile(rf"(?=[^.;]*(?:opék|opeč|restuj|smaž))[^.;]*\b{_MEAT}", re.I)),
+    (re.compile(rf"(?<!-)\b(?P<how>grilled|roast(?:ed)?|baked) (?=(?:\w+ ){{0,2}}{_COOKED_MEAT})", re.I), "pan-fried ",
+     re.compile(r"\boven|broil|grill|roast|\bbak(?:e|ing)|air.?fry|cold cuts|deli\b|cooked (?:chicken|turkey|beef)", re.I),
+     re.compile(rf"(?=[^.;]*\b(?:skillet|pan|wok|oil)\b)(?=[^.;]*\b(?:cook|fry|sear|brown|saut[eé]))[^.;]*\b{_COOKED_MEAT}", re.I)),
+    (re.compile(r"\b(?P<how>roasted) (?=chickpeas\b)", re.I), "", re.compile(r"\boven|roast|fry|skillet|\bpan\b|crisp", re.I), re.compile("chickpea", re.I)),
+)
+
+
+def title_as_cooked(title: str, said: Iterable[str]) -> str:
+    """``title`` with "fried" for meat that is called roast or grilled and never sees an oven or a grill."""
+    text = ". ".join(said)
+    for named, instead, does, cooked in _NAMED:
+        how = named.search(title)
+        if how and not does.search(text) and cooked.search(text):
+            word = instead[:1].upper() + instead[1:] if how["how"][0].isupper() else instead
+            if word == "Pan-fried " and title[how.end()].isupper():
+                word = "Pan-Fried "  # as the rest of the title is written
+            title = f"{title[:how.start()]}{word}{title[how.end():]}"
+    return title
 
 
 def honest_title(title: str, said: Iterable[str]) -> str:

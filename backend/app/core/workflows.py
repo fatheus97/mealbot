@@ -132,7 +132,7 @@ _PLAN: Final = Flow(
             Step("plan.wording", "Language", "Czech and English as a cookbook prints them, spoons and pinches instead of grams, "
                  "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan, "
                  "how deep the oil for breaded food has to be, a pinch of salt instead of a teaspoon where broth or soy sauce brings it, no teaspoon on 300 g of meat, a last taste of every savoury lunch and dinner before it is served, pieces of chicken breast fried for minutes, the sauce before the pasta, and time for cutting, boiling water and heating the oven in the total.", RULE, "app/services/recipe_wording.py:tidy_wording"),
-            Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
+            Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it, and calls meat fried when it never sees the oven or the grill the name promises.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",
                  "How much of the pot is the child's, and what to take out before salting.", RULE, None, PLANNED),
