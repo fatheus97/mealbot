@@ -8,7 +8,7 @@ import { useHomeMeals } from "../hooks/useHomeMeals";
 import { useIsMobile, useIsWide } from "../hooks/useIsMobile";
 import { useUseUpChips } from "../hooks/useUseUpChips";
 import { useTodayISO } from "../hooks/useTodayISO";
-import { useGeneratePlan, useRegeneratePlan, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
+import { useGeneratePlan, useDishAgain, useDishesAgain, useConfirmPlan, useUnconfirmPlan, useMealEntries, useCookMeal, useUncookMeal, useReopenPlan, useFavoriteMeal, useUpdateMeal, useFridge, useUserProfile, usePlanList, useOpenPlanData, usePlanNutrition, useDraftShopping } from "../hooks/useServerState";
 import { MealCard } from "./MealCard";
 import { AddMeal } from "./AddMeal";
 import { MissingIngredients, type SuggestedRecipe } from "./MissingIngredients";
@@ -18,6 +18,7 @@ import { RestButton } from "./Rests";
 import { missingFromMeal } from "../api";
 import { PlanDay } from "./PlanDay";
 import { PlanDraft } from "./PlanDraft";
+import { WishInstead } from "./WishInstead";
 import { currentView, navigate, useView } from "../navigation/view";
 import ui from "../theme/ui.module.css";
 import newForm from "./NewForm.module.css";
@@ -43,7 +44,7 @@ import { InfoHint } from "./InfoHint";
 import { DraftShoppingList, SharedShoppingList } from "./ShoppingList";
 import { parseList, usePreferencesStore } from "../store/usePreferencesStore";
 import { DAY_OF, type MealType } from "../constants/mealTypes";
-import type { MealPlanRequest, MealPlanResponse, FrozenMeal, PlannedMeal } from "../types";
+import type { MealPlanRequest, MealPlanResponse, PlannedMeal } from "../types";
 import { ConflictError, PaywallError } from "../utils/httpError";
 import { addDaysISO, dayDateLabel, dayTitleLabel, isDayOver, planDayIndex, todayISO } from "../utils/planDates";
 import { Generating, type AskedRow } from "./Generating";
@@ -51,7 +52,7 @@ import { focusIfLost, planCalls, useWaitScreen } from "../hooks/useWait";
 import { FinishPlan } from "./FinishPlan";
 import { FloatingAlert } from "./FloatingAlert";
 import { plannableNames } from "../utils/expiry";
-import { leftoverSourceLabel, leftoverStorageOf, lockedWithLeftovers, mealsCookedFor, storageOf } from "../utils/leftovers";
+import { leftoverSourceLabel, leftoverStorageOf, mealsCookedFor, storageOf } from "../utils/leftovers";
 import { listFor, NO_TASTES } from "../utils/tastes";
 import { canSaveMeals, eatenAt, firstMealSaved, removeCookedMeal, saveCookedMeal } from "../health/appleHealth";
 import { useHealthStore } from "../store/useHealthStore";
@@ -147,7 +148,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // A plan opened from elsewhere is Today's, and so is one confirmed: New
   // shows the form for it.
   const [showResult, setShowResult] = useState(false);
-  const regenerateMutation = useRegeneratePlan();
+  const dishAgainMutation = useDishAgain();
   const confirmMutation = useConfirmPlan();
   const unconfirmMutation = useUnconfirmPlan();
   const cookMutation = useCookMeal();
@@ -167,6 +168,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // their recipe and their declared allergy; the save has already happened.
   const [allergenWarnings, setAllergenWarnings] = useState<AllergenWarning[]>([]);
   const [editUnchecked, setEditUnchecked] = useState(false);
+  /** The meal ("day-meal") the two are about. */
+  const warnedOf = useRef<string | null>(null);
   // Which meal (if any) is open in real-time cooking mode, same "day-meal" key.
   const [cookingMeal, setCookingMeal] = useState<string | null>(null);
   // The meal "something's missing" is open on, as it was then.
@@ -183,13 +186,10 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const [currentPlan, setCurrentPlan] = useState<MealPlanResponse | null>(initialPlan ?? null);
   const isConfirmed = currentPlan?.confirmed ?? false;
   const isFinished = currentPlan?.finished_at != null;
-  const [frozenMeals, setFrozenMeals] = useState<Set<string>>(new Set());
-  // What a regenerate keeps, so the cards and the count match the server. The
-  // request still sends only the clicked meals; the server expands them itself.
-  const lockedMeals = useMemo(
-    () => lockedWithLeftovers(frozenMeals, currentPlan),
-    [frozenMeals, currentPlan],
-  );
+  const dishesAgain = useDishesAgain(currentPlan);
+  // The window of the third tap on one dish's arrow, and what they wrote there.
+  const [askedAgain, setAskedAgain] = useState<{ day: number; meal: number } | null>(null);
+  const [saidAgain, setSaidAgain] = useState<Readonly<Record<string, string>>>({});
   // Calendar start date (YYYY-MM-DD) sent at generation and, for a draft, at
   // confirm. Until the user picks one it is the held draft's own date (the form
   // dates a draft until Confirm saves it), else today: never a confirmed plan's
@@ -327,13 +327,15 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
-    if (!serverPlan?.confirmed) setMissingFrom(null);
+    if (serverPlan?.confirmed) setAskedAgain(null);
+    else setMissingFrom(null);
     if (serverPlan?.plan_id !== planId) {
       setChosen(false);
       setShowResult(false);
       setEditingMeal(null);
       setMissingFrom(null);
-      setFrozenMeals(new Set());
+      setAskedAgain(null);
+      setSaidAgain({});
       setAllergenWarnings([]);
       setEditUnchecked(false);
     }
@@ -459,19 +461,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     });
   }, []);
 
-  const toggleFreeze = useCallback((dayIdx: number, mealIdx: number) => {
-    const key = `${dayIdx}-${mealIdx}`;
-    setFrozenMeals((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
-  }, []);
-
   const tasteCount = parseList(tastePreferences).length;
   // Diets, allergens and ingredients to avoid need explicit consent before
   // they are sent (HealthConsentCheckbox; the server 403s without it).
@@ -505,9 +494,9 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     };
 
     setCurrentPlan(null);
-    setFrozenMeals(new Set());
+    setSaidAgain({});
     // An editor left open on the old plan would hold the new draft's Confirm
-    // and Regenerate with nothing on screen to close it. The finish screen,
+    // with nothing on screen to close it. The finish screen,
     // left by the system's Back, would open over the new plan, and so would
     // "something's missing".
     setEditingMeal(null);
@@ -557,26 +546,26 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     plan: true,
   });
 
-  const handleRegenerate = () => {
-    if (!currentPlan?.plan_id) return;
-
-    const frozen: FrozenMeal[] = [];
-    frozenMeals.forEach((key) => {
-      const [d, m] = key.split("-").map(Number);
-      frozen.push({ day_index: d, meal_index: m });
-    });
-
-    regenerateMutation.mutate(
-      { planId: currentPlan.plan_id, request: { frozen_meals: frozen, content_version: currentPlan.content_version, start_date: pickedStartDate || undefined } },
-      {
-        onError: keepAfterConflict,
-        onSuccess: () => {
-          setAllergenWarnings([]);
-          setEditUnchecked(false);
-        },
-      },
-    );
+  const makeAgain = (day: number, meal: number, wish?: string) => {
+    if (!planId || !currentPlan) return;
+    const at = `${day}-${meal}`;
+    // The promise, not the callbacks of mutate(): those run for the last tap only.
+    dishAgainMutation.mutateAsync({
+      planId, day, meal, dish: currentPlan.days[day].meals[meal].name, wish: wish || undefined, startDate: pickedStartDate || undefined,
+    }).then(() => {
+      // What was said of an edited meal goes with that meal, and no other.
+      if (warnedOf.current !== at) return;
+      setAllergenWarnings([]);
+      setEditUnchecked(false);
+    }, keepAfterConflict);
   };
+
+  // At once, without a question. Only when that did not do twice, they are asked.
+  const handleAgain = (day: number, meal: number) => {
+    if ((currentPlan?.days[day].meals[meal].tried?.length ?? 0) < 2) makeAgain(day, meal);
+    else setAskedAgain({ day, meal });
+  };
+  const askedDish = askedAgain && !isConfirmed ? currentPlan?.days[askedAgain.day]?.meals[askedAgain.meal] : undefined;
 
   const handleConfirm = () => {
     if (!currentPlan?.plan_id) return;
@@ -596,10 +585,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         flushSync(() => {
           // The plan has its date now; the form's next plan starts today.
           setStartDate(null);
-          // Freezing is only meaningful pre-confirm (as a regenerate hint).
-          // Clear the set so the frozen-blue styling doesn't mask the
-          // cooked-green styling on the same meal post-confirm.
-          setFrozenMeals(new Set());
           setShowResult(false);
           setChosen(true);
           if (onNew) navigate("today");
@@ -711,6 +696,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           if (error instanceof ConflictError) editedFrom.current = null;
         },
         onSuccess: (serverMeal) => {
+          warnedOf.current = `${dayIdx}-${mealIdx}`;
           setAllergenWarnings(serverMeal.allergen_warnings ?? []);
           setEditUnchecked(serverMeal.health_data_removed === true);
           setEditingMeal(null);
@@ -731,6 +717,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       mealIndex: mealIdx,
       body: { name, ingredients, steps, total_time_minutes, seen, suggestion_id: suggested.suggestion_id, meal_entry_id: entryId },
     });
+    warnedOf.current = `${dayIdx}-${mealIdx}`;
     setAllergenWarnings(saved.allergen_warnings ?? []);
     setEditUnchecked(saved.health_data_removed === true);
   };
@@ -767,7 +754,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const renderMeal = (idx: number, mealIdx: number) => {
     if (!currentPlan) return null;
     const meal = currentPlan.days[idx].meals[mealIdx];
-    const isFrozen = lockedMeals.has(`${idx}-${mealIdx}`);
     const entry = findEntry(idx, mealIdx);
     const isCooked = entry?.cooked_at != null;
     const isEditing = editingMeal === `${idx}-${mealIdx}`;
@@ -778,7 +764,6 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       <MealCard
         meal={meal}
         entry={entry}
-        isFrozen={isFrozen}
         isCooked={isCooked}
         isEditing={isEditing}
         isCooking={isCooking}
@@ -818,7 +803,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         }
         cookFailed={failed(cookMutation)}
         uncookFailed={failed(uncookMutation)}
-        onToggleFreeze={() => toggleFreeze(idx, mealIdx)}
+        onAgain={() => handleAgain(idx, mealIdx)}
+        again={dishesAgain.get(`${idx}-${mealIdx}`)}
         onCookToggle={() => handleCookToggle(idx, mealIdx)}
         // Not of leftovers: warmed up once, they are not kept again.
         rest={entry?.cooked_at && !meal.leftover_of ? <RestButton mealEntryId={entry.id} dayOver={isDayOver(currentPlan?.start_date, idx, today)} /> : null}
@@ -956,7 +942,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // until they ask for Today again. An edit's own refusal is in its editor.
   const lastTried = [
     { action: updateMealMutation, on: updateMealMutation.variables?.planId, stands: false },
-    { action: regenerateMutation, on: regenerateMutation.variables?.planId, stands: !isConfirmed || (chosen && regenerateMutation.error instanceof ConflictError) },
+    // Beside the dish while the plan is a draft.
+    ...[...dishesAgain.values()].map((tap) => ({ action: tap, on: tap.planId, stands: isConfirmed && chosen && tap.error instanceof ConflictError })),
     { action: confirmMutation, on: confirmMutation.variables?.planId, stands: !isConfirmed || (chosen && confirmMutation.error instanceof ConflictError) },
     { action: unconfirmMutation, on: unconfirmMutation.variables, stands: isConfirmed && !isFinished },
     { action: reopenMutation, on: reopenMutation.variables, stands: isFinished },
@@ -1252,6 +1239,18 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         />
       )}
       {wished && <RememberDish {...wished} onClose={() => setWished(null)} />}
+      {askedAgain && askedDish && (
+        <WishInstead
+          dish={askedDish.name}
+          said={saidAgain[`${askedAgain.day}-${askedAgain.meal}`] ?? ""}
+          onClose={() => setAskedAgain(null)}
+          onAsk={(wish) => {
+            setSaidAgain((all) => ({ ...all, [`${askedAgain.day}-${askedAgain.meal}`]: wish }));
+            setAskedAgain(null);
+            makeAgain(askedAgain.day, askedAgain.meal, wish);
+          }}
+        />
+      )}
       <AllergenEditWarning
         warnings={allergenWarnings}
         unchecked={editUnchecked}
@@ -1334,7 +1333,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               <span aria-hidden="true">‹ </span>{t("planner.newPlan")}
             </button>
           )}
-          {/* Regenerate lives in the draft review and un-confirm / reopen in
+          {/* Confirm lives in the draft review and un-confirm / reopen in
               Today's menu, so their failures show here: the generate error box
               sits in the form, hidden on Today. */}
           {planError && <div ref={intoView} role="alert" {...FEEDBACK_PRIVATE} className={ui.alert}>{planError.message}</div>}
@@ -1367,10 +1366,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
               titleRef={draftTitleRef}
               plan={currentPlan}
               startDate={startDate || null}
-              locked={lockedMeals}
-              onToggleLock={toggleFreeze}
-              onRegenerate={handleRegenerate}
-              regenerating={regenerateMutation.isPending}
+              again={dishesAgain}
+              onAgain={handleAgain}
               onConfirm={handleConfirm}
               confirming={confirmMutation.isPending}
               editing={editingMeal}

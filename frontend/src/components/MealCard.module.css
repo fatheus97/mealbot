@@ -142,6 +142,17 @@
   margin-top: 14px;
 }
 
+.again {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.again[aria-disabled="true"] {
+  cursor: progress;
+}
+
 /* Phone: the actions stay at the bottom of the screen while the recipe
    scrolls, like the board's footer. */
 .article .footer {

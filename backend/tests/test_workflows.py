@@ -215,7 +215,7 @@ async def test_the_numbers_are_those_of_the_days_asked_for(db_session: AsyncSess
     assert week["cook.done", "Cooked, of the meals planned for days that are over"] == (1, 2)
     assert next(n for (step, label), n in week.items() if step == "meal.offered" and label.startswith("Said yes to")) == (1, 4)
     assert week["plan.budget", "Requests refused, the allowance was used up"] == (3, None)
-    assert week["plan.review", "Times dishes were made again"] == (1, None)
+    assert week["plan.another", "Times dishes were made again"] == (1, None)
     # The nightly job asks two models on purpose.
     assert week["nutrition.choose", "Calls to the AI"] == (1, None)
     assert ("nutrition.choose", "Answered by today's first model") not in week

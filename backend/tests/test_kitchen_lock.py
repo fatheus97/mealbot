@@ -590,6 +590,41 @@ class TestRegenerateRechecksUnderTheLock:
         assert names and all(n.startswith("Inner ") for n in names)
 
 
+    @pytest.mark.parametrize("what", ["confirm", "another edit", "the next tap"])
+    async def test_one_dish_made_again_lands_in_the_plan_as_it_is_by_then(
+        self, kitchen: tuple[AsyncClient, Rendezvous], what: str
+    ) -> None:
+        """Each request has its own session, as in production: the draft is read again
+        under the lock, or what landed meanwhile would be written over."""
+        c, _ = kitchen
+        plan_id = await self._draft(c)
+        was = await self._names(c, plan_id)
+
+        def dish(name: str) -> object:
+            made = _fake_day(1)
+            made.meals[0].name = name
+            return made
+
+        async def llm(*args: object, **kwargs: object) -> object:
+            if "the next tap" in was:  # the inner call
+                return dish("Second")
+            if what == "confirm":
+                done = await c.post(f"/api/plan/{plan_id}/confirm")
+            elif what == "another edit":
+                done = await c.patch(f"/api/plan/{plan_id}/days/0/meals/1", json={"name": "Second", "ingredients": [], "steps": ["Eat"]})
+            else:
+                was.append("the next tap")
+                done = await c.post(f"/api/plan/{plan_id}/days/0/meals/1/again", json={"dish": was[1]})
+            assert done.status_code == 200, done.text
+            return dish("First")
+
+        with patch("app.api.plan.generate_partial_day", side_effect=llm):
+            r = await c.post(f"/api/plan/{plan_id}/days/0/meals/0/again", json={"dish": was[0]})
+
+        assert r.status_code == (409 if what == "confirm" else 200), r.text
+        assert await self._names(c, plan_id) == (was[:3] if what == "confirm" else ["First", "Second", was[2]])
+
+
 class TestAWriteSaysWhichPlanItSaw:
     """Two screens hold one draft: two members, or two devices of one account.
     Regenerate and Confirm act on the whole plan, so from a screen that is behind

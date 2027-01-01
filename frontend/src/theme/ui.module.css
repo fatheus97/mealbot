@@ -97,7 +97,18 @@ a.secondary {
   cursor: not-allowed;
 }
 
-/* A switch-like button: outlined off, ink fill on (Q64 default, locks too). */
+/* The arrow of a dish that is being made again. Reduced motion: the words beside it say so. */
+@media (prefers-reduced-motion: no-preference) {
+  .turning {
+    animation: turning 1.4s linear infinite;
+  }
+}
+
+@keyframes turning {
+  to { transform: rotate(360deg); }
+}
+
+/* A switch-like button: outlined off, ink fill on (Q64 default). */
 .toggle {
   min-height: 48px;
   padding: 0 1rem;
