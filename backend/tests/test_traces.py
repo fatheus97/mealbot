@@ -49,7 +49,7 @@ class TestWhatAPlanWasMadeFor:
     ) -> None:
         plan_id, _ = await _plan(client, db_session, {**NUTS, "diet_types": ["vegetarian"]})
         said = (await client.get(f"/api/plan/{plan_id}")).json()
-        assert (said["diet_types"], said["allergens"]) == (["vegetarian"], NUTS["allergens"])
+        assert (said["diet_types"], said["allergens"]) == (["vegetarian"], ["peanuts", "milk"])
 
         plain, _ = await _plan(client, db_session, {})
         said = (await client.get(f"/api/plan/{plain}")).json()
