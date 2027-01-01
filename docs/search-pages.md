@@ -4,6 +4,7 @@ Nobody who does not know our name can find us: until December 2026 every page we
 had was about Mealbot itself. This file says which few pages are worth having and
 how to make one. First page: `/cs/bezlepkovy-jidelnicek`. Second:
 `/cs/jak-dlouho-vydrzi-po-otevreni`. Third: `/cs/jak-dlouho-vydrzi-v-lednici`.
+Fourth: `/cs/kolik-ryze-testovin-a-masa-na-osobu`.
 
 ## What people look for, ranked
 
@@ -41,6 +42,16 @@ many forum questions ("jak dlouho vydrží maso v lednici", cooked pasta, dishes
 egg), some articles, and one table by a maker of fridges. Only the lists of results
 were read, not the pages. The same script checks it. Cooked rice is left out of the table on purpose:
 FoodKeeper has 4 to 6 days, the British food agency 24 hours, and the page says so.
+
+**How much rice, pasta, potatoes and meat for one person, built on 1 January 2027**
+(`/cs/kolik-ryze-testovin-a-masa-na-osobu`). One search for a Czech table of such amounts for grown-ups and
+children brought calculators and cookery sites in English, and a refugee agency's. The
+figures come from a guide for school canteens by the State Health Institute (SZÚ), read
+page by page; the British Nutrition Foundation says nearly the same for an adult. The
+children's share of potatoes is ours, worked out from the guide's monthly amounts
+(1,600, 1,900 and 2,300 g against 2,620 g), and the page says so. The grams stand once,
+in the table: `src/landing/perPerson.ts` adds them up for a family, and its test holds
+the table to the guide. This one needs no upkeep unless the guide is renewed.
 
 Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
 belongs to Monash), and everything about diabetes, losing weight, pregnancy and

@@ -2,7 +2,8 @@
 // What every page for SEARCH must hold (docs/search-pages.md), unlike the ad
 // landings (adLandings.test.ts), which must stay out of search. What is special
 // to a page has its own check: weeklyPlanPage.test.ts for the gluten-free week,
-// .github/scripts/check-opened-page.py for the times of the two pages about how long food keeps.
+// .github/scripts/check-opened-page.py for the times of the two pages about how long food keeps,
+// perPerson.test.ts for the grams per person.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -23,6 +24,11 @@ const PAGES = [
     NAME: "jak-dlouho-vydrzi-v-lednici",
     h1: "Jak dlouho vydrží maso a hotové jídlo v lednici a mrazáku",
     title: "Jak dlouho vydrží maso a hotové jídlo v lednici a mrazáku | Mealbot",
+  },
+  {
+    NAME: "kolik-ryze-testovin-a-masa-na-osobu",
+    h1: "Kolik rýže, těstovin, brambor a masa na osobu",
+    title: "Kolik rýže, těstovin a masa na osobu: tabulka i pro děti | Mealbot",
   },
 ];
 
@@ -64,6 +70,7 @@ describe.each(PAGES)("/cs/$NAME", ({ NAME, h1, title }) => {
   });
 
   it("has one h1, unique ids, and no jump that leads nowhere", () => {
+    expect(html).not.toMatch(/<[a-z]+&/); // a hard space put inside a tag: the link is gone, the build only warns
     expect(all("h1").map(clean)).toEqual([h1]);
     const ids = all("[id]").map((el) => el.id);
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
