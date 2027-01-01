@@ -366,7 +366,7 @@ describe('MealPlanner', () => {
   it('says how many past-dated fridge items the generation left out', async () => {
     await generateWith({ past_dated_left_out: 2 });
     expect(
-      screen.getByText('2 items past their date were left out. Check them in the Fridge panel.'),
+      screen.getByText('2 items past their date were left out. You\'ll find them in the Fridge.'),
     ).toBeInTheDocument();
   });
 
@@ -747,7 +747,7 @@ describe('MealPlanner', () => {
       await waitFor(() => expect(bodies()).toHaveLength(1));
       expect(bodies()[0]).not.toHaveProperty('eaters');
 
-      await user.click(screen.getByRole('button', { name: 'New plan' }));
+      await user.click(screen.getByRole('button', { name: 'Back to the form' }));
       await user.click(await screen.findByLabelText('partner@example.com'));
       await user.click(screen.getByRole('button', { name: /generate plan/i }));
       await waitFor(() => expect(bodies()).toHaveLength(2));
@@ -1094,7 +1094,7 @@ describe('MealPlanner', () => {
     // The sidebar still hears of the draft (B1).
     expect(shown).toHaveBeenLastCalledWith(42);
 
-    await user.click(screen.getByRole('button', { name: 'New plan' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     expect(generate).toBeVisible();
     expect(screen.getByText('Fresh Meal')).not.toBeVisible();
     expect(screen.getByRole('button', { name: /remove oats/i })).toBeVisible();
@@ -1227,7 +1227,7 @@ describe('MealPlanner', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 
     await editAndSave();
-    await userEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the form' }));
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
@@ -1771,7 +1771,7 @@ describe('MealPlanner', () => {
     await backToDraft();
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'New plan' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Second Meal');
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeEnabled();
@@ -2075,7 +2075,7 @@ describe('MealPlanner', () => {
   it("shows a new draft its own list", async () => {
     const { user, drafts } = await openDraftList();
     act(() => navigate('new'));
-    await user.click(screen.getByRole('button', { name: 'New plan' }));
+    await user.click(screen.getByRole('button', { name: 'Back to the form' }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await user.click(await screen.findByRole('button', { name: 'Shopping' }));
     expect(await screen.findByText('Quinoa')).toBeInTheDocument();
@@ -4460,7 +4460,7 @@ describe('MealPlanner screens (the show prop)', () => {
     // New is the form again, for the next plan.
     act(() => navigate('new'));
     expect(screen.getByRole('button', { name: /generate plan/i })).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'New plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back to the form' })).toBeNull();
     expect(screen.getByText('Screen Soup')).not.toBeVisible();
     expect(shown).toHaveBeenLastCalledWith(82);
   });

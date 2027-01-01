@@ -4,6 +4,7 @@ import {
   todayISO,
   parseISODateLocal,
   dayDateLabel,
+  dayInSentence,
   dayTitleLabel,
   dayShortParts,
   planDayIndex,
@@ -85,6 +86,20 @@ describe("planDates", () => {
       // Czech writes weekdays in lower case; this one starts a heading.
       expect(dayTitleLabel("2026-12-07", 1, "cs")).toBe("Úterý 8. prosince");
       expect(dayTitleLabel(null, 0, "en")).toBeNull();
+    });
+  });
+
+  describe("dayInSentence", () => {
+    it("stands in the middle of a sentence, and after the Czech \"na\"", () => {
+      expect(dayInSentence("2026-12-07", 1, "en")).toBe("Tuesday, December 8");
+      expect(dayInSentence("2026-12-07", 0, "cs")).toBe("pondělí 7. prosince");
+      const onto = [0, 1, 2, 3, 4, 5, 6].map((day) => dayInSentence("2026-12-07", day, "cs", true));
+      expect(onto).toEqual([
+        "pondělí 7. prosince", "úterý 8. prosince", "středu 9. prosince", "čtvrtek 10. prosince",
+        "pátek 11. prosince", "sobotu 12. prosince", "neděli 13. prosince",
+      ]);
+      expect(dayInSentence("2026-12-07", 5, "en", true)).toBe("Saturday, December 12");
+      expect(dayInSentence(null, 0, "cs", true)).toBeNull();
     });
   });
 

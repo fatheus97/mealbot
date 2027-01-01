@@ -16,7 +16,7 @@ import type { PastDateAnswer, StockItem } from "../types";
 import { allowsStillFine, STILL_FINE_EXTENSION_DAYS } from "../utils/expiry";
 import { trapTab } from "../utils/focusTrap";
 import { formatStockAmount } from "../utils/fridgeUnits";
-import { addDaysISO, formatISODate } from "../utils/planDates";
+import { addDaysISO, dayInSentence, formatISODate } from "../utils/planDates";
 import { DialogError } from "./DialogError";
 import { ModalShell } from "./ModalShell";
 import styles from "./FinishPlan.module.css";
@@ -217,6 +217,11 @@ export function FinishPlan({
           {plan && (
             <p className={ui.eyebrow}>
               {names.title(plan)} · {t("plans.cooked", { cooked: plan.cooked_meals, total: plan.meals_to_cook })}
+            </p>
+          )}
+          {plan?.start_date && addDaysISO(plan.start_date, plan.days - 1) > today && (
+            <p className={styles.notOver}>
+              {t("finish.notOver", { day: dayInSentence(plan.start_date, plan.days - 1, locale) ?? "" })}
             </p>
           )}
           <h3 className={styles.heading}>{t("finish.whatHappens")}</h3>

@@ -95,19 +95,19 @@ describe("MoveMeal", () => {
     const moved = { ...PLAN, content_version: "v2" };
     fetched.mockImplementation(async (_path, init) => answer(init?.method === "POST" ? moved : PREVIEW));
     const { onMoved } = show();
-    expect(await screen.findByText(/^Chicken moves to Tue, Dec 29\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Chicken moves to Tuesday, December 29\./)).toBeInTheDocument();
     // The two meals of one day stand under it once.
     const [day] = screen.getAllByRole("listitem");
     expect(day).toHaveTextContent("Wednesday, December 30Leftovers: ChickenSoup");
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
-    expect(screen.getByText("Your plan then ends on Wed, Dec 30.")).toBeInTheDocument();
-    expect(screen.getByText(/passes its date by then: chicken breast\./)).toBeInTheDocument();
+    expect(screen.getByText("Your plan then ends on Wednesday, December 30.")).toBeInTheDocument();
+    expect(screen.getByText(/this is past its date: chicken breast\./)).toBeInTheDocument();
     // The leftovers were Tuesday's lunch, and only a dinner comes in their place.
-    expect(screen.getByText('The plan will then be missing a main course (Tue, Dec 29). Fill it with "Add a meal".')).toBeInTheDocument();
+    expect(screen.getByText('The plan will then be missing a main course (Tuesday, December 29). Fill it with "Add a meal".')).toBeInTheDocument();
     expect(fetched).toHaveBeenCalledTimes(1);
 
     await userEvent.click(screen.getByRole("button", { name: "Move" }));
-    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tue, Dec 29", true));
+    await waitFor(() => expect(onMoved).toHaveBeenCalledWith("Tuesday, December 29", true));
     const [path, init] = fetched.mock.calls.find(([, i]) => i?.method === "POST")!;
     expect(path).toBe("/plan/7/meals/5/later");
     expect(JSON.parse(String(init?.body))).toEqual({ content_version: "v1" });
@@ -118,14 +118,14 @@ describe("MoveMeal", () => {
     show({ ...PLAN, start_date: null });
     expect(await screen.findByText(/^Chicken moves to Day 3\./)).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Your plan then ends|passes its date/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Your plan then ends|past its date/)).not.toBeInTheDocument();
   });
 
   it("says when food is past its date already and when another plan has the day", async () => {
     fetched.mockResolvedValue(answer({ ...PREVIEW, past_date: [], expired: ["chicken breast"], taken_day: 4 }));
     show();
     expect(await screen.findByText(/^Past its date already: chicken breast\./)).toBeInTheDocument();
-    expect(screen.getByText("You have another plan for Wed, Dec 30. The calendar shows both.")).toBeInTheDocument();
+    expect(screen.getByText("You have another plan for Wednesday, December 30. The calendar shows both.")).toBeInTheDocument();
     expect(screen.queryByText(/Freeze/)).not.toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe("MoveMeal", () => {
     fetched.mockResolvedValue(answer({ ...PREVIEW, moves: PREVIEW.moves.map((m) => ({ ...m, name: "Polévka" })), past_date: ["kuře"] }));
     show();
     // No sentence ends in a Czech date, which has a full stop of its own.
-    expect(await screen.findByText(/^Jídlo „Chicken“ se posune na út 29\. 12\. a suroviny/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Jídlo „Chicken“ se posune na úterý 29\. prosince\. Co na něj máte doma/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain("..");
     expect(untranslatedEnglishIn(document.body).filter((s) => !s.includes("Chicken"))).toEqual([]);
   });

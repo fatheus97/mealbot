@@ -5,7 +5,7 @@ import { useTodayISO } from "../hooks/useTodayISO";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { mealOfDay } from "../constants/mealTypes";
 import type { MealPlanResponse } from "../types";
-import { addDaysISO, dayDateLabel, dayTitleLabel } from "../utils/planDates";
+import { addDaysISO, dayInSentence, dayTitleLabel } from "../utils/planDates";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Stepper } from "./NewFormParts";
 import styles from "./MoveMeal.module.css";
@@ -32,9 +32,10 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   const eat = useSetRest();
   const [eaten, setEaten] = useState<Record<number, number>>({});
   const [saving, setSaving] = useState(false);
-  // 1-based, as the server counts them. The long name opens a line, the short one fits a sentence.
+  // 1-based, as the server counts them. One opens a line, the others stand in a sentence.
   const heading = (day: number) => dayTitleLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
-  const dayName = (day: number) => dayDateLabel(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
+  const onto = (day: number) => dayInSentence(plan.start_date, day - 1, locale, true) ?? t("planner.day", { n: day });
+  const dayName = (day: number) => dayInSentence(plan.start_date, day - 1, locale) ?? t("planner.day", { n: day });
   const [first, ...others] = preview.data?.moves ?? [];
   // Not for a later day's meal: by then most of it is past its time.
   const isDue = !!first && !!plan.start_date && addDaysISO(plan.start_date, first.from_day - 1) <= today;
@@ -49,7 +50,7 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
     }
     const told = await Promise.allSettled(rests.filter((r) => eaten[r.meal_entry_id]).map((r) =>
       eat.mutateAsync({ mealEntryId: r.meal_entry_id, portions: r.portions - eaten[r.meal_entry_id], frozen: r.until === null })));
-    onMoved(dayName(first.to_day), told.every((one) => one.status === "fulfilled"));
+    onMoved(onto(first.to_day), told.every((one) => one.status === "fulfilled"));
   };
   const lastDay = Math.max(0, ...(preview.data?.moves ?? []).map((m) => m.to_day));
   const days = [...new Set(others.map((m) => m.to_day))];
@@ -59,7 +60,7 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
   return (
     <ConfirmDialog
       title={t("move.title")}
-      message={first ? t("move.first", { name, day: dayName(first.to_day) }) : preview.isError ? name : t("move.loading")}
+      message={first ? t("move.first", { name, day: onto(first.to_day) }) : preview.isError ? name : t("move.loading")}
       confirmLabel={t("move.confirm")}
       loadingLabel={t("move.moving")}
       destructive={false}
@@ -108,7 +109,7 @@ export function MoveMeal({ plan, planId, mealEntryId, name, onMoved, onClose }: 
           ))}
           {lastDay > plan.days.length && <p>{t("move.longer", { day: dayName(lastDay) })}</p>}
           {preview.data!.taken_day !== null && (
-            <p>{t("move.taken", { day: dayName(preview.data!.taken_day) })}</p>
+            <p>{t("move.taken", { day: onto(preview.data!.taken_day) })}</p>
           )}
           {preview.data!.expired.length > 0 && (
             <p className={styles.warning}>{t("move.expired", { foods: preview.data!.expired.join(", ") })}</p>

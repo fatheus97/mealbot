@@ -97,6 +97,27 @@ export function dayDateLabel(
   });
 }
 
+/** After the Czech "na": "na středu", "na neděli". The rest are said as the calendar has them. */
+const CS_ONTO: Record<string, string> = { středa: "středu", sobota: "sobotu", neděle: "neděli" };
+
+/**
+ * Day `dayIndex0` of a plan inside a sentence: "Monday, January 4" or "pondělí
+ * 4. ledna", and with `onto` what follows "na": "středu 6. ledna". The short
+ * "po 4. 1." of `dayDateLabel` reads as "after 4 January" there.
+ */
+export function dayInSentence(
+  startISO: string | null | undefined,
+  dayIndex0: number,
+  locale: Locale,
+  onto = false,
+): string | null {
+  if (!startISO) return null;
+  const d = parseISODateLocal(startISO);
+  d.setDate(d.getDate() + dayIndex0);
+  const label = d.toLocaleDateString(localeTags(locale), { weekday: "long", month: "long", day: "numeric" });
+  return onto && locale === "cs" ? label.replace(/^\S+/, (day) => CS_ONTO[day] ?? day) : label;
+}
+
 /**
  * Today's heading for day `dayIndex0` of a plan, e.g. "Tuesday, December 4" or
  * "Úterý 4. prosince" (capitalised: Czech writes weekdays in lower case, but
