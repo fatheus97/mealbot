@@ -173,7 +173,7 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
     Measured("plan.wording", _JAN1, "Dishes a cook finds too salty with level spoons", "18 of 60", "1 of 60",
-             "December's recipes with two grams of salt and more, judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too bland: 11 before, 19 after, 17 of them now told to taste and add salt"),
+             "December's recipes with two grams of salt and more, judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too bland: 11 before, 19 after, all 19 now told to taste and add salt, which the cooks did not see"),
     Measured("plan.wording", _JAN1, "Drained pasta or rice that waits 10 minutes or more for the rest", "20 of 32", "13 of 32",
              "December's recorded recipes that boil and drain it. Left: fish, fried food and stir-fries, which cannot wait for the pasta either"),
     Measured("plan.wording", _DEC31, "Dishes with broth or soy sauce a cook finds too salty or too bland", "14 of 54", "3 of 54",
