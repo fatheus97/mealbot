@@ -185,6 +185,7 @@ class TestShippedCookKeys:
         ("cs", "mleté maso", "minced"),
         ("cs", "vepřová žebra", "pork"),
         ("en", "pork gravy", None),
+        ("cs", "vepřové sádlo", None),  # the whole name has to match, not its first word
         ("en", "sausages", None),  # as often cooked already
         ("cs", "whole duck", None),  # one list per index
     ])
