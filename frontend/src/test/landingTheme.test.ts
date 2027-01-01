@@ -22,6 +22,7 @@ const PAGES = [
   "cs/bezlepkovy-jidelnicek.html",
   "cs/jak-dlouho-vydrzi-po-otevreni.html",
   "cs/jak-dlouho-vydrzi-v-lednici.html",
+  "cs/kolik-ryze-testovin-a-masa-na-osobu.html",
   "support.html",
   "cs/support.html",
 ];

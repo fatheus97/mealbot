@@ -17,6 +17,7 @@ describe.each([
   ["cs/spotrebovat.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
   ["cs/jak-dlouho-vydrzi-po-otevreni.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
   ["cs/jak-dlouho-vydrzi-v-lednici.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
+  ["cs/kolik-ryze-testovin-a-masa-na-osobu.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
   ["cs/bezlepkovy-jidelnicek.html", `Aspoň ${MIN_PASSWORD_LENGTH} znaků, velké i malé písmeno a číslice.`, "Zapomněli jste heslo?"],
 ])("the dialog on %s", (file, rules, forgot) => {
   it("says what the password needs, next to the field", () => {
