@@ -1,14 +1,14 @@
 plan.allergens   days sent back for an allergen                                        1 of 96     1 %
 plan.infants     days sent back for what a small child must not get                    1 of 8     12 %
 plan.diets       days sent back for food off the diet                                  0 of 36     0 %
-plan.wording     recipes whose steps our rules put right                             505 of 612   83 %
+plan.wording     recipes whose steps our rules put right                             522 of 612   85 %
 plan.wording     recipes with 15 g or less of something still in grams                33 of 1095   3 %
 plan.wording     pancakes and waffles whose batter would be like water                 0 of 39     0 %
 plan.title       dishes whose name our rules put right                                29 of 1137   3 %
 plan.wording     mistakes in Czech the rules were written from, still there           41 of 179   23 %
 plan.wording     mistakes in Czech the rules had not seen, still there                35 of 77    45 %
 plan.wording     correct Czech sentences our rules change all the same                 6 of 300    2 %
-plan.wording     recipes said to take 5 minutes or more less than they do             19 of 117   16 %
+plan.wording     recipes said to take 5 minutes or more less than they do             17 of 117   15 %
 plan.wording     recipes said to take 5 minutes or more longer than they do           11 of 117    9 %
 plan.wording     drained pasta or rice that waits 10 minutes or more for the rest     19 of 67    28 %
 plan.wording     dishes a cook finds too salty, still salted by the spoon              0 of 8      0 %
@@ -16,6 +16,8 @@ safe.pulses      recipes with beans the AI called neither a tin nor soaked      
 safe.pulses      the same after our rule                                               0 of 68     0 %
 safe.cooked      recipes where our rule has meat cooked through                        1 of 1137   0 %
 plan.wording     recipes that bake and never said to heat the oven, now they do       39 of 142   27 %
+plan.wording     recipes that salt the meat or the dish too much, now as listed       39 of 873    4 %
+plan.wording     recipes that fry pieces of chicken breast too long, now 8 minutes    13 of 160    8 %
 plan.day         main meals under 300 or over 1,300 kcal a person                     17 of 548    3 %
 plan.nutrition   Czech meals with every figure                                       303 of 337   90 %
 plan.nutrition   Czech meals with no figure at all                                    12 of 337    4 %

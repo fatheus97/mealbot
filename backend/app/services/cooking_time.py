@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from typing import Final
 
 from app.models.plan_models import PlannedMeal
+from app.services.oven import bakes
 
 #: Not "2 minced cloves", nor "3 mint leaves".
 _MINUTES: Final = re.compile(
@@ -22,6 +23,8 @@ _FULL: Final = 0.85
 #: A toast or a bowl of yogurt needs nothing cut or boiled.
 _SHORT: Final = 20
 WORK: Final = 5
+#: An oven takes so long to get hot.
+_HEATING: Final = 10
 
 
 def minutes_in_steps(meal: PlannedMeal) -> int:
@@ -37,10 +40,13 @@ def minutes_in(step: str) -> int:
 
 
 def allow_for_the_work(meals: Iterable[PlannedMeal]) -> None:
-    """Five minutes more where the steps fill the stated time, and a time where there is none. In place."""
+    """Five minutes more where the steps fill the stated time, and a time where there is none. A dish from the
+    oven takes at least the heating, the baking and the work. In place."""
     for meal in meals:
         cooking = minutes_in_steps(meal)
         if meal.total_time_minutes is None:
             meal.total_time_minutes = min(600, -(-(cooking + WORK) // 5) * 5) if cooking else None
         elif meal.total_time_minutes >= _SHORT and cooking >= _FULL * meal.total_time_minutes:
             meal.total_time_minutes = min(600, meal.total_time_minutes + WORK)
+        if meal.total_time_minutes is not None and (baked := bakes(meal)):
+            meal.total_time_minutes = max(meal.total_time_minutes, min(600, -(-(_HEATING + minutes_in(baked) + WORK) // 5) * 5))

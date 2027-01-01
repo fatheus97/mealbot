@@ -5,6 +5,7 @@ Grams of salt in 100 g are the American table's (USDA FoodData Central, SR Legac
 
 import re
 from collections.abc import Iterable
+from functools import partial
 from typing import Final
 
 from app.core.meal_types import MAIN_MEALS
@@ -24,18 +25,41 @@ _SALTY: Final = tuple((re.compile(names, re.IGNORECASE), share) for names, share
 ))
 _SPOON: Final = re.compile(
     r"(?P<cz>(?:půl|čtvrt|\d+(?:,\d)?) lžičk(?P<case>u|y|ou|ami)|(?:pol|štvrť|\d+(?:,\d)?) lyžičk(?P<sk>u|y|ou|ami)) soli\b"
-    r"|(?P<en>(?:half a teaspoon|(?:a )?quarter teaspoon|(?:\d+(?:\.\d)?|a|one) teaspoons?) of) (?=(?:\w+ ){0,2}salt\b)", re.IGNORECASE,
+    r"|(?P<en>(?:half a teaspoon|(?:a )?quarter teaspoon|(?:\d+(?:\.\d)?|a|one) teaspoons?) of|(?<![\d.,])\d+(?:\.\d+)? tsp(?: of)?) (?=(?:\w+ ){0,2}salt\b)", re.IGNORECASE,
 )
 _PINCH: Final = re.compile(r"(?P<two>2 )?(?:(?P<cz>špet\w+)|(?P<sk>štip\w+)|(?P<en>pinch(?:es)?))(?: soli\b| of (?:\w+ )?salt\b)", re.IGNORECASE)
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
 _SERVES: Final = re.compile(r"(?:serve|ladle|garnish|plate|divide|spoon|podávejte|podávajte|rozdělte|rozdeľte|nalijte do (?:misek|misiek|talířů)|dobrou chuť|dobrú chuť)\b", re.IGNORECASE)
+#: The same inside a sentence, where "divide" and "spoon" are still cooking.
+_AND_SERVES: Final = re.compile(r"\b(?:serve|podávejte|podávajte|servírujte)\b|\bna (?:talíř|tanier)", re.IGNORECASE)
 _TASTED: Final = re.compile(r"ochutn|dle chuti|podle chuti|podľa chuti|\btaste\b", re.IGNORECASE)
 _SWEET: Final = re.compile(r"\b(?:cukr(?!ov[áéýo]\w* (?:kukuřic|hrách|hráš|řep))\w*|sugar(?! (?:snap|pea|beet))|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
 #: Above this share of the weight the sugar makes a dish sweet; below it, it is in the cabbage.
 _SWEET_DISH: Final = 0.03
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
+_TEASPOON: Final = 6.0
 #: A pinch is half a gram, in teaspoons.
-_PINCHED: Final = 0.5 / 6
+_PINCHED: Final = 0.5 / _TEASPOON
+#: Rice in so much water drinks it up with the salt. In more, or where something is drained, the salt goes with the water.
+_DRUNK_UP: Final = re.compile(r"(?=.*(?:rýž|ryž|rice|quino|kuskus|couscous|bulgur)).*\b[1-5]\d\d ?ml\b", re.IGNORECASE)
+_DRAINED: Final = re.compile(r"\bsc[ei][dď]|\bsl[ei]j|\bzceď|\bdrain", re.IGNORECASE)
+#: A teaspoon of six grams on 300 g of chicken is two per cent. A cook puts on about one.
+_MEAT: Final = re.compile(
+    r"\b(?:kuřec|krůt|kachn|vepř|hověz|jehn|telec|mas[oa]\b|steak|ryb[auy]\b|losos|tresk|pstruh|filet|kurac|morčac|bravč|hoväd|mäs[oa]\b"
+    r"|chicken|turkey|duck|beef|pork|lamb|veal|meat\b|fish\b|salmon|cod\b|trout|tuna|fillet|sirloin)", re.IGNORECASE,
+)
+_WITH_IT: Final = re.compile(
+    r"brambor|zemiak|potato|zelenin|vegetab|vývar|broth|stock|omáčk|sauce|rajč|tomat|rýž|ryž|rice|těstov|pasta|cibul|onion|mrkv|carrot|cuket|zucchini|strouhank|breadcrumb|mouk|flour|vej|egg",
+    re.IGNORECASE,
+)
+_MOST_ON_MEAT: Final = 0.0125
+#: So much of its weight is salt in a dish that is well salted; in bread it is more.
+_WELL_SALTED: Final = 0.007
+#: How a cook says so much of a spoon: in Czech after a verb and after "s", and in English.
+_SIZES: Final = {
+    _PINCHED: ("špetku", "špetkou", "a pinch of "), 0.25: ("čtvrt lžičky", "čtvrt lžičkou", "a quarter teaspoon of "),
+    0.5: ("půl lžičky", "půl lžičkou", "half a teaspoon of "), 1.0: ("1 lžičku", "1 lžičkou", "1 teaspoon of "),
+}
 _TO_TASTE: Final = {
     "cz": "Jídlo ochutnejte a podle potřeby dosolte.",
     "sk": "Jedlo ochutnajte a podľa potreby dosoľte.",
@@ -65,7 +89,7 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
                     after += _teaspoons(spoon[0]) if _IN_WATER.search(sentence) else _PINCHED
                     if not _IN_WATER.search(sentence):
                         language = "en" if spoon["en"] else "sk" if spoon["sk"] else "cz"
-                told += sentence if _IN_WATER.search(sentence) else _SPOON.sub(_a_pinch, sentence)
+                told += sentence if _IN_WATER.search(sentence) else _with(_SPOON.sub(partial(_spoon_of, _PINCHED), sentence))
             steps.append(told)
         if not language:
             continue
@@ -73,6 +97,30 @@ def salt_to_taste(meals: Iterable[PlannedMeal]) -> None:
         for ing in meal.ingredients:
             if _SALT.fullmatch(ing.name.strip()):
                 ing.quantity_grams = min(ing.quantity_grams, max(0.5, round(ing.quantity_grams * after / before, 1)))
+
+
+def salt_as_listed(meals: Iterable[PlannedMeal]) -> None:
+    """A dish that comes out too salty is salted as its list says, in place, and meat by its weight. The model lists
+    3 to 4 g for two, as it is told, and then puts a teaspoon on the meat and another on the vegetables.
+    What is poured away with the water for potatoes and pasta does not count."""
+    for meal in meals:
+        most = _MOST_ON_MEAT * sum(ing.quantity_grams for ing in meal.ingredients if _MEAT.search(ing.name)) / _TEASPOON
+        meal.steps = ["".join(_less_on_meat(said, most) for said in _SENTENCE.findall(step)) for step in meal.steps]
+        weight = sum(ing.quantity_grams for ing in meal.ingredients)
+        listed = sum(ing.quantity_grams for ing in meal.ingredients if _SALT.fullmatch(ing.name.strip()))
+        drained = any(_DRAINED.search(step) for step in meal.steps)
+        steps = [[(said, _stays(said, step, drained)) for said in _SENTENCE.findall(step)] for step in meal.steps]
+        kept = [said for step in steps for said, stays in step if stays]
+        spoons = sum(_teaspoons(spoon[0]) for said in kept for spoon in _SPOON.finditer(said))
+        pinches = sum(2 if pinch["two"] else 1 for said in kept for pinch in _PINCH.finditer(said)) * _PINCHED
+        if not listed or not spoons or (spoons + pinches) * _TEASPOON <= max(listed, _WELL_SALTED * weight):
+            continue
+        share = max(0.0, listed / _TEASPOON - pinches) / spoons
+
+        def less(spoon: re.Match[str], share: float = share) -> str:
+            return _spoon_of(min(_SIZES, key=lambda size: (round(abs(size - _teaspoons(spoon[0]) * share), 3), -size)), spoon)
+
+        meal.steps = ["".join(_with(_SPOON.sub(less, said)) if stays else said for said, stays in step) for step in steps]
 
 
 def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
@@ -89,9 +137,14 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
 
 
 def _tasted(steps: list[str], language: str) -> list[str]:
-    """Before the plates, not after them, where the last step only serves."""
-    *cooked, last = steps if len(steps) > 1 and _SERVES.match(steps[-1]) else [*steps, ""]
-    return [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", *([last] if last else [])]
+    """Before the sentence of the last step that serves, and with the step before it where that is the first."""
+    *cooked, last = steps
+    said = [sentence for sentence in _SENTENCE.findall(last) if sentence.strip()]
+    serving = next((n for n, sentence in enumerate(said) if _SERVES.match(sentence.strip()) or _AND_SERVES.search(sentence)), len(said))
+    if serving or not cooked:
+        before, after = "".join(said[:serving]), "".join(said[serving:]).strip()
+        return [*cooked, " ".join(filter(None, (f"{before.strip().rstrip('.!')}." if before else "", _TO_TASTE[language], after)))]
+    return [*cooked[:-1], f"{cooked[-1].rstrip().rstrip('.!')}. {_TO_TASTE[language]}", last]
 
 
 def in_broth_and_sauces(meal: PlannedMeal) -> float:
@@ -102,15 +155,36 @@ def in_broth_and_sauces(meal: PlannedMeal) -> float:
     )
 
 
+def _less_on_meat(said: str, most: float) -> str:
+    """At most ``most`` teaspoons on the meat, where nothing else lies with it."""
+    spoon = _SPOON.search(said)
+    if not most or not spoon or _teaspoons(spoon[0]) <= most or not _MEAT.search(said) or _WITH_IT.search(said) or _IN_WATER.search(said):
+        return said
+    return _with(_SPOON.sub(partial(_spoon_of, max((size for size in _SIZES if size <= most), default=_PINCHED)), said))
+
+
+def _stays(said: str, step: str, drained: bool) -> bool:
+    """Whether the salt of this sentence is eaten, not poured away."""
+    return _IN_WATER.search(said) is None or not drained and _DRUNK_UP.match(step) is not None
+
+
+def _spoon_of(size: float, spoon: re.Match[str]) -> str:
+    """``size`` teaspoons in the words of the ``spoon`` that stood there."""
+    after_verb, with_it, english = _SIZES[size]
+    said = english if spoon["en"] else f"{with_it if (spoon['case'] or spoon['sk']) in ('ou', 'ami') else after_verb} soli"
+    if spoon["sk"]:
+        said = said.replace("špetk", "štipk").replace("čtvrt", "štvrť").replace("půl", "pol").replace("lžičk", "lyžičk")
+    return said if spoon.string[:spoon.start()].strip() else said[:1].upper() + said[1:]
+
+
+def _with(said: str) -> str:
+    """ "S půl lžičkou" but "se špetkou", and in Slovak "so štipkou"."""
+    return re.sub(r"\b([sS]) (?=štipk)", r"\1o ", re.sub(r"\b([sS]) (?=špetk)", r"\1e ", re.sub(r"\b([sS])[eo] (?=(?:1|půl|čtvrt|pol|štvrť) l[žy]\w+ soli)", r"\1 ", said)))
+
+
 def _teaspoons(said: str) -> float:
-    number = re.match(r"\d+(?:[.,]\d)?", said)
+    number = re.match(r"\d+(?:[.,]\d+)?", said)
     if number:
         return float(number[0].replace(",", "."))
     return 0.5 if re.match(r"půl|pol|half", said, re.IGNORECASE) else 0.25 if re.match(r"čtvrt|štvrť|(?:a )?quarter", said, re.IGNORECASE) else 1.0
 
-
-def _a_pinch(spoon: re.Match[str]) -> str:
-    if spoon["en"]:
-        return "a pinch of "
-    word, case = ("špetk", spoon["case"]) if spoon["case"] else ("štipk", spoon["sk"])
-    return f"{word}{'ou' if case in ('ou', 'ami') else 'u'} soli"

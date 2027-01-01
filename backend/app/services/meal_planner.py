@@ -79,11 +79,12 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.rule_counts import count_rule
-from app.services.salt import salt_to_taste, taste_a_main
+from app.services.salt import salt_as_listed, salt_to_taste, taste_a_main
 from app.services.step_amounts import thicken_batter
 from app.services.step_order import sauce_before_pasta
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
+from app.services.white_meat import fry_pieces_briefly
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
@@ -437,8 +438,10 @@ async def ask_and_screen[A: _DayAnswer](
         thicken_batter(day.meals)  # first, while the steps say it in ml
         cook_through(day.meals)
         heat_the_oven(day.meals)
+        fry_pieces_briefly(day.meals)  # before it: "4 minut" becomes "4 minuty" there
         tidy_wording(day.meals)
-        salt_to_taste(day.meals)  # after it: the salt is in spoons by then
+        salt_as_listed(day.meals)  # after it: the salt is in spoons by then
+        salt_to_taste(day.meals)
         taste_a_main(day.meals)
         sauce_before_pasta(day.meals)
         allow_for_the_work(day.meals)
