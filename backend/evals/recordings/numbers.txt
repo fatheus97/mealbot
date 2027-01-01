@@ -38,6 +38,8 @@ safe.storage     fridge names of meat and fish our table has no storage time for
 cook.list        foods of two meals the shopping list would show on two lines          3 of 1241   0 %
 plan.shopping    foods a cook has something for at home and the list buys anyway      35 of 251   14 %
 plan.shopping    foods the list leaves out that a cook would go to the shop for        2 of 745    0 %
+plan.shopping    two foods a cook buys as one and the list shows on two lines         25 of 130   19 %
+plan.shopping    two foods a cook buys apart and the list shows on one line            1 of 160    1 %
 cook.taken       foods named almost like one at home that cooking does not take from it    1 of 1217   0 %
 meal.again       replies wanting another dish and not read so, left to the AI         33 of 222   15 %
 meal.again       replies naming a dish or a change, but read as a plain no             9 of 243    4 %

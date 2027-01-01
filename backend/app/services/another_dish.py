@@ -197,7 +197,7 @@ def wants_it_used_up(said: str) -> bool:
 
 _FROM_HOME: Final = re.compile(
     r"\b(?:doma|ledni\w+|lednick\w+|chladnick\w+|mraz\w+|zasob\w*|spiz\w*|co mam\w*|nemusi\w* nakup\w+|nechc\w+ nakup\w+|bez nakup\w*"
-    r"|at home|fridge|freezer|pantry|(?:what(?:ever)?|food|(?:any|every)?thing|things|stuff|ingredients) (?:i|we)(?: already)? have(?! never| not)|have to use|no shopping)\b",
+    r"|at home|fridge|freezer|pantry|(?:what(?:ever)?|food|(?:any|every)?thing|things|stuff|ingredients) (?:i|we)(?: already)? have(?! never| not)|have to use(?! (?:an?|my|less|fewer|more|no)\b)|no shopping)\b",
 )
 
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
-from app.core.food_key import food_key
+from app.core.food_key import line_key
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
@@ -79,6 +79,6 @@ async def tick_shopping_list(
         changed=[
             i.name
             for i in shared.items
-            if (food_key(i.name) in before) != (food_key(i.name) in ticks)
+            if (line_key(i.name) in before) != (line_key(i.name) in ticks)
         ],
     )
