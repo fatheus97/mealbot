@@ -57,6 +57,7 @@ const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, missingFromMeal, recordWaste, updateMeal } from '../api';
 import { ConflictError } from '../utils/httpError';
 import * as AuthCtx from '../contexts/AuthContext';
+import ui from '../theme/ui.module.css';
 import type { AuthState, PlanNutrition } from '../types';
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
@@ -2359,6 +2360,27 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     server.plans = [plan({ days: [{ meals: [{ ...stew, name: 'Stew with leeks' }] }] })];
     comeBackLater();
     expect(await screen.findByText('Stew with leeks')).toBeVisible();
+  });
+
+  it.each([
+    ['the first of two days', { start: 0, days: 2 }, [null, null], false],
+    ['before it starts', { start: 3, days: 1 }, [null], false],
+    ['the first day, all cooked', { start: 0, days: 2 }, ['x', 'x'], true],
+    ['the last of two days', { start: -1, days: 2 }, [null, null], true],
+    ['the only day', { start: 0, days: 1 }, [null], true],
+    ['over', { start: -5, days: 2 }, [null, null], true],
+  ])('Finish Plan is the green one only when it is due: %s', async (_, { start, days }, cooked, green) => {
+    const shown = plan({ start_date: addDaysISO(today, start), days: Array.from({ length: days }, () => ({ meals: [stew] })) });
+    serve([shown], [summary({ start_date: shown.start_date, days })]);
+    const inner = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    const entries = cooked.map((at, i) => ({
+      id: i + 1, day_index: i + 1, meal_index: 1, name: 'Stew', meal_type: 'dinner', cooked_at: at && new Date().toISOString(), is_favorite: false,
+    }));
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url === `/plan/${ID}/meals`
+      ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(entries) } as unknown as Response) : inner(url, init));
+    show({ initialPlan: shown });
+    await screen.findByRole('button', { name: 'Cooked' });  // there once the meals are read
+    expect(screen.getByRole('button', { name: /finish plan/i })).toHaveClass(green ? ui.primary : ui.secondary);
   });
 
   it("finishes with a partner's finish", async () => {

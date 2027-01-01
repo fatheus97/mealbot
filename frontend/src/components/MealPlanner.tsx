@@ -909,8 +909,13 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   // too easy to miss there for an action this significant). Opens the finish
   // screen, which says what finishing does before anything happens: no
   // confirmation needed beside it.
+  // Green once it is the next thing to do: on the plan's last day, or with all
+  // of it cooked. Before that the green is the cooking's.
+  const toFinish = !currentPlan?.start_date
+    || isDayOver(currentPlan.start_date, currentPlan.days.length - 2, today)
+    || (mealEntries?.length ? mealEntries.every((e) => e.cooked_at != null) : false);
   const finishAction = !isFinished ? (
-    <button type="button" onClick={() => setFinishOpen(true)} className={ui.primary}>
+    <button type="button" onClick={() => setFinishOpen(true)} className={toFinish ? ui.primary : ui.secondary}>
       {t("planner.finish")}
     </button>
   ) : null;

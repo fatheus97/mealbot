@@ -16,7 +16,7 @@ interface Report {
 }
 
 /**
- * The feedback bubble: a bug button in the bottom-right corner, on a phone
+ * The feedback bubble: a round button in the bottom-right corner, on a phone
  * above the tab bar (the bottom-left corner belongs to the cooking timers,
  * which stop short of this one). It opens pick mode, then the feedback form with what
  * was picked. Shown only when the server says this user may send feedback
@@ -69,7 +69,7 @@ export function FeedbackWidget() {
           className={styles.bubble}
           style={isMobile ? onPhone : undefined}
         >
-          <BugIcon />
+          <SayIcon />
         </button>
       )}
       {stage === "picking" && (
@@ -91,13 +91,13 @@ export function FeedbackWidget() {
   );
 }
 
-function BugIcon() {
+/** A speech bubble: most of what people have to say is not about a bug. */
+function SayIcon() {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none"
       stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 7.5a3 3 0 0 1 6 0" />
-      <rect x="7" y="7.5" width="10" height="12" rx="5" />
-      <path d="M12 11v8.5M3.5 10.5l3.5 1.5M20.5 10.5 17 12M3.5 18.5 7 16.5M20.5 18.5 17 16.5M3 14.5h4M21 14.5h-4" />
+      <path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-5 4v-4H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z" />
+      <path d="M8 9h8M8 12.5h5" />
     </svg>
   );
 }

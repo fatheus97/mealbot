@@ -13,13 +13,19 @@ from tests.conftest import TEST_EMAIL, TEST_PASSWORD
 
 
 class TestRegister:
-    async def test_register_success(self, unauthed_client: AsyncClient) -> None:
+    async def test_register_success(self, unauthed_client: AsyncClient, db_session: AsyncSession) -> None:
         with patch.object(settings, "registration_enabled", True):
             resp = await unauthed_client.post(
                 "/api/users/register",
                 json={"email": "new@example.com", "accept_terms": True, "password": TEST_PASSWORD},
             )
         assert resp.status_code == 201
+        user = (await db_session.execute(select(User).where(User.email == "new@example.com"))).scalars().one()
+        # Eggs by the piece from the start; the accounts from before keep the
+        # grams they had (the column's own default).
+        assert user.show_pieces is True
+        default = User.__table__.c.show_pieces.server_default  # type: ignore[attr-defined]
+        assert default.arg == "false"
 
     @pytest.mark.parametrize(
         ("accept_language", "language"),

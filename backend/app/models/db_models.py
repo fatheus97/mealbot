@@ -188,7 +188,10 @@ class User(SQLModel, table=True):
     # Show countable ingredients as a piece count ("2 eggs") instead of grams.
     # DISPLAY ONLY — grams stay the single stored quantity and the only thing any
     # arithmetic reads, so this can never change what a plan buys or debits.
-    show_pieces: bool = Field(default=False, sa_column_kwargs={"server_default": "false"})
+    # On for accounts made since January 2027 (Q139): grams of eggs or onions
+    # say little to somebody who cooks. Earlier ones keep what they have, and the
+    # column's own default, which only ever filled those in, stays.
+    show_pieces: bool = Field(default=True, sa_column_kwargs={"server_default": "false"})
 
     # Show approximate energy and macros per serving on plan meals
     # (docs/nutrition-design.md). DISPLAY ONLY: the figures are computed on
