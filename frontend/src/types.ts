@@ -108,6 +108,8 @@ export interface PlannedMeal {
   from_cookbook?: boolean;
   // Added to the running plan on its own: another one can be tried in its place.
   added?: boolean;
+  // The dishes that stood here before and were turned down.
+  tried?: { name: string }[];
 }
 
 /** A dish to say yes or no to: the plan does not have it yet. `proposal` is the same
@@ -256,20 +258,8 @@ export interface MealPlanResponse {
   // (TracesNote).
   traces?: string[];
   // Fridge rows left out of THIS generation because their date had passed.
-  // Only a generate or regenerate response carries it; reads say 0.
+  // Only the answer to a generate or to a dish made again carries it; reads say 0.
   past_dated_left_out?: number;
-}
-
-export interface FrozenMeal {
-  day_index: number;
-  meal_index: number;
-}
-
-export interface RegeneratePlanRequest {
-  frozen_meals: FrozenMeal[];
-  content_version?: string | null;
-  /** A date picked for the draft that Confirm has not saved yet. */
-  start_date?: string;
 }
 
 // Body for PATCH /api/plan/{id}/days/{day}/meals/{meal}. meal_type is not

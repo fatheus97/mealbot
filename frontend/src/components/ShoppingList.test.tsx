@@ -1073,7 +1073,8 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
     await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'eggs', quantity_grams: 440, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'ks', piece_grams: 55 },
+      // All 450 g: with 440 g, eight of the table's size, 10 g would stay to buy.
+      { name: 'eggs', quantity_grams: 450, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'ks', piece_grams: 56.25 },
     ]);
   });
 

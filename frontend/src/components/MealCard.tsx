@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { AgainIcon } from "./AgainIcon";
 import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { InfoHint } from "./InfoHint";
@@ -8,6 +9,8 @@ import { RecipeSteps } from "./recipe/RecipeSteps";
 import { MealEditor } from "./recipe/MealEditor";
 import { CookMode } from "./recipe/CookMode";
 import { useReopenTarget } from "../contexts/CookTimerContext";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
+import type { DishAgainState } from "../hooks/useServerState";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import type { LeftoverStorage, MealEntrySummary, MealNutrition, PlannedMeal, SourceAttribution } from "../types";
 import { LEFTOVER_KEEP_KEY } from "../utils/leftovers";
@@ -29,7 +32,6 @@ interface MealCardProps {
   // The persisted meal row; null pre-confirm (entries only exist once the
   // plan is confirmed). Its presence gates cook/favorite affordances.
   entry: MealEntrySummary | null;
-  isFrozen: boolean;
   isCooked: boolean;
   isEditing: boolean;
   isCooking: boolean;
@@ -76,7 +78,9 @@ interface MealCardProps {
   cookFailed: boolean;
   uncookFailed: boolean;
 
-  onToggleFreeze: () => void;
+  /** Of a draft's dish: another one in its place, and how the last tap went. */
+  onAgain?: () => void;
+  again?: DishAgainState;
   onCookToggle: () => void;
   /** Of a cooked meal: "Something's left". */
   rest?: ReactNode;
@@ -100,7 +104,6 @@ interface MealCardProps {
 export function MealCard({
   meal,
   entry,
-  isFrozen,
   isCooked,
   isEditing,
   isCooking,
@@ -123,7 +126,8 @@ export function MealCard({
   saveError,
   cookFailed,
   uncookFailed,
-  onToggleFreeze,
+  onAgain,
+  again,
   onCookToggle,
   rest,
   onStartEdit,
@@ -162,7 +166,7 @@ export function MealCard({
     nutrition !== null &&
     nutritionSource !== null &&
     (nutrition.per_serving !== null || nutrition.withheld_reason === "coverage");
-  // Open for THIS meal object only. A regenerate keeps the card mounted (it is
+  // Open for THIS meal object only. A dish made again keeps the card mounted (it is
   // keyed by position) but hands down a new meal, and an edit replaces it too,
   // so the panel never opens by itself on a dish nobody clicked. The editor
   // replaces the panel's branch, so it cannot show while editing; Cancel hands
@@ -174,7 +178,9 @@ export function MealCard({
   const wide = !isMobile;
   const away: CSSProperties = wide ? { visibility: "hidden" } : { display: "none" };
   const showCookToggle = isConfirmed && !isFinished && !!entry && !isCooking;
-  const showLock = !isConfirmed && !isLeftover;
+  // None on a leftover: it follows the meal it comes from.
+  const showAgain = !isConfirmed && !isLeftover && !isEditing && onAgain !== undefined;
+  const making = again?.status === "pending";
   const showEdit = !isEditing && !isFinished && !isCooking;
   const showStart = canStartCooking && !isEditing && !isCooking;
 
@@ -199,9 +205,6 @@ export function MealCard({
           </span>
         )}
         {meal.from_cookbook && <span className={ui.tag}>{t("meal.fromCookbook")}</span>}
-        {/* A leftover has no Lock toggle to say "Locked", so without this a
-            screen reader could not find the meal the lock count includes. */}
-        {isLeftover && isFrozen && <span className={ui.tag}>{t("meal.lockedWithSource")}</span>}
       </p>
 
       <div className={styles.titleRow}>
@@ -324,7 +327,7 @@ export function MealCard({
         </>
       )}
 
-      {(showStart || showCookToggle || showLock || showEdit || rest) && (
+      {(showStart || showCookToggle || showAgain || showEdit || rest) && (
         <div className={wide ? styles.actions : `${styles.actions} ${styles.footer}`}>
           {/* Gated on isLeftover EXPLICITLY (inside canStartCooking), not on
               steps.length: a leftover has a reheat step, and cook mode would
@@ -361,26 +364,25 @@ export function MealCard({
             </button>
           )}
           {!isCooking && rest}
-          {/* No Lock on a leftover: the server freezes a link group atomically
-              (source and its leftovers), so a per-meal toggle would imply
-              control the user does not have. Lock the source instead. */}
-          {showLock && (
+          {showAgain && (
             <button
               type="button"
-              data-used="lock"
-              onClick={onToggleFreeze}
-              aria-pressed={isFrozen}
-              title={isFrozen ? t("meal.unfreezeTitle") : t("meal.freezeTitle")}
-              className={ui.toggle}
+              // Not `disabled`: it would lose the focus in the middle of the wait.
+              data-used="draft_again"
+              aria-disabled={making}
+              onClick={() => { if (!making) onAgain(); }}
+              className={`${ui.secondary} ${styles.again}`}
             >
-              {isFrozen ? t("meal.frozen") : t("meal.freeze")}
+              <AgainIcon turning={making} />
+              {t(making ? "draft.making" : "meal.again")}
             </button>
           )}
           {showEdit && (
-            <button type="button" data-used="edit_recipe" onClick={onStartEdit} title={t("meal.editTitle")} className={ui.secondary}>
+            <button type="button" data-used="edit_recipe" onClick={onStartEdit} disabled={!isConfirmed && making} title={t("meal.editTitle")} className={ui.secondary}>
               {t("meal.edit")}
             </button>
           )}
+          {showAgain && again?.status === "error" && <p role="alert" {...FEEDBACK_PRIVATE} className={styles.error}>{again.error?.message}</p>}
           {showCookToggle && (isCooked ? uncookFailed : cookFailed) && (
             <p role="alert" className={styles.error}>{t(isLeftover ? "meal.eatenFailed" : isCooked ? "meal.uncookFailed" : "meal.cookFailed")}</p>
           )}

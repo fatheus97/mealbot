@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 #: The step in which the AI works for each LlmUsage.surface.
 AI_STEPS: Final = {
     "meal_plan": "plan.day",
-    "regenerate": "plan.review",
+    "regenerate": "plan.another",
     "add_meal": "meal.write",
     "single_recipe": "now.write",
     "missing_ingredient": "now.missing",

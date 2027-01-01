@@ -57,6 +57,7 @@ const mockedSaveCookedMeal = saveCookedMeal as ReturnType<typeof vi.fn>;
 import { authFetch, fetchHousehold, fetchPlanNutrition, fetchUserProfile, missingFromMeal, recordWaste, updateMeal } from '../api';
 import { ConflictError } from '../utils/httpError';
 import * as AuthCtx from '../contexts/AuthContext';
+import ui from '../theme/ui.module.css';
 import type { AuthState, PlanNutrition } from '../types';
 
 const mockedAuthFetch = authFetch as ReturnType<typeof vi.fn>;
@@ -138,12 +139,12 @@ function sharedServer(items: Line[], drafts = draftListRoute()) {
 }
 
 // A draft lists its meals (PlanDraft); each opens its recipe as a screen of
-// its own, with Back to the review. The lock beside a meal is named "Lock: …"
+// its own, with Back to the review. The arrow beside a meal is named "Another meal instead of: …"
 // and names the meal too, as does the note that opens a meal being edited:
 // the meal's own button is the one that is neither.
-const LOCK = /^Lock: /;
+const AGAIN = /^Another meal instead of: /;
 const draftMeal = (name: string) =>
-  screen.getByRole('button', { name: (n) => !/^(Lock: |Open )/.test(n) && new RegExp(name).test(n) });
+  screen.getByRole('button', { name: (n) => !/^(Another meal|Open )/.test(n) && new RegExp(name).test(n) });
 const openDraftMeal = (name: string) => userEvent.click(draftMeal(name));
 
 /** The one planner as App shows it: its screen follows the URL (App.tsx), so
@@ -487,197 +488,6 @@ describe('MealPlanner', () => {
     await user.type(screen.getByLabelText('Ingredients to use up (this plan only)'), 'milk');
     expect(await screen.findByRole('option', { name: 'oat milk' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'old milk' })).not.toBeInTheDocument();
-  });
-
-  it('renders plan and freeze/unfreeze toggles meal', async () => {
-    loginUser();
-
-    const planResponse = {
-      plan_id: 1,
-      days: [
-        {
-          meals: [
-            {
-              name: 'Scrambled Eggs',
-              meal_type: 'breakfast',
-
-              ingredients: [{ name: 'Eggs', quantity_grams: 200 }],
-              steps: ['Crack eggs', 'Cook'],
-            },
-          ],
-        },
-      ],
-      shopping_list: [{ name: 'Eggs', quantity_grams: 200 }],
-    };
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(planResponse),
-      } as unknown as Response);
-    });
-
-    const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /generate plan/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument();
-    });
-
-    // The lock beside the meal keeps its name and says its state in aria-pressed.
-    const lock = screen.getByRole('button', { name: LOCK });
-    await user.click(lock);
-    expect(lock).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('1 meal locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
-
-    await user.click(lock);
-    expect(lock).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText(/meals? locked/)).not.toBeInTheDocument();
-
-    // The recipe's own Lock shows the same state.
-    await user.click(lock);
-    await openDraftMeal('Scrambled Eggs');
-    expect(screen.getByRole('button', { name: 'Locked' })).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('clears frozen styling on confirm so cooked-green can paint', async () => {
-    loginUser();
-
-    const planResponse = {
-      plan_id: 7,
-      days: [
-        {
-          meals: [
-            {
-              name: 'Scrambled Eggs',
-              meal_type: 'breakfast',
-
-              ingredients: [],
-              steps: [],
-            },
-          ],
-        },
-      ],
-      shopping_list: [],
-    };
-
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url.endsWith('/confirm')) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve({}),
-        } as unknown as Response);
-      }
-      if (url.includes('/meal-entries') || url.includes('/meals')) {
-        // useMealEntries poll — irrelevant for this test, return empty list.
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve([]),
-        } as unknown as Response);
-      }
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(planResponse),
-      } as unknown as Response);
-    });
-
-    const user = userEvent.setup();
-    // Confirm goes on to Today, so the planner follows the URL as in App.
-    window.history.replaceState(null, '', '/app/new');
-    render(<AppPlanner />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /generate plan/i }));
-    await waitFor(() => expect(screen.getByText('Scrambled Eggs')).toBeInTheDocument());
-
-    await user.click(screen.getByRole('button', { name: LOCK }));
-    expect(screen.getByRole('button', { name: LOCK })).toHaveAttribute('aria-pressed', 'true');
-
-    await user.click(screen.getByRole('button', { name: /confirm plan/i }));
-
-    // Regression guard: `frozenMeals` once outlived confirm, which kept the
-    // meal painted as locked so cooked could never show. A lock only steers a
-    // regenerate, so confirm drops them: back in the draft, nothing is locked.
-    await user.click(await screen.findByRole('button', { name: /un-confirm$/i }));
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: LOCK })).toHaveAttribute('aria-pressed', 'false');
-    });
-    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeDisabled();
-  });
-
-  it('regenerate sends correct frozen_meals', async () => {
-    loginUser();
-
-    const planResponse = {
-      plan_id: 42,
-      days: [
-        {
-          meals: [
-            { name: 'Meal A', meal_type: 'breakfast', ingredients: [], steps: [] },
-            { name: 'Meal B', meal_type: 'lunch', ingredients: [], steps: [] },
-          ],
-        },
-      ],
-      shopping_list: [],
-    };
-
-    const regeneratedPlan = { ...planResponse, days: [{ meals: [planResponse.days[0].meals[0], { ...planResponse.days[0].meals[1], name: 'Meal C' }] }] };
-
-    // /plan/generate fires first, then /plan/42/regenerate after freeze.
-    // Route by endpoint so /config doesn't perturb ordering.
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      if (url.endsWith('/regenerate')) {
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve(regeneratedPlan),
-        } as unknown as Response);
-      }
-      return Promise.resolve({
-        ok: true,
-        status: 200,
-        json: () => Promise.resolve(planResponse),
-      } as unknown as Response);
-    });
-
-    const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
-
-    await user.click(screen.getByRole('button', { name: /generate plan/i }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Meal A')).toBeInTheDocument();
-    });
-
-    await user.click(screen.getAllByRole('button', { name: LOCK })[0]);
-
-    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
-
-    await waitFor(() => {
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/42/regenerate', {
-        method: 'POST',
-        body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }] }),
-      });
-    });
-
-    // Another start picked for the draft: the new meals are for those days.
-    await waitFor(() => expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeEnabled());
-    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2027-03-06' } });
-    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
-    await waitFor(() => {
-      expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/42/regenerate', {
-        method: 'POST',
-        body: JSON.stringify({ frozen_meals: [{ day_index: 0, meal_index: 0 }], start_date: '2027-03-06' }),
-      });
-    });
   });
 
   it('tells someone alone that their saved allergies are not used', async () => {
@@ -1192,8 +1002,8 @@ describe('MealPlanner', () => {
     }
   });
 
-  it('drops the unchecked notice when the plan is regenerated or replaced', async () => {
-    // It describes the plan being replaced, not the one that comes back.
+  it('drops the unchecked notice with the meal it is about, or with the plan', async () => {
+    // It describes the meal that was edited, not the one that comes instead.
     loginUser();
     const meal = {
       name: 'Opened Meal',
@@ -1201,7 +1011,7 @@ describe('MealPlanner', () => {
       ingredients: [{ name: 'rice', quantity_grams: 100 }],
       steps: ['Cook'],
     };
-    const plan = { plan_id: 42, start_date: null, days: [{ meals: [meal] }], shopping_list: [] };
+    const plan = { plan_id: 42, start_date: null, days: [{ meals: [meal, { ...meal, name: 'Other Meal' }] }], shopping_list: [] };
     mockedUpdateMeal.mockResolvedValue({ ...meal, allergen_warnings: [], health_data_removed: true });
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(okEmpty());
@@ -1221,9 +1031,10 @@ describe('MealPlanner', () => {
     await screen.findByText('Opened Meal');
 
     await editAndSave();
-    // Regenerate shows once something is locked.
-    await userEvent.click(screen.getByRole('button', { name: LOCK }));
-    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    await userEvent.click(screen.getByRole('button', { name: /instead of: Other Meal/ }));
+    await screen.findByText('"Other Meal" replaces "Other Meal".');
+    expect(screen.getByRole('alert')).toHaveTextContent(notice);
+    await userEvent.click(screen.getByRole('button', { name: /instead of: Opened Meal/ }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
 
     await editAndSave();
@@ -1714,10 +1525,9 @@ describe('MealPlanner', () => {
     await user.click(screen.getByRole('tab', { name: /plan ahead/i }));
     await user.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Egg Scramble');
-    await user.click(screen.getByRole('button', { name: LOCK }));
 
     // Back to the review with the editor open: the typed name is kept, and
-    // Confirm and Regenerate wait for it (both replace the cards).
+    // Confirm and the arrow wait for it (both replace the card).
     await openDraftMeal('Egg Scramble');
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     const name = screen.getByDisplayValue('Egg Scramble');
@@ -1725,14 +1535,14 @@ describe('MealPlanner', () => {
     await user.type(name, 'Egg Royale');
     await backToDraft();
     expect(screen.getByRole('button', { name: /confirm plan/i })).toBeDisabled();
-    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: AGAIN })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByText('Save or cancel the recipe you are editing first.')).toBeInTheDocument();
 
     await openDraftMeal('Egg Scramble');
     expect(screen.getByDisplayValue('Egg Royale')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await backToDraft();
-    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: AGAIN })).toHaveAttribute('aria-disabled', 'false');
     expect(screen.queryByText('Save or cancel the recipe you are editing first.')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm plan/i }));
@@ -1745,7 +1555,7 @@ describe('MealPlanner', () => {
 
   it('lets go of an editor left open when a new plan is generated', async () => {
     // The edited card belongs to the old draft: kept, it would hold the new
-    // draft's Confirm and Regenerate with nothing on screen to close it.
+    // draft's Confirm with nothing on screen to close it.
     loginUser();
     const planFor = (id: number, meal: string) => ({
       plan_id: id,
@@ -1983,8 +1793,8 @@ describe('MealPlanner', () => {
       Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
       if (url.startsWith('/plan?')) return ok({ ...shoppingPlan, plan_id: nextId++, confirmed: false });
-      const regenerate = /^\/plan\/(\d+)\/regenerate$/.exec(url);
-      if (regenerate) return ok({ ...shoppingPlan, plan_id: Number(regenerate[1]), confirmed: false });
+      const again = /^\/plan\/(\d+)\/.*\/again$/.exec(url);
+      if (again) return ok({ ...shoppingPlan, plan_id: Number(again[1]), confirmed: false });
       if (url.endsWith('/confirm')) return Promise.resolve(okEmpty());
       return shared(url, init);
     });
@@ -2057,14 +1867,13 @@ describe('MealPlanner', () => {
     expect(screen.getByText('For this draft')).toBeInTheDocument();
   });
 
-  it("reads a regenerated draft's list again, never the old one under the new meals", async () => {
+  it("reads a draft's list again once a dish was made again, never the old one under the new meal", async () => {
     const { user, drafts } = await openDraftList();
     act(() => navigate('new'));
-    // The new meals need other food: the server's answer changes with them.
+    // The new meal needs other food: the server's answer changes with it.
     drafts.lists[123] = [{ name: 'Tahini', quantity_grams: 30 }];
-    await user.click(screen.getByRole('button', { name: LOCK }));
-    await user.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
-    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/123/regenerate', expect.anything()));
+    await user.click(screen.getAllByRole('button', { name: AGAIN })[0]);
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/123/days/0/meals/0/again', expect.anything()));
 
     await user.click(await screen.findByRole('button', { name: 'Shopping' }));
     // Within the list's 30 s freshness: only the reset makes it read again.
@@ -2126,7 +1935,7 @@ describe('MealPlanner info hints (U-9)', () => {
     });
   }
 
-  it('explains Confirm and regeneration while unconfirmed, and neither once confirmed', async () => {
+  it('explains Confirm while unconfirmed, and not once confirmed', async () => {
     loginUser();
     mockPlanEndpoints({ plan_id: 91, days: [{ meals: [meal] }], shopping_list: [] });
     const user = userEvent.setup();
@@ -2139,8 +1948,6 @@ describe('MealPlanner info hints (U-9)', () => {
 
     await user.click(screen.getByRole('button', { name: 'About confirming' }));
     expect(screen.getByRole('tooltip')).toHaveTextContent(/only set aside for its meals\. It is taken out when you mark a meal as cooked/i);
-    await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/this plan's original choices/i);
     // An empty shopping list renders no card, so no hint for it either.
     expect(screen.queryByRole('button', { name: 'About the shopping list' })).not.toBeInTheDocument();
 
@@ -2148,9 +1955,6 @@ describe('MealPlanner info hints (U-9)', () => {
     // Finish no longer carries a hint: its screen says what it does (B7).
     await screen.findByRole('button', { name: /finish plan/i });
     expect(screen.queryByRole('button', { name: 'About confirming' })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'About locking and regenerating' }),
-    ).not.toBeInTheDocument();
   });
 
   it('shows no Confirm hint on a finished plan', async () => {
@@ -2168,9 +1972,6 @@ describe('MealPlanner info hints (U-9)', () => {
     );
     await screen.findByRole('button', { name: /^reopen$/i });
     expect(screen.queryByRole('button', { name: 'About confirming' })).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'About locking and regenerating' }),
-    ).not.toBeInTheDocument();
   });
 
   it('hints that the avoid list is not checked, from outside the field label', async () => {
@@ -2443,7 +2244,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
         const { finished_at = null } = server.list.find((p) => p.id === found?.plan_id) ?? {};
         return found ? answer(200, { ...found, finished_at }) : answer(404, { detail: 'Plan not found' });
       }
-      if (url.endsWith('/regenerate')) return answer(200, server.plans[0]);
+      if (url.endsWith('/again')) return answer(200, server.plans[0]);
       if (url.endsWith('/meals')) {
         // An un-confirm deletes the entries.
         if (server.plans.length === 0) return answer(404, { detail: 'Plan not found' });
@@ -2559,6 +2360,27 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     server.plans = [plan({ days: [{ meals: [{ ...stew, name: 'Stew with leeks' }] }] })];
     comeBackLater();
     expect(await screen.findByText('Stew with leeks')).toBeVisible();
+  });
+
+  it.each([
+    ['the first of two days', { start: 0, days: 2 }, [null, null], false],
+    ['before it starts', { start: 3, days: 1 }, [null], false],
+    ['the first day, all cooked', { start: 0, days: 2 }, ['x', 'x'], true],
+    ['the last of two days', { start: -1, days: 2 }, [null, null], true],
+    ['the only day', { start: 0, days: 1 }, [null], true],
+    ['over', { start: -5, days: 2 }, [null, null], true],
+  ])('Finish Plan is the green one only when it is due: %s', async (_, { start, days }, cooked, green) => {
+    const shown = plan({ start_date: addDaysISO(today, start), days: Array.from({ length: days }, () => ({ meals: [stew] })) });
+    serve([shown], [summary({ start_date: shown.start_date, days })]);
+    const inner = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    const entries = cooked.map((at, i) => ({
+      id: i + 1, day_index: i + 1, meal_index: 1, name: 'Stew', meal_type: 'dinner', cooked_at: at && new Date().toISOString(), is_favorite: false,
+    }));
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => url === `/plan/${ID}/meals`
+      ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(entries) } as unknown as Response) : inner(url, init));
+    show({ initialPlan: shown });
+    await screen.findByRole('button', { name: 'Cooked' });  // there once the meals are read
+    expect(screen.getByRole('button', { name: /finish plan/i })).toHaveClass(green ? ui.primary : ui.secondary);
   });
 
   it("finishes with a partner's finish", async () => {
@@ -2746,25 +2568,30 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     .filter(([url]) => String(url).endsWith(end))
     .map(([, init]) => JSON.parse((init as RequestInit).body as string));
 
-  /** The server refuses `end` while the version sent is not the one it holds. */
+  // What they pressed the button on: a version of the plan, or one dish of it.
+  const pressedOn = (end: string) => bodiesOf(end).map((b) => b.content_version ?? b.dish);
+
+  /** The server refuses `end` while what was sent is not what it holds. */
   function refuseOldVersions(server: ReturnType<typeof serve>, end: string) {
     const answers = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
-      return url.endsWith(end) && JSON.parse(init!.body as string).content_version !== server.plans[0].content_version
+      const held = server.plans[0];
+      const sent = url.endsWith(end) ? JSON.parse(init!.body as string) : null;
+      return sent && (sent.dish ? sent.dish !== held.days[0].meals[0].name : sent.content_version !== held.content_version)
         ? Promise.resolve({ ok: false, status: 409, json: () => Promise.resolve({ detail: CHANGED }) } as unknown as Response)
         : answers(url, init);
     });
   }
 
   it.each([
-    ['/confirm', /^confirm/i],
-    ['/regenerate', /regenerate/i],
-  ])('a plan changed elsewhere: %s is refused, and the plan on screen is the new one', async (end, button) => {
+    ['/confirm', /^confirm/i, ['v1', 'v2']],
+    ['/again', AGAIN, ['Stew', 'Curry']],
+  ])('a plan changed elsewhere: %s is refused, and the plan on screen is the new one', async (end, button, sent) => {
     const draft = plan({ confirmed: false, content_version: 'v1' });
     const server = serve([draft], [summary({ status: 'draft' })]);
     refuseOldVersions(server, end);
     show({ initialPlan: draft });
-    await userEvent.click(await screen.findByRole('button', { name: LOCK }));
+    await screen.findByRole('button', { name: AGAIN });
     server.plans = [plan({ confirmed: false, content_version: 'v2', days: [{ meals: [curry] }] })];
 
     await userEvent.click(screen.getByRole('button', { name: button }));
@@ -2774,17 +2601,17 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(screen.queryByText('Stew')).not.toBeInTheDocument();
     // Still a draft, and nothing was sent again behind the person's back.
     expect(screen.getByRole('button', { name: /^confirm/i })).toBeEnabled();
-    expect(bodiesOf(end).map((b) => b.content_version)).toEqual(['v1']);
+    expect(pressedOn(end)).toEqual([sent[0]]);
 
-    // Pressed again, it says the version that is on screen now.
+    // Pressed again, it says what is on screen now.
     await userEvent.click(screen.getByRole('button', { name: button }));
-    await waitFor(() => expect(bodiesOf(end).map((b) => b.content_version)).toEqual(['v1', 'v2']));
+    await waitFor(() => expect(pressedOn(end)).toEqual(sent));
     await waitFor(() => expect(screen.queryByText(CHANGED)).not.toBeInTheDocument());
   });
 
   it.each([
     ['/confirm', 7, /^confirm/i, 'Soup'],
-    ['/regenerate', 7, /regenerate/i, 'Soup'],
+    ['/again', 7, AGAIN, 'Soup'],
     ['/confirm', 0, /^confirm/i, 'Curry'],
   ])('a plan changed and confirmed elsewhere: %s, %i days ahead, says so on that plan until a tap on Today', async (end, ahead, button, then) => {
     // The refusal is what tells the person that the plan now on screen as
@@ -2796,7 +2623,7 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     refuseOldVersions(server, end);
     const { ask } = show({ initialPlan: draft });
     ask(null);
-    await userEvent.click(await screen.findByRole('button', { name: LOCK }));
+    await screen.findByRole('button', { name: AGAIN });
     server.plans = [plan({ content_version: 'v2', days: [{ meals: [curry] }], ...dated }), running];
     server.list = [summary(dated), summary({ id: 901 })];
 
@@ -3013,27 +2840,28 @@ describe('MealPlanner: the plan on screen is the one on the server', () => {
     expect(scroll.mock.contexts).toContain(why);
   });
 
-  it('shows what the last action was refused with, not an earlier one', async () => {
+  it('says beside the dish why no other came, and on top why Confirm failed', async () => {
     const draft = plan({ confirmed: false });
     serve([draft], [summary({ status: 'draft' })]);
     const server = mockedAuthFetch.getMockImplementation() as (url: string, init?: RequestInit) => Promise<unknown>;
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
-      const action = /\/(regenerate|confirm)$/.exec(url)?.[1];
+      const action = /\/(again|confirm)$/.exec(url)?.[1];
       return action
         ? Promise.resolve({ ok: false, status: 429, json: () => Promise.resolve({ detail: `No ${action} now.` }) })
         : server(url, init);
     });
     show({ initialPlan: draft });
-    // Regenerate is there once a meal is locked.
-    await userEvent.click(await screen.findByRole('button', { name: /^lock/i }));
-    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
-    expect(await screen.findByText('No regenerate now.')).toBeVisible();
+    await userEvent.click(await screen.findByRole('button', { name: AGAIN }));
+    const beside = await screen.findByText('No again now.');
+    expect(beside.parentElement).toContainElement(screen.getByRole('button', { name: AGAIN }));
     // Off until the refused request has ended, a moment after its message shows.
     const confirm = screen.getByRole('button', { name: /^confirm/i });
     await waitFor(() => expect(confirm).toBeEnabled());
     await userEvent.click(confirm);
     expect(await screen.findByText('No confirm now.')).toBeVisible();
-    expect(screen.queryByText('No regenerate now.')).not.toBeInTheDocument();
+    // Another try of the dish: what Confirm said is not about that.
+    await userEvent.click(screen.getByRole('button', { name: AGAIN }));
+    await waitFor(() => expect(screen.queryByText('No confirm now.')).not.toBeInTheDocument());
   });
 
   it.each(['the same Confirm', 'another device'])('drops that message once the plan is confirmed by %s', async (how) => {
@@ -4126,7 +3954,7 @@ describe('MealPlanner nutrition (opt-in)', () => {
     expect(await screen.findByRole('button', { name: '≈ 610 kcal per serving' })).toBeInTheDocument();
   });
 
-  it('drops the old figures on a regenerate instead of showing them on new meals', async () => {
+  it('drops the old figures of a dish made again instead of showing them on the new one', async () => {
     withProfile(true);
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(okEmpty());
@@ -4141,13 +3969,11 @@ describe('MealPlanner nutrition (opt-in)', () => {
     await openDraftMeal('Opened Meal');
     await screen.findByRole('button', { name: '≈ 540 kcal per serving' });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Lock' }));
-    await backToDraft();
-    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
+    // From the recipe, which stays open for the new dish.
+    await userEvent.click(screen.getByRole('button', { name: 'Another meal' }));
 
     // While the new figures load, the old ones are gone, not left on new meals.
     await waitFor(() => expect(mockedFetchNutrition).toHaveBeenCalledTimes(2));
-    await openDraftMeal('Opened Meal');
     expect(screen.getByRole('heading', { name: 'Opened Meal' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /540 kcal/ })).not.toBeInTheDocument();
     await act(async () => { release(figure(610)); });
@@ -4155,142 +3981,104 @@ describe('MealPlanner nutrition (opt-in)', () => {
   });
 });
 
-describe('MealPlanner meal lock copy', () => {
-  // The code calls them frozen_meals; the copy says Lock, because the food
-  // storage hints tell people to put food in the freezer. Generated, not
-  // opened: an opened plan is a confirmed one, and that has no lock toggle.
-  const twoMeals = {
-    plan_id: 7,
-    days: [{
-      meals: [
-        { name: 'Meal A', meal_type: 'breakfast', ingredients: [], steps: [] },
-        { name: 'Meal B', meal_type: 'lunch', ingredients: [], steps: [] },
-      ],
-    }],
-    shopping_list: [],
-  };
+describe('MealPlanner: another dish in a draft', () => {
+  const dish = (name: string, tried: string[] = []) =>
+    ({ name, meal_type: 'dinner', ingredients: [], steps: [], tried: tried.map((t) => ({ name: t })) });
+  const sent: Record<string, unknown>[] = [];
+
+  /** The server makes "Dish 1", "Dish 2" … and remembers what stood there before. */
+  function serve(first: string, tried: string[] = []) {
+    sent.length = 0;
+    let here = dish(first, tried);
+    const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+    const plan = () => ({ plan_id: 7, start_date: null, confirmed: false, days: [{ meals: [here, dish('Salad')] }], shopping_list: [] });
+    mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
+      if (url === '/config') return Promise.resolve(okEmpty());
+      if (url === '/plan/7/days/0/meals/0/again') {
+        sent.push(JSON.parse(init!.body as string));
+        here = dish(`Dish ${sent.length}`, [...here.tried.map((t) => t.name), here.name]);
+      }
+      return answer(url === '/plan?days=1' || url.startsWith('/plan') ? plan() : []);
+    });
+  }
 
   beforeEach(() => {
     loginUser();
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      return Promise.resolve({
-        ok: true, status: 200, json: () => Promise.resolve(twoMeals),
-      } as unknown as Response);
-    });
+    usePreferencesStore.setState({ mode: 'plan_ahead' });
   });
+  afterEach(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false }));
 
-  afterEach(() => {
-    useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false });
-  });
-
-  it('counts locked meals in the plural and never says freeze', async () => {
+  it('makes one at once on the first two taps, and asks what they would like from the third', async () => {
+    serve('Stew');
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
-    await screen.findByText('Meal A');
-    // innerHTML, not textContent: the title and the hint's aria-label count too.
-    // Checked in both states, because each state has its own title.
-    expect(document.body.innerHTML).not.toMatch(/freez|frozen/i);
+    const arrow = (of: string) => screen.findByRole('button', { name: new RegExp(`instead of: ${of}`) });
 
-    for (const btn of screen.getAllByRole('button', { name: LOCK })) await user.click(btn);
+    await user.click(await arrow('Stew'));
+    expect(await screen.findByText('"Dish 1" replaces "Stew".')).toBeInTheDocument();
+    // Another start picked for the draft: the new dish is for that day.
+    fireEvent.change(document.querySelector('input[type="date"]')!, { target: { value: '2027-03-06' } });
+    await user.click(await arrow('Dish 1'));
+    await arrow('Dish 2');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent).toEqual([{ dish: 'Stew' }, { dish: 'Dish 1', start_date: '2027-03-06' }]);
 
-    expect(screen.getAllByRole('button', { name: LOCK, pressed: true })).toHaveLength(2);
-    expect(screen.getByText('2 meals locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /regenerate unlocked/i })).toBeInTheDocument();
-    // The hint renders its text only while open.
-    await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(/^Lock the meals you want to keep/);
-    expect(document.body.innerHTML).not.toMatch(/freez|frozen/i);
+    await user.click(await arrow('Dish 2'));
+    const ask = screen.getByRole('dialog');
+    expect(ask).toHaveTextContent('We\'ll make another meal in place of "Dish 2".');
+    await user.type(within(ask).getByRole('textbox'), '  with eggs ');
+    await user.click(within(ask).getByRole('button', { name: 'Make another meal' }));
+    await arrow('Dish 3');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent[2]).toEqual({ dish: 'Dish 2', wish: 'with eggs', start_date: '2027-03-06' });
+
+    // The next time it holds what they wrote, and nothing has to be written.
+    await user.click(await arrow('Dish 3'));
+    const box = within(screen.getByRole('dialog')).getByRole('textbox');
+    expect(box).toHaveValue('with eggs');
+    await user.clear(box);
+    await user.click(screen.getByRole('button', { name: 'Make another meal' }));
+    await arrow('Dish 4');
+    expect(sent[3]).toEqual({ dish: 'Dish 3', start_date: '2027-03-06' });
+
+    // The other dish has not been turned down yet; a No asks for nothing.
+    await user.click(await arrow('Dish 4'));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent).toHaveLength(4);
   });
 
-  const withLeftover = {
-    plan_id: 8,
-    days: [
-      { meals: [{ name: 'Curry', meal_type: 'hot_dinner', ingredients: [], steps: [] }] },
-      {
-        meals: [{
-          name: 'Leftovers: Curry', meal_type: 'light_lunch', ingredients: [], steps: [],
-          leftover_of: { day_index: 0, meal_index: 0 },
-        }],
-      },
-    ],
-    shopping_list: [],
-  };
-  const serveWithLeftover = () =>
-    mockedAuthFetch.mockImplementation((url: string) => {
-      if (url === '/config') return Promise.resolve(okEmpty());
-      return Promise.resolve({
-        ok: true, status: 200, json: () => Promise.resolve(withLeftover),
-      } as unknown as Response);
-    });
-  // The leftover's meal in the review: the button that opens its recipe.
-  const leftoverMeal = () => screen.findByRole('button', { name: /Leftovers: Curry/ });
-
-  it('shows and counts a leftover as locked with its source, as the server keeps it', async () => {
-    serveWithLeftover();
+  it('does not offer what they wrote about a dish of the last draft', async () => {
+    serve('Stew', ['Soup', 'Salad']);
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
-    await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
-    const leftover = await leftoverMeal();
-    expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
-
-    // Only the source has a lock; the leftover follows it.
-    expect(screen.getAllByRole('button', { name: LOCK })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: LOCK }));
-
-    expect(screen.getByText('2 meals locked. Unlocked meals will be regenerated.')).toBeInTheDocument();
-    // Said in text, on the leftover alone: the source's lock says it already.
-    expect(within(leftover).getByText('Locked with the original meal')).toBeInTheDocument();
-    expect(screen.getAllByText('Locked with the original meal')).toHaveLength(1);
-
-    await user.click(screen.getByRole('button', { name: 'About locking and regenerating' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /Leftovers have no Lock button of their own and are kept when the meal they come from is locked\.$/,
-    );
-
-    await user.click(screen.getByRole('button', { name: LOCK }));
-    expect(screen.queryByText(/meals? locked/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Locked with the original meal')).not.toBeInTheDocument();
+    for (const wish of ['', 'without mushrooms', '']) {
+      await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
+      await user.click((await screen.findAllByRole('button', { name: AGAIN }))[0]);
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('');
+      if (wish) {
+        await user.type(within(screen.getByRole('dialog')).getByRole('textbox'), wish);
+        await user.click(screen.getByRole('button', { name: 'Make another meal' }));
+        await screen.findByText('"Dish 1" replaces "Stew".');
+      } else await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByRole('button', { name: 'Back to the form' }));
+    }
+    expect(sent).toHaveLength(1);
   });
 
-  it('marks a locked leftover in Czech too', async () => {
+  it('says it all in Czech', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
-    serveWithLeftover();
+    serve('Guláš');
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
     await user.click(screen.getByRole('button', { name: 'Vytvořit jídelníček' }));
-    const leftover = await leftoverMeal();
-    expect(screen.queryByText('Zamčeno s původním jídlem')).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /^Zamknout: / }));
-
-    expect(within(leftover).getByText('Zamčeno s původním jídlem')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'O zamykání a přegenerování' }));
-    expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /Zbytky nemají vlastní tlačítko „Zamknout“ a zůstanou zachované, když zamknete jídlo, ze kterého pocházejí\.$/,
-    );
-
-    await user.click(screen.getByRole('button', { name: /^Zamknout: / }));
-    expect(screen.queryByText('Zamčeno s původním jídlem')).not.toBeInTheDocument();
-  });
-
-  it('says it in Czech, with the Czech plural', async () => {
-    useLocaleStore.setState({ locale: 'cs', explicit: true });
-    const user = userEvent.setup();
-    render(<MealPlanner />, { wrapper: createWrapper() });
-    await user.click(screen.getByRole('button', { name: 'Vytvořit jídelníček' }));
-    await screen.findByText('Meal A');
-
-    for (const btn of screen.getAllByRole('button', { name: /^Zamknout: / })) await user.click(btn);
-
-    expect(screen.getAllByRole('button', { name: /^Zamknout: /, pressed: true })).toHaveLength(2);
-    expect(screen.getByText('2 jídla jsou zamčená. Nezamčená jídla se přegenerují.')).toBeInTheDocument();
-    // No other test sweeps the draft review in Czech (PlanDraft.test.tsx has
-    // none), so check the whole page with the lock status showing. The
-    // fixture's "Meal A" is model-written data shared with the English tests,
-    // and its "Meal" matches the literal part of draft.mealN ("Meal {n}"),
-    // which this one-day plan never renders: its columns are named by type.
+    expect(await screen.findByText('Nelíbí se vám nějaké jídlo? Ťukněte na šipku u něj a uděláme jiné.')).toBeInTheDocument();
+    for (const name of ['Guláš', 'Dish 1']) await user.click(await screen.findByRole('button', { name: new RegExp(`^Jiné jídlo místo: ${name}`) }));
+    expect(await screen.findByText('Místo „Dish 1“ máte „Dish 2“.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Jiné jídlo místo: Dish 2/ }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Zatím jsme se netrefili');
+    // No other test sweeps the draft review in Czech (PlanDraft.test.tsx has none).
     expect(untranslatedEnglishIn(document.body, undefined, ['draft.mealN'])).toEqual([]);
   });
 });
@@ -4394,19 +4182,19 @@ describe('MealPlanner screens (the show prop)', () => {
     expect(screen.getByRole('spinbutton', { name: /days/i })).toBe(days);
   });
 
-  it('shows a failed regenerate on Today, where its button is', async () => {
-    // The generate error box sits in the form, which Today hides. Regenerate
-    // is for a plan generated here and not confirmed yet (an opened plan is
+  it('shows beside the dish on Today that no other could be made', async () => {
+    // The generate error box sits in the form, which Today hides. The arrow is
+    // for a plan generated here and not confirmed yet (an opened plan is
     // confirmed), so generate it on New, then move to Today.
     loginUser();
     mockedAuthFetch.mockImplementation((url: string) => {
       if (url === '/config') return Promise.resolve(okEmpty());
-      if (url.endsWith('/regenerate')) {
+      if (url.endsWith('/again')) {
         return Promise.resolve({
           ok: false,
           status: 500,
-          json: () => Promise.resolve({ detail: 'Regeneration broke' }),
-          text: () => Promise.resolve('{"detail":"Regeneration broke"}'),
+          json: () => Promise.resolve({ detail: 'Nothing came' }),
+          text: () => Promise.resolve('{"detail":"Nothing came"}'),
         } as unknown as Response);
       }
       return Promise.resolve({
@@ -4418,9 +4206,8 @@ describe('MealPlanner screens (the show prop)', () => {
     await userEvent.click(screen.getByRole('button', { name: /generate plan/i }));
     await screen.findByText('Screen Soup');
     rerender(<MealPlanner show="plan" />);
-    await userEvent.click(screen.getByRole('button', { name: LOCK }));
-    await userEvent.click(screen.getByRole('button', { name: /regenerate unlocked/i }));
-    expect(await screen.findByText(/Regeneration broke/)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: AGAIN }));
+    expect(await screen.findByText('Nothing came')).toBeVisible();
   });
 
   /** Generate answers a draft of `plan`; Confirm answers as `confirm` does. */

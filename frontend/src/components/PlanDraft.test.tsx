@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { PlanDraft } from "./PlanDraft";
 import { setMobileViewport } from "../test/media";
 import type { MealPlanResponse, PlannedMeal } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
+import type { DishAgainState } from "../hooks/useServerState";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import styles from "./PlanDraft.module.css";
@@ -28,26 +29,29 @@ const PLAN: MealPlanResponse = {
   shopping_list: [],
 };
 
+const tapped = (again: Record<string, Partial<DishAgainState>>) => new Map(Object.entries(again).map(([at, tap]) => {
+  const [day, meal] = at.split("-").map(Number);
+  return [at, { planId: 1, day, meal, dish: "", status: "pending", error: null, submittedAt: 1, ...tap } as DishAgainState];
+}));
+
 function renderDraft({
   plan = PLAN,
   startDate = START as string | null,
-  locked = [] as string[],
+  again = {} as Record<string, Partial<DishAgainState>>,
   editing = null as string | null,
   confirming = false,
   dayExtra = ((d: number) => <span>total {d}</span>) as (d: number) => ReactNode,
   onShopping = undefined as (() => void) | undefined,
 } = {}) {
   const props = {
-    onToggleLock: vi.fn(),
-    onRegenerate: vi.fn(),
+    onAgain: vi.fn(),
     onConfirm: vi.fn(),
   };
   render(
     <PlanDraft
       plan={plan}
       startDate={startDate}
-      locked={new Set(locked)}
-      regenerating={false}
+      again={tapped(again)}
       confirming={confirming}
       editing={editing}
       renderMeal={(d, m) => <p>{plan.days[d].meals[m].name} recipe</p>}
@@ -59,10 +63,10 @@ function renderDraft({
   return props;
 }
 
-// A meal's own button: the lock beside it names the meal too, and so does
+// A meal's own button: the arrow beside it names the meal too, and so does
 // the note that opens a meal being edited.
 const opener = (name: RegExp) =>
-  screen.getByRole("button", { name: (n) => !/^(Lock: |Open )/.test(n) && name.test(n) });
+  screen.getByRole("button", { name: (n) => !/^(Another meal|Open )/.test(n) && name.test(n) });
 const rowOf = (el: HTMLElement) => el.closest<HTMLElement>('[role="row"]')!;
 
 beforeEach(() => window.history.replaceState(null, "", "/app/new"));
@@ -124,15 +128,15 @@ describe("PlanDraft on a desktop", () => {
     expect(opener(/Porridge/)).toHaveTextContent(/^Porridge15 min$/);
   });
 
-  it("shows a leftover as a link to its meal, with no lock of its own", () => {
+  it("shows a leftover as a link to its meal, with no arrow of its own", () => {
     renderDraft();
     const leftover = opener(/Leftovers: Curry/);
     expect(leftover).toHaveTextContent("LeftoversLeftovers: CurryThu Dec 10 · Hot dinner");
-    expect(within(leftover.parentElement!).queryByRole("button", { name: /^Lock/ })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Lock: / }).map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Lock: Porridge (Breakfast, Thu Dec 10)",
-      "Lock: Curry (Hot dinner, Thu Dec 10)",
-      "Lock: Toast (Breakfast, Fri Dec 11)",
+    expect(within(leftover.parentElement!).queryByRole("button", { name: /^Another/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Another meal instead of: / }).map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Another meal instead of: Porridge (Breakfast, Thu Dec 10)",
+      "Another meal instead of: Curry (Hot dinner, Thu Dec 10)",
+      "Another meal instead of: Toast (Breakfast, Fri Dec 11)",
     ]);
   });
 
@@ -189,37 +193,67 @@ describe("PlanDraft on a desktop", () => {
     renderDraft({ startDate: null });
     expect(screen.getByRole("heading", { name: "Draft plan" })).toBeInTheDocument();
     expect(screen.getAllByRole("rowheader")[0]).toHaveTextContent(/^Day 1/);
-    expect(screen.getByRole("button", { name: "Lock: Porridge (Breakfast, Day 1)" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Another meal instead of: Porridge (Breakfast, Day 1)" })).toBeInTheDocument();
   });
 
-  it("locks through its parent and counts what the regenerate keeps", async () => {
-    const user = userEvent.setup();
-    const props = renderDraft({ locked: ["0-1", "1-1"] });
-    expect(screen.getByRole("status")).toHaveTextContent("2 meals locked. Unlocked meals will be regenerated.");
-    expect(screen.getByRole("button", { name: "Lock: Curry (Hot dinner, Thu Dec 10)" })).toHaveAttribute("aria-pressed", "true");
-    // The leftover is kept with its meal and says so.
-    expect(within(opener(/Leftovers: Curry/)).getByText("Locked with the original meal")).toBeInTheDocument();
+  const arrow = (dish: RegExp) => screen.getByRole("button", { name: new RegExp(`^Another meal instead of: ${dish.source}`) });
 
-    await user.click(screen.getByRole("button", { name: "Lock: Toast (Breakfast, Fri Dec 11)" }));
-    expect(props.onToggleLock).toHaveBeenCalledWith(1, 0);
-    await user.click(screen.getByRole("button", { name: /regenerate unlocked/i }));
-    expect(props.onRegenerate).toHaveBeenCalledOnce();
+  it("has an arrow that asks for another dish, and says what it does", async () => {
+    const user = userEvent.setup();
+    const props = renderDraft();
+    expect(screen.getByRole("status")).toHaveTextContent("Don't like a meal? Tap the arrow beside it and get another one.");
+    await user.click(arrow(/Toast/));
+    expect(props.onAgain).toHaveBeenCalledExactlyOnceWith(1, 0);
     await user.click(screen.getByRole("button", { name: /confirm plan/i }));
     expect(props.onConfirm).toHaveBeenCalledOnce();
   });
 
-  it("keeps Regenerate in place, idle until something is locked", () => {
-    renderDraft();
-    expect(screen.getByRole("status")).toHaveTextContent("Lock the meals you want to keep, then regenerate the rest.");
-    // Present from the start, so the first lock does not push the days down.
-    expect(screen.getByRole("button", { name: /regenerate unlocked/i })).toBeDisabled();
+  it("shows which dishes are being made while the others can be tapped", async () => {
+    const user = userEvent.setup();
+    const props = renderDraft({ again: { "0-1": {} } });
+    expect(screen.getByRole("status")).toHaveTextContent("Making another meal…");
+    expect(opener(/^Curry/)).toHaveTextContent("CurryMaking another meal…");
+    // Its leftovers will be of the new dish.
+    for (const name of ["Curry", "Leftovers: Curry"]) expect(screen.getByText(name)).toHaveClass(styles.goes);
+    expect(screen.getByText("Porridge")).not.toHaveClass(styles.goes);
+    // Once is enough, and the focus stays on it.
+    await user.click(arrow(/Curry/));
+    expect(arrow(/Curry/)).toHaveFocus();
+    expect(arrow(/Curry/)).toHaveAttribute("aria-disabled", "true");
+    await user.click(arrow(/Porridge/));
+    expect(props.onAgain).toHaveBeenCalledExactlyOnceWith(0, 0);
+    // Confirming would make the household's plan of the dish they turned down.
+    expect(within(screen.getByRole("table").parentElement!.parentElement!).getByRole("button", { name: "Making another meal…" })).toBeDisabled();
   });
 
-  it("holds Confirm and Regenerate while a recipe is being edited, and leads back to it", async () => {
+  it("names the dish that came, and says beside a dish why none did", () => {
+    renderDraft({ again: {
+      "1-0": { status: "error", error: new Error("No luck.") }, "0-0": { status: "success", dish: "Pancakes" },
+    } });
+    expect(screen.getByRole("status")).toHaveTextContent('"Porridge" replaces "Pancakes".');
+    expect(screen.getByText("Porridge")).toHaveClass(styles.lands);
+    expect(within(opener(/Toast/).parentElement!).getByRole("alert")).toHaveTextContent("No luck.");
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: /confirm plan/i })).toBeEnabled();
+    // Once is enough: the list hides under each recipe, and would light up on every return.
+    // The prefixed name is what React listens for where there is no AnimationEvent, as in jsdom.
+    for (const end of ["animationend", "webkitAnimationEnd"]) fireEvent(screen.getByText("Porridge"), new Event(end, { bubbles: true }));
+    expect(screen.getByText("Porridge")).not.toHaveClass(styles.lands);
+  });
+
+  it("says it on the recipe's own screen too", async () => {
+    renderDraft({ again: { "0-0": { status: "success", dish: "Pancakes" } } });
+    await userEvent.setup().click(opener(/Porridge/));
+    expect(screen.getByRole("status")).toHaveTextContent('"Porridge" replaces "Pancakes".');
+  });
+
+
+  it("holds Confirm and the arrow of a recipe that is being edited, and leads back to it", async () => {
     const user = userEvent.setup();
-    renderDraft({ locked: ["0-0"], editing: "1-0" });
+    renderDraft({ editing: "1-0" });
     expect(screen.getByRole("button", { name: /confirm plan/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /regenerate unlocked/i })).toBeDisabled();
+    expect(arrow(/Toast/)).toHaveAttribute("aria-disabled", "true");
+    expect(arrow(/Porridge/)).toHaveAttribute("aria-disabled", "false");
     expect(screen.getByText(/Save or cancel the recipe you are editing first\./)).toBeInTheDocument();
     // The edited recipe stays mounted, out of sight; no other one is.
     expect(screen.getByText("Toast recipe")).not.toBeVisible();
@@ -312,10 +346,8 @@ describe("PlanDraft on a phone", () => {
       <PlanDraft
         plan={PLAN}
         startDate={START}
-        locked={new Set()}
-        onToggleLock={vi.fn()}
-        onRegenerate={vi.fn()}
-        regenerating={false}
+        again={new Map()}
+        onAgain={vi.fn()}
         onConfirm={vi.fn()}
         confirming={false}
         editing={null}
@@ -360,11 +392,11 @@ describe("PlanDraft on a phone", () => {
     expect(opener(/Leftovers: Curry/)).toHaveTextContent("Hot dinner · LeftoversLeftovers: CurryThu Dec 10 · Hot dinner");
   });
 
-  it("puts the lock count above the days", () => {
-    renderDraft({ locked: ["0-0"] });
+  it("says above the days what the arrows do", () => {
+    renderDraft({ again: { "0-0": {} } });
     const status = screen.getByRole("status");
     const days = screen.getByRole("button", { name: /^Thursday/ });
     expect(status.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(status).toHaveTextContent("1 meal locked.");
+    expect(opener(/Porridge/)).toHaveTextContent(/^Breakfast · Making another meal…Porridge$/);
   });
 });

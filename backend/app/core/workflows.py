@@ -143,8 +143,12 @@ _PLAN: Final = Flow(
             Step("plan.shopping", "Shopping list", "What the recipes need minus what is at home, in packs as they are sold.",
                  RULE, "app/services/shopping.py:draft_shopping_list"),
         ),
-        (Step("plan.review", "Looks at it", "Changes a recipe by hand, swaps a dish, has dishes made again.",
+        (Step("plan.review", "Looks at it", "Changes a recipe by hand, or taps the arrow beside a dish they do not like. "
+              "From the third tap on the same one they are asked what they would like.",
               PERSON, "frontend/src/components/PlanDraft.tsx"),),
+        (Step("plan.another", "Another dish", "One recipe in place of that one, at once, none of those turned down. "
+              "The rest of the plan stays, its leftovers follow. The same checks as above.",
+              AI, "app/api/plan.py:make_again", back="Back to looking at it"),),
         (Step("plan.confirmed", "Confirms the plan", "From now on the food at home is reserved for it.",
               PERSON, "app/api/plan.py:confirm_plan"),),
     ),
