@@ -768,6 +768,16 @@ class TestBatchCookingPrompt:
         assert "EXCEPTION" not in prompt
 
     @patch("app.services.meal_planner.llm_client")
+    async def test_two_dinners_with_a_small_child_are_five_portions(self, mock_llm: MagicMock) -> None:
+        """Two grown-ups and a one-year-old eat 2.33 portions of a dinner, 4.66 of two."""
+        mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response())
+        request = _make_request(people_count=2, portions=2.33)
+        await generate_single_day(request, slot_layout=["hot_dinner"], slot_portions=[2])
+        await generate_partial_day(request, frozen_meals=[], slots_to_generate=["hot_dinner"], slot_portions=[2])
+        for call in mock_llm.chat_json.call_args_list:
+            assert "ingredient amounts for 5 people" in call.kwargs["user_prompt"]
+
+    @patch("app.services.meal_planner.llm_client")
     async def test_partial_day_renders_the_batch_block(self, mock_llm: MagicMock) -> None:
         mock_llm.chat_json = AsyncMock(return_value=_make_llm_day_response())
         await generate_partial_day(

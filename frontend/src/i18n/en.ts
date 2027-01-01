@@ -443,6 +443,7 @@ export const en = {
     "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
   "eaters.hintRepeat":
     "A repeated plan is copied for everyone ticked here. Its meals are checked against their saved allergies and baby food, and the copy is refused if one does not fit. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
+  "eaters.childrenInPart": "A small child eats only part of a portion, so this is fewer people than you ticked.",
   "eaters.you": "{email} (you)",
   "eaters.summaryTitle": "Their saved diets and allergies, added to what you pick below:",
   "eaters.summaryTitleRepeat": "Their saved diets and allergies, which the copy is made for:",

@@ -68,10 +68,15 @@ def portion(born: date | None, today: date) -> float:
     return next((round(part, 2) for end, part in _PORTIONS if months is not None and months < end), 1.0)
 
 
+def whole_portions(portions: float) -> int:
+    """To the nearest, unless that is over a fifth too little: two grown-ups and a
+    one-year-old (2.33) are cooked for as two, one grown-up with that child as two."""
+    return max(1, int(portions + 0.5), ceil(round(portions * 0.8, 2)))
+
+
 def people_to_cook_for(portions: float) -> int:
-    """Rounded up, but a tenth of a portion over is not another person. As
-    frontend/src/hooks/useEaterChoice.ts counts it."""
-    return min(10, max(1, ceil(round(portions - 0.1, 2))))
+    """As frontend/src/hooks/useEaterChoice.ts counts it."""
+    return min(10, whole_portions(portions))
 
 
 def youngest_of(bands: Container[AgeBand | None]) -> AgeBand | None:
