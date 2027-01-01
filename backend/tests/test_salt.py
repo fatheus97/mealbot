@@ -38,6 +38,15 @@ def test_the_teaspoon_becomes_a_pinch(foods: dict[str, float], step: str, read: 
     assert _salt(meal) == salt
 
 
+def test_a_half_spoon_more_and_a_cheerful_end() -> None:
+    meal = _after({"vývar": 1000, "sůl": 6}, "Zalijte vývarem a přidejte 1,5 lžičky soli.", "Dobrou chuť!")
+    assert meal.steps == ["Zalijte vývarem a přidejte špetku soli.", f"Dobrou chuť. {CZ}"]
+
+
+def test_the_list_never_goes_up() -> None:
+    assert _salt(_after({"vývar": 1000, "sůl": 0.4}, "Zalijte vývarem a přidejte půl lžičky soli.")) == 0.4
+
+
 def test_slovak_is_told_in_slovak() -> None:
     meal = _after({"zeleninový vývar": 800, "soľ": 4}, "Prilejte vývar a pridajte 1 lyžičku soli.")
     assert meal.steps == ["Prilejte vývar a pridajte štipku soli. Jedlo ochutnajte a podľa potreby dosoľte."]
@@ -52,6 +61,7 @@ def test_the_water_for_the_rice_keeps_its_salt() -> None:
 
 @pytest.mark.parametrize(("foods", "steps"), [
     ({"vývar": 200, "sůl": 4}, ("Zalijte vývarem a přidejte 1 lžičku soli.",)),  # 200 g of broth salt no pot
+    ({"vývar se sníženým obsahem soli": 1000, "sůl": 4}, ("Zalijte vývarem a přidejte 1 lžičku soli.",)),
     ({"vývar bez soli": 1000, "sůl": 4}, ("Zalijte vývarem a přidejte 1 lžičku soli.",)),
     ({"low-sodium chicken broth": 1000, "salt": 4}, ("Add the broth and 1 teaspoon of salt.",)),
     ({"klobása": 300, "sůl": 4}, ("Brambory rozmačkejte s 1 lžičkou soli.",)),  # the sausage lies next to them

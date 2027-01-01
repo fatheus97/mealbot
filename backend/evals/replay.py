@@ -252,7 +252,8 @@ def _salted(recordings: Sequence[Recording]) -> list[Number]:
     meals = {meal.name.lower(): (meal, r.request) for r in reversed(recordings) if r.day >= date(2026, 12, 1) for meal in reversed(r.answer.meals)}
     with (FOLDER / "salt.tsv").open(encoding="utf-8", newline="") as rows:
         for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
-            if row["as_written"] == "HIGH" and (asked := meals.get(row["name"].lower())):
+            if row["as_written"] == "HIGH" and meals:
+                asked = meals[row["name"].lower()]
                 salty.count(not re.search("ochutn|Taste", _tidied(*asked).steps[-1]), row["name"])
     return [salty]
 
