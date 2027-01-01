@@ -81,6 +81,13 @@ class TestWhatIsOnIt:
         )
         assert await _draft_list(client, plan_id) == {"eggs": 30, "flour": 50}
 
+    async def test_adds_to_a_line_the_list_has_under_another_name(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _plan(db_session, test_user, [[_meal(("rostlinný olej", 300))]])
+        plan_id = await _draft(db_session, test_user, [[_meal(("slunečnicový olej", 50))]])
+        assert await _draft_list(client, plan_id) == {"slunečnicový olej": 50}
+
     async def test_is_exactly_what_confirming_adds_to_the_shared_list(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:

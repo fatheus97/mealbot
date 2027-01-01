@@ -1,7 +1,14 @@
 from collections import defaultdict
 from collections.abc import Mapping
 
-from app.core.food_key import does_as_well, food_key, is_always_at_home, is_water
+from app.core.food_key import (
+    does_as_well,
+    food_key,
+    is_always_at_home,
+    is_water,
+    line_key,
+    place_on_line,
+)
 from app.core.tins import Tin, tin_of
 from app.models.plan_models import (
     IngredientAmount,
@@ -122,7 +129,19 @@ def compute_shopping_list_from_plan(
                 )
             )
 
-    return shopping
+    return _on_one_line(shopping)
+
+
+def _on_one_line(items: list[ShoppingListItem]) -> list[ShoppingListItem]:
+    """What is bought once stands on the list once (food_key.line_key), under the name that does for the rest."""
+    lines: dict[str, ShoppingListItem] = {}
+    for item in items:
+        key = line_key(item.name)
+        if (other := lines.get(key)) is not None:
+            first = min(other, item, key=lambda one: place_on_line(one.name))
+            item = first.model_copy(update={"quantity_grams": other.quantity_grams + item.quantity_grams})
+        lines[key] = item
+    return list(lines.values())
 
 
 def _stand_ins(needs: Mapping[str, float], has: Mapping[str, float]) -> list[tuple[str, str, float]]:

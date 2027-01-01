@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.core.dietary import Allergen
-from app.core.food_key import _ALSO, _ANY_OF, does_as_well, food_key, is_water, own_key
+from app.core.food_key import _ALSO, _ANY_OF, _ONE_LINE, does_as_well, food_key, is_water, own_key
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import Alias, load_reference
 from app.models.plan_models import IngredientAmount, PlannedMeal, SingleDayResponse, StockItemDTO
@@ -404,6 +404,22 @@ class TestWhatDoesAsWell:
         read = {name: {w.allergen for w in edit_warnings(_meal((name, 100)), list(Allergen))} for pair in pairs for name in pair}
         assert [(a, b) for a, b in pairs if not read[b] <= read[a]] == []
         assert read["eidam"] == {Allergen.MILK}
+
+    def test_one_purchase_is_one_line(self) -> None:
+        meals = [_meal(("rostlinný olej", 30), ("citronová šťáva", 40)), _meal(("slunečnicový olej", 20), ("řepkový olej", 50)), _meal(("citron", 60))]
+        assert _list(meals) == {"slunečnicový olej": 100, "citron": 100}
+        # What is at home under either name is taken off, and a whole lemon is no bottle of juice.
+        assert _list(meals, _stock(řepkový_olej=60, citronová_šťáva=40)) == {"slunečnicový olej": 40, "citron": 60}
+        # Bought as the list says, nothing is missing for any of the three.
+        assert _list(meals, _stock(slunečnicový_olej=100, citron=100)) == {}
+        assert _list([_meal(("cibule", 100), ("rajčata", 200)), _meal(("červená cibule", 50), ("cherry rajčata", 100))]) == {
+            "cibule": 100, "rajčata": 200, "červená cibule": 50, "cherry rajčata": 100,
+        }
+
+    def test_the_name_on_a_line_does_for_the_names_it_stands_for(self) -> None:
+        groups = [list(dict.fromkeys(map(food_key, group))) for group in _ONE_LINE]
+        assert sorted(key for group in groups for key in group) == sorted({key for group in groups for key in group})
+        assert [(first, later) for g in groups for n, first in enumerate(g) for later in g[n + 1:] if first not in does_as_well(later)] == []
 
     def test_the_table_is_of_different_foods(self) -> None:
         assert food_key("eidam") in does_as_well(food_key("polotvrdý sýr"))

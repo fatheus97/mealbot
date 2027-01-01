@@ -28,7 +28,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
 
-from app.core.food_key import food_key
+from app.core.food_key import line_key
 from app.models.db_models import Household, MealPlan, User
 from app.models.plan_models import (
     PlannedMeal,
@@ -54,7 +54,7 @@ _EPSILON = 1e-6
 
 class StoredTick(BaseModel):
     """A tick as ``household.shopping_ticks`` keeps it, under its line's name
-    in lower case (``stored_ticks`` reads it by food_key)."""
+    in lower case (``stored_ticks`` reads it by line_key)."""
 
     # What went into the basket: the line's amount when it was ticked, as the
     # ticker's list showed it, never more than the line itself.
@@ -125,7 +125,7 @@ def _needs(meal: PlannedMeal) -> dict[str, float]:
     need: dict[str, float] = {}
     # A leftover needs nothing of its own, whatever it says.
     for ingredient in [] if meal.is_leftover else meal.ingredients:
-        key = food_key(ingredient.name)
+        key = line_key(ingredient.name)
         need[key] = need.get(key, 0.0) + ingredient.quantity_grams
     return need
 
@@ -160,17 +160,17 @@ async def draft_shopping_list(
     if not plan_options(plan_id, request_json).include_spices:
         meals = [_without_spices(meal) for meal in meals]
     kitchen = await _kitchen(session, household_id, today)
-    without = {food_key(i.name): i.quantity_grams for i in kitchen.lacking()}
+    without = {line_key(i.name): i.quantity_grams for i in kitchen.lacking()}
     added: list[ShoppingListItem] = []
     for item in kitchen.lacking(meals):
-        grams = item.quantity_grams - without.get(food_key(item.name), 0.0)
+        grams = item.quantity_grams - without.get(line_key(item.name), 0.0)
         if grams > _EPSILON:
             added.append(item.model_copy(update={"quantity_grams": grams}))
     return added
 
 
 async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict[str, StoredTick]:
-    """The household's ticks by food_key. Two ticks of one food, stored when
+    """The household's ticks by line_key. Two ticks of one food, stored when
     its spellings were two lines, are one tick on the line that adds them up."""
     raw = (
         await session.execute(
@@ -186,7 +186,7 @@ async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict
         return {}
     ticks: dict[str, StoredTick] = {}
     for name, tick in stored.items():
-        key = food_key(name)
+        key = line_key(name)
         if (other := ticks.get(key)) is not None:
             tick = StoredTick(
                 missing_grams=other.missing_grams + tick.missing_grams,
@@ -201,10 +201,10 @@ async def stored_ticks(session: AsyncSession, household_id: HouseholdId) -> dict
 
 def ticks_by_line(shared: SharedList, ticks: dict[str, StoredTick]) -> dict[str, StoredTick]:
     """``ticks`` under their lines' names in lower case: how they are stored
-    and exported. A food_key is neither for reading nor fixed, it changes with
+    and exported. A line_key is neither for reading nor fixed, it changes with
     the rules and the table behind it."""
     return {
-        item.name.lower(): ticks[key] for item in shared.items if (key := food_key(item.name)) in ticks
+        item.name.lower(): ticks[key] for item in shared.items if (key := line_key(item.name)) in ticks
     }
 
 
@@ -226,7 +226,7 @@ def live_ticks(shared: SharedList, ticks: dict[str, StoredTick]) -> dict[str, St
     another then needs more."""
     live: dict[str, StoredTick] = {}
     for item in shared.items:
-        key = food_key(item.name)
+        key = line_key(item.name)
         tick = ticks.get(key)
         # Every line has a meal; one without would be a bug, so its tick is
         # not trusted.
@@ -243,10 +243,10 @@ def apply_lines(
     skipped: nothing is left to buy, and the answer shows the list as it is.
     A tick never covers more than the line needs now, whatever amount the
     client sent."""
-    amounts = {food_key(i.name): i.quantity_grams for i in shared.items}
+    amounts = {line_key(i.name): i.quantity_grams for i in shared.items}
     out = dict(ticks)
     for line in lines:
-        key = food_key(line.name)
+        key = line_key(line.name)
         if not line.ticked:
             out.pop(key, None)
         elif key in amounts and shared.meals.get(key):
@@ -262,7 +262,7 @@ async def shared_response(
     plans = (await session.execute(select(MealPlan).where(col(MealPlan.id).in_(shared.plan_ids)))).scalars().all()
     return SharedShoppingList(
         items=shared.items,
-        ticked=[i.name for i in shared.items if food_key(i.name) in live],
+        ticked=[i.name for i in shared.items if line_key(i.name) in live],
         traces=await traces_to_avoid(session, user, plans),
     )
 

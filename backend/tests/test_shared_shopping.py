@@ -448,6 +448,21 @@ class TestOneLinePerFood:
         body = (await client.get("/api/users/export")).json()
         assert body["shopping_ticks"] == [{"name": "rajče", "quantity_grams": 250.0}]
 
+    async def test_two_foods_that_are_one_purchase_are_one_line_with_one_tick(
+        self, client: AsyncClient, test_user: User, db_session: AsyncSession
+    ) -> None:
+        await _plan(db_session, test_user, [[_meal(("pšeničná mouka", 300)), _meal(("hladká mouka", 50))]])
+        assert await _read(client) == ({"hladká mouka": 350}, [])
+        assert await _tick(client, ("hladká mouka", 350, True)) == ({"hladká mouka": 350}, ["hladká mouka"])
+        # A new plan asks for more of it by the other name: the line is open again, and says what is missing.
+        await _plan(db_session, test_user, [[_meal(("pšeničná mouka", 100))]])
+        assert await _read(client) == ({"hladká mouka": 450}, [])
+        # Bought by the name on the list, it does for every one of them, and the tick ends.
+        resp = await client.put("/api/fridge", json=[{"name": "hladká mouka", "quantity_grams": 1000}])
+        assert resp.status_code == 200, resp.text
+        assert await _read(client) == ({}, [])
+        assert await _stored(db_session, test_user) == {}
+
     async def test_ticks_stored_by_spelling_hold_once_both_lines_were_bought(
         self, client: AsyncClient, test_user: User, db_session: AsyncSession
     ) -> None:

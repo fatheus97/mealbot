@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
-from app.core.food_key import does_as_well, food_key
+from app.core.food_key import does_as_well, food_key, line_key
 from app.core.meal_types import MAIN_MEALS, MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
@@ -510,6 +510,21 @@ def _stand_ins(_: Sequence[Recording]) -> list[Number]:
     return [bought, spoiled]
 
 
+def _one_line(_: Sequence[Recording]) -> list[Number]:
+    """``one_line.tsv``: 290 pairs of foods on one week's list, and whether the same two cooks would put
+    "one" of them into the basket for both dishes or "two"."""
+    doubled = Number("plan.shopping", "two foods a cook buys as one and the list shows on two lines")
+    lost = Number("plan.shopping", "two foods a cook buys apart and the list shows on one line")
+    with (FOLDER / "one_line.tsv").open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter="\t"):
+            together, pair = line_key(row["one"]) == line_key(row["other"]), f"{row['one']} / {row['other']}"
+            if row["lines"] == "one":
+                doubled.count(not together, pair)
+            else:
+                lost.count(together, pair)
+    return [doubled, lost]
+
+
 def _taken(recordings: Sequence[Recording]) -> list[Number]:
     """A name that shares a word with a food at home and still counts as another: "rajče" beside
     "rajčata" would leave food in the fridge for ever. "Mletá paprika" beside "červená paprika" is
@@ -581,7 +596,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
 
 
 @cache
