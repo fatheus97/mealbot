@@ -100,10 +100,11 @@ def portion_grams(name: str, language: str | None, *, alone: bool = False) -> fl
 
 
 def english_name(name: str, language: str | None) -> str:
-    """What the nutrition table calls a food in English; the name itself where
-    the table does not know it. For checks that read English only."""
+    """What Ciqual calls a food in English; the name itself where it is not from
+    there. For checks that read English only: the American names say too much
+    ("Graham crackers, plain or honey")."""
     hit = _in_the_table(name, language)
-    return hit[1].name if hit else name
+    return hit[1].name if hit and hit[1].source == "ciqual" else name
 
 
 def is_milk(name: str) -> bool:
@@ -167,7 +168,7 @@ def _in_the_table(name: str, language: str | None) -> tuple[Alias, Food] | None:
     ref = nutrition_reference()
     key = item_key(name, None, language, ref)
     hit = ref.lookup(*key) if key is not None else None
-    return hit if hit is not None and hit[1].source == "ciqual" else None
+    return hit if hit is not None and hit[1].source != "off" else None
 
 
 @lru_cache(maxsize=4096)

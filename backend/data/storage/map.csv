@@ -388,14 +388,11 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 18004,,,none,curated,
 18005,,,none,curated,
 18010,,,none,curated,
-18011,660,Refrigerate_After_Opening,none,curated,
 18017,,,none,curated,
 18041,602,Refrigerate_After_Opening,none,curated,
 18071,,,none,curated,
 18100,,,none,curated,
 18101,,,none,curated,
-18107,427,Refrigerate_After_Opening,none,curated,
-18111,427,Refrigerate_After_Opening,none,curated,
 18112,,,none,curated,
 18154,,,none,curated,
 18899,,,none,curated,
@@ -475,7 +472,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 20084,,,none,curated,
 20085,296,DOP_Refrigerate,none,curated,
 20087,296,DOP_Refrigerate,none,curated,
-20089,299,DOP_Refrigerate,none,curated,
 20091,,,none,curated,
 20093,372,Refrigerate_After_Opening,none,curated,
 20097,,,none,curated,
@@ -494,7 +490,6 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 20167,278,DOP_Refrigerate,none,curated,
 20168,296,DOP_Refrigerate,none,curated,
 20169,373,Refrigerate_After_Opening,none,curated,
-20170,373,Refrigerate_After_Opening,none,curated,
 20171,290,DOP_Refrigerate,none,curated,
 20172,,,none,curated,"Kept at room temperature, where FoodKeeper keeps it longer than in the fridge."
 20173,273,DOP_Refrigerate,none,curated,
@@ -600,13 +595,11 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 26035,,,none,curated,"Canned sardines, heat-treated."
 26036,146,DOP_Refrigerate,fish,curated,
 26037,166,DOP_Refrigerate,none,curated,"Smoked salmon, sold ready to eat."
-26039,372,Refrigerate_After_Opening,none,curated,"Canned tuna, heat-treated."
 26040,,,none,curated,"Canned sardines, heat-treated."
 26043,144,DOP_Refrigerate,fish,curated,
 26044,144,DOP_Refrigerate,fish,curated,
 26046,,,none,curated,"Surimi, cooked and sold ready to eat."
 26051,146,DOP_Refrigerate,fish,curated,
-26053,146,DOP_Refrigerate,fish,curated,
 26055,144,DOP_Refrigerate,fish,curated,
 26065,146,DOP_Refrigerate,fish,curated,
 26082,,,fish,curated,
@@ -631,13 +624,11 @@ food,fk_id,fk_field,cook_category,confidence,override_note
 27024,144,DOP_Refrigerate,fish,curated,
 27029,,,none,curated,"Smoked trout, sold ready to eat."
 28001,74,DOP_Refrigerate,pork,curated,
-28002,74,DOP_Refrigerate,pork,curated,
 28100,64,DOP_Refrigerate,pork,curated,
 28204,67,DOP_Refrigerate,pork,curated,
 28302,74,DOP_Refrigerate,pork,curated,
 28460,677,Refrigerate,pork,curated,
 28473,677,Refrigerate,pork,curated,
-28476,73,DOP_Refrigerate,minced,curated,
 28480,61,DOP_Refrigerate,pork,curated,
 28502,79,DOP_Refrigerate,pork,curated,"Cured, smoked belly (bacon, slanina) is sold raw, so the pork line."
 28803,85,DOP_Refrigerate,pork,curated,"Its keys include uzené maso, often sold raw-smoked in Czechia, so the pork line."
@@ -810,7 +801,6 @@ mvt:03.213,51,DOP_Refrigerate,whole_cut,curated,
 mvt:05.426,,,none,curated,
 mvt:06.127,292,DOP_Refrigerate,none,curated,
 mvt:06.515,,,none,curated,
-mvt:06.765,,,none,curated,"Bought frozen as often as fresh, so no time in the fridge."
 mvt:06.815,,,none,curated,
 usda:168158,,,none,curated,
 usda:168564,674,Refrigerate,none,curated,
@@ -824,3 +814,20 @@ mvt:03.330,118,DOP_Refrigerate,poultry,curated,
 mvt:03.331,118,DOP_Refrigerate,poultry,curated,
 mvt:03.333,118,DOP_Refrigerate,poultry,curated,
 mvt:03.334,118,DOP_Refrigerate,poultry,curated,
+usda:174832,427,Refrigerate_After_Opening,none,curated,
+usda:172234,351,Refrigerate_After_Opening,none,curated,
+usda:168672,39,DOP_Refrigerate,whole_cut,curated,
+usda:168726,40,DOP_Refrigerate,whole_cut,curated,
+usda:172553,48,DOP_Refrigerate,whole_cut,curated,
+usda:171986,372,Refrigerate_After_Opening,none,curated,"Canned tuna, heat-treated."
+usda:174831,660,Refrigerate_After_Opening,none,curated,
+usda:175036,553,DOP_Refrigerate,none,curated,
+usda:171722,,,none,curated,"Bought frozen as often as fresh, so no time in the fridge."
+usda:168451,299,DOP_Refrigerate,none,curated,
+26064,146,DOP_Refrigerate,fish,curated,
+usda:171304,33,DOP_Refrigerate,none,curated,
+usda:168372,73,DOP_Refrigerate,minced,curated,
+usda:170460,373,Refrigerate_After_Opening,none,curated,
+usda:171826,,,none,curated,
+28479,74,DOP_Refrigerate,pork,curated,
+usda:171255,13,DOP_Refrigerate,none,curated,

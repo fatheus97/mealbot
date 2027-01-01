@@ -2,13 +2,17 @@ usda_id,name,kcal,kj,protein,fat,carbohydrate,fibre,sugars,alcohol,usda_kcal,usd
 usda:167749,"Lemon peel, raw",51.5,213.2,1.5,0.3,5.4,10.6,4.17,0,47,1.5,16,6.25
 usda:168147,Vital wheat gluten,371.25,1575.2,75.16,1.85,13.19,0.6,0,0,370,75.16,13.79,6.25
 usda:168158,"Blueberries, dried, sweetened",337.5,1427.5,2.5,2.5,72.5,7.5,67.5,0,317,2.5,80,6.25
+usda:168372,"Pork, ground, 84% lean / 16% fat, raw",217.72,905.31,17.99,16,0.44,0,0,0,218,17.99,0.44,6.25
 usda:168410,"Edamame, frozen, unprepared",108.29,451.92,11.22,4.73,2.81,4.8,2.48,0,109,11.22,7.61,6.25
 usda:168411,"Edamame, frozen, prepared",119.68,499.54,11.91,5.2,3.71,5.2,2.18,0,121,11.91,8.91,6.25
+usda:168451,"Radishes, oriental, raw",16.5,69.2,0.6,0.1,2.5,1.6,2.5,0,18,0.6,4.1,6.25
 usda:168564,"Radicchio, raw",24.09,101.62,1.43,0.25,3.58,0.9,0.6,0,23,1.43,4.48,6.25
 usda:168566,"Tomatillos, raw",32.58,136.24,0.96,1.02,3.94,1.9,3.93,0,32,0.96,5.84,6.25
 usda:168567,"Tomatoes, sun-dried",281.61,1186.98,14.11,2.97,43.46,12.3,37.59,0,258,14.11,55.76,6.25
 usda:168588,"Nuts, almond butter, plain, without salt added",638.02,2637.06,25.29,55.5,4.19,10.3,4.43,0,614,20.96,18.82,5.18
 usda:168664,"Beef, brisket, whole, separable lean and fat, trimmed to 1/8"" fat, all grades, raw",247.46,1027.88,18.42,19.06,0.56,0,0,0,253,18.42,0.56,6.25
+usda:168672,"Beef, chuck, blade roast, separable lean and fat, trimmed to 1/8"" fat, select, raw",225.45,936.5,17.37,17.33,0,0,0,0,230,17.37,0,6.25
+usda:168726,"Beef, top sirloin, steak, separable lean and fat, trimmed to 1/8"" fat, all grades, raw",195.59,815.37,20.3,12.71,0,0,0,0,201,20.3,0,6.25
 usda:168837,"Syrups, corn, light",308.96,1312.83,0,0.2,76.79,0,76.77,0,283,0,76.79,6.25
 usda:169091,"Mango, dried, sweetened",329.94,1399.57,2.45,1.18,76.18,2.4,66.27,0,319,2.45,78.58,6.25
 usda:169103,"Orange peel, raw",86.6,362.5,1.5,0.2,14.4,10.6,,0,97,1.5,25,6.25
@@ -22,15 +26,23 @@ usda:170163,"Nuts, cashew butter, plain, without salt added",621.21,2577.38,20.7
 usda:170193,"Beef, variety meats and by-products, suet, raw",852,3503.5,1.5,94,0,0,0,0,854,1.5,0,6.25
 usda:170246,"Snacks, popcorn, air-popped (Unsalted)",367.2,1547.8,12,4.2,62.8,15.1,,,382,12,77.9,6.25
 usda:170392,"Cabbage, kimchi",15.3,63.6,1.1,0.5,0.8,1.6,1.06,0,15,1.1,2.4,6.25
+usda:170460,"Tomato products, canned, puree, without salt added",40.61,171.38,1.65,0.21,7.08,1.9,4.83,0,38,1.65,8.98,6.25
 usda:170845,"Cheese, mozzarella, whole milk",297.54,1236.87,21.72,22.14,2.85,0,0,0,299,22.17,2.4,6.38
 usda:170929,"Spices, mustard seed, ground",518.44,2151.97,30.19,36.24,11.78,12.2,6.79,0,508,26.08,28.09,5.4
 usda:171019,"Salad dressing, italian dressing, commercial, regular",240.2,994.45,0.41,21.12,12.12,0,10.77,0,240,0.41,12.12,6.25
 usda:171186,"Sauce, hot chile, sriracha",88.33,373.14,1.93,0.93,16.96,2.2,15.11,,93,1.93,19.16,6.25
+usda:171255,"Cream, fluid, half and half",133.22,551.81,3.07,11.5,4.36,0,4.13,0,131,3.13,4.3,6.38
+usda:171304,"Yogurt, Greek, plain, whole milk",96.92,405.66,9,5,3.98,0,4,0,97,9,3.98,6.25
 usda:171331,"Spices, poultry seasoning",345.89,1454.97,10.18,7.53,53.7,11.3,1.8,0,307,9.59,65.59,5.89
 usda:171332,"Spices, pumpkin pie spice",383.96,1608.68,5.94,12.6,54.3,14.8,7.76,0,342,5.76,69.28,6.06
 usda:171610,"Sauce, worcestershire",76.68,325.89,0,0,19.17,0,10.03,0,77,0,19.17,6.25
+usda:171722,"Cranberries, raw",43.69,183.72,0.46,0.13,8.37,3.6,4.27,0,46,0.46,11.97,6.25
+usda:171826,"Sauce, tartar, ready-to-serve",206.5,856.5,1,16.7,12.8,0.5,4.25,0,211,1,13.3,6.25
 usda:171831,Wasabi,279.34,1170.52,2.23,10.9,40.03,6.1,13.2,0,292,2.23,46.13,6.25
+usda:171986,"Fish, tuna, light, canned in water, without salt, drained solids",109.42,464.01,25.51,0.82,0,0,0,,116,25.51,0,6.25
+usda:172234,"Mustard, prepared, yellow",60.34,250.27,3.74,3.34,1.83,4,0.92,0,60,3.74,5.83,6.25
 usda:172238,"Capers, canned",30.34,126.27,2.36,0.86,1.69,3.2,0.41,0,23,2.36,4.89,6.25
+usda:172553,"Lamb, shoulder, whole (arm and blade), separable lean and fat, trimmed to 1/8"" fat, choice, raw",238.92,991.71,17.07,18.96,0,0,,,244,17.07,0,6.25
 usda:172772,"Pancakes, plain, dry mix, complete (includes buttermilk)",355.78,1506.74,10.18,3.1,70.34,2.9,16.03,,368,9.77,73.65,6
 usda:172800,"Taco shells, baked",462.31,1934.23,6.41,21.79,56.79,6.7,1.5,0,476,6.41,63.49,6.25
 usda:172802,Wonton wrappers (includes egg roll wrappers),280.7,1190.2,9.8,1.5,56.1,1.8,,0,291,9.8,57.9,6.25
@@ -49,4 +61,7 @@ usda:174370,"Lamb, ground, raw",276.93,1147.69,16.56,23.41,0,0,0,0,282,16.56,0,6
 usda:174524,"Sauce, salsa, ready-to-serve",30.37,127.91,1.52,0.17,4.74,1.9,4.01,0,29,1.52,6.64,6.25
 usda:174527,"Sauce, ready-to-serve, pepper or hot",11.77,49.41,0.51,0.37,1.45,0.3,1.26,,11,0.51,1.75,6.25
 usda:174528,"Sauce, ready-to-serve, pepper, TABASCO",14,58.25,1.29,0.76,0.2,0.6,0.13,0,12,1.29,0.8,6.25
+usda:174831,"Beverages, Coconut water, ready-to-drink, unsweetened",17.84,75.82,0.22,0,4.24,0,3.92,0,18,0.22,4.24,6.25
+usda:174832,"Beverages, almond milk, unsweetened, shelf stable",15.08,62.79,0.4,0.96,1.11,0.2,0.81,0,15,0.4,1.31,6.25
 usda:174957,"Cookies, graham crackers, plain or honey (includes cinnamon)",426,1795.55,7.34,10.6,73.61,3.4,24.85,0,430,6.69,77.66,5.7
+usda:175036,"Tortillas, ready-to-bake or -fry, corn",214.41,904.53,5.75,2.85,38.29,6.3,0.88,0,218,5.7,44.64,6.2

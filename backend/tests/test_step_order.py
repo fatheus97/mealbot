@@ -33,6 +33,7 @@ PASTA = "Boil 160 g spaghetti for 10 minutes, then drain."
     (PASTA, "Meanwhile, simmer the sauce for 15 minutes.", "Toss the spaghetti into the sauce."),
     (PASTA, "Simmer the sauce with 100 ml pasta water for 15 minutes.", "Toss the spaghetti into the sauce."),
     (PASTA, "Simmer the sauce for 15 minutes."),
+    ("Uvařte těstoviny a sledujte je.", "Omáčku duste 15 minut.", "Těstoviny promíchejte s omáčkou."),  # watched, not drained
     ("Cook the rice under a lid for 15 minutes.", "Simmer the sauce for 15 minutes.", "Serve with the rice."),  # it stays hot
 ])
 def test_the_rest_stays_in_its_order(steps: tuple[str, ...]) -> None:
