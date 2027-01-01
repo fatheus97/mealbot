@@ -452,7 +452,7 @@ describe('MealPlanner', () => {
     mockedAuthFetch.mockImplementation(() => Promise.resolve(okEmpty()));
     const user = userEvent.setup();
     render(<MealPlanner />, { wrapper: createWrapper() });
-    await user.type(screen.getByPlaceholderText(/fridge items auto-suggest/), 'pumpkin{Enter}');
+    await user.type(screen.getByLabelText('Ingredients to use up (this plan only)'), 'pumpkin{Enter}');
     expect(screen.getByRole('button', { name: 'Remove pumpkin' })).toBeInTheDocument();
 
     await user.click(screen.getByText('Ingredients to use up (this plan only)'));
@@ -484,7 +484,7 @@ describe('MealPlanner', () => {
     render(<MealPlanner />, { wrapper: createWrapper() });
     await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledWith('/fridge'));
 
-    await user.type(screen.getByPlaceholderText(/fridge items auto-suggest/), 'milk');
+    await user.type(screen.getByLabelText('Ingredients to use up (this plan only)'), 'milk');
     expect(await screen.findByRole('option', { name: 'oat milk' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'old milk' })).not.toBeInTheDocument();
   });

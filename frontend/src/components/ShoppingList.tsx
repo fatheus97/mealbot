@@ -9,6 +9,7 @@ import {
   useFridge,
   usePlanList,
   useSharedShopping,
+  useStaples,
   useSendKeptTicks,
   useTicksWaiting,
   useTickSharedShopping,
@@ -169,6 +170,14 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
   );
 }
 
+/** Only for those who have any: to the others it says that something is missing. */
+function StaplesNote() {
+  const { t } = useI18n();
+  const { userId } = useAuth();
+  const { data: staples } = useStaples(userId);
+  return staples?.length ? <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p> : null;
+}
+
 /** A failed load with its retry, or the loading line. */
 function NotLoaded({ failed, retry }: { failed: boolean; retry: () => void }) {
   const { t } = useI18n();
@@ -221,7 +230,7 @@ export function DraftShoppingList({ planId, startDate, traces }: {
         <>
           <TracesNote traces={traces} className={styles.note} />
           <Lines items={items} />
-          <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
+          <StaplesNote />
           <CopyShare items={items} />
         </>
       )}
@@ -494,7 +503,7 @@ export function SharedShoppingList() {
           </button>
         )
       )}
-      <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
+      <StaplesNote />
       <CopyShare items={items} />
     </ListScreen>
   );

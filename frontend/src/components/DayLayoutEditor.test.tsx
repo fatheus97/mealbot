@@ -22,10 +22,10 @@ describe('DayLayoutEditor', () => {
     expect((selects[1] as HTMLSelectElement).value).toBe('main_course');
   });
 
-  it('adds a slot defaulting to main_course when + Add slot is clicked', async () => {
+  it('adds a slot defaulting to main_course when + Add a meal is clicked', async () => {
     const user = userEvent.setup();
     const { onChange } = renderEditor([]);
-    await user.click(screen.getByRole('button', { name: /add slot/i }));
+    await user.click(screen.getByRole('button', { name: /add a meal/i }));
     expect(onChange).toHaveBeenCalledWith(['main_course']);
   });
 
@@ -55,7 +55,7 @@ describe('DayLayoutEditor', () => {
     const user = userEvent.setup();
     const slots: MealType[] = Array(3).fill('main_course');
     const { onChange } = renderEditor(slots, vi.fn(), { maxSlots: 3 });
-    const addBtn = screen.getByRole('button', { name: /add slot/i });
+    const addBtn = screen.getByRole('button', { name: /add a meal/i });
     expect(addBtn).toBeDisabled();
     await user.click(addBtn);
     expect(onChange).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe('DayLayoutEditor', () => {
   it('disables every control when disabled=true', () => {
     renderEditor(['snack'], vi.fn(), { disabled: true });
     expect(screen.getByRole('combobox')).toBeDisabled();
-    expect(screen.getByRole('button', { name: /add slot/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /add a meal/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /remove slot 1/i })).toBeDisabled();
   });
 
@@ -80,21 +80,21 @@ describe('DayLayoutEditor controls follow the disabled flag', () => {
   // The look comes from :disabled in DayLayoutEditor.module.css, so a control
   // that cannot be clicked can no longer render in its active colour: what is
   // left to check is the attribute itself.
-  it('disables "+ Add slot" while the parent form is saving, below the cap', () => {
+  it('disables "+ Add a meal" while the parent form is saving, below the cap', () => {
     // Two slots, cap of 8: not at max, so only `disabled` can turn it off.
     renderEditor(['main_course', 'soup'], vi.fn(), { disabled: true });
-    expect(screen.getByRole('button', { name: /add slot/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /add a meal/i })).toBeDisabled();
   });
 
-  it('leaves "+ Add slot" enabled below the cap', () => {
+  it('leaves "+ Add a meal" enabled below the cap', () => {
     renderEditor(['main_course'], vi.fn());
-    expect(screen.getByRole('button', { name: /add slot/i })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /add a meal/i })).toBeEnabled();
   });
 
   it('still labels the cap by slot count, not by the saving flag', () => {
     // "max 8" would be a lie mid-save, so the LABEL keeps keying off atMax.
     renderEditor(['main_course', 'soup'], vi.fn(), { disabled: true });
-    expect(screen.getByRole('button', { name: /add slot/i }).textContent).not.toMatch(/max/i);
+    expect(screen.getByRole('button', { name: /add a meal/i }).textContent).not.toMatch(/max/i);
   });
 
   it('disables ✕ while the parent form is saving', () => {

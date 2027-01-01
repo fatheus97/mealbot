@@ -50,7 +50,7 @@ export const en = {
   "intro.stepPlan": "Get a plan for a day or a week. It starts with what will not keep.",
   "intro.stepShopping": "Buy only what is missing, from one shopping list.",
   "intro.haveAccount": "I already have an account",
-  "auth.logout": "Logout",
+  "auth.logout": "Log out",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
   "auth.householdInvite":
@@ -647,7 +647,8 @@ export const en = {
   "tastes.close": "Close",
   "tastes.newLead": "We didn't ask you this when you signed up. You don't have to answer, and you can change it any time in Preferences.",
   "tastes.step": "Your taste, {n} of {total}",
-  "tastes.lead": "Pick what you like or add your own. Mealbot will plan it now and then, and add dishes in the same spirit.",
+  "tastes.lead":
+    "Pick what you like or add your own. Mealbot will include these now and then, along with similar dishes.",
   "tastes.breakfasts.title": "What do you like for breakfast?",
   "tastes.breakfasts.examples":
     "scrambled eggs, porridge, yogurt with muesli, toast with cheese and ham, avocado toast, pancakes, boiled eggs, fruit with cottage cheese, sweet pastries, smoothies",
@@ -665,7 +666,8 @@ export const en = {
   "tastes.quick.breakfasts": "Breakfast in 15 minutes",
   "tastes.quick.lunches": "Lunch in 30 minutes",
   "tastes.quick.dinners": "Dinner in 30 minutes",
-  "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
+  "tastes.dietsElsewhere":
+    "You set diets and allergies when you make a plan, not here. They apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",
   "tastes.add": "Add",
@@ -689,9 +691,9 @@ export const en = {
   "welcome.scanTitle": "Scan your shopping",
   "welcome.scanPhoto": "Take a photo of a receipt or of your food.",
   "welcome.scanReview": "You check the items and add them to the fridge.",
-  "welcome.cookTitle": "Come up with a meal right away",
-  "welcome.cookOne": "One recipe for now, for whatever you fancy.",
-  "welcome.cookLater": "You can fill the fridge in later.",
+  "welcome.cookTitle": "Get a meal idea for now",
+  "welcome.cookOne": "One recipe, for whatever you fancy.",
+  "welcome.cookLater": "You can add what's in your fridge later.",
   "welcome.prefsWhat": "Country, cuisine style, units",
   "welcome.prefsAction": "Set preferences",
 
@@ -721,16 +723,16 @@ export const en = {
     "Seasonings only (salt, pepper, herbs). If off, new plans leave them off the shopping list and don't take them from your fridge (they stay in the recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
+    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table, for some foods it does not have from the American table of the USDA or the Norwegian Matvaretabellen and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
   "prefs.trackSnacks": "Track snacks from receipts",
   "prefs.trackSnacksHint":
     "If off, ready-to-eat items (desserts, snacks, drinks) are left out when you scan receipts or food photos",
-  "prefs.needToUseEnabled": "Enable \"need to use\" tracking",
+  "prefs.needToUseEnabled": "Mark food to \"use soon\"",
   "prefs.needToUseEnabledHint":
-    "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time. Nothing is lost.",
+    "Marked food goes into your meal plans first. If this is off, you won't see the marks and plans don't follow them. Nothing is lost, you can turn it back on any time.",
 
   "prefs.wasteTracking": "Ask where food went",
   // Names BOTH surfaces. The preference gates the finish-plan review entirely,
@@ -768,8 +770,8 @@ export const en = {
 
   // ─── Day layout editor ────────────────────────────────────────────────────
   "layout.empty": "No default set. Plans will use the \"Meals per day\" count instead.",
-  "layout.addSlot": "+ Add slot",
-  "layout.addSlotMax": "+ Add slot (max {max})",
+  "layout.addSlot": "+ Add a meal",
+  "layout.addSlotMax": "+ Add a meal (max {max})",
   "layout.slot": "Slot {n}",
   "layout.moveUp": "Move slot {n} up",
   "layout.moveDown": "Move slot {n} down",
@@ -874,7 +876,7 @@ export const en = {
   "form.savedUnused":
     "While you are alone in your household, only the diets and allergies chosen here count, not your saved ones.",
   "form.savedAdd": "Add the saved ones",
-  "form.more": "More wishes",
+  "form.more": "Anything else?",
   "form.moreCook": "tastes, foods to avoid, note",
   // Under the use-up chips, only where the right panel stands beside the form (B6).
   "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
@@ -927,8 +929,8 @@ export const en = {
   "planner.avoid": "Ingredients to avoid",
   "planner.avoidPlaceholder": "Type an ingredient to avoid and press Enter",
   "planner.useUp": "Ingredients to use up (this plan only)",
-  "planner.useUpPlaceholder": "Type an ingredient and press Enter (fridge items auto-suggest)",
-  "planner.customizeDays": "Customize meal types per day",
+  "planner.useUpPlaceholder": "Type an ingredient and press Enter",
+  "planner.customizeDays": "Choose the meals for each day",
   // Info hints (ROADMAP U-9). Only for controls whose BEHAVIOUR is not derivable
   // from the label — "Days to plan" and "People count" get none, because a hint
   // that restates its label teaches the user that hints are noise.
@@ -942,7 +944,7 @@ export const en = {
   // decline the interpolated noun.
   "planner.mealsPerDayHintLabel": "About meals per day",
   "planner.mealsPerDayHint":
-    "Ignored whenever a per-day layout applies: either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
+    "Ignored whenever a per-day layout applies: either because \"Choose the meals for each day\" is on, or because you saved a default day layout in Settings.",
   "planner.homeMeals": "Only for some meals",
   "planner.homeMealsHint": "For example today's breakfast and lunch, before the shopping comes. The rest is cooked with shopping.",
   "planner.homeMealsNone": "Tap the meals to cook from what you have. Until you do, the whole plan is cooked with shopping.",
@@ -1881,7 +1883,7 @@ export const en = {
   "draft.meals_other": "{count} meals",
   "draft.from": "From {date}",
   "draft.title": "Draft plan",
-  "draft.nothingLocked": "Nothing locked yet.",
+  "draft.nothingLocked": "Lock the meals you want to keep, then regenerate the rest.",
   "draft.lock": "Lock: {meal}",
   "draft.gridLabel": "The draft by day",
   "draft.dayColumn": "Day",
