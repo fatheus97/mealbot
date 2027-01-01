@@ -9,6 +9,7 @@ from pydantic import (
     BaseModel,
     Field,
     JsonValue,
+    PrivateAttr,
     ValidationInfo,
     computed_field,
     field_validator,
@@ -681,6 +682,23 @@ class MealPlanRequest(WhoEats):
         """How many people a dish is cooked for that makes ``meals`` meals. Of the
         exact portions, or a small child is a whole person in two dinners."""
         return whole_portions((self.portions or self.people_count) * meals)
+
+    @property
+    def from_home_only(self) -> bool:
+        """Every meal was asked for from home, so a dish that needs shopping starts from there too."""
+        return self.stock_only and self.home_meals is None
+
+    #: The names of everything at home, where stock_items is only a part of it. Never in a prompt.
+    _at_home: tuple[str, ...] = PrivateAttr(default=())
+
+    def has_at_home(self, items: list[StockItemDTO]) -> None:
+        self._at_home = tuple(item.name for item in items)
+
+    @property
+    def owned(self) -> list[str]:
+        """What is at home, for the rules that read a finished dish (which oil to fry in, dry
+        beans or a tin)."""
+        return [*dict.fromkeys([*self._at_home, *(item.name for item in self.stock_items)])]
 
     @property
     def youngest(self) -> AgeBand | None:

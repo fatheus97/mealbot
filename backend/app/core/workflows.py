@@ -85,7 +85,8 @@ _PLAN: Final = Flow(
                  RULE, "app/services/left_out.py:leave_out_of_the_plan"),
             Step("plan.fridge", "What is at home",
                  "The fridge without food that is out of date, that confirmed plans still need or that "
-                 "somebody must not eat, and with what spoils first marked.",
+                 "somebody must not eat, and with what spoils first marked. Unless the plan is cooked from "
+                 "home, the AI hears only of the food that has to be eaten or was picked to use up.",
                  RULE, "app/services/planned_food.py:stock_for_generation"),
             Step("plan.budget", "Is there AI left for this account",
                  "Every household has a monthly allowance, a trial one for its whole time. "

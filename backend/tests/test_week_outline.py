@@ -639,7 +639,7 @@ async def _outline_of(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch, fridge: list[tuple[str, int]], days: int, **body: object,
 ) -> list[str]:
     monkeypatch.setattr(settings, "leftovers_enabled", False)
-    put = await client.put("/api/fridge", json=[{"name": n, "quantity_grams": g} for n, g in fridge])
+    put = await client.put("/api/fridge", json=[{"name": n, "quantity_grams": g, "need_to_use": True} for n, g in fridge])
     assert put.status_code == 200, put.text
     model = _install(monkeypatch, _varied)
     resp = await client.post(f"/api/plan?days={days}", json={"people_count": 2, "day_layouts": [LAYOUT] * days, **body})

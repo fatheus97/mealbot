@@ -976,6 +976,8 @@ class TestImporters:
         }
         assert importers == {
             "app/api/fridge.py", "app/api/recipe.py", "app/services/opened_packs.py", "app/services/plan_service.py",
+            # What spoils within a plan, where nobody gave it a date.
+            "app/services/fridge_service.py",
             # Counts the meats without a time. Nothing of the app reads evals.
             "evals/replay.py",
         }

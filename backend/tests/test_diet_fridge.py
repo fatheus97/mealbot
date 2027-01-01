@@ -24,7 +24,7 @@ FRIDGE = ("šunka", "hermelín", "jasmínová rýže", "červená čočka")
 
 @pytest.fixture
 async def prompts(client: AsyncClient, test_user: User, monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    put = await client.put("/api/fridge", json=[{"name": n, "quantity_grams": 500} for n in FRIDGE])
+    put = await client.put("/api/fridge", json=[{"name": n, "quantity_grams": 500, "need_to_use": True} for n in FRIDGE])
     assert put.status_code == 200, put.text
     seen: list[str] = []
 
