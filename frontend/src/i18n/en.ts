@@ -443,6 +443,7 @@ export const en = {
     "The meals are cooked for everyone ticked here, with their saved diets, allergies and ingredients to avoid, plus anything you pick below. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
   "eaters.hintRepeat":
     "A repeated plan is copied for everyone ticked here. Its meals are checked against their saved allergies and baby food, and the copy is refused if one does not fit. You find those in Settings, under Household. At least one person always stays ticked, and this device remembers whom you untick.",
+  "eaters.childrenInPart": "A small child eats only part of a portion, so this is fewer people than you ticked.",
   "eaters.you": "{email} (you)",
   "eaters.summaryTitle": "Their saved diets and allergies, added to what you pick below:",
   "eaters.summaryTitleRepeat": "Their saved diets and allergies, which the copy is made for:",
@@ -944,7 +945,7 @@ export const en = {
   "planner.homeMealsNone": "Tap the meals to cook from what you have. Until you do, the whole plan is cooked with shopping.",
   "planner.stockOnlyHintLabel": "About stock-only mode",
   "planner.stockOnlyHint":
-    "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
+    "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have. With this off, dishes are picked more freely: from your fridge they use what has to be eaten soon and what you pick to use up, and the rest is bought. Food you already have is not put on the shopping list.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
     "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. “No mushrooms” counts like an ingredient to avoid. Only the first 20 are used.",
@@ -1296,6 +1297,8 @@ export const en = {
   "nutrition.colDish": "kcal in the dish",
   "nutrition.colConfidence": "Confidence",
   "nutrition.toTaste": "to taste",
+  // After a weight, for meat on the bone: "800 g (624 g without the bone)".
+  "nutrition.withoutBone": "({grams} g without the bone)",
   "nutrition.confidenceHint":
     "Confidence: the lowest reliability rating Ciqual gives the protein, fat and carbohydrate values of that food, from A (most reliable) to D (least reliable).",
   "nutrition.matchedByAiHint":
@@ -1326,6 +1329,8 @@ export const en = {
   "nutrition.offRows.folderLink": "in our public repository",
   // {usda} is the link "FoodData Central (USDA)". Shown wherever one of its rows is.
   "nutrition.usdaNotice": "Some foods that Ciqual does not have come from {usda}, the American food table. We recalculate its figures by the European rules.",
+  // {mvt} is the link "Matvaretabellen 2026", {licence} the link "CC BY 4.0".
+  "nutrition.mvtNotice": "A few foods, such as parsley root, come from {mvt}, the food table of the Norwegian Food Safety Authority ({licence}). Its figures are unchanged.",
   "nutrition.unavailable": "Nutrition figures are not shown for this plan.",
   "nutrition.unavailableHintLabel": "Why this plan has none",
   "nutrition.unavailableInfantHint":
@@ -1569,8 +1574,9 @@ export const en = {
   "expired.dated": "Dated {date}",
   // Only for a best-before date. Says what the user decides, never that the
   // food is fine: the app cannot see it.
-  "expired.stillFine": "Keep · +1 week",
+  "expired.stillFine": "Keep · +1\u00a0week",
   "expired.thrownOut": "Threw it out",
+  "expired.eaten": "Ate it",
   "expired.skip": "Skip",
   // Under a best-before row. EFSA's Safe2Eat food date labelling page: the
   // date is about quality, so check by look, smell OR taste (EFSA gives
@@ -1640,6 +1646,7 @@ export const en = {
   "spoon.tea_one": "{count} tsp ({grams} g)",
   "spoon.tea_other": "{count} tsp ({grams} g)",
   "spoon.halfTea": "half a tsp ({grams} g)",
+  "spoon.handful": "a handful ({grams} g)",
   "spoon.cloves_one": "{count} clove ({grams} g)",
   "spoon.cloves_other": "{count} cloves ({grams} g)",
   // Not a whole number of tins.

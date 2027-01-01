@@ -66,6 +66,7 @@ function Harness() {
       <EaterPicker choice={choice} />
       <NotCookedFor choice={choice} />
       <output data-testid="sent">{JSON.stringify(choice.request)}</output>
+      <output data-testid="in-part">{String(choice.childrenInPart)}</output>
       <output data-testid="count">{headCount(choice, byHand.peopleCount, byHand.peopleCountFor)}</output>
       <button onClick={() => byHand.setPeopleCount(8, choice.who)}>cook for eight</button>
       <output data-testid="you-need-consent">{String(choice.youNeedConsent)}</output>
@@ -410,13 +411,14 @@ describe("children and guests without an account", () => {
   });
 
   it.each([
-    [[], 1], [[0.33], 2], [[0.33, 0.64], 2], [[0.78], 2], [[0.46, 0.46, 0.46], 3], [[1, 0.46, 0.64], 3], [Array(12).fill(1), 10],
+    [[], 1], [[0.33], 2], [[0.33, 0.64], 2], [[0.78], 2], [[0.46, 0.46, 0.46], 2], [[1, 0.33], 2], [[1, 0.46, 0.64], 3], [Array(12).fill(1), 10],
   ] as [number[], number][])("counts you with people who eat %j of a portion as %i", async (portions, people) => {
     setUp([ME, ...(portions.length === 0 ? [PARTNER] : [])], authState(), portions.map((p, i) => person(i + 5, `child ${i}`, { portion: p })));
     renderWithProviders(<Harness />);
     await screen.findByLabelText("me@example.com (you)");
     if (portions.length === 0) await userEvent.setup().click(box("partner@example.com"));
     expect(count()).toBe(people);
+    expect(screen.getByTestId("in-part")).toHaveTextContent(String(people < 1 + portions.length && people < 10));
   });
 
   it("changes only the one you click, also when everybody left out shows ticked", async () => {
@@ -439,7 +441,7 @@ describe("children and guests without an account", () => {
     const { unmount } = renderWithProviders(<Harness />);
     const user = userEvent.setup();
     await screen.findByLabelText("Max");
-    expect(count()).toBe(3);
+    expect(count()).toBe(2); // Max eats 0.46 of a portion
     await user.click(screen.getByText("cook for eight"));
     expect(count()).toBe(8);
     unmount();

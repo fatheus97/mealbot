@@ -14,8 +14,10 @@ audited on its own:
 * ``usda/foods.csv``: foods Ciqual lacks, from the American table (USDA
   FoodData Central, public domain), recalculated the European way
   (``usda/README.md``);
+* ``mvt/foods.csv``: more foods Ciqual lacks, parsley root above all, from the
+  Norwegian table (Matvaretabellen, CC BY 4.0), copied unchanged (``mvt/README.md``);
 * ``aliases.csv``: one row per (language, ingredient key) naming the food it
-  means, by Ciqual alim_code, off_id or usda_id;
+  means, by Ciqual alim_code, off_id, usda_id or mvt_id;
 * ``refused.csv``: names a review left without a food on purpose, and why. The
   nightly lookup must not fill those holes.
 
@@ -30,7 +32,8 @@ and two English rows that read the same refuse to load. Czech has no such rule
 foods.csv and ciqual.csv are written by ``app/scripts/ciqual_snapshot.py`` from the pinned
 Ciqual files and the figures of off/foods.csv by ``app/scripts/off_rows.py``
 from its labels, never by hand (its ``name`` and ``note`` are written by
-hand); usda/foods.csv is written by ``app/scripts/usda_rows.py``; aliases.csv is reviewed by hand. tests/test_nutrition_reference.py
+hand); usda/foods.csv is written by ``app/scripts/usda_rows.py``; mvt/foods.csv is typed
+from the pages of the table and aliases.csv is reviewed by hand. tests/test_nutrition_reference.py
 holds the gates every row must pass, tests/test_off_rows.py those of the labels.
 """
 
@@ -67,17 +70,23 @@ USDA_FOOD_COLUMNS: Final = (
     "usda_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "alcohol",
     "usda_kcal", "usda_protein", "usda_carbohydrate", "protein_factor",
 )
+# mvt/foods.csv: the figures of the Norwegian table, which counts the European way. The last
+# column is for meat bought on the bone: how much of its weight is eaten.
+MVT_FOOD_COLUMNS: Final = (
+    "mvt_id", "name", "kcal", "kj", "protein", "fat", "carbohydrate", "fibre", "sugars", "alcohol", "with_bone_percent",
+)
 ALIAS_COLUMNS: Final = ("lang", "key", "food", "state", "seasoning", "override_note")
 REFUSED_COLUMNS: Final = ("lang", "key", "reason")
 CONFIDENCE_CODES: Final = frozenset("ABCD")
 
-FoodSource = Literal["ciqual", "off", "usda"]
+FoodSource = Literal["ciqual", "off", "usda", "mvt"]
 # A food id names its source: a Ciqual alim_code is digits only, an Open Food
-# Facts row is "off:" and an ASCII slug, a USDA row "usda:" and its fdc_id, so no
-# two can collide. ASCII classes on purpose: \d would also take other scripts' digits.
+# Facts row is "off:" and an ASCII slug, a USDA row "usda:" and its fdc_id, a
+# Norwegian one "mvt:" and its food id, so no two can collide. ASCII classes on purpose: \d would also take other scripts' digits.
 CIQUAL_ID: Final = re.compile(r"0|[1-9][0-9]*")
 OFF_ID: Final = re.compile(r"off:[a-z0-9]+(?:-[a-z0-9]+)*")
 USDA_ID: Final = re.compile(r"usda:[1-9][0-9]*")
+MVT_ID: Final = re.compile(r"mvt:[0-9]{2}\.[0-9]{3}")
 _COUNT: Final = re.compile(r"[1-9][0-9]*")
 
 
@@ -89,6 +98,8 @@ def id_source(food_id: str) -> FoodSource | None:
         return "off"
     if USDA_ID.fullmatch(food_id):
         return "usda"
+    if MVT_ID.fullmatch(food_id):
+        return "mvt"
     return None
 
 
@@ -113,11 +124,11 @@ SOURCE: Final = Source(
 
 @dataclass(frozen=True)
 class Food:
-    """One food, per 100 g: a Ciqual or USDA food (edible portion) or an Open
-    Food Facts row (as sold). The optional components are None where the source
+    """One food, per 100 g: a Ciqual, USDA or Norwegian food (edible portion) or an
+    Open Food Facts row (as sold). The optional components are None where the source
     gives no value (Ciqual's "-", or a component too few labels declare)."""
 
-    # The Ciqual alim_code as digits, the off_id or the usda_id; source and alim_code are
+    # The Ciqual alim_code as digits, the off_id, usda_id or mvt_id; source and alim_code are
     # derived from it, so they cannot disagree.
     id: str
     name: str
@@ -139,14 +150,18 @@ class Food:
     confidence: str | None
     # Open Food Facts only: how many labels (distinct recipes) the medians are of.
     products: int | None = None
+    # How much of the bought weight the figures are of: less than 1 for meat on the bone.
+    eaten: float = 1.0
 
     def __post_init__(self) -> None:
+        if not 0 < self.eaten <= 1:
+            raise NutritionDataError(f"food {self.id}: {self.eaten} is no share of a weight")
         # The pairing: a Ciqual food has a letter and no product count, an
-        # Open Food Facts food the reverse and a USDA food neither, so none can
-        # pass for another.
+        # Open Food Facts food the reverse and a USDA or Norwegian food neither, so
+        # none can pass for another.
         source = id_source(self.id)
         if source is None:
-            raise NutritionDataError(f"food id {self.id!r} is neither a Ciqual alim_code nor off:<slug> nor usda:<fdc_id>")
+            raise NutritionDataError(f"food id {self.id!r} is neither a Ciqual alim_code nor off:<slug>, usda:<fdc_id> or mvt:<food id>")
         if source == "ciqual" and (self.confidence not in CONFIDENCE_CODES or self.products is not None):
             raise NutritionDataError(
                 f"food {self.id}: a Ciqual food needs a confidence A to D and no product count, "
@@ -158,17 +173,17 @@ class Food:
                 f"got {self.products!r} and {self.confidence!r}"
             )
 
-        if source == "usda" and (self.confidence is not None or self.products is not None):
+        if source in ("usda", "mvt") and (self.confidence is not None or self.products is not None):
             raise NutritionDataError(
-                f"food {self.id}: a USDA food has no confidence and no product count, "
+                f"food {self.id}: a {source} food has no confidence and no product count, "
                 f"got {self.confidence!r} and {self.products!r}"
             )
 
     @property
     def source(self) -> FoodSource:
-        if CIQUAL_ID.fullmatch(self.id):
-            return "ciqual"
-        return "off" if OFF_ID.fullmatch(self.id) else "usda"
+        source = id_source(self.id)
+        assert source is not None  # __post_init__ refused any other id
+        return source
 
     @property
     def alim_code(self) -> int | None:
@@ -181,7 +196,7 @@ class Alias:
 
     lang: Lang
     key: str
-    # A Food.id: a Ciqual alim_code as digits, an off_id or a usda_id.
+    # A Food.id: a Ciqual alim_code as digits, an off_id, usda_id or mvt_id.
     food: str
     # The food's state as the key implies it (raw, cooked, dried, canned, ...).
     state: str
@@ -395,9 +410,11 @@ def _off_food(row: dict[str, str]) -> Food:
     )
 
 
-def _usda_food(row: dict[str, str]) -> Food:
-    food_id = row["usda_id"].strip()
+def _other_table_food(row: dict[str, str], id_column: str) -> Food:
+    """A row of usda/foods.csv or mvt/foods.csv."""
+    food_id = row[id_column].strip()
     where = f"food {food_id}"
+    percent = _number(row, "with_bone_percent", where, optional=True) if "with_bone_percent" in row else None
     return Food(
         id=food_id,
         name=row["name"].strip(),
@@ -413,17 +430,18 @@ def _usda_food(row: dict[str, str]) -> Food:
         organic_acids=None,
         below_detection=False,
         confidence=None,
+        eaten=1.0 if percent is None else percent / 100,
     )
 
 
 def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
     """Parse and cross-check the files. Any defect raises NutritionDataError:
     a wrong value would be shown to users as a figure, so it must never load.
-    off/foods.csv and usda/foods.csv are read when they exist, with the same
+    The files of the other sources are read when they exist, with the same
     strictness; an alias on an id that no file defines fails, so a missing file
     never drops rows silently. No file can hold another source's ids: a row of
     foods.csv has a letter and no product count, a row of off/foods.csv the
-    reverse, a row of usda/foods.csv neither, and Food refuses an id that does
+    reverse, a row of the other two neither, and Food refuses an id that does
     not pair with them."""
     parsed = [_ciqual_food(row) for row in _rows(data_dir / "foods.csv", FOOD_COLUMNS)]
     off_path = data_dir / "off" / "foods.csv"
@@ -431,7 +449,10 @@ def load_reference(data_dir: Path = DATA_DIR) -> NutritionReference:
         parsed += [_off_food(row) for row in _rows(off_path, OFF_FOOD_COLUMNS)]
     usda_path = data_dir / "usda" / "foods.csv"
     if usda_path.is_file():
-        parsed += [_usda_food(row) for row in _rows(usda_path, USDA_FOOD_COLUMNS)]
+        parsed += [_other_table_food(row, "usda_id") for row in _rows(usda_path, USDA_FOOD_COLUMNS)]
+    mvt_path = data_dir / "mvt" / "foods.csv"
+    if mvt_path.is_file():
+        parsed += [_other_table_food(row, "mvt_id") for row in _rows(mvt_path, MVT_FOOD_COLUMNS)]
     foods: dict[str, Food] = {}
     for item in parsed:
         if item.id in foods:

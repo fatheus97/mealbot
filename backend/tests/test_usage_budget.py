@@ -14,15 +14,16 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi import HTTPException, Request
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import col
 
 from app.api.deps import require_generation_budget
 from app.core.config import LLMProvider, ModelEntry, settings
 from app.core.email_normalize import normalize_email
 from app.core.error_copy import ERROR_COPY
 from app.core.i18n import Locale
-from app.models.db_models import LlmUsage, User
+from app.models.db_models import LlmUsage, RuleCount, User
 from app.models.usage_schemas import BudgetStatus
 from app.services import llm_cost, usage_budget
 from tests.conftest import TEST_EMAIL, TEST_PASSWORD
@@ -618,6 +619,8 @@ async def test_capped_generation_returns_a_readable_detail(
         json={"days": 1, "meals_per_day": 1},
     )
     assert resp.status_code == 429
+    # Counted for the admin, without whose it was.
+    assert (await db_session.execute(select(col(RuleCount.rule), col(RuleCount.count)))).tuples().all() == [("cap_reached", 1)]
     detail = resp.json()["detail"]
     assert detail["code"] == "usage_cap_reached"
     assert "€2.00" in detail["user_detail"]

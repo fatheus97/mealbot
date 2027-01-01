@@ -112,14 +112,17 @@ def test_what_a_child_eats_beside_a_grown_up() -> None:
     today = date.today()
     ages = (None, 8, 14, 30, 60, 100, 140)
     assert [portion(None if m is None else _born(m), today) for m in ages] == [1, 0, 0.33, 0.46, 0.64, 0.78, 1]
-    assert [people_to_cook_for(p) for p in (0.33, 1.33, 2, 2.33, 3.1, 3.28, 12)] == [1, 2, 2, 3, 3, 4, 10]
+    assert [people_to_cook_for(p) for p in (0.33, 1.33, 2, 2.33, 2.64, 3.1, 3.28, 12)] == [1, 2, 2, 2, 3, 3, 3, 10]
+    plan = MealPlanRequest(people_count=2, portions=2.33)
+    assert [plan.cooked_for(1), plan.cooked_for(2)] == [2, 5]
+    assert MealPlanRequest(people_count=7).cooked_for(2) == 14
 
 
 @pytest.mark.parametrize(("eat", "people", "portions"), [
     (None, 3, None),   # no child
-    (2.33, 3, 2.33),
-    (2.33, 5, 4.33),   # two guests
-    (2.33, 2, None),   # set lower by hand: as they say
+    (2.33, 2, 2.33),
+    (2.33, 4, 4.33),   # two guests
+    (2.33, 1, None),   # set lower by hand: as they say
     (9.5, 10, 9.5),
     (0.33, 1, 0.33),
 ])
@@ -192,7 +195,7 @@ class TestAPlan:
         await _member(db_session, test_user.household_id, "partner", profile=PARTNER)
         toddler = await _person(db_session, test_user, "Max", 14)
         grandma = await _person(db_session, test_user, "Grandma")
-        for people, count, portions in (([toddler], 3, 2.33), ([toddler, grandma], 4, 3.33), ([grandma], 3, None)):
+        for people, count, portions in (([toddler], 2, 2.33), ([toddler, grandma], 3, 3.33), ([grandma], 3, None)):
             resp, gen = await _generate(client, db_session, {"people": people, "people_count": count, "portions": 9})
             assert (resp.status_code, _request_of(gen).portions) == (200, portions)
             days = (await client.get(f"/api/plan/{resp.json()['plan_id']}/nutrition")).json()["days"]

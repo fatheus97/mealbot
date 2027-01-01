@@ -1,4 +1,4 @@
-"""Linseed oil is for salads. The model fries with it when it sees it in the fridge."""
+"""The oil in the pan: linseed oil is for salads, and what is breaded needs more than a film of it."""
 
 import re
 from collections.abc import Collection, Iterable
@@ -22,6 +22,41 @@ _HEATED: Final = re.compile(
     r"|LINSEED[^.;]*?(?:\b(?:peč|upeč|zapeč|smaž|opék|opeč|opek|orest|restuj|griluj)|\b(?:roast|bake|fry|saut[eé]|grill)\b)", re.IGNORECASE,
 )
 _FOR_THE_PAN: Final = re.compile(r"(?:slunečnicový|řepkový|olivový|rostlinný|slnečnicový|repkový) olej|(?:sunflower|rapeseed|canola|olive|vegetable) oil", re.IGNORECASE)
+
+
+#: "Obalte řízky v mouce, vejci a strouhance", "coat the cutlets in breadcrumbs". Crumbs in a meatball are not.
+_BREADED: Final = re.compile(r"\bobal|\bobaľ|\btroj ?obal|\b(?:coat|dredge|dip|press|roll)\b[^.]*\b(?:breadcrumbs|panko)", re.IGNORECASE)
+_CRUMBS: Final = re.compile(r"strouhan[kc]|strúhank|breadcrumbs|panko", re.IGNORECASE)
+_OIL: Final = re.compile(r"\bolej|\boil\b", re.IGNORECASE)
+_IN_THE_PAN: Final = re.compile(r"rozehř|rozohr|rozpal|smaž|\bheat|\bfry", re.IGNORECASE)
+_SAYS_HOW_DEEP: Final = re.compile(r"\bcm\b|centimet|vrstv|výšky|ponoř|frit|halfway|\bdeep|\binch", re.IGNORECASE)
+_ENOUGH: Final = 150
+#: The sentence that names the oil, its full stop and the rest of the step. "2.5 tablespoons" has no full stop.
+_AFTER_THE_OIL: Final = re.compile(r"^(.*?(?:\bolej|\boil\b).*?)(?:\.(?= |$)|$)(.*)$", re.IGNORECASE | re.DOTALL)
+
+
+def enough_oil_for_breading(meals: Iterable[PlannedMeal]) -> None:
+    """Say how deep the oil has to be, in place. The model gives breaded cutlets for two 50 g of oil,
+    a millimetre in the pan. The list keeps it: about that much is eaten, the rest stays in the pan."""
+    for meal in meals:
+        breaded = next((n for n, step in enumerate(meal.steps) if _BREADED.search(step)), None)
+        crumbs = _CRUMBS.search(" ".join(meal.steps))
+        if breaded is None or crumbs is None:
+            continue
+        hot = [n for n, step in enumerate(meal.steps) if n >= breaded and _OIL.search(step) and _IN_THE_PAN.search(step)]
+        oil = max((ing.quantity_grams for ing in meal.ingredients if _OIL.search(ing.name)), default=0)
+        if not hot or oil >= _ENOUGH or any(_OIL.search(step) and _SAYS_HOW_DEEP.search(step) for step in meal.steps):
+            continue
+        said = _AFTER_THE_OIL.sub(rf"\1. {_how_deep(crumbs[0].lower())}\2", meal.steps[hot[0]].strip())
+        meal.steps = [*meal.steps[:hot[0]], said, *meal.steps[hot[0] + 1:]]
+
+
+def _how_deep(crumbs: str) -> str:
+    if crumbs.startswith("strouh"):
+        return "Oleje má být tolik, aby obalené kusy byly ponořené asi do poloviny, podle potřeby ho přilijte."
+    if crumbs.startswith("strúh"):
+        return "Oleja má byť toľko, aby obalené kusy boli ponorené asi do polovice, podľa potreby ho prilejte."
+    return "The oil should come about halfway up the breaded pieces, so add more if it does not."
 
 
 def fry_in_another_oil(meals: Iterable[PlannedMeal], *, home: Collection[str]) -> None:

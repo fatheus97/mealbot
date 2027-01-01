@@ -39,6 +39,7 @@ from app.core.meal_types import DAY_OF
 from app.llm.client import _PROVIDER_KEY_ATTR, llm_client
 from app.llm.usage import capture_llm_usage
 from app.models.plan_models import LlmDayResponse, SingleDayResponse
+from app.services.fridge_service import must_be_eaten
 from app.services.llm_cost import MODEL_COST_RATES, cost_of
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, render_day_prompt
 from evals.graders import SAFETY_CHECKS, Check, grade
@@ -83,6 +84,8 @@ def recorded() -> Recorded:
 def prompt_of(case: EvalCase) -> str:
     """Production's own prompt for the case."""
     req = case.request
+    # As since 2027-01-01: most plans hear only of the food that has to be eaten.
+    req = req.model_copy(update={"stock_items": must_be_eaten(req, req.stock_items, date.today())})
     # Production deals the fridge to the meals; one day may take any of it here.
     home = HomeDay([req.stock_items] * req.meals_per_day, [], shared=True) if req.stock_only else None
     # As production since 2026-12-30: scorecards from before it are not comparable.

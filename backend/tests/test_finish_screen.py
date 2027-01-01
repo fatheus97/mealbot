@@ -186,7 +186,7 @@ class TestFinishWithAnswers:
 
         resp = await client.post(
             f"/api/plan/{plan_id}/finish", headers=auth_headers,
-            json=_answers(preview, _by_name(preview, Yogurt="still_fine", cheese="thrown_out")),
+            json=_answers(preview, _by_name(preview, Yogurt="still_fine", cheese="thrown_out", milk="eaten")),
         )
 
         assert resp.status_code == 200, resp.text
@@ -195,10 +195,10 @@ class TestFinishWithAnswers:
             ("Yogurt", 200, FAR, "best_before"),
             ("Yogurt", 100, PUSHED, "best_before"),
             ("milk", 100, FAR, "use_by"),
-            ("milk", 100, PAST, "use_by"),
             ("rice", 500, None, None),
         }
         assert await _waste(db_session, test_user) == {
+            ("milk", "eaten", PAST, "use_by", "finish_plan"),
             ("Yogurt", "still_fine", PAST, "best_before", "finish_plan"),
             ("cheese", "thrown_out", PAST, "best_before", "finish_plan"),
         }

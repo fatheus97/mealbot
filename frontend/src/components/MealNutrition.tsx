@@ -129,6 +129,8 @@ export function DayNutritionPlaceholder({ isMobile, block = false }: { isMobile:
 const OFF_DATABASE_URL = "https://world.openfoodfacts.org";
 const ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/";
 const USDA_URL = "https://fdc.nal.usda.gov";
+const MVT_URL = "https://www.matvaretabellen.no";
+const CC_BY_URL = "https://creativecommons.org/licenses/by/4.0";
 const OFF_ROWS_URL = "https://github.com/fatheus97/mealbot/tree/main/backend/data/nutrition/off";
 
 function PerServing({ values, complete }: { values: NutrientValues; complete: boolean }) {
@@ -170,7 +172,7 @@ function Provenance({ figure }: { figure: MealNutrition }) {
   const { t, tn, locale } = useI18n();
   const rows = figure.ingredients.filter(
     (ing) =>
-      (ing.status === "counted" || ing.status === "seasoning") && (ing.alim_code !== null || ing.off_id !== null || ing.usda_id),
+      (ing.status === "counted" || ing.status === "seasoning") && (ing.alim_code !== null || ing.off_id !== null || ing.usda_id || ing.mvt_id),
   );
   if (rows.length === 0) return null;
   // Closed at first: people come for the serving, and the sum behind it is six
@@ -214,17 +216,19 @@ function Provenance({ figure }: { figure: MealNutrition }) {
                   {ing.status === "seasoning"
                     ? t("nutrition.toTaste")
                     : `${roundedGrams(ing.grams, locale, false)} ${t("editor.grams")}`}
+                  {/* On a line of its own: the column does not wrap. */}
+                  {ing.eaten_grams ? <>{" "}<br />{t("nutrition.withoutBone", { grams: roundedGrams(ing.eaten_grams, locale, false) })}</> : null}
                 </td>
                 <td className={styles.td}>
-                  {ing.source_name} ({ing.alim_code ?? ing.off_id ?? ing.usda_id?.replace("usda:", "USDA ")}){ing.matched_by_ai && "*"}
+                  {ing.source_name} ({ing.alim_code ?? ing.off_id ?? (ing.usda_id ?? ing.mvt_id)?.replace("usda:", "USDA ").replace("mvt:", "Matvaretabellen ")}){ing.matched_by_ai && "*"}
                 </td>
                 <td className={styles.num}>{ing.per_100g ? formatNumber(ing.per_100g.kcal, locale) : ""}</td>
                 <td className={styles.num}>{ing.contribution ? formatNumber(ing.contribution.kcal, locale) : ""}</td>
                 {/* Ciqual's own letter, or for a label median the number of
                     products behind it: a letter derived from counts would read
-                    as Ciqual's rating. The USDA gives no such rating. */}
+                    as Ciqual's rating. The other two give no such rating. */}
                 <td className={styles.td}>
-                  {ing.label_products !== null ? tn("nutrition.labelMedian", ing.label_products) : ing.usda_id ? "USDA" : ing.confidence}
+                  {ing.label_products !== null ? tn("nutrition.labelMedian", ing.label_products) : ing.usda_id ? "USDA" : ing.mvt_id ? "Matvaretabellen" : ing.confidence}
                 </td>
               </tr>
             ))}
@@ -278,6 +282,21 @@ function UsdaNotice() {
   );
 }
 
+/** CC BY 4.0 asks for the name, the licence and whether anything was changed. */
+function MvtNotice() {
+  return (
+    <p className={`${styles.muted} ${styles.last}`}>
+      <Trans
+        k="nutrition.mvtNotice"
+        nodes={{
+          mvt: externalLink(MVT_URL, "Matvaretabellen 2026"),
+          licence: externalLink(CC_BY_URL, "CC BY 4.0"),
+        }}
+      />
+    </p>
+  );
+}
+
 export function NutritionPanel({
   id,
   figure,
@@ -321,6 +340,7 @@ export function NutritionPanel({
       <SourceLine source={source} />
       {usesOff && <OffNotice />}
       {figure.sources.includes("usda") && <UsdaNotice />}
+      {figure.sources.includes("mvt") && <MvtNotice />}
     </div>
   );
 }
@@ -348,8 +368,8 @@ function SourceLine({ source }: { source: SourceAttribution }) {
  *  label rows", OFF 1). A chip and a day total show figures with no room for
  *  an attribution, and a panel carries it only while open, so the end of the
  *  plan carries it once while any meal has a figure, with the Open Food Facts
- *  notice when any meal used a label median (OFF 3), and the USDA one the same
- *  way. It sets the panel's own
+ *  notice when any meal used a label median (OFF 3), and the American and the
+ *  Norwegian one the same way. It sets the panel's own
  *  surface and colour, like the panel, so it does not depend on the plan
  *  block it lands in. */
 export function NutritionSources({ days, source }: { days: DayNutrition[]; source: SourceAttribution }) {
@@ -362,6 +382,7 @@ export function NutritionSources({ days, source }: { days: DayNutrition[]; sourc
       <SourceLine source={source} />
       {meals.some((meal) => meal.sources.includes("off")) && <OffNotice />}
       {meals.some((meal) => meal.sources.includes("usda")) && <UsdaNotice />}
+      {meals.some((meal) => meal.sources.includes("mvt")) && <MvtNotice />}
     </div>
   );
 }

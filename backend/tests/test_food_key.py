@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.core.dietary import Allergen
-from app.core.food_key import _ALSO, _ANY_OF, does_as_well, food_key, is_water, own_key
+from app.core.food_key import _ALSO, _ANY_OF, _ONE_LINE, does_as_well, food_key, is_water, own_key
 from app.core.meal_types import MealType
 from app.core.nutrition_reference import Alias, load_reference
 from app.models.plan_models import IngredientAmount, PlannedMeal, SingleDayResponse, StockItemDTO
@@ -91,7 +91,7 @@ class TestRealPlans:
         for name in names.split("; "):
             groups[food_key(name)].add(name)
         staples = {food_key(s) for s in STAPLES}
-        bought = {k: v for k, v in groups.items() if k not in staples and v != {"voda"}}
+        bought = {k: v for k, v in groups.items() if staples.isdisjoint((k, *does_as_well(k))) and v != {"voda"}}
         assert sorted(map(sorted, (v for v in bought.values() if len(v) > 1))) == sorted(map(sorted, merged))
 
         on_list = _list([_meal((n, 10)) for n in names.split("; ")], staples=STAPLES)
@@ -243,12 +243,12 @@ class TestShoppingList:
         assert _list([_meal(("rajče", 100)), _meal(("rajčata", 100))]) == {"rajče": 200}
 
     def test_the_fridges_spelling_comes_first_and_its_food_counts(self) -> None:
-        fridge = [StockItemDTO(name="Rajčata cherry", quantity_grams=500), StockItemDTO(name="Rajčata", quantity_grams=60)]
+        fridge = [StockItemDTO(name="Rajčata sušená", quantity_grams=500), StockItemDTO(name="Rajčata", quantity_grams=60)]
         assert _list([_meal(("rajče", 100))], fridge) == {"Rajčata": 40}
 
     def test_staples_are_known_in_any_spelling(self) -> None:
-        meal = _meal(("mletý černý pepř", 5), ("olej řepkový", 50), ("červená cibule", 80))
-        assert _list([meal], staples=frozenset({"černý pepř", "řepkový olej", "cibule"})) == {"červená cibule": 80}
+        meal = _meal(("mletý černý pepř", 5), ("olej řepkový", 50), ("červená cibule", 80), ("pórek", 80))
+        assert _list([meal], staples=frozenset({"černý pepř", "řepkový olej", "cibule"})) == {"pórek": 80}
 
     def test_pieces_survive_a_merge_only_when_the_meals_agree_what_it_is(self) -> None:
         def canonical(*pairs: tuple[str, str | None]) -> str | None:
@@ -279,7 +279,7 @@ class TestShoppingList:
 class TestFridge:
     def test_a_recipe_takes_food_kept_under_another_spelling(self) -> None:
         fridge = group_and_sort_fridge([
-            StockItemDTO(name="Rajčata", quantity_grams=150), StockItemDTO(name="cherry rajčata", quantity_grams=500),
+            StockItemDTO(name="Rajčata", quantity_grams=150), StockItemDTO(name="sušená rajčata", quantity_grams=500),
         ])
         taken = allocate_fifo(fridge, [IngredientAmount(name="rajče", quantity_grams=200)])
         assert [(b.name, b.quantity_grams) for b in taken] == [("Rajčata", 150)]
@@ -311,6 +311,10 @@ class TestWhatDoesAsWell:
         ("eidam", "eidam 30 %"), ("polotvrdý sýr", "Eidam 30%"), ("parmazán", "gran moravia"), ("gran moravia", "parmazán"), ("strouhaný čedar", "čedar"),
         ("rajčata v konzervě", "krájená rajčata ve vlastní šťávě"), ("sýr", "gouda"), ("chléb", "kváskový chléb"), ("listový salát", "ledový salát"),
         ("mleté maso", "mleté vepřové a hovězí maso"), ("mleté maso", "mleté hovězí maso"), ("minced meat", "ground beef"),
+        ("eidam", "gouda"), ("těstoviny", "celozrnné těstoviny"), ("jasmínová rýže", "rýže"), ("pšeničná mouka", "hladká mouka"),
+        ("rostlinný olej", "slunečnicový olej"), ("plnotučné mléko", "mléko"), ("kuřecí vývar", "zeleninový vývar"), ("citronová šťáva", "citron"),
+        ("smetana na vaření", "smetana ke šlehání"), ("all-purpose flour", "flour"), ("bread slice", "white bread"), ("sunflower oil", "vegetable oil"),
+        ("mixed salad greens", "lettuce"), ("mixed berries", "strawberries"),
     ])
     def test_nobody_buys_it_and_the_cook_takes_it(self, asked: str, at_home: str) -> None:
         fridge = [StockItemDTO(name=at_home, quantity_grams=200)]
@@ -322,12 +326,15 @@ class TestWhatDoesAsWell:
 
     @pytest.mark.parametrize(("asked", "at_home"), [
         ("tvrdý sýr", "eidam"), ("tvrdý sýr", "gouda"), ("polotvrdý sýr", "parmazán"),
-        ("eidam", "polotvrdý sýr"), ("eidam", "gouda"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
+        ("eidam", "polotvrdý sýr"), ("černé olivy", "zelené olivy"), ("penne", "špagety"),
         ("rajčata", "rajčata v konzervě"), ("rajčata v konzervě", "rajčata"), ("krájená rajčata", "rajčata"),
-        ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("těstoviny", "celozrnné těstoviny"),
+        ("šunka", "sušená šunka"), ("šunka", "krůtí šunka"), ("chléb", "toustový chléb"), ("rýže", "kulatozrnná rýže"),
         ("bezlepkové těstoviny", "penne"), ("těstoviny", "tagliatelle"), ("parmazán", "ementál"), ("tvrdý sýr", "veganský sýr"), ("tvrdý sýr", "uzený sýr"),
         ("smetana", "zakysaná smetana"),
         ("mleté hovězí maso", "mleté vepřové a hovězí maso"), ("mleté hovězí maso", "mleté maso"), ("mleté maso", "mleté kuřecí maso"),
+        ("hrubá mouka", "hladká mouka"), ("bezlepková mouka", "hladká mouka"), ("self-raising flour", "flour"), ("mandlové mléko", "mléko"),
+        ("almond milk", "soy milk"), ("vývar", "kuřecí vývar"), ("zeleninový vývar", "hovězí vývar"), ("smetana ke šlehání", "smetana na vaření"),
+        ("greek yogurt", "plain yogurt"), ("whole milk", "skimmed milk"), ("walnuts", "pecans"), ("krůtí prsa", "kuřecí prsa"), ("máslo", "margarín"),
     ])
     def test_what_does_not(self, asked: str, at_home: str) -> None:
         assert _list([_meal((asked, 150))], [StockItemDTO(name=at_home, quantity_grams=200)]) == {asked: 150}
@@ -398,7 +405,23 @@ class TestWhatDoesAsWell:
         assert [(a, b) for a, b in pairs if not read[b] <= read[a]] == []
         assert read["eidam"] == {Allergen.MILK}
 
+    def test_one_purchase_is_one_line(self) -> None:
+        meals = [_meal(("rostlinný olej", 30), ("citronová šťáva", 40)), _meal(("slunečnicový olej", 20), ("řepkový olej", 50)), _meal(("citron", 60))]
+        assert _list(meals) == {"slunečnicový olej": 100, "citron": 100}
+        # What is at home under either name is taken off, and a whole lemon is no bottle of juice.
+        assert _list(meals, _stock(řepkový_olej=60, citronová_šťáva=40)) == {"slunečnicový olej": 40, "citron": 60}
+        # Bought as the list says, nothing is missing for any of the three.
+        assert _list(meals, _stock(slunečnicový_olej=100, citron=100)) == {}
+        assert _list([_meal(("cibule", 100), ("rajčata", 200)), _meal(("červená cibule", 50), ("cherry rajčata", 100))]) == {
+            "cibule": 100, "rajčata": 200, "červená cibule": 50, "cherry rajčata": 100,
+        }
+
+    def test_the_name_on_a_line_does_for_the_names_it_stands_for(self) -> None:
+        groups = [list(dict.fromkeys(map(food_key, group))) for group in _ONE_LINE]
+        assert sorted(key for group in groups for key in group) == sorted({key for group in groups for key in group})
+        assert [(first, later) for g in groups for n, first in enumerate(g) for later in g[n + 1:] if first not in does_as_well(later)] == []
+
     def test_the_table_is_of_different_foods(self) -> None:
         assert food_key("eidam") in does_as_well(food_key("polotvrdý sýr"))
         assert food_key("eidam") not in does_as_well(food_key("eidam"))
-        assert does_as_well(food_key("mléko")) == ()
+        assert does_as_well(food_key("kuřecí prsa")) == ()

@@ -9,13 +9,14 @@ from pydantic import (
     BaseModel,
     Field,
     JsonValue,
+    PrivateAttr,
     ValidationInfo,
     computed_field,
     field_validator,
     model_validator,
 )
 
-from app.core.ages import AgeBand
+from app.core.ages import AgeBand, whole_portions
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
 from app.core.storage_reference import CookCategory, SourceCode
@@ -580,8 +581,9 @@ class MealPlanRequest(WhoEats):
     # withdrawal. A client setting it only makes its own plan stricter.
     child_age: AgeBand | None = None
     # Server-set, from the same people: how many grown-up portions they eat of a dish
-    # together, when a child among them makes it less than people_count. For the
-    # figures only. A client setting it only changes those of its own plan.
+    # together, when a child among them makes it another number than people_count.
+    # For the figures and for a dish of two meals. A client setting it only changes
+    # those of its own plan.
     portions: float | None = Field(default=None, gt=0, le=10)
     # What the person making this plan likes (User.tastes). Server-owned: the
     # endpoint overwrites what a client sends. Never stored with the plan
@@ -675,6 +677,28 @@ class MealPlanRequest(WhoEats):
         default=None,
         max_length=7,
     )
+
+    def cooked_for(self, meals: int) -> int:
+        """How many people a dish is cooked for that makes ``meals`` meals. Of the
+        exact portions, or a small child is a whole person in two dinners."""
+        return whole_portions((self.portions or self.people_count) * meals)
+
+    @property
+    def from_home_only(self) -> bool:
+        """Every meal was asked for from home, so a dish that needs shopping starts from there too."""
+        return self.stock_only and self.home_meals is None
+
+    #: The names of everything at home, where stock_items is only a part of it. Never in a prompt.
+    _at_home: tuple[str, ...] = PrivateAttr(default=())
+
+    def has_at_home(self, items: list[StockItemDTO]) -> None:
+        self._at_home = tuple(item.name for item in items)
+
+    @property
+    def owned(self) -> list[str]:
+        """What is at home, for the rules that read a finished dish (which oil to fry in, dry
+        beans or a tin)."""
+        return [*dict.fromkeys([*self._at_home, *(item.name for item in self.stock_items)])]
 
     @property
     def youngest(self) -> AgeBand | None:
@@ -1442,21 +1466,25 @@ NotCountedReason = Literal["not_recognised", "not_in_table", "amount_not_given",
 MealWithheldReason = Literal["legacy", "coverage", "leftover_unresolved"]
 PlanUnavailableReason = Literal["cook_now", "infant", "health_data_removed"]
 # The table a provenance row comes from: Ciqual 2025, an Open Food Facts label
-# median (backend/data/nutrition/off) or USDA FoodData Central (.../nutrition/usda).
-FoodSource = Literal["ciqual", "off", "usda"]
+# median (backend/data/nutrition/off), USDA FoodData Central (.../nutrition/usda) or
+# the Norwegian Matvaretabellen (.../nutrition/mvt).
+FoodSource = Literal["ciqual", "off", "usda", "mvt"]
 
 
 class IngredientNutrition(BaseModel):
     """One ingredient's line in the provenance table."""
     name: str
     grams: float
+    # What is left of it without the bone; None for food without one.
+    eaten_grams: float | None = None
     status: IngredientStatus
     reason: NotCountedReason | None = None
     # Which of the ids is set says the source: alim_code for a Ciqual food,
-    # off_id for an Open Food Facts row, usda_id for a row of the USDA.
+    # off_id for an Open Food Facts row, usda_id for a row of the USDA, mvt_id for a Norwegian one.
     alim_code: int | None = None
     off_id: str | None = None
     usda_id: str | None = None
+    mvt_id: str | None = None
     # Open Food Facts only: how many labels the medians are of. confidence,
     # a Ciqual letter, is then None.
     label_products: int | None = None
@@ -2183,7 +2211,7 @@ class PastDateAnswer(BaseModel):
     # None leaves the row as it is. "still_fine" moves a best-before date a
     # week on, and is refused on any other kind (food past a use-by date must
     # not be kept; the screen never offers it).
-    choice: Literal["thrown_out", "still_fine"] | None = None
+    choice: Literal["thrown_out", "eaten", "still_fine"] | None = None
 
 
 class FinishPlanRequest(BaseModel):

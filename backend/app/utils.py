@@ -1,7 +1,14 @@
 from collections import defaultdict
 from collections.abc import Mapping
 
-from app.core.food_key import does_as_well, food_key, is_always_at_home, is_water
+from app.core.food_key import (
+    does_as_well,
+    food_key,
+    is_always_at_home,
+    is_water,
+    line_key,
+    place_on_line,
+)
 from app.core.tins import Tin, tin_of
 from app.models.plan_models import (
     IngredientAmount,
@@ -79,8 +86,8 @@ def compute_shopping_list_from_plan(
                     # cumin for, and the hint at the switch says spices are assumed.
                     continue
                 key = food_key(ing.name)
-                if key in staple_keys or is_water(ing.name, ing.name_en):
-                    # A user "always have" staple, or water: never on the list.
+                if not staple_keys.isdisjoint((key, *does_as_well(key))) or is_water(ing.name, ing.name_en):
+                    # A user "always have" staple or what it does for, or water: never on the list.
                     continue
                 spellings = required.setdefault(key, defaultdict(float))
                 spellings[ing.name.lower()] += ing.quantity_grams
@@ -122,7 +129,19 @@ def compute_shopping_list_from_plan(
                 )
             )
 
-    return shopping
+    return _on_one_line(shopping)
+
+
+def _on_one_line(items: list[ShoppingListItem]) -> list[ShoppingListItem]:
+    """What is bought once stands on the list once (food_key.line_key), under the name that does for the rest."""
+    lines: dict[str, ShoppingListItem] = {}
+    for item in items:
+        key = line_key(item.name)
+        if (other := lines.get(key)) is not None:
+            first = min(other, item, key=lambda one: place_on_line(one.name))
+            item = first.model_copy(update={"quantity_grams": other.quantity_grams + item.quantity_grams})
+        lines[key] = item
+    return list(lines.values())
 
 
 def _stand_ins(needs: Mapping[str, float], has: Mapping[str, float]) -> list[tuple[str, str, float]]:
@@ -183,16 +202,7 @@ def subtract_used_from_fridge(
         used_grams[key] -= taken
         remaining = item.quantity_grams - taken
         if remaining > 0:
-            new_fridge.append(
-                StockItemDTO(
-                    name=item.name,
-                    quantity_grams=remaining,
-                    need_to_use=item.need_to_use,
-                    # The prompt counts a "ks" item's pieces from these.
-                    unit=item.unit,
-                    piece_grams=item.piece_grams,
-                )
-            )
+            new_fridge.append(item.model_copy(update={"quantity_grams": remaining}))
 
     return new_fridge
 

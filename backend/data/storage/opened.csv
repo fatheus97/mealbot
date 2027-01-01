@@ -77,10 +77,7 @@ food,fk_id,note
 13734,373,
 15020,,FoodKeeper gives it no time once opened.
 15203,416,
-18011,,"FoodKeeper says 1 to 2 days, which would take it out of the plans the next day."
 18041,602,
-18107,427,
-18111,427,
 18112,408,"FoodKeeper has no such drink; its soy, almond and rice drinks all keep as long."
 18899,408,"FoodKeeper has no such drink; its soy, almond and rice drinks all keep as long."
 18900,421,
@@ -129,7 +126,6 @@ food,fk_id,note
 20137,373,
 20155,372,
 20169,373,
-20170,373,
 20188,372,
 20194,372,
 20217,415,
@@ -165,7 +161,6 @@ food,fk_id,note
 26034,372,
 26035,372,
 26037,,FoodKeeper gives it no time once opened.
-26039,372,
 26040,372,
 26046,,FoodKeeper gives it no time once opened.
 26119,372,
@@ -200,3 +195,13 @@ usda:173562,623,
 usda:173592,623,
 usda:173961,565,
 usda:174074,599,
+mvt:01.270,,FoodKeeper gives it no time once opened.
+mvt:01.294,,FoodKeeper gives it no time once opened.
+mvt:10.177,,FoodKeeper gives it no time once opened.
+usda:174832,427,
+usda:171986,372,
+usda:174831,,"FoodKeeper says 1 to 2 days, which would take it out of the plans the next day."
+usda:175036,,FoodKeeper's 3 months are for American packs.
+usda:171304,,FoodKeeper gives it no time once opened.
+usda:170460,373,
+usda:171255,,FoodKeeper's only opened cream is the ultra-pasteurised one for whipping.

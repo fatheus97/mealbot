@@ -28,11 +28,19 @@ class Measured(NamedTuple):
 _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 27)
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
 _DEC31 = date(2026, 12, 31)
+_JAN1 = date(2027, 1, 1)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
+#: A step that runs the very rule of another one, and shows what was measured there.
+SAME_RULE: Final = {
+    "now.wish": "meal.wish", "meal.screens": "plan.allergens", "now.screens": "plan.allergens", "night.lookup": "nutrition.choose",
+    "meal.in": "cook.list",
+}
+
 EVALS: Final[tuple[Measured, ...]] = (
     # --- A new plan -------------------------------------------------------------------
+    Measured("plan.day", _DEC31, "Lunches and dinners under 300 or over 1,300 kcal a person", None, "20 of 555", "test recipes of October to December, mostly baked pasta and salads"),
     Measured("plan.day", _OCT31, "First answers with nothing forbidden in them, the model we started with",
              None, "91 of 93, typically in 4.2 s", f"{_CASES}, gemini-flash-lite-latest"),
     Measured("plan.day", _OCT31, "The same, the last model of the chain", None, "85 of 93, typically in 19 s", f"{_CASES}, gemini-2.5-flash"),
@@ -60,6 +68,8 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("plan.menu", _DEC20, "Lunches and dinners that are too thin, the price of having a menu", "3 of 61", "5 of 75", f"6 and 9 test plans, {_LITE}", 844),
     Measured("plan.menu", date(2026, 12, 22), "Dishes that come back the week after", "76 of 190", "29 of 190", f"10 pairs of weeks, {_LITE}", 884),
     Measured("plan.menu", _DEC27, "Savoury breakfasts that were a porridge or eggs with banana", "6 of 12", "0 of 36", f"4 and 12 test weeks, {_LITE}", 1036),
+    Measured("plan.menu", _DEC31, "Food that would spoil during the plan, cooked in time", "9 of 13 foods", "20 of 20 foods, 92 % of their weight",
+             "2 test plans of 27 December, 4 of 28 to 30 December. What stays is mostly half of the bananas"),
     Measured("plan.menu", _DEC28, "Lunches and dinners with meat or fish when little is at home", "1 of 20", "20 of 21", "plans for three days", 1078),
 
     Measured("plan.settle", _DEC20, "Places of the week left without a dish", "1, 11 and 5 of 19", "0 or 1 of 19", f"3 and 6 menus, {_LITE}", 854),
@@ -95,6 +105,12 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("nutrition.usda", _DEC30, "English meals with every figure", "85 %", "89 %", "652 recorded meals, not kept aside", 1173),
     Measured("nutrition.usda", _DEC30, "Czech meals with every figure", "91 %", "92 %", "458 recorded meals, not kept aside", 1173),
     Measured("plan.shopping", _DEC20, "Lines on the lists of five weeks", "182", "153, without doubles, water and staples", "five test plans", 847),
+    Measured("plan.shopping", _JAN1, "Foods a cook has something for at home and the list buys anyway", "207 of 251", "35 of 251",
+             "745 foods of recipes and a full kitchen, judged by two AIs in the role of a cook who did not see our table; the table was then written from their answers. Two of 745 are left out wrongly"),
+    Measured("plan.shopping", _JAN1, "Lines on a week's list for something that is already on it", "73 on 23 lists", "7 on 23 lists",
+             "1,648 lines of recorded December weeks, with nothing at home. The same two cooks said which of 290 pairs are one purchase"),
+    Measured("plan.shopping", _DEC31, "Foods on a recipe's list that no step uses", None, "6 of 8,000",
+             "1,182 recorded recipes. The other way round, no step weighs a food that the list lacks (7,232 amounts, water left out)"),
 
     # --- One meal ---------------------------------------------------------------------
     Measured("plan.fridge", _DEC31, "Names in the fridge of a food somebody does not eat that the AI still saw", "725 of 1,419", "412 of 1,419",
@@ -138,8 +154,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Food knowledge -----------------------------------------------------------------
     Measured("nutrition.table", date(2026, 11, 15), "Meals with at least a figure of their energy", None, "84 %", "827 test answers, the ones the table was made from", 600),
     Measured("nutrition.table", date(2026, 11, 15), "Weight of Czech and Slovak plans that is not counted", "9.6 %", "5.1 %", "144 test answers", 607),
-    Measured("nutrition.table", _DEC30, "Czech names of our fridge without figures", "57 %", "37 %", "all 1,736 names, mostly sweets, drinks and brands left", 1174),
-    Measured("nutrition.table", _DEC30, "English names of our fridge without figures", "40 %", "24 %", "all 1,051 names", 1174),
+    Measured("nutrition.table", _JAN1, "Names on the row of another food or kind", "82 of 5,234", "19 of 5,234",
+             "every name read by two AIs in the role of a nutritionist, one for each language, and the finds they were sure of. Left: small amounts, wine, and ground coffee, which stays in the filter"),
+    Measured("nutrition.table", _DEC31, "Czech names of our fridge without figures", "57 %", "35 %", "all 1,737 names, mostly sweets, ready meals and baby food left"),
+    Measured("nutrition.table", _DEC31, "English names of our fridge without figures", "40 %", "22 %", "all 1,051 names"),
     Measured("safe.diets", _DEC31, "Names in the fridge a diet leaves out and our words did not see, like rabbit", "64 of 2,357", "1 of 2,357",
              "names sorted by AIs that did not know the rule; the words were added with that list at hand. At first sight of the second list 5 of 219 were missed"),
     Measured("safe.children", _DEC31, "Names in the fridge not for a child that the AI still saw, mostly wine and coffee", "254 of 421", "1 of 421", "the same names, three ages. At first sight of the second list 6 of 86 were missed"),
@@ -147,16 +165,52 @@ EVALS: Final[tuple[Measured, ...]] = (
              "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
     Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
              "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
+    Measured("cook.taken", _DEC31, "Foods at home that a cooked meal would not take from the fridge", None, "0 of 1,217",
+             "102 recorded test days with food at home. 29 have a name like one at home and are another food, ground and fresh pepper"),
     Measured("safe.allergens", _DEC31, "Allergens in a food that its name does not say, missed", "584 of 2,189", "49 of 2,189",
              "2,330 names of foods, most of them bought ready. On 394 of them nobody had seen when the list was written, "
              "it first missed 180 of 443 (260 before)"),
     Measured("plan.wording", _DEC31, "Recipes that bake and never say to heat the oven", "391 of 1,362", "0 of 1,362",
              "every recipe we have recorded that uses the oven. 76 of them named no temperature either"),
+    Measured("plan.wording", _DEC31, "Recipes that still ask for 15 g or less of something on the scale", "58 of 1,110", "25 of 1,110",
+             "recorded test recipes. Fresh herbs go by the handful, a few more spices by the spoon"),
+    Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
+             "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
+    Measured("plan.who", _JAN1, "How far the portions cooked are off from what a family with children eats", "16 %", "8 %",
+             "All 42 tables of one to three grown-ups with one or two children from 1 to 10 years, a dish for one meal and for two: portions cooked against the sum of what each eats. Too much by 15 % or more: 40 of 84 before, 5 after"),
+    Measured("plan.wording", _JAN1, "Dishes a cook finds too salty with level spoons", "18 of 60", "1 of 60",
+             "December's recipes with two grams of salt and more, judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too bland: 11 before, 19 after, all 19 now told to taste and add salt, which the cooks did not see"),
+    Measured("plan.wording", _JAN1, "Drained pasta or rice that waits 10 minutes or more for the rest", "20 of 32", "13 of 32",
+             "December's recorded recipes that boil and drain it. Left: fish, fried food and stir-fries, which cannot wait for the pasta either"),
+    Measured("plan.wording", _DEC31, "Dishes with broth or soy sauce a cook finds too salty or too bland", "14 of 54", "3 of 54",
+             "December's recorded recipes judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too salty: 8 before, 1 after"),
+    Measured("plan.wording", _DEC31, "Breaded dishes that say how deep the oil has to be", "0 of 6", "6 of 6",
+             "December's recorded recipes that fry something breaded. They give 40 to 100 g of oil for two, and an AI in the role of a cook named four of them, one with a doubt"),
+    Measured("plan.day", _DEC31, "Recipes with a fault that would annoy a cook or spoil the dish", None, "43 of 152",
+             "72 Czech and 80 English recipes from December, read by two AIs in the role of a cook after all our rules. None that would fail or be unsafe. Five of the 43 only have Czech names of food in an English recipe"),
+    Measured("plan.wording", _DEC31, "Recipes said to take 5 minutes or more less than they do", "32 of 120", "20 of 120",
+             "recorded recipes timed by two AIs in the role of a cook that did not see the stated time. By 10 or more: 11 before, 4 after. In return 11 are now said to take longer than they do, 4 before"),
+    Measured("plan.wording", _DEC31, "English recipes with a food in the singular where many are meant", "20 of 80", "1 of 80",
+             "recorded recipes read by an AI in the role of a cook. The rule was written from another 80 it read, and the one it missed is on the list since"),
     Measured("plan.wording", _DEC31, "Recipes that ask for half as much honey or syrup again", "10 of 80", "0 of 80",
              "recorded English recipes read by a second reader in the role of a cook. A tablespoon counted as 15 g like oil, it is 21 g", 1192),
+    Measured("plan.wording", _DEC31, "Mistakes in Czech a proofreader is sure about, in sentences our rules had not seen", "77 of 77", "35 of 77",
+             "364 recorded Czech recipes read by three AIs that did not know our code. The rules were written from two thirds of what they found; there 42 of 179 are left"),
+    Measured("plan.wording", _DEC31, "Sentences our Czech rules make wrong", None, "7 of 560",
+             "changed sentences read by two more AIs as editors, all seven put right or left alone since"),
+    Measured("plan.wording", _DEC31, "Correct Czech sentences our rules change all the same", "14 of 300", "6 of 300",
+             "written by an AI that had not seen the rules. Before: as first written. The six are still correct, a spoon for 20 g or the imperative for 'we'"),
+    Measured("plan.wording", _DEC31, "Czech recipes with a misspelt word that our list now puts right", None, "75 of 3,483",
+             "every Czech recipe we have recorded. The words were found by code: rare, and one letter away from a common one"),
     Measured("safe.cooked", _DEC31, "Recipes with fried chicken liver that kept it pink or did not say when it is done", "2 of 2", "0 of 2",
              "every recipe we have recorded, 12,452. No other poultry, pork or mince was left pink, and the shortest time for chicken was 8 minutes in thin slices"),
     Measured("plan.nutrition", _DEC31, "Slovak meals with every figure", "48 of 63", "61 of 63", "recorded test recipes, ground paprika was missing"),
+    Measured("nutrition.mvt", _DEC31, "Czech recipes with a food without figures", "332 of 3,495", "238 of 3,495",
+             "all recorded test recipes, old ones too; most of it is parsley root"),
+    Measured("nutrition.table", _DEC31, "English recipes with a food without figures", "1,452 of 5,837", "808 of 5,837",
+             "all recorded test recipes, old ones too; the work of several changes that day"),
+    Measured("plan.nutrition", _DEC31, "Meals with no figure at all", "42 of 1,110", "25 of 1,110",
+             "recorded test recipes, Czech and English. The bones of a broth no longer hide the figure of the soup"),
     Measured("safe.pulses", _DEC30, "Recipes with beans that said neither tin nor soaking", "15 of 58", "0 of 58", "recorded test recipes, our rule after the AI", 1175),
     Measured("nutrition.choose", _DEC27, "The right row for a food we know the answer for", None,
              "82 of 120 the same, 8 alike, 18 no answer, 5 disputes, 7 another row", f"{_LITE} and gpt-6-luna", 1047),
@@ -168,5 +222,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Running it -----------------------------------------------------------------------
     Measured("release.walk", date(2026, 12, 23), "From the front page to the first plan in a real browser", None, "40 s in Safari's engine, 31 s in Chrome", "a made-up AI", 922),
     Measured("release.walk", date(2026, 12, 23), "Unreadable text planted to see whether the scan finds it", None, "2 of 2 found", "26 screens, light and dark", 921),
+    Measured("release.tests", _DEC31, "Changes that came with a failing test", None, "2 of 200", "changes since 24 December. The tests run once before a change is sent, too"),
+    Measured("release.review", _DEC31, "Changes the second model stopped", None, "7 of 193", "the newest 193 changes it gave a verdict on"),
+    Measured("release.secrets", _DEC31, "Times it found something like a key", None, "3 of 500", "runs since 22 December"),
+    Measured("release.deploy", _DEC31, "Releases that went live without an error", None, "500 of 500", "since 28 November"),
+    Measured("release.alive", _DEC31, "Times the site did not answer", None, "1 of 65", "since 16 December. GitHub runs it every few hours, not as often as we ask"),
     Measured("night.backup", date(2026, 12, 22), "A lost database brought back from a backup", None, "every row, all 457 columns", "one rehearsal with a made-up account", 900),
 )

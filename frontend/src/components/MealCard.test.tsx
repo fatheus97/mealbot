@@ -690,6 +690,33 @@ describe("MealCard nutrition", () => {
     ).toBeInTheDocument();
   });
 
+  it("credits the Norwegian table with its licence, and only for its own rows", async () => {
+    const user = userEvent.setup();
+    const root = ing({ name: "petržel", alim_code: null, mvt_id: "mvt:06.051", source_name: "Parsley root, Norwegian, raw", confidence: null });
+    const { unmount } = renderCard({
+      nutrition: { ...FIGURE, ingredients: [ing({}), root], sources: ["ciqual", "mvt"] }, nutritionSource: SOURCE,
+    });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    const row = screen.getByRole("cell", { name: "Parsley root, Norwegian, raw (Matvaretabellen 06.051)" }).closest("tr");
+    expect(within(row!).getByRole("cell", { name: "Matvaretabellen" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Matvaretabellen 2026" })).toHaveAttribute("href", "https://www.matvaretabellen.no");
+    expect(screen.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0");
+    unmount();
+
+    renderCard({ nutrition: FIGURE, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.queryByRole("link", { name: "Matvaretabellen 2026" })).not.toBeInTheDocument();
+  });
+
+  it("says how much is left without the bone", async () => {
+    const user = userEvent.setup();
+    const thighs = ing({ name: "kuřecí stehna s kostí", grams: 800, eaten_grams: 624, alim_code: null, mvt_id: "mvt:03.225" });
+    renderCard({ nutrition: { ...FIGURE, ingredients: [ing({ name: "rýže", grams: 200 }), thighs] }, nutritionSource: SOURCE });
+    await user.click(screen.getByRole("button", { name: /kcal per serving/ }));
+    expect(screen.getByRole("cell", { name: "800 g (624 g without the bone)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "200 g" })).toBeInTheDocument();
+  });
+
   it("credits the USDA for a row of the American table, and only then", async () => {
     const user = userEvent.setup();
     const capers = ing({ name: "capers", alim_code: null, usda_id: "usda:172238", source_name: "Capers, canned", confidence: null });

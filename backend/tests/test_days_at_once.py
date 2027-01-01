@@ -29,7 +29,7 @@ from app.core.request_context import user_date_var
 from app.llm import client as llm_module
 from app.llm.client import LLMClient, llm_client
 from app.llm.usage import LlmCallUsage, record_call_usage
-from app.models.db_models import LlmUsage, MachineGeneration, MealPlan
+from app.models.db_models import LlmUsage, MachineGeneration, MealPlan, RuleCount
 from app.models.plan_models import (
     GeneratedMeal,
     IngredientAmount,
@@ -221,7 +221,7 @@ async def test_what_the_wishes_turn_down_is_in_no_day(
     """Typed among the tastes, not into the list of foods to avoid: such food is not shown to the model."""
     model = SlowModel().install(monkeypatch)
     await client.put("/api/fridge", headers=auth_headers, json=[
-        {"name": name, "quantity_grams": 1000} for name in ("button mushrooms", "duck breast", "rice")
+        {"name": name, "quantity_grams": 1000, "need_to_use": True} for name in ("button mushrooms", "duck breast", "rice")
     ])
     resp = await client.post("/api/plan?days=7", headers=auth_headers, json={**BODY, "taste_preferences": tastes})
     assert resp.status_code == 200, resp.text
@@ -307,8 +307,10 @@ class TestSplitFridge:
 async def test_the_days_share_one_fridge(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    until = (date.today() + timedelta(days=6)).isoformat()  # it has to be eaten in this plan
     await client.put("/api/fridge", headers=auth_headers, json=[
-        {"name": "Cod fillet", "quantity_grams": 900}, {"name": "Butter", "quantity_grams": 250},
+        {"name": "Cod fillet", "quantity_grams": 900, "expiration_date": until},
+        {"name": "Butter", "quantity_grams": 250, "expiration_date": until},
     ])
     given: dict[int, dict[str, dict[int, float]]] = {}
     for at_once in (1, 4):
@@ -332,10 +334,27 @@ async def test_the_days_share_one_fridge(
     assert {day for day, p in model.prompts.items() if "Cod fillet" in _fenced("kept_stock", p)} == {1, 3, 4, 6, 7}
 
 
+async def test_a_plan_counts_the_food_it_cooks_before_it_spoils(
+    client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await client.put("/api/fridge", headers=auth_headers, json=[
+        {"name": name, "quantity_grams": grams, "expiration_date": str(date.today() + timedelta(days=days))}
+        for name, grams, days in (("Spinach", 250, 2), ("Rice", 250, 0), ("Butter", 200, 40))
+    ])
+    SlowModel().install(monkeypatch, 4)
+    resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
+    assert resp.status_code == 200, resp.text
+    counts = dict((await db_session.execute(
+        select(col(RuleCount.rule), col(RuleCount.count)).where(col(RuleCount.rule).startswith("spoiling"))
+    )).tuples().all())
+    # Every dish of the fake model is rice, and nothing else.
+    assert counts == {"spoiling_grams": 500, "spoiling_cooked": 250}
+
+
 async def test_a_dinner_that_makes_tomorrows_lunch_is_shown_enough_fish(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "Cod fillet", "quantity_grams": 700}])
+    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "Cod fillet", "quantity_grams": 700, "need_to_use": True}])
     model = SlowModel(uses={"1-hot_dinner": ["Cod fillet"], "7-hot_dinner": ["Cod fillet"]}).install(monkeypatch)
     resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
     assert resp.status_code == 200, resp.text

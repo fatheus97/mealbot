@@ -2,7 +2,7 @@
 
 AI meal planner built around a real constraint: **what is actually in your fridge**, and **what you cannot eat**.
 
-Two generation modes. **Plan Ahead** builds a multi-day plan and the shopping list that goes with it. **Cook Now** produces a single recipe for the meal you are about to start. Both read your fridge, your dietary restrictions and the recipes you saved to your cookbook, and both return validated structured output rather than free text.
+Two generation modes. **Plan Ahead** builds a multi-day plan and the shopping list that goes with it. **Cook Now** produces a single recipe for the meal you are about to start. Both read your fridge (a plan only what has to be eaten soon, unless you ask it to cook from home), your dietary restrictions and the recipes you saved to your cookbook, and both return validated structured output rather than free text.
 
 Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid subscription with a 10-day free trial.
 
@@ -250,4 +250,4 @@ docs/               # dietary reference, landing-page plan
 
 Proprietary. Source is public for portfolio and review purposes only — see [LICENSE](LICENSE).
 
-The nutrition data in `backend/data/nutrition/` is the exception: the Open Food Facts rows in `off/` are under the Open Database License (ODbL), the Ciqual values under the Licence Ouverte / Etalab 2.0 and the USDA FoodData Central values in `usda/` in the public domain, as [LICENSE](LICENSE) states.
+The nutrition data in `backend/data/nutrition/` is the exception: the Open Food Facts rows in `off/` are under the Open Database License (ODbL), the Ciqual values under the Licence Ouverte / Etalab 2.0, the USDA FoodData Central values in `usda/` in the public domain and the Norwegian values in `mvt/` (Matvaretabellen 2026, Norwegian Food Safety Authority) under CC BY 4.0, as [LICENSE](LICENSE) states.

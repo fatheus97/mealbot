@@ -30,9 +30,11 @@ from app.models.plan_models import (
     DateKind,
     FridgeUnit,
     IngredientAmount,
+    MealPlanRequest,
     StockItemDTO,
     WasteEntryDTO,
 )
+from app.services.fridge_dates import shipped_dates, suggested_date
 from app.services.kitchen import HouseholdId, Kitchen
 
 __all__ = [
@@ -44,6 +46,7 @@ __all__ = [
     "lock_kitchen",
     "fridge_bucket",
     "merge_into_fridge_buckets",
+    "must_be_eaten",
     "record_waste_entries",
     "replace_fridge_items",
     "shelf_version",
@@ -398,6 +401,26 @@ def plannable_stock(
     left out. Undated items are always kept. Pure, so tests pass the date."""
     kept = [i for i in items if i.expiration_date is None or i.expiration_date >= today]
     return kept, len(items) - len(kept)
+
+
+def must_be_eaten(req: MealPlanRequest, items: list[StockItemDTO], until: date) -> list[StockItemDTO]:
+    """All that a plan ending on ``until`` tells the AI of the fridge, unless it is asked to
+    cook from home: what they want used up, what is marked to use soon, and what will not keep
+    past the plan or two days, an open pack for some weeks more. Told of the whole fridge, the AI built
+    nearly every dish on the same few foods (the owner, 2027-01-01). What is at home is still
+    not bought: the shopping list reads the fridge itself."""
+    if req.from_home_only:
+        return items
+    wanted = {food_key(food) for food in req.ingredients_to_use}
+    times = shipped_dates()
+    until = max(until, date.today() + timedelta(days=2))
+
+    def spoils(item: StockItemDTO) -> bool:
+        # Food without a date keeps at most as long as if it was bought today.
+        best = item.expiration_date or suggested_date(None, date.today(), times.keep_time(item.name, None, req.language))
+        return best is not None and (best <= until or item.opened_on is not None)
+
+    return [i for i in items if i.need_to_use or food_key(i.name) in wanted or spoils(i)]
 
 
 async def _prune_shopping_ticks(session: AsyncSession, household_id: HouseholdId) -> None:

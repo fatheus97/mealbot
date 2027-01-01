@@ -74,6 +74,7 @@ from app.services.receipt_scanner import (
     named_as_at_home,
 )
 from app.services.recipe_wording import EGG_GRAMS, is_egg
+from app.services.rule_counts import add_to_today, count_rule
 from app.services.stock_meals import meals_at_home
 from app.services.telemetry import (
     record_correction,
@@ -631,6 +632,7 @@ async def scan_receipt(
         index = await question_for(session, language, read_names, decided)
         await session.commit()
         question = None if index is None else NameQuestion(index=index, read=read_names[index])
+        count_rule("names_asked", question is not None)
     except Exception:
         logger.exception("Failed to keep the names of a scan")
         await session.rollback()
@@ -649,6 +651,7 @@ async def answer_name_question(
     """Count one answer to a scan's question (services/food_names.py). Kept
     without the account; the owner decides, not the count."""
     await count_answer(session, app_language(request), body.name, good=body.good, today=date.today())
+    await add_to_today(session, {"names_answered": 1})
     await session.commit()
 
 

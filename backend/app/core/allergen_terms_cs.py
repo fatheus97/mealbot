@@ -77,7 +77,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
         r"smazen\w* cibulk", r"(?<!na )bramborak",
         # Bread and pastry. Bare "toast" only as the last word: in an English step it
         # is what one does to cumin.
-        r"chleb", r"chlib", r"peciv", r"housk", r"houstic", r"knackebrot", r"rohli(?:k|c)", r"baget", r"zeml",
+        r"chleb", r"chlib", r"peciv", r"housk", r"houstic", r"knackebrot", r"rohli(?:k|c)", r"bagu?et", r"zeml",
         r"dalaman", r"kaiserk", r"vanock", r"mazan(?:ec|c)", r"muffin", r"slan\w* tycin", r"bulk(?:a|y|u|ou|ach|ami)\b",
         r"(?!věk)vek(?:a|y|u|ou)\b", r"toust", r"toast(?:ov|u|y|em|ech|\W*$)",
         r"topink", r"brio(?:s|che)", r"strouhank", r"kruton", r"krouton", r"suchar",
@@ -137,7 +137,7 @@ CZECH_TERMS: Final[dict[Allergen, tuple[str, ...]]] = {
     Allergen.PEANUTS: (
         r"arasid", r"burak", r"(?:bursk|zemn)\w* or(?:e|i)",
         r"or(?:e|i)\w* (?:bursk|zemn)", r"podzemnic", r"satay", r"sate\b",
-        r"smes\w* orech", r"orech\w* smes", r"studentsk\w* smes", r"horalk",
+        r"(?:smes\w*|michan\w*|mix|solen\w*) or(?:ech|isk)", r"or(?:ech|isk)\w* (?:smes|mix)", r"studentsk\w* smes", r"horalk",
     ),
     # "Tamarind" is a fruit.
     Allergen.SOYBEANS: (

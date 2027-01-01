@@ -53,6 +53,7 @@ from app.services.another_dish import (
     wants_another,
     wants_it_used_up,
 )
+from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import (
     DietScreenError,
@@ -61,7 +62,7 @@ from app.services.diet_screen import (
     read_by_name,
     takes_a_diet_back,
 )
-from app.services.frying_oil import fry_in_another_oil
+from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -78,7 +79,9 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.rule_counts import count_rule
+from app.services.salt import salt_to_taste, taste_a_main
 from app.services.step_amounts import thicken_batter
+from app.services.step_order import sauce_before_pasta
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
@@ -309,6 +312,7 @@ def render_day_prompt(
         czech=locale_for_language(req.language) == "cs",
         slot_layout=slot_layout,
         slot_portions=slot_portions,
+        slot_people=[req.cooked_for(meals) for meals in slot_portions or ()],
         planned_dishes=planned_dishes,
         kept_for_other_days=kept_for_other_days,
         from_home=home.foods if home else None,
@@ -434,7 +438,12 @@ async def ask_and_screen[A: _DayAnswer](
         cook_through(day.meals)
         heat_the_oven(day.meals)
         tidy_wording(day.meals)
+        salt_to_taste(day.meals)  # after it: the salt is in spoons by then
+        taste_a_main(day.meals)
+        sauce_before_pasta(day.meals)
+        allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)
+        enough_oil_for_breading(day.meals)
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day
 
@@ -575,7 +584,7 @@ async def generate_single_day(
             diet_types=req.diet_types,
             youngest=req.youngest,
             language=req.language,
-            owned=[item.name for item in req.stock_items],
+            owned=req.owned,
             mock_context=mock_context,
             max_retries=max_retries,
             refused=refused,
@@ -674,7 +683,7 @@ async def generate_partial_day(
         req.stock_items = eatable(req.stock_items, req)
         req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
         staples = [name for name in staples if may_be_eaten(name, req)]
-    owned = [item.name for item in req.stock_items]
+    owned = req.owned
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     to_use_up = {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
     kept = to_use_up if one_of_many or len(slots_to_generate) > 1 else set()
@@ -734,6 +743,7 @@ async def generate_partial_day(
                 wish=wish,
                 built_on=built_on,
                 slot_portions=slot_portions,
+                slot_people=[req.cooked_for(meals) for meals in slot_portions or ()],
                 bought=bought,
                 favourites=favourites,
                 minutes=minutes,
@@ -935,7 +945,7 @@ async def generate_single_day_with_rag(
         diet_types=req.diet_types,
         youngest=req.youngest,
         language=req.language,
-        owned=[item.name for item in req.stock_items],
+        owned=req.owned,
         # One shot on the RAG path — a screen hit falls back to the standard
         # pipeline (full budget) rather than re-sampling RAG. See the constant.
         max_retries=_RAG_MAX_ALLERGEN_SCREEN_RETRIES,

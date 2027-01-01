@@ -85,7 +85,8 @@ _PLAN: Final = Flow(
                  RULE, "app/services/left_out.py:leave_out_of_the_plan"),
             Step("plan.fridge", "What is at home",
                  "The fridge without food that is out of date, that confirmed plans still need or that "
-                 "somebody must not eat, and with what spoils first marked.",
+                 "somebody must not eat, and with what spoils first marked. Unless the plan is cooked from "
+                 "home, the AI hears only of the food that has to be eaten or was picked to use up.",
                  RULE, "app/services/planned_food.py:stock_for_generation"),
             Step("plan.budget", "Is there AI left for this account",
                  "Every household has a monthly allowance, a trial one for its whole time. "
@@ -128,8 +129,9 @@ _PLAN: Final = Flow(
                  back="Back to the recipes. After the last try the dish is served as it is"),
         ),
         (
-            Step("plan.wording", "Language", "Czech grammar of amounts, spoons and pinches instead of grams, "
-                 "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan.", RULE, "app/services/recipe_wording.py:tidy_wording"),
+            Step("plan.wording", "Language", "Czech and English as a cookbook prints them, spoons and pinches instead of grams, "
+                 "beans from a tin rinsed, pancake batter that is not like water, the oven heated first, linseed oil never in a hot pan, "
+                 "how deep the oil for breaded food has to be, a pinch of salt instead of a teaspoon where broth or soy sauce brings it, a last taste of every savoury lunch and dinner, the sauce before the pasta, and time for cutting and boiling water in the total.", RULE, "app/services/recipe_wording.py:tidy_wording"),
             Step("plan.title", "An honest name", "Takes a food out of the dish's name when the recipe has none of it.",
                  RULE, "app/services/dish_title.py:honest_title"),
             Step("plan.share", "A child's own portion",
@@ -238,8 +240,8 @@ _COOK: Final = Flow(
             Step("cook.rests", "Something is left", "How many portions are left and until when they are good.",
                  PERSON, "app/services/rests.py:rests_of"),
             Step("cook.health", "Apple Health and Health Connect", "An adult's serving, only when every figure is known. "
-                 "Only in the phone apps. Meals cooked before can be added in Settings.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
-            Step("cook.waste", "Thrown away", "What went to waste and why.",
+                 "Only in the phone apps. Meals cooked before can be added in Settings. The phone does not tell us, so there is no number.", OUTSIDE, "frontend/src/health/appleHealth.ts", READY),
+            Step("cook.waste", "Thrown away", "What went to waste and why. Not counted here on purpose.",
                  PERSON, "app/services/fridge_service.py:record_waste_entries"),
         ),
         (Step("cook.moved", "“Not cooking today”", "The meal and the later ones of its kind move by a day.",
@@ -254,7 +256,8 @@ _NUTRITION: Final = Flow(
     "nutrition", KNOWLEDGE, "Energy of a food nobody has asked about yet",
     "The table of nutrients grows by itself, and an unsure answer waits for a person.",
     (
-        (Step("nutrition.table", "The reviewed table", "Czech and English names on the rows of the official French table of foods.",
+        (Step("nutrition.table", "The reviewed table", "Czech and English names on the rows of the official French table of foods, "
+              "read without the words that only say how a food is cut.",
               RULE, "app/core/nutrition_reference.py:nutrition_reference"),),
         (Step("nutrition.missing", "What is missing", "Names in the saved plans that the table lacks, at most 60 a night.",
               RULE, "app/services/nutrition.py:missing_key"),),
@@ -266,6 +269,8 @@ _NUTRITION: Final = Flow(
               PERSON, "app/scripts/food_lookup.py:settle"),),
         (Step("nutrition.usda", "A second official table", "The American one, for foods the French one has not. Recalculated the European way.",
               RULE, "app/scripts/usda_rows.py:european"),),
+        (Step("nutrition.mvt", "A third official table", "The Norwegian one, for parsley root and a few more. Copied unchanged.",
+              RULE, "app/core/nutrition_reference.py:load_reference"),),
     ),
 )
 

@@ -59,7 +59,7 @@ _ONE_PURCHASE: Final = frozenset({
     "20308",  # sauerkraut
     "20172",  # cherry tomato
     "20068",  # tomato paste
-    "20170",  # passata
+    "usda:170460",  # passata
     "20532",  # chickpeas, canned
     "4101",  # sweet potato
     "2007",  # lemon juice
@@ -70,7 +70,8 @@ _ONE_PURCHASE: Final = frozenset({
     "19417",  # whipping cream
     "19431",  # sour cream
     "19600",  # plain yoghurt
-    "19860",  # Greek yoghurt
+    "19860",  # Greek-style yoghurt
+    "usda:171304",  # Greek yoghurt
     "26036",  # salmon, fresh
     "20009",  # carrot
     "20020",  # courgette
@@ -101,6 +102,7 @@ _APART: Final = (
     "bílý jogurt bez laktózy", "lactose-free plain yogurt",
     "zakysaná smetana bez laktózy", "lactose-free sour cream",
     "mozzarella bez laktózy", "lactose-free mozzarella",
+    "tvaroh bez laktózy",
 )
 
 # Shapes that do for plain "těstoviny" and are always dried when a name says no more.
@@ -318,10 +320,53 @@ _HARD_CHEESE: Final = (*_ITALIAN_HARD, *_EMMENTAL, *_CHEDDAR)
 _SEMI_HARD_CHEESE: Final = (*_EDAM, *_GOUDA)
 _BLACK_OLIVES: Final = ("černé olivy", "kalamata olivy", "black olives", "kalamata olives")
 _GREEN_OLIVES: Final = ("zelené olivy", "green olives")
+_SHORT_PASTA: Final = ("penne", "fusilli", "farfalle", "rigatoni", "kolínka", "vřetena", "vrtule", "makarony", "macaroni", "macaroni pasta")
+_LONG_PASTA: Final = ("špagety", "linguine", "spaghetti", "linguine pasta")
+_MILK: Final = ("mléko", "plnotučné mléko", "vlažné mléko", "milk", "whole milk")
+_CREAM: Final = ("smetana ke šlehání", "heavy cream", "double cream", "whipping cream")
+_LETTUCE: Final = ("listový salát", "hlávkový salát", "salát", "ledový salát", "římský salát", "lettuce", "lettuce leaf", "romaine lettuce", "iceberg lettuce")
+_LEAVES: Final = ("mixed salad leaves", "mixed salad greens", "mixed greens", "salad leaves")
+_BREAD: Final = (
+    "bread", "white bread", "bread loaf", "sandwich bread", "toast bread", "bread slice", "white bread slice", "wheat bread",
+    "whole wheat bread", "whole wheat bread slice", "whole grain bread", "brown bread",
+)
+_SUGAR: Final = ("cukr", "třtinový cukr", "sugar", "brown sugar", "light brown sugar", "cane sugar")
+_VEGETABLE_STOCK: Final = ("zeleninový vývar", "vegetable broth", "vegetable stock")
+_BEEF: Final = ("hovězí maso", "hovězí zadní", "beef", "beef chuck", "diced beef chuck")
+_MUSTARD: Final = ("hořčice", "mustard")
+# What two cooks said they use in place of each other without going to the shop
+# (evals/recordings/stand_ins.tsv). Nothing that could bring an allergen or meat the name
+# asked for does not have: no other plant milk, no meat stock for "stock".
 _ANY_OF: Final[tuple[tuple[str, ...], ...]] = (
-    _EDAM, _GOUDA, _EMMENTAL, _CHEDDAR, _ITALIAN_HARD, _BLACK_OLIVES, _GREEN_OLIVES,
-    ("listový salát", "hlávkový salát", "salát"),
+    (*_EDAM, *_GOUDA, "sýr gouda", "edam cheese"), _EMMENTAL, (*_CHEDDAR, "cheddar cheese", "irish cheddar cheese"), _ITALIAN_HARD,
+    _BLACK_OLIVES, _GREEN_OLIVES, _LETTUCE, _LEAVES, _BREAD, _MILK, _CREAM, _SUGAR, _BEEF, _VEGETABLE_STOCK,
     ("toustový chléb", "celozrnný toustový chléb"),
+    ("bageta", "bagueta", "baguette"), ("citron", "lemon"),
+    ("rohlíky", "houska"),
+    ("tortilly", "tortillas", "flour tortilla", "tortilla wrap"),
+    ("rýže", "jasmínová rýže", "basmati rýže", "dlouhozrnná rýže", "rice", "jasmine rice", "basmati rice", "long grain rice", "long grain white rice", "white rice"),
+    ("kulatozrnná rýže", "rýže arborio", "arborio rice"),
+    ("mouka", "pšeničná mouka", "hladká mouka", "polohrubá mouka", "flour", "plain flour", "all-purpose flour", "wheat flour"),
+    ("olej", "rostlinný olej", "slunečnicový olej", "řepkový olej", "vegetable oil", "sunflower oil", "rapeseed oil"),
+    ("sádlo", "vepřové sádlo", "lard"),
+    ("moučkový cukr", "cukr moučka", "powdered sugar"),
+    ("ocet", "octa", "jablečný ocet", "vinný ocet", "vinegar", "white vinegar", "apple cider vinegar", "white wine vinegar", "red wine vinegar"),
+    ("tvaroh", "měkký tvaroh", "jemný tvaroh", "tučný tvaroh", "polotučný tvaroh"),
+    ("zakysaná smetana", "kysaná smetana", "sour cream"),
+    ("hermelín", "sýr hermelín"),
+    ("tofu", "neochucené tofu"),
+    ("mandlové mléko", "mandlový nápoj", "almond milk"), ("sójové mléko", "sójový nápoj", "soy milk"),
+    ("cibule", "červená cibule", "šalotka", "onions", "red onion", "shallots"),
+    ("jarní cibulka", "čerstvá jarní cibulka", "green onions", "spring onion", "scallion"),
+    ("rajčata", "cherry rajčata", "tomatoes", "cherry tomatoes", "roma tomato"),
+    ("loupaná rajčata v plechovce", "drcená rajčata v plechovce", "rajčatové pyré", "drť z rajčat"),
+    ("hrášek", "mražený hrášek", "green peas", "frozen peas", "frozen green peas", "frozen garden peas"),
+    ("canned corn", "frozen corn", "sweet corn"),
+    ("bílé zelí", "hlávkové zelí", "cabbage"),
+    ("tuňák v konzervě", "konzervovaný tuňák v oleji", "tuňák v oleji", "tuňák ve vlastní šťávě"),
+    ("cod", "cod fillet", "white fish fillets"),
+    ("frozen berries", "mixed berries", "frozen mixed berries"),
+    ("rolled oats", "oat flakes"), ("breadcrumbs", "bread crumbs"),
 )
 # What a recipe asks for, and what else does. One way: "olives" are any olives,
 # but black ones are not green.
@@ -331,12 +376,47 @@ _ALSO: Final[tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]] = (
     # The one a kitchen grates by the handful first, Parmesan after it.
     (("strouhaný sýr", "grated cheese", "sýr", "cheese"), ("polotvrdý sýr", *_SEMI_HARD_CHEESE, "tvrdý sýr", *_HARD_CHEESE)),
     (("olivy", "olives"), ("olivy", "olives", *_BLACK_OLIVES, *_GREEN_OLIVES)),
-    (("těstoviny", "suché těstoviny", "pasta", "dried pasta"), _PASTA),
+    (("těstoviny", "suché těstoviny", "sušené těstoviny", "pasta", "dried pasta"), ("těstoviny", "pasta", *_PASTA, "celozrnné těstoviny", "whole wheat pasta")),
+    ((*_SHORT_PASTA, "celozrnné těstoviny", "whole wheat pasta"), ("těstoviny", "pasta", *_SHORT_PASTA)),
+    (_LONG_PASTA, (*_LONG_PASTA, "těstoviny", "pasta")),
     # Not poultry: a recipe that means it says so.
     (("mleté maso", "ground meat", "minced meat"), ("mleté vepřové a hovězí maso", "mleté hovězí maso", "mleté vepřové maso",
                                                     "ground pork and beef", "ground beef", "ground pork")),
-    (("chléb",), ("žitný chléb", "kváskový chléb", "kmínový chléb", "celozrnný chléb")),
-    (("listový salát", "hlávkový salát", "salát"), ("ledový salát", "římský salát")),
+    (("chléb", "celozrnný chléb"), ("chléb", "žitný chléb", "kváskový chléb", "kmínový chléb", "celozrnný chléb")),
+    (("crusty bread", "crusty bread loaf", "sourdough bread", "sourdough bread slice"), ("bread", "baguette")),
+    (("bread",), ("baguette",)),
+    (("celozrnná bageta",), ("bageta",)),
+    (_LEAVES, _LETTUCE),
+    (("lettuce",), _LEAVES),
+    # Skimmed milk does for plain milk, but whole milk may be meant for a small child.
+    (("skimmed milk",), _MILK),
+    (("mléko", "milk"), ("skimmed milk",)),
+    (("smetana na vaření",), _CREAM),
+    # Strained yoghurt thins with a spoon of water, the other way it does not work.
+    (("bílý jogurt", "plain yogurt", "natural irish yogurt"), ("řecký jogurt", "greek yogurt")),
+    (("caster sugar",), ("sugar",)),
+    (("vývar", "kuřecí vývar", "drůbeží vývar", "hovězí vývar", "stock", "broth", "chicken broth"), _VEGETABLE_STOCK),
+    (("drůbeží vývar",), ("kuřecí vývar",)),
+    (("houby", "čerstvé houby"), ("žampiony",)),
+    (("citronová šťáva", "citronová kůra", "lemon juice"), ("citron", "lemon")),
+    (("limetková šťáva", "lime juice"), ("limetka", "lime")),
+    (("pažitka",), ("jarní cibulka",)),
+    (("mražený špenát", "frozen spinach", "baby spinach"), ("špenát", "spinach")),
+    (("red bell pepper",), ("bell pepper",)),
+    (("baby potato",), ("potatoes",)),
+    (("savoy cabbage",), ("cabbage",)),
+    (("crisp apple", "honeycrisp apple"), ("apples",)),
+    (("frozen banana",), ("bananas",)),
+    (("sliced almonds",), ("almonds",)),
+    (("roasted peanut",), ("peanuts",)),
+    (("hrubozrnná hořčice", "dijon mustard", "yellow mustard", "english mustard"), _MUSTARD),
+    (("marmeláda", "ovocná marmeláda", "jam"), ("jahodový džem", "strawberry jam")),
+    (("mixed berries", "frozen berries", "frozen mixed berries", "frozen mixed berry", "mražené ovoce"), ("strawberries", "blueberries", "jahody", "borůvky")),
+    (("smoked ham", "honey glazed ham", "cooked gammon ham"), ("ham",)),
+    (("bacon slice", "smoked bacon lardons", "back bacon", "irish bacon"), ("bacon",)),
+    (("gruyere cheese",), ("swiss cheese",)),
+    (("red leicester cheese",), _CHEDDAR),
+    (("canned butterbeans",), ("canned white beans",)),
 )
 
 
@@ -356,6 +436,59 @@ def does_as_well(key: str) -> tuple[str, ...]:
     tomatoes for another. The best match is always the food itself, so callers
     look for that first."""
     return _does_as_well().get(key, ())
+
+
+# What goes into the basket once although two dishes of the week call it differently, by the two
+# cooks above (evals/recordings/one_line.tsv). The line bears the name that stands first here, the
+# one that does for all the others: a lemon for its juice, whole milk for any, Edam for a grated
+# one. Not one food: each stays apart in the fridge, so "there is no rapeseed oil" leaves the
+# sunflower oil alone.
+_ONE_LINE: Final[tuple[tuple[str, ...], ...]] = (
+    ("hladká mouka", "pšeničná mouka", "plain flour", "flour"),
+    ("slunečnicový olej", "sunflower oil", "řepkový olej", "rapeseed oil", "rostlinný olej"),
+    ("plnotučné mléko", "whole milk", "mléko", "vlažné mléko"),
+    ("heavy cream", "double cream"),
+    ("tvaroh", "měkký tvaroh", "polotučný tvaroh"),
+    ("eidam", "strouhaný eidam", "grated edam"), ("gouda", "strouhaná gouda"), ("ementál", "strouhaný ementál"),
+    ("čedar", "irish cheddar cheese", "strouhaný čedar", "grated cheddar"),
+    ("hlávkový salát", "listový salát", "salát", "lettuce", "lettuce leaf"),
+    ("mixed salad leaves", "mixed salad greens", "mixed greens", "salad leaves"),
+    ("mražený hrášek", "frozen peas", "frozen green peas", "frozen garden peas", "hrášek", "green peas"),
+    ("rýže", "rice", "white rice", "dlouhozrnná rýže", "long grain rice"),
+    ("loupaná rajčata v plechovce", "drť z rajčat"),
+    ("tuňák v oleji", "konzervovaný tuňák v oleji", "tuňák v konzervě"),
+    ("citron", "lemon", "citronová šťáva"), ("limetka", "lime", "limetková šťáva"),
+    ("tomatoes", "roma tomato"),
+    ("green onions", "spring onion", "scallion"),
+    ("white bread", "bread", "bread loaf", "bread slice", "white bread slice"),
+    ("whole wheat bread", "whole grain bread", "wheat bread", "brown bread", "whole wheat bread slice"),
+    ("flour tortilla", "tortillas"), ("bageta", "bagueta"),
+    ("brown sugar", "light brown sugar"),
+    ("frozen mixed berries", "mixed berries"),
+    ("ocet", "octa", "white vinegar", "vinegar"),
+    ("tofu", "neochucené tofu"), ("bacon", "bacon slice"), ("rolled oats", "oat flakes"), ("breadcrumbs", "bread crumbs"),
+)
+
+
+@lru_cache(maxsize=1)
+def _lines() -> dict[str, tuple[str, int]]:
+    """A food_key to the first of its group in _ONE_LINE and its own place there."""
+    found: dict[str, tuple[str, int]] = {}
+    for group in _ONE_LINE:
+        keys = dict.fromkeys(map(food_key, group))
+        found.update({key: (next(iter(keys)), place) for place, key in enumerate(keys)})
+    return found
+
+
+def line_key(name: str) -> str:
+    """The food_key of the shopping list: two names share it when one purchase does for both."""
+    key = food_key(name)
+    return _lines().get(key, (key, 0))[0]
+
+
+def place_on_line(name: str) -> int:
+    """Which name a line bears: the one with the lowest number."""
+    return _lines().get(food_key(name), ("", 0))[1]
 
 
 def is_water(name: str, name_en: str | None = None) -> bool:

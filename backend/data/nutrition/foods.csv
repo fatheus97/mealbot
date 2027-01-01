@@ -29,11 +29,15 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 4022,"Potato flakes, dehydrated, plain",346,1460,8,0.41,73.5,0,8.05,2.35,0,0,0,C
 4023,"Potato, new, raw",76.4,323,1.94,0.3,15.8,0,1.35,0.2,0,0,0,D
 4044,"French fries or chips, frozen, pre-fried, raw, to cook in the oven",142,595,2.38,4.73,21,0,2.77,0.38,0,0,0,B
+4049,"Potato, croquette, frozen, raw",164,688,2.52,6.59,22.4,0,2.43,0.59,0,0,0,A
 4090,Potato starch,348,1480,0,0.2,86.3,0,0.55,,0,0,0,D
 4101,"Sweet potato, raw",81.2,343,1.57,0.05,17.1,0,3,4.18,0,0,0,B
 5000,"Beer, dark",40.5,170,0.43,0,4.1,,0,4.1,3.19,0,1,D
 5001,"Beer, regular (4-5° alcohol)",39,163,0.39,0,3.12,,0,0.05,3.57,0,1,D
 5003,Cider (average),36.5,153,0.075,0,3.67,0.44,0,3.23,3.18,,1,D
+5004,Shandy (beer + lemonade),39,164,0,0,6.33,0.004,0,5.4,1.95,,0,D
+5009,"Beer, white",60.9,256,0.5,0,7.55,0,0,0,4.09,0.042,1,A
+5010,"Beer, special (5-6° alcohol)",56,234,0.48,0,4.55,,0,0,5.13,,1,A
 5030,"Beer, alcohol-free (<1,2° alcohol), without added sugars, flavoured or unflavoured",29.4,125,0.2,0.053,6.08,0.01,0,3.27,0.62,,1,A
 5201,"Wine, white, sparkling",72.3,300,0.1,0,1.78,,0,1.78,9.26,,0,D
 5214,"Wine, red",75.7,314,0.16,0,0,0,0,0,10.8,0.037,1,A
@@ -83,6 +87,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 7525,"Grissini or bread stick, plain (without sesame)",428,1800,12.5,10.5,68.8,0,4.25,1.93,0,0,0,A
 7603,Croissant (average),417,1750,7.19,22.1,46.2,0,2.41,7.49,0,0.11,0,D
 7619,"Croissant, pure butter (average)",420,1760,7.25,22.6,45.7,0,2.5,7.3,0,0.1,0,D
+7730,"Chocolate croissant, from bakery",423,1770,8.19,22.5,45.4,0,3,12.8,0,0.18,0,A
 7746,Brioche (average),363,1530,8.41,13,52.1,0,1.94,13.9,0,0.088,0,D
 7813,"Maize/corn tortilla wrap, to be filled",316,1330,6.67,5.57,58,0,3.57,2.37,0,0,0,A
 7815,"Wheat tortilla wrap, to be filled",320,1350,8.79,7.48,53,0,2.89,2.12,0,0,0,A
@@ -106,6 +111,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 9341,"Quinoa, boiled/cooked in water, no added salt",149,631,5,1.1,27.9,0,3.8,0.87,0,0,0,A
 9345,"Amaranth, raw",369,1560,14.5,7.02,58.6,0,6.7,1.68,0,0,0,B
 9380,"Buckwheat, wholegrain, raw",362,1530,13.3,3.4,67.5,0,4,,0,0,0,C
+9390,"Rye, wholegrain, raw",332,1400,11.1,1.63,60.8,0,15.1,0.98,0,0,0,B
 9415,"Wheat flour, type 150",342,1450,12.2,1.52,64.9,0,10.2,1.77,0,0,0,B
 9435,"Wheat flour, type 65",346,1470,11,1,71.5,0,3.5,1.5,0,0,0,C
 9436,"Wheat flour, type 55 (for bread)",350,1480,9.9,1,73.7,0,3.2,1.5,0,0,0,A
@@ -387,23 +393,27 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 17440,Sunflower oil,900,3700,0.25,100,0,0,0,0,0,0,1,C
 18004,"Coffee, non instant no added sugars, ready-to-drink",5.78,24.5,0.25,0.018,1.35,0,0,0,0,0.078,1,D
 18005,"Coffee, powder, instant",291,1230,18.5,1.1,41.9,0,20,0,0,,0,D
+18009,"Mineral sparkling water, bottled, lightly mineralized (average)",0.0036,0.015,0,0,0.00091,0,0,0,0,0,0,D
 18010,"Lemonade, with sugar(s)",33,140,0.000022,0.000021,8.24,0,0.14,8.22,0,0,1,A
-18011,Coconut water,11.8,49.8,0.25,0,3.33,0.7,0,2.48,0,0.051,1,A
 18017,"Syrup, to be diluted, with sugar(s)",252,1070,0.25,0,62.5,0,0,58.8,0,0.45,1,A
+18018,"Cola, with sugar(s)",40.1,170,0.000026,0.000023,10,0,0.000057,10,0,,0,A
 18041,Coconut milk,199,821,1.94,19.2,4.29,0,0.75,2.5,0,0,0,C
+18060,"Cola, without added sugars and with sweetener(s)",1.04,4.43,0.000019,0.00002,0.25,0,0.000038,0.04,0,0.019,0,B
 18071,"Espresso coffee non instant coffee, no added sugars, ready-to-drink",6.54,27.5,0.25,0.2,1.16,0,0,0,0,0.033,1,D
 18100,"Cocoa powder, no added sugars, powder, instant",387,1610,22.4,20.6,11.6,0,29.5,0.9,0,2.4,1,A
 18101,"Cocoa or chocolate powder, for beverages, with sugar(s)",379,1600,6.65,3.29,75.6,0,10.5,67.9,0,,0,A
-18107,"Almond drink, plain, no added sugars, not fortified, prepacked",35.8,148,1.06,3.2,0.68,0,0,0,0,0.019,1,B
-18111,"Almond drink, prepacked (average)",35.8,148,1.06,3.2,0.68,0,0,0,0,0.019,1,D
 18112,"Plant-based drink, prepacked (average)",43.6,182,2.91,2.33,2.38,0.0025,0.63,1.32,0,0.12,0,D
 18154,"Black tea, brewed, no added sugars",1.26,5.36,0,0.007,0.3,0,0,0,0,0,0,D
+18155,"Green tea, brewed, no added sugars",5.1,21.7,0,0,1.09,0,0,,0,0.25,0,A
+18344,"Tonic drink, with sugar(s)",33.1,141,0,0,8.27,0,0.14,8.21,0,0,1,A
+18352,"Energy drink, with sugar(s)",40.9,174,0.095,0,10.2,0,0.11,10.2,0,0,1,A
 18899,"Oat drink, plain, no added sugar, not fortified, prepacked",41,173,0.25,1.1,7.78,0,0,5,0,0,1,A
 18900,"Soy drink, plain, not fortified, prepacked",42.4,177,3.5,2.1,1.87,0,0.71,0.53,0,0.18,1,A
 18902,"Soy drink, flavoured, with sugar(s), not fortified, prepacked",61.9,260,3.38,1.8,7.54,0,0.73,5.98,0,0.18,1,A
 18904,"Rice drink, plain, prepacked",52.2,221,0.25,1,10.8,0,0,5.6,0,0,1,A
 18907,"Coconut drink, plain, prepacked",29.9,124,0.25,2.1,2.75,0,0,2.46,0,0.0063,1,A
 19016,"Milk, whole (average)",63.9,267,3.35,3.49,4.78,0,0,4.29,0,0.00049,0,D
+19021,"Milk powder, whole",508,2130,26,26.2,42,0,0,39.9,0,0,1,D
 19027,"Condensed milk, with sugar(s), whole",327,1380,7.54,7.87,56.5,0,0,56.5,0,0,1,D
 19033,"Milk, semi-skimmed (average)",47.5,200,3.38,1.55,4.97,0,0,4.91,0,0.026,0,D
 19051,"Milk, skimmed, pasteurised",32.7,139,3.3,0.08,4.7,0,0,4.7,0,0,1,D
@@ -446,6 +456,7 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20020,"Courgette or zucchini, flesh and skin, raw",16.7,70.1,1.21,0.32,1.75,0.014,1,1.74,0,,0,D
 20022,"Watercress, raw",15.5,65.7,2.3,0.1,1.11,,0.5,0.2,0,,0,D
 20023,"Celery stalk, raw",15.4,64.2,0.63,0,2.41,0.8,2.2,1.3,0,0.047,1,A
+20026,"Chicory, raw",16.6,70,1.19,0,2.83,0,1.1,2.4,0,0.02,1,A
 20028,"Fennel, raw",18.2,76.1,1,0,2.63,0,2.6,2.2,0,0.071,1,A
 20031,"Lettuce, raw",14.7,61.5,1.35,0.2,1.22,,1.1,0.73,0,0.14,0,C
 20034,"Onion, raw",39,164,1.1,0.62,6.25,,1.7,4.8,0,0.21,0,B
@@ -475,7 +486,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20084,"Garden peas, frozen, raw",77.9,328,5.86,0.4,9.5,,6.45,3.75,0,,0,C
 20085,"Sweet pepper, green, raw",22.5,93.9,0.81,0,3.43,0,3.2,3,0,0.27,1,A
 20087,"Sweet pepper, red, raw",33.6,141,1.06,0,5.98,1,3.2,4.8,0,0.45,1,A
-20089,"Radish, black, raw",28.2,119,0.94,0,5.52,0,1.2,4.3,0,0.0042,1,A
 20091,"Beetroot, raw",40.2,169,1.61,0.17,6.34,,2.8,6.34,0,0.43,0,C
 20093,"Garden peas and carrots, canned, drained",53.8,227,2.52,0.37,8.58,0.039,3.08,3.32,0,,0,C
 20097,"Shallot, raw",61.7,261,1.81,0,12.2,0,2.6,3.3,0,0.2,1,A
@@ -494,7 +504,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20167,"Chinese cabbage (nappa cabbage), raw",16.4,69.2,1.25,0.2,2.1,,0.73,0.82,0,,0,D
 20168,"Sweet pepper, yellow, raw",29.4,124,0.94,0.3,4.73,0,1.2,4.3,0,1.1,1,A
 20169,"Tomato flesh without skin, canned",22.6,95.1,1.2,0,3.63,0,1.8,3.2,0,0.45,1,A
-20170,"Tomato puree, canned",47.6,202,1.5,0.2,8.42,0.011,1.6,3.3,0,1,0,D
 20171,"Cos or romaine lettuce, raw",17.2,71.8,1.23,0.3,1.35,,2.1,1.19,0,,0,D
 20172,"Tomato, cherry, raw",31.8,135,1.31,0,5.62,0,1.2,4.8,0,0.56,1,B
 20173,"Snow pea, raw",43,181,2.8,0.2,6.2,,2.6,4,0,,0,D
@@ -565,6 +574,9 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 23424,"Puff pastry, pure butter, prepacked, raw",370,1550,6,20,40,0,3,3,0,0,1,C
 23440,"Shortbread dough, prepacked, raw",419,1750,5.31,21.8,50,0,0.95,13,0,0,1,D
 23799,"Crepe, plain, prepacked, refrigerated",257,1080,6.31,6.8,41.6,0,2.2,19.1,0,0,1,A
+23880,"Doughnut, plain, sprinkled with sugar",404,1690,7.25,23.7,39.4,0,2,10.7,0,0.076,0,A
+23951,"Muffin, with fruits (e.g. blueberries), prepacked",397,1660,4.81,19.9,49.1,0,1.34,31.7,0,,1,A
+23952,"Muffin, with chocolate, prepacked",444,1860,5.58,23,52.5,0,2.42,30.2,0,0,1,A
 24000,Biscuit (cookie),433,1820,7.83,13.8,67.8,0,3,25,0,0,1,D
 24001,"Biscuit (cookie), plain",438,1850,7.13,11.5,74.9,0,3.3,25.4,0,0,1,A
 24009,Speculoos biscuit,476,2000,5.63,18.1,71.2,0,3,32.5,0,0,1,A
@@ -579,6 +591,9 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 25181,"Fresh pasta, stuffed with cheese (e.g. ravioli, prepacked, raw",268,1130,11.3,7.69,37.3,0,2.23,3.83,0,,0,A
 25182,"Fresh pasta, stuffed with cheese and vegetables (e.g. ravioli), prepacked, raw",262,1110,9.98,5.69,41.4,0,2.87,3.46,0,,0,A
 25222,"Meat balls, pork and beef (Swedish-style), prepacked, cooked",258,1070,14.4,18.6,7.7,0,0,0.8,0,0.63,0,A
+25404,"Pizza, cheese and tomato (Margherita), prepacked",224,944,8.7,7.41,29.6,0.02,2.27,3.43,0,0,1,A
+25435,"Pizza, ham and cheese, prepacked",228,956,10.7,8.49,26.2,0.069,1.95,3.7,0,0,1,A
+25462,"Pizza, chorizo or salami, prepacked",236,991,9.88,10.4,24.7,0,2.09,3.57,0,0,1,A
 25525,Tomato sauce for pizza,41.5,174,2.04,0.75,4.71,,2.81,4.57,0,0.8,0,D
 25596,"Plant-based burger or steak from soybean and vegetables, prepacked",175,732,14.4,8.1,8.36,0,4.97,3.45,0,0.44,1,A
 25598,"Seitan, prepacked",134,566,20.6,2.5,6.74,0,0.9,0.81,0,0.16,0,A
@@ -600,14 +615,13 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 26035,"European pilchard or sardine, in tomato sauce, canned, drained",194,811,20.2,11.6,1.83,0,1,0.5,0,,0,C
 26036,"Salmon, raw, farmed",193,806,20.5,12.4,0,0,0,0,0,0,1,B
 26037,"Salmon, smoked",184,768,22.2,10.5,0.13,0,0.26,0.13,0,0,0,A
-26039,"Tuna, canned in brine, drained",143,602,26.8,3.94,0,0,0,0,0,0,0,C
 26040,"European pilchard or sardine, in olive oil, canned, drained",224,936,23.3,14.5,0.11,0,0,0,0,0,0,A
 26043,"Cod, raw",77.4,328,18.1,0.57,0,0,0,0,0,0,1,B
 26044,"European hake, raw",82.6,349,17.6,1.35,0,0,0,0,0,0,1,D
 26046,"Surimi, on sticks, in slices or grated, crab flavour",117,492,7.54,4.33,11.8,0,0.73,2.71,0,0,1,A
 26051,"Mackerel, raw",198,823,18.1,13.5,0.93,0,0,0,0,0,1,B
-26053,"Tuna, raw",155,654,24,5.38,2.72,0,0,0,0,0,1,D
 26055,"European plaice, raw",88.6,375,20,0.94,0,0,0,0,0,0,1,B
+26064,"Yellowfin tuna, raw",112,476,25,0.94,1,0,0,0,0,0,1,D
 26065,"European pilchard or sardine, raw",160,671,19.5,9.17,0,0,0,0,0,0,1,D
 26082,"Swordfish, raw",134,560,18.9,5.97,1,0,0,0,0,0,1,D
 26087,"Mackerel, smoked",289,1200,19.8,22.9,0.92,0,0,0,0,0,1,D
@@ -631,13 +645,12 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 27024,"Pike-perch, raw",87.2,369,18.3,1.08,1.06,0,0,0,0,0,1,D
 27029,"Trout, smoked, farmed",171,717,22.3,7.69,3.17,0,0.28,0.21,0,0,0,B
 28001,"Pork, shoulder, raw",178,743,18.9,11.2,0.38,0,0,0,0,0,0,D
-28002,"Pork, belly, raw",253,1050,17,20.5,0,0,0,0,0,0,1,D
 28100,"Pork, chop, raw",164,687,19.8,9.3,0.38,0,0,0,0,0,0,D
 28204,"Pork, filet mignon, raw",123,519,21.2,4.09,0.4,0,0,0,0,0,0,D
 28302,"Pork, loin, raw",238,987,17.1,18.8,0.1,0,0,0,0,0,0,D
 28460,"Pork, ham escalope, raw",129,541,21.5,4.76,0,0,0,0,0,0,0,D
 28473,"Pork, way leg, without rind, fat and bone, raw",141,592,20.9,6.3,0.28,0,0,0.28,0,0,0,A
-28476,"Pork, 80/20 trimming, raw",293,1210,17.3,24.7,0.26,0,0,0.26,0,0,0,A
+28479,"Pork, belly, flank removed, raw",323,1340,15.9,28.7,0.22,0,0,0.22,0,0,0,A
 28480,"Pork, eye of shortloin, raw",146,615,22.3,6.2,0.37,0,0,0.37,0,0,0,A
 28502,"Pork belly, cured, smoked, raw",303,1250,15.6,26.1,0.79,0,1,0.75,0,0,0,A
 28803,"Cooked ham, smoked",135,569,20,5.8,0.79,0,0.1,0.62,0,0,0,A
@@ -693,7 +706,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 32140,Oat flakes,369,1550,11.4,7.82,57.7,0,11.2,1.04,0,0,0,A
 32141,"Muesli, not fortified (average food)",409,1720,9.63,11.6,61.8,0,8.36,17.2,0,0.67,0,D
 32145,"Granola with nuts and/or seeds only, not fortified",450,1890,10,16.5,61.2,0,6.7,17.2,0,1.27,0,A
-36002,"Chicken, leg, meat and skin, raw",192,799,17.3,13.5,0,0,0,0,0,0.39,1,A
 36003,"Chicken, meat, raw",109,462,20.9,2.89,0,0,0,0,0,0,0,D
 36017,"Chicken, breast, without skin, raw",110,464,23.4,1.5,0,0,0,0,0,0.75,1,A
 36018,"Chicken, breast, without skin, grilled/pan-fried",141,598,30.1,2,0,0,0,0,0,0.92,1,A

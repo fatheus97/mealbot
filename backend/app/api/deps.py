@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
+from time import monotonic
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -15,7 +16,7 @@ from app.core.security import ALGORITHM
 from app.db import get_session
 from app.llm.usage import LlmCallUsage, capture_llm_usage
 from app.models.db_models import AuthSession, User
-from app.services.rule_counts import capture_rules, save_rule_counts
+from app.services.rule_counts import capture_rules, count_wait, save_rule_counts
 from app.services.token_usage import USAGE_SURFACES, record_failed_usage
 
 logger = logging.getLogger(__name__)
@@ -225,6 +226,8 @@ async def require_generation_budget(
     if usage_budget.is_over_budget(budget):
         now = datetime.now(UTC).replace(tzinfo=None)
         retry_after = max(0, int((budget.reset_at - now).total_seconds()))
+        locale = resolve_locale(request)
+        await save_rule_counts(session, {"cap_reached": 1})
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
@@ -237,9 +240,7 @@ async def require_generation_budget(
                 # resolve_locale is the error handler's own precedence: the UI
                 # language in Accept-Language, then User.language (stamped by
                 # get_current_user upstream), then English.
-                "user_detail": usage_budget.cap_reached_message(
-                    budget, resolve_locale(request)
-                ),
+                "user_detail": usage_budget.cap_reached_message(budget, locale),
                 "code": "usage_cap_reached",
                 "tier": budget.tier,
                 "cap_eur": budget.cap_eur,
@@ -265,7 +266,7 @@ def usage_capture(surface: str) -> Callable[..., AsyncIterator[list[LlmCallUsage
     When the handler raises, its calls are recorded here: they were paid for, and
     a request that always fails (a diet the model cannot keep to) would otherwise
     never reach the monthly cap. What our rules caught in the answers is saved here
-    either way (services/rule_counts.py).
+    either way, and so is how long the person waited (services/rule_counts.py).
     """
     if surface not in USAGE_SURFACES:
         raise ValueError(f"unknown usage surface {surface!r}")
@@ -274,13 +275,20 @@ def usage_capture(surface: str) -> Callable[..., AsyncIterator[list[LlmCallUsage
         current_user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session),
     ) -> AsyncIterator[list[LlmCallUsage]]:
         user_id = current_user.id  # now: the rollback below expires the row
+        started = monotonic()
         with capture_llm_usage() as bucket, capture_rules() as counts:
             try:
                 yield bucket
-            except Exception:
+            except Exception as exc:
+                # A 4xx is about the request, like a missing consent.
+                if not isinstance(exc, HTTPException) or exc.status_code >= 500:
+                    counts[f"failed.{surface}"] += 1
                 if user_id is not None:
                     await record_failed_usage(session, user_id=user_id, surface=surface, usages=bucket)
                 raise
+            else:
+                if bucket:  # else no AI was asked, as with a shop's own receipt
+                    count_wait(counts, surface, monotonic() - started)
             finally:
                 await save_rule_counts(session, counts)
 

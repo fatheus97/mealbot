@@ -356,6 +356,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "pitta", "bap", "crumpet", "pumpernickel", "ryvita", "digestive", "oreo", "savoiardi", "biscotti",
         "cannoli", "eclair", "éclair", "profiterole", "pain au chocolat", "semola", "kecap manis",
         "pilsner", "guinness", "crabstick", "worcester sauce", "bran flake",
+        "ipa", "porter", "shandy", "radler",
     ),
     Allergen.CRUSTACEANS: (
         "seafood", "shellfish", "bisque", "langostino", "kimchi", "xo sauce",
@@ -382,7 +383,7 @@ PRODUCT_TERMS: dict[Allergen, tuple[str, ...]] = {
         "lox", "nuoc mam", "nam pla", "fishcake", "crabstick", "worcester sauce",
     ),
     Allergen.PEANUTS: (
-        "monkey nut", "mixed nut", "trail mix",
+        "monkey nut", "mixed nut", "trail mix", "nut mix", "assorted nut", "party nut", "salted nut",
     ),
     Allergen.SOYBEANS: (
         "teriyaki", "hoisin", "ponzu", "gochujang", "doubanjiang",

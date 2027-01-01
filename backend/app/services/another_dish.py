@@ -195,6 +195,18 @@ def wants_it_used_up(said: str) -> bool:
     return _USE_UP.search(_plain(said)) is not None
 
 
+_FROM_HOME: Final = re.compile(
+    r"\b(?:doma|ledni\w+|lednick\w+|chladnick\w+|mraz\w+|zasob\w*|spiz\w*|co mam\w*|nemusi\w* nakup\w+|nechc\w+ nakup\w+|bez nakup\w*"
+    r"|at home|fridge|freezer|pantry|(?:what(?:ever)?|food|(?:any|every)?thing|things|stuff|ingredients) (?:i|we)(?: already)? have(?! never| not)|have to use(?! (?:an?|my|less|fewer|more|no)\b)|no shopping)\b",
+)
+
+
+def speaks_of_home(said: str | None) -> bool:
+    """They mean food they have, so the next dish is made knowing all of it. "Not from the
+    fridge" counts too: it only makes the fridge known, as it was for every dish before."""
+    return said is not None and (wants_it_used_up(said) or _FROM_HOME.search(_plain(said)) is not None)
+
+
 def asks_for(dish: TriedDish, said: str | None) -> bool:
     """Whether they name ``dish`` or its side: "guláš z toho otevřeného masa"."""
     said = said or ""

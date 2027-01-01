@@ -111,7 +111,7 @@ Other rules:
 {%- endif %}
 {%- if slot_portions and slot_portions[loop.index0] > 1 %}
        COOK A LARGER BATCH of this meal — {{ slot_portions[loop.index0] }}× the usual:
-       give ingredient amounts for {{ people_count * slot_portions[loop.index0] }} people
+       give ingredient amounts for {{ slot_people[loop.index0] }} people
        ({{ slot_portions[loop.index0] }} servings-worth{% if from_home and from_home[loop.index0] %}, so {{ slot_portions[loop.index0] }}× the amounts on its line{% endif %}), because the extra portion is
        deliberately kept as leftovers for another day. Restate the SCALED amount
        inline in every step — the steps must agree with the ingredient list.

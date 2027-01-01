@@ -88,7 +88,7 @@ function LiveNumber({ live }: { live: WorkflowLive }) {
       <span style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}>
         <span>{live.label}{live.ever && <span style={small}> (as of today)</span>}</span>
         <span style={{ fontWeight: 600, color: colors.text, whiteSpace: "nowrap" }}>
-          {live.of === 0 ? "none yet" : live.unit === "czk" ? czk(live.value) : count(live.value)}
+          {live.of === 0 ? "none yet" : live.unit === "czk" ? czk(live.value) : live.unit === "seconds" ? `${live.value.toFixed(1)} s` : count(live.value)}
           {!!live.of && ` of ${count(live.of)}`}
           {share !== null && <span style={{ ...small, fontWeight: 400 }}> · {percent(live.value, live.of!)}</span>}
         </span>

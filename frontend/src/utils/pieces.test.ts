@@ -162,6 +162,10 @@ describe('formatRecipeAmount', () => {
     [10, 'garlic clove', '2 stroužky (10 g)'],
     [5, 'garlic', '1 stroužek (5 g)'],
     [30, 'garlic', '6 stroužků (30 g)'],
+    [10, 'fresh basil', 'hrst (10 g)'],
+    [20, 'flat-leaf parsley', 'hrst (20 g)'],
+    [5, 'chives', '1 lžíce (5 g)'],
+    [10, 'fresh rosemary', '1,5 lžíce (10 g)'],
   ])('says %d g of %s by the spoon', (grams, name, expected) => {
     expect(text(grams, name)).toBe(expected);
   });
@@ -174,6 +178,10 @@ describe('formatRecipeAmount', () => {
     [100, 'ginger'],
     [10, 'ginger ale'],
     [30, 'butter bean'],
+    [30, 'fresh parsley'], // a bunch
+    [10, 'basil'], // as dried as fresh, and the steps leave it too
+    [10, 'dried mint'],
+    [20, 'parsley root'],
     [30, 'peanut oil cake'],
     [0, 'olive oil'],
     [Number.NaN, 'olive oil'],

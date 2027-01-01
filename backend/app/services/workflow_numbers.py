@@ -23,7 +23,7 @@ from app.core.dietary_reference import ALLERGEN_INFO
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.storage_reference import storage_reference
-from app.core.workflow_evals import EVALS
+from app.core.workflow_evals import EVALS, SAME_RULE
 from app.core.workflows import FLOWS, Step
 from app.models.db_models import (
     BillingAlert,
@@ -45,6 +45,7 @@ from app.models.workflow_schemas import FlowOut, Live, MeasuredOut, StepOut, Wor
 from app.services.learned_foods import learned_table
 from app.services.llm_cost import cost_of
 from app.services.nutrition import Learned, day_nutrition
+from app.services.rule_counts import LONG_WAIT
 from app.services.usage_stats import ever_subscribed, pays_now
 
 logger = logging.getLogger(__name__)
@@ -128,6 +129,17 @@ async def _plans(session: AsyncSession, since: datetime, out: Numbers) -> None:
     out["plan.confirmed"].append(Live(label="Plans confirmed", value=confirmed, of=await _count(session, MachineGeneration, *generated)))
     cooked = (col(MealEntry.cooked_at) >= since,)
     out["cook.done"].append(Live(label="Meals cooked", value=await _count(session, MealEntry, *cooked)))
+    # The one number that says whether a plan was any good. A day that is over in UTC is over for everybody we have.
+    on = col(MealPlan.start_date) + col(MealEntry.day_index) - 1
+    planned, eaten = (await session.execute(
+        select(func.count(), func.count(col(MealEntry.cooked_at)))
+        .select_from(MealEntry).join(MealPlan, col(MealPlan.id) == col(MealEntry.meal_plan_id))
+        .where(col(MealPlan.kind) == "planned", col(MealPlan.confirmed_at).is_not(None), on >= since.date(), on < datetime.now(UTC).date())
+    )).one()
+    out["cook.done"].append(Live(label="Cooked, of the meals planned for days that are over", value=eaten, of=planned))
+    made = await _count(session, MachineGeneration, col(MachineGeneration.surface) == "single_recipe", col(MachineGeneration.created_at) >= since)
+    kept = await _count(session, MealPlan, col(MealPlan.kind) == "cook_now", col(MealPlan.created_at) >= since)
+    out["now.write"].append(Live(label="Recipes cooked or kept", value=min(kept, made), of=made))
     out["cook.rests"].append(Live(
         label="Meals with portions left", value=await _count(session, MealEntry, col(MealEntry.rest_portions).is_not(None)), ever=True,
     ))
@@ -265,6 +277,7 @@ async def _knowledge(session: AsyncSession, out: Numbers) -> None:
         Live(label="Foods", value=len(ref.foods), ever=True), Live(label="Names for them", value=len(ref.aliases), ever=True),
     ]
     settled, both = col(LearnedFood.food).is_not(None), col(LearnedFood.other_food).is_not(None)
+    out["nutrition.missing"].append(Live(label="Names looked at so far", value=await _count(session, LearnedFood), ever=True))
     out["nutrition.agree"].append(Live(label="Foods added by the nightly job", value=await _count(session, LearnedFood, settled, ~both), ever=True))
     out["nutrition.asks"].append(Live(label="Waiting for a decision", value=await _count(session, LearnedFood, both), ever=True))
     out["names.table"] += [
@@ -289,16 +302,45 @@ async def _knowledge(session: AsyncSession, out: Numbers) -> None:
     out["safe.opened"].append(Live(label="Foods that go off sooner once opened", value=len(storage.opened), ever=True))
 
 
+def _came_by(source: str, campaign: str, page: str) -> str:
+    """Only our ads carry a campaign, and ChatGPT tags its links itself. A page made
+    for searching names itself (countStep.ts), the front page does not."""
+    if campaign:
+        return "ad"
+    if source in {"facebook", "instagram", "meta"}:
+        return "post"
+    if source == "chatgpt.com":
+        return "chat"
+    return "page" if page and not source else ""
+
+
 async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> None:
-    steps = dict((await session.execute(
-        select(col(PageStepCount.step), func.sum(col(PageStepCount.count)))
-        .where(col(PageStepCount.day) >= since.date()).group_by(col(PageStepCount.step))
-    )).tuples().all())
-    visits = steps.get("landing", 0)
+    steps: Counter[str] = Counter()
+    came: Counter[str] = Counter()
+    for step, source, campaign, page, count in (await session.execute(
+        select(
+            col(PageStepCount.step), col(PageStepCount.utm_source), col(PageStepCount.utm_campaign),
+            col(PageStepCount.utm_content), func.sum(col(PageStepCount.count)),
+        ).where(col(PageStepCount.day) >= since.date()).group_by(
+            col(PageStepCount.step), col(PageStepCount.utm_source), col(PageStepCount.utm_campaign), col(PageStepCount.utm_content),
+        )
+    )).tuples():
+        steps[step] += count
+        if step == "landing":
+            came[_came_by(source, campaign, page)] += count
+    visits = steps["landing"]
     out["customer.page"].append(Live(label="Visits", value=visits))
+    for step, label, way in (
+        ("customer.ads", "Visits through an ad", "ad"),
+        ("customer.posts", "Visits through a link on our Facebook or Instagram", "post"),
+        ("customer.search", "Visits that began on a page made for searching", "page"),
+        ("customer.search", "Visits from ChatGPT", "chat"),
+        ("customer.page", "Of them nobody knows from where", ""),
+    ):
+        out[step].append(Live(label=label, value=came[way], of=visits))
     out["customer.signup"] += [
-        Live(label="Opened the form", value=min(visits, steps.get("register_open", 0)), of=visits),
-        Live(label="Made an account", value=min(visits, steps.get("register_sent", 0)), of=visits),
+        Live(label="Opened the form", value=min(visits, steps["register_open"]), of=visits),
+        Live(label="Made an account", value=min(visits, steps["register_sent"]), of=visits),
     ]
     # Us and the people we let in for free are no customers.
     new = (col(User.created_at) >= since, ~col(User.is_admin), ~col(User.is_comped))
@@ -313,8 +355,9 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
     out["customer.sale"].append(Live(label="Payments", value=await _count(session, SaleRecord, col(SaleRecord.occurred_at) >= since)))
 
 
-#: The first day anything in RuleCount is from.
+#: The first day anything in RuleCount is from, and the first whole day of its later rows.
 _RULES_FROM: Final = date(2026, 12, 30)
+_STEPS_FROM: Final = date(2027, 1, 1)
 
 
 async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
@@ -322,7 +365,7 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
     n = Counter(dict((await session.execute(
         select(col(RuleCount.rule), func.sum(col(RuleCount.count))).where(col(RuleCount.day) >= since).group_by(col(RuleCount.rule))
     )).tuples().all()))
-    begun = f", counted since {_RULES_FROM:%d %B %Y}" if since < _RULES_FROM else ""
+    begun, later = (f", counted since {day:%d %B %Y}" if since < day else "" for day in (_RULES_FROM, _STEPS_FROM))
     for step, label, rule, of in (
         ("plan.menu", "Not usable, or too late", "menus_failed", "menus_asked"),
         ("plan.settle", "Dishes taken out for what somebody must not eat", "titles_excluded", "titles_read"),
@@ -333,6 +376,30 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
         ("meal.again", "Dishes offered that were the same one again", "dishes_again", "dishes_offered"),
     ):
         out[step].append(Live(label=label + begun, value=n[rule], of=n[of]))
+    added = await _count(
+        session, MachineGeneration, col(MachineGeneration.surface) == "add_meal",
+        col(MachineGeneration.created_at) >= datetime.combine(max(since, _RULES_FROM), time(), UTC),
+    )
+    out["meal.offered"].append(Live(label="Said yes to" + begun, value=min(added, n["dishes_offered"]), of=n["dishes_offered"]))
+    out["scan.question"] += [
+        Live(label="Questions asked" + later, value=n["names_asked"]),
+        Live(label="Answered" + later, value=min(n["names_answered"], n["names_asked"]), of=n["names_asked"]),
+    ]
+    for surface, step in AI_STEPS.items():
+        if surface == "food_lookup":  # at night, nobody waits
+            continue
+        answered, failed = n[f"answered.{surface}"], n[f"failed.{surface}"]
+        if answered:
+            out[step].append(Live(label="Until the answer, on average" + later, value=n[f"seconds.{surface}"] / answered, unit="seconds"))
+        out[step] += [
+            Live(label=f"Waited over {LONG_WAIT} seconds" + later, value=n[f"slow.{surface}"], of=answered),
+            Live(label="Ended in an error" + later, value=failed, of=answered + failed),
+        ]
+    out["plan.menu"].append(Live(
+        label="Grams of food that would spoil during the plan, cooked in time" + later, value=n["spoiling_cooked"], of=n["spoiling_grams"],
+    ))
+    out["cook.moved"].append(Live(label="Meals moved to another day" + later, value=n["meals_moved"]))
+    out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
     out["plan.diets"].append(Live(label="Dishes served although off the diet" + begun, value=n["served_off_diet"]))
 
@@ -342,6 +409,7 @@ async def _running(session: AsyncSession, since: datetime, out: Numbers) -> None
     reports = await _count(session, FeedbackReport, recent)
     out["feedback.sent"].append(Live(label="Reports", value=reports))
     for step, label, reached in (
+        ("feedback.rules", "Turned down or spam", col(FeedbackReport.status).in_(("rejected", "spam"))),
         ("feedback.triage", "Sorted", col(FeedbackReport.triage_type).is_not(None)),
         ("feedback.owner", "Taken", col(FeedbackReport.status) == "accepted"),
         ("feedback.ticket", "With a ticket", col(FeedbackReport.ticket_url).is_not(None)),
@@ -378,7 +446,8 @@ async def workflows(session: AsyncSession, since: date) -> WorkflowsResponse:
             path = f"backend/{path}"
         return StepOut(
             id=step.id, name=step.name, what=step.what, by=step.by, state=step.state, back=step.back,
-            path=path or None, function=function or None, live=numbers.get(step.id, []), measured=measured[step.id],
+            path=path or None, function=function or None, live=numbers.get(step.id, []),
+            measured=measured[step.id] or measured[SAME_RULE.get(step.id, "")],
         )
 
     return WorkflowsResponse(since=since, flows=[

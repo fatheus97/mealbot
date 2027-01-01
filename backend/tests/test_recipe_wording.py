@@ -37,7 +37,7 @@ class TestEggs:
         ("Uvařte 50 g vejce natvrdo.", "Uvařte 1 vejce natvrdo."),
         ("Vlijte 300 g vajec do pánve.", "Vlijte 5 vajec do pánve."),
         ("Rozklepněte 100 g vajíček do misky.", "Rozklepněte 2 vejce do misky."),
-        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a půl lžičky soli."),
+        ("Smíchejte 80 g mouky, 100 g rozšlehaných vajec a 2 g soli.", "Smíchejte 80 g mouky, 2 rozšlehaná vejce a čtvrt lžičky soli."),
         ("Přidejte 60 g rozšlehaného vejce.", "Přidejte 1 rozšlehané vejce."),
         ("Přidejte 300 g uvařených vajec.", "Přidejte 5 uvařených vajec."),
         ("Ušlehejte bílky ze 120 g vajec.", "Ušlehejte bílky ze 2 vajec."),
@@ -58,7 +58,7 @@ class TestEggs:
 
     @pytest.mark.parametrize("step", [
         # A number would need the noun in another case.
-        "Přelijte klobásu rozšlehanými 270 g vajec.", "Smíchejte brambory s 100 g vajec.",
+        "Přelijte klobásu rozšlehanými 270 g vajec.", "Smíchejte brambory se 100 g vajec.",
         "Závin potřete 50 g rozšlehaného vejce.", "Obalte v mouce a v rozšlehaném 50 g vejce.",
         "Obalte ve 40 g mouky, v 60 g rozšlehaných vajec a v 50 g strouhanky.",
         # Not whole eggs.
@@ -136,6 +136,42 @@ class TestSpelling:
             "Pečte na 180 stupňů Celsia.",
         ]
         assert meal.name == "Vejce na pánvi"
+        assert _tidied("Navrch dejte sýr apečte 15 minut.", "Rozděřte kaši a přidejte 1 lžičku majeránky.").steps == [
+            "Navrch dejte sýr a pečte 15 minut.", "Rozdělte kaši a přidejte 1 lžičku majoránky.",
+        ]
+
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Zakryjte a vařte 10 minutes.", "Zakryjte a vařte 10 minut."),
+        ("Povařte 2 minut a odstavte.", "Povařte 2 minuty a odstavte."),
+        ("Opékejte 1 minute z každé strany.", "Opékejte 1 minutu z každé strany."),
+        ("Pečte 2 až 3 minutes.", "Pečte 2 až 3 minuty."),
+        ("Míchejte 1,5 minutes.", "Míchejte 1,5 minuty."),
+        ("Duste 2 hours.", "Duste 2 hodiny."),
+        ("Mixujte 30 seconds.", "Mixujte 30 sekund."),
+        ("Opékejte dalších 4 minut.", "Opékejte další 4 minuty."),
+        ("Posledních 2 minutes vařte odkryté.", "Poslední 2 minuty vařte odkryté."),
+        ("Během posledních 3 minutes přidejte česnek.", "Během posledních 3 minut přidejte česnek."),
+        ("Restujte po dobu 3 minutes.", "Restujte 3 minuty."),
+        ("Nechte rozvonět po dobu 1 minute.", "Nechte rozvonět 1 minutu."),
+    ])
+    def test_a_time_is_said_in_czech(self, written: str, read: str) -> None:
+        assert _tidied("Nakrájejte cibuli.", written).steps[1] == read
+
+    @pytest.mark.parametrize("step", [
+        "Míchejte 3 minuty.", "Opékejte ještě 5 minut.", "Hotové do 2 minut, podávejte.", "Opékejte je po 3 minutách.",
+        "Nakrájejte je na 10 dílků.", "Pečte každých 5 minut z jedné strany.", "Vařte 10 min.", "Cook for 5 minutes until soft, nakrájejte.",
+    ])
+    def test_a_time_said_right_stays(self, step: str) -> None:
+        assert _tidied("Nakrájejte cibuli.", step).steps[1] == step
+
+    @pytest.mark.parametrize(("written", "read"), [
+        ("Pridajte cibuľu a restujte ich 3 minutes.", "Pridajte cibuľu a restujte ich 3 minúty."),
+        ("Osoľte a varte po dobu 4 minutes.", "Osoľte a varte po dobu 4 minút."),
+        ("Dôkladne varte 5 minutes.", "Dôkladne varte 5 minút."),
+        ("Pridajte soľ a opekajte ďalších 2 minút.", "Pridajte soľ a opekajte ďalšie 2 minúty."),
+    ])
+    def test_and_in_slovak(self, written: str, read: str) -> None:
+        assert _tidied("Osoľte vodu.", written).steps[1] == read
 
     def test_slovak_is_left_alone(self) -> None:
         steps = ["Na panvici rozohrejte olej.", "Nakrajajte cibuľu a dajte ju do panvice."]
@@ -264,3 +300,7 @@ def test_a_plan_stored_before_the_rules_reads_like_a_new_one_once() -> None:
     # What somebody writes into it afterwards is left alone.
     theirs = now.model_copy(update={"steps": ["Oloupejte cibuli.", "Přidejte fazole i s nálevem a 5 g soli."]})
     assert read(theirs).steps == theirs.steps
+
+
+def test_a_czech_recipe_without_czech_letters_gets_no_slovak_times() -> None:
+    assert _tidied("Nalijte olej a restujte cibuli 5 minut.").steps == ["Nalijte olej a restujte cibuli 5 minut."]

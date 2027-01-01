@@ -24,14 +24,15 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import cache
 from pathlib import Path
+from typing import Final
 
 from pydantic import BaseModel
 
 from app.core.ages import AgeBand
 from app.core.diet_foods import is_off_the_diet, with_diet_allergens
 from app.core.dietary import Allergen, DietType
-from app.core.food_key import food_key
-from app.core.meal_types import MealType
+from app.core.food_key import does_as_well, food_key, line_key
+from app.core.meal_types import MAIN_MEALS, MealType
 from app.core.names_table import shelf_rows
 from app.core.nutrition_reference import nutrition_reference
 from app.core.shelf_names import in_table, shelf_name
@@ -47,6 +48,7 @@ from app.models.plan_models import (
 )
 from app.services.allergen_screen import screen_meals_for_allergens
 from app.services.another_dish import wants_another, wants_it_used_up
+from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.fridge_dates import shipped_dates
@@ -62,7 +64,9 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
+from app.services.salt import salt_to_taste, taste_a_main
 from app.services.step_amounts import BATTER, thicken_batter
+from app.services.step_order import pasta_waits, sauce_before_pasta
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
@@ -169,6 +173,10 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     cook_through([meal])
     heat_the_oven([meal])
     tidy_wording([meal])
+    salt_to_taste([meal])
+    taste_a_main([meal])
+    sauce_before_pasta([meal])
+    allow_for_the_work([meal])
     return meal
 
 
@@ -195,6 +203,71 @@ def _wording(recordings: Sequence[Recording]) -> list[Number]:
                 batter.count(thick != meal, meal.name)
             names.count(tidy.name != meal.name, f"{meal.name}\n      now: {tidy.name}")
     return [steps, grams, batter, names]
+
+
+def _proofread(_: Sequence[Recording]) -> list[Number]:
+    """``proofread.tsv``: what three AIs reading as Czech proofreaders were sure about in 364 recorded
+    recipes, before the rules of ``czech_phrases.py``. The rules were written from two of the three
+    (``rules_from_it``). A mistake counts as gone when its words are."""
+    seen = Number("plan.wording", "mistakes in Czech the rules were written from, still there")
+    fresh = Number("plan.wording", "mistakes in Czech the rules had not seen, still there")
+    good = Number("plan.wording", "correct Czech sentences our rules change all the same")
+    with (FOLDER / "proofread.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            name = row["written"] if row["where"] == "name" else "-"
+            steps = ["Nakrájejte řízek.", *([] if row["where"] == "name" else [row["written"]])]
+            meal = PlannedMeal(name=name, meal_type=MealType.HOT_DINNER, ingredients=[], steps=steps)
+            tidy_wording([meal])
+            now = " ".join(f"{meal.name} {' '.join(meal.steps)}".split())
+            (seen if row["rules_from_it"] == "yes" else fresh).count(row["wrong"] in now, f"{row['wrong']}\n      right: {row['right']}")
+    # Written by an AI that had not seen the rules, to be left alone.
+    for line in (FOLDER / "good-czech.txt").read_text(encoding="utf-8").splitlines():
+        meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[], steps=["Nakrájejte řízek.", line])
+        tidy_wording([meal])
+        good.count(meal.steps[1] != line, f"{line}\n      now: {meal.steps[1]}")
+    return [seen, fresh, good]
+
+
+def _times(recordings: Sequence[Recording]) -> list[Number]:
+    """``times.tsv``: how long 120 recorded recipes take by two AIs in the role of a cook, who did
+    not see what the model had said. They are a minute apart on average, five are a difference."""
+    short = Number("plan.wording", "recipes said to take 5 minutes or more less than they do")
+    long = Number("plan.wording", "recipes said to take 5 minutes or more longer than they do")
+    meals = {
+        (r.case, str(r.repeat), r.model, str(r.day), meal.name): (meal, r.request) for r in recordings for meal in r.answer.meals
+    }
+    with (FOLDER / "times.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if (asked := meals.get((row["case"], row["repeat"], row["model"], row["day"], row["name"]))) is None:
+                continue  # an older answer, see --since
+            meal = _tidied(*asked)
+            real = (int(row["first_reader"]) + int(row["second_reader"])) / 2
+            off = (meal.total_time_minutes or 0) - real
+            short.count(off <= -5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
+            long.count(off >= 5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
+    return [short, long]
+
+
+def _waiting(recordings: Sequence[Recording]) -> list[Number]:
+    cold = Number("plan.wording", "drained pasta or rice that waits 10 minutes or more for the rest")
+    for r in recordings:
+        for meal in r.answer.meals:
+            if (minutes := pasta_waits(_tidied(meal, r.request))) is not None:
+                cold.count(minutes >= 10, f"{meal.name}: {minutes} minutes")
+    return [cold]
+
+
+def _salted(recordings: Sequence[Recording]) -> list[Number]:
+    """``salt.tsv``: 54 December dishes with broth or soy sauce, tasted on paper by two AIs in the role of a cook,
+    each dish by one as the model wrote it and by the other with the rule (``services/salt.py``)."""
+    salty = Number("plan.wording", "dishes a cook finds too salty, still salted by the spoon")
+    meals = {meal.name.lower(): (meal, r.request) for r in reversed(recordings) if r.day >= date(2026, 12, 1) for meal in reversed(r.answer.meals)}
+    with (FOLDER / "salt.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if row["as_written"] == "HIGH" and meals:
+                asked = meals[row["name"].lower()]
+                salty.count(not re.search("ochutn|Taste", " ".join(_tidied(*asked).steps[-2:])), row["name"])
+    return [salty]
 
 
 def _pulses(recordings: Sequence[Recording]) -> list[Number]:
@@ -239,9 +312,15 @@ def _ovens(recordings: Sequence[Recording]) -> list[Number]:
     return [cold]
 
 
+#: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
+#: light and a schnitzel is not. A child at the table counts as a whole person here.
+_ONE_PLATE: Final = range(300, 1301)
+
+
 def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
     ref = nutrition_reference()
     out = []
+    plates = Number("plan.day", "main meals under 300 or over 1,300 kcal a person")
     for language in ("Czech", "English", "Slovak"):
         whole = Number("plan.nutrition", f"{language} meals with every figure")
         none = Number("plan.nutrition", f"{language} meals with no figure at all")
@@ -257,8 +336,11 @@ def _nutrition(recordings: Sequence[Recording]) -> list[Number]:
                          for i in meal.ingredients if (key := missing_key(i, language, ref))]
                 whole.count(bool(figure.complete))
                 none.count(figure.withheld_reason is not None, f"{meal.name}: {', '.join(lacks) or figure.withheld_reason}")
+                if figure.complete and figure.per_serving and meal.meal_type in MAIN_MEALS and r.request.youngest != AgeBand.BABY:
+                    kcal = round(figure.per_serving.kcal)
+                    plates.count(kcal not in _ONE_PLATE, f"{meal.name}: {kcal} kcal")
         out += [whole, none]
-    return out
+    return [plates, *out]
 
 
 def _names(_: Sequence[Recording]) -> list[Number]:
@@ -410,6 +492,65 @@ def _listed(days: Sequence[Recording]) -> list[Number]:
     return [twice]
 
 
+def _stand_ins(_: Sequence[Recording]) -> list[Number]:
+    """``stand_ins.tsv``: 745 foods recipes ask for, each with what two AIs in the role of a cook would
+    take instead from a full kitchen rather than go to the shop ("-": nothing would do)."""
+    bought = Number("plan.shopping", "foods a cook has something for at home and the list buys anyway")
+    spoiled = Number("plan.shopping", "foods the list leaves out that a cook would go to the shop for")
+    with (FOLDER / "stand_ins.tsv").open(encoding="utf-8", newline="") as file:
+        rows = [(row["lang"], row["asked"], row["home"].split(", ")) for row in csv.DictReader(file, delimiter="\t")]
+    kitchen = {lang: {food for other, _, home in rows if other == lang for food in home} - {"-"} for lang in ("cs", "en")}
+    for lang, asked, home in rows:
+        does = {food_key(asked), *does_as_well(food_key(asked))}
+        ours = {food for food in kitchen[lang] if food_key(food) in does}
+        if home != ["-"]:
+            bought.count(not ours & set(home), f"{asked} / {home[0]}")
+        wrong = sorted(food for food in ours - set(home) if food_key(food) != food_key(asked))
+        spoiled.count(bool(wrong), f"{asked} / {', '.join(wrong)}")
+    return [bought, spoiled]
+
+
+def _one_line(_: Sequence[Recording]) -> list[Number]:
+    """``one_line.tsv``: 290 pairs of foods on one week's list, and whether the same two cooks would put
+    "one" of them into the basket for both dishes or "two"."""
+    doubled = Number("plan.shopping", "two foods a cook buys as one and the list shows on two lines")
+    lost = Number("plan.shopping", "two foods a cook buys apart and the list shows on one line")
+    with (FOLDER / "one_line.tsv").open(encoding="utf-8", newline="") as file:
+        for row in csv.DictReader(file, delimiter="\t"):
+            together, pair = line_key(row["one"]) == line_key(row["other"]), f"{row['one']} / {row['other']}"
+            if row["lines"] == "one":
+                doubled.count(not together, pair)
+            else:
+                lost.count(together, pair)
+    return [doubled, lost]
+
+
+def _taken(recordings: Sequence[Recording]) -> list[Number]:
+    """A name that shares a word with a food at home and still counts as another: "rajče" beside
+    "rajčata" would leave food in the fridge for ever. "Mletá paprika" beside "červená paprika" is
+    right, and so is every pair our table has figures for as two foods."""
+    ref = nutrition_reference()
+    apart = Number("cook.taken", "foods named almost like one at home that cooking does not take from it")
+
+    def starts(name: str) -> set[str]:
+        return {word[:4] for word in name.lower().split() if len(word) > 2}
+
+    def food(name: str) -> str | None:
+        row = ref.lookup("cs", name) or ref.lookup("en", name)
+        return row and row[0].food
+
+    for r in recordings:
+        home = {item.name: food_key(item.name) for item in r.request.stock_items}
+        for ing in (ing for meal in r.answer.meals for ing in meal.ingredients) if home else ():
+            key = food_key(ing.name)
+            if {key, *does_as_well(key)} & set(home.values()):
+                apart.count(False, "")
+            elif near := [name for name in home if starts(name) & starts(ing.name)]:
+                mine, theirs = food(ing.name), {food(name) for name in near}
+                apart.count(None in {mine, *theirs} or mine in theirs, f"{ing.name} / {near[0]}")
+    return [apart]
+
+
 def _storage(_: Sequence[Recording]) -> list[Number]:
     """Raw meat and fish first: a wrong guess of the AI matters most there. What is one the
     diet and allergen words say, so the total moves when those change."""
@@ -455,12 +596,12 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
 
 
 @cache
-def numbers() -> tuple[Number, ...]:
-    recordings = load()
+def numbers(since: date = date.min) -> tuple[Number, ...]:
+    recordings = [r for r in load() if r.day >= since]
     return tuple(n for measure in STEPS for n in measure(recordings))
 
 
@@ -473,14 +614,16 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--examples", type=int, default=0, metavar="N", help="show N examples behind each number")
     parser.add_argument("--step", default="", help="only this step, such as plan.nutrition")
     parser.add_argument("--write", action="store_true", help=f"keep the numbers in {NUMBERS.name}")
+    parser.add_argument("--since", type=date.fromisoformat, default=date.min, metavar="DAY",
+                        help="only answers since this day: what older prompts did wrong may be gone")
     args = parser.parse_args(argv)
     if args.write:
         NUMBERS.write_text(table(numbers()), encoding="utf-8", newline="\n")
     before = NUMBERS.read_text(encoding="utf-8").splitlines() if NUMBERS.exists() else []
-    for n in numbers():
+    for n in numbers(args.since):
         if args.step and n.step != args.step:
             continue
-        print(n.line().rstrip() + ("" if n.line().rstrip() in before else "   (changed)"))
+        print(n.line().rstrip() + ("" if args.since > date.min or n.line().rstrip() in before else "   (changed)"))
         for example in n.examples[: args.examples]:
             print(f"    {example}")
 

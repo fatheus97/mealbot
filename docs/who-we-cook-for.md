@@ -173,8 +173,10 @@ a day at that age, the mean of boys and girls, over that of an adult (2,250 kcal
 Public Health England, "Government Dietary Recommendations", August 2016, tables 1 and 2 (Open Government Licence
 v3.0). The code is in `backend/app/core/ages.py`, and the app gets each person's part from the server.
 
-- **The number of people** follows from the ticks and can be changed by hand. It is the sum of the parts, rounded up
-  and at least 1; a tenth of a portion over does not count as another person.
+- **The number of people** follows from the ticks and can be changed by hand. It is the sum of the parts,
+  rounded to the nearest, unless that is over a fifth too little: two adults and a one-year-old (2.33) are 2, one
+  adult with that child (1.33) is 2. A dish of two meals is rounded as a whole, so for those three it is 5 portions,
+  not 6 (`MealPlanRequest.cooked_for`). Rounded up, as until 2027-01-01, the one-year-old was a third adult.
 - **The nutrition figures** divide a dish by the sum itself, `MealPlanRequest.portions`, so with a child at the table
   they are an adult's serving, and that is what goes to Apple Health and Health Connect. Two adults and a one-year-old
   share a dish by 2.33, not by 3. More people set by hand count as guests; fewer is taken as said, and then the split
@@ -225,9 +227,8 @@ v3.0). The code is in `backend/app/core/ages.py`, and the app gets each person's
   meal of the plan, and an edited meal comes back marked as not fully checked.
 - **The cookbook.** A saved recipe shows the warning that an edited meal shows, against everybody saved in the
   household (a baby's age aside), because nobody is ticked there.
-- **How many.** The number of people follows the ticks: a baby 0, a child under seven half a portion, everybody else
-  one, rounded up. That is our starting estimate, not a figure from a source. A number set by hand stays while the
-  same people are ticked.
+- **How many.** The number of people follows the ticks, see "Portions". A number set by hand stays while the same
+  people are ticked.
 - One place on each side says who eats: `_eaters` in `health_consent.py` and `useEaterChoice.ts`. A plan for the child
   alone can be sent (`WhoEats`). A repeat from the list of plans, the check of an edited recipe and the servings in the
   cookbook ask the same hook.

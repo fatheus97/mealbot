@@ -1,0 +1,257 @@
+where	written	wrong	right	rules_from_it
+step	Nakrájejte 150.0 g párky na kolečka a 150.0 g rajčata na menší kousky.	Nakrájejte 150.0 g párků na kolečka a 150.0 g rajčat	Nakrájejte 150 g párků na kolečka a 150 g rajčat	yes
+step	Oloupeme a nakrájíme 600 g brambory na kousky, vložte do hrnce s osolenou vodou a vařte 20 minut do změknutí.	Oloupeme a nakrájíme 600 g brambor na kousky, vložte do hrnce	Oloupejte a nakrájejte 600 g brambor na kousky, vložte do hrnce	yes
+step	Mažte 200 g vánočky pomocí 40 g másla.	Mažte 200 g vánočky pomocí 2,5 lžíce másla	Namažte 200 g vánočky 2,5 lžíce másla	yes
+step	Nakrájejte 200 g šunky a nastrouhejte 300 g eidam sýra.	nastrouhejte 300 g eidamu sýra	nastrouhejte 300 g sýra eidam	yes
+step	V hrnci přivedeme k varu 3000 ml vody, přidáme 6 g soli a vložte 320 g špaget.	přivedeme k varu 3000 ml vody, přidáme 1 lžičku soli a vložte	přiveďte k varu 3000 ml vody, přidejte 1 lžičku soli a vložte	yes
+step	Vaříte 10 minut doměkka a poté špagety scedíme.	Vaříte 10 minut doměkka a poté špagety scedíme	Vařte 10 minut doměkka a poté špagety sceďte	yes
+step	Mezitím v hluboké panvici rozehřejeme 60 g olivového oleje, přidáme 20 g nasekaného česneku a 3 g mletého chilli.	rozehřejeme 60 g olivového oleje, přidáme 4 stroužky	rozehřejte 60 g olivového oleje, přidejte 4 stroužky	yes
+step	Orestujete 2 minuty, dokud česnek nezačne vonět.	Orestujete 2 minuty, dokud česnek nezačne vonět	Restujte 2 minuty, dokud česnek nezačne vonět	yes
+step	Přidáte 500 g mražených krevet a opékáte 5 minut, dokud nejsou krevety růžové a propečené.	Přidáte 500 g mražených krevet a opékáte 5 minut	Přidejte 500 g mražených krevet a opékejte 5 minut	yes
+step	Do panvice vmícháme uvařené špagety, 100 g vymačkané citronové šťávy a 30 g nasekané petržele.	Do pánve vmícháme uvařené špagety	Do pánve vmíchejte uvařené špagety	yes
+step	Promícháme a prohříváme 2 minuty.	Promícháme a prohříváme 2 minuty	Promíchejte a prohřívejte 2 minuty	yes
+name	Zelná polévka zvaná zelná	Zelná polévka zvaná zelná	Zelná polévka zvaná zelňačka	yes
+step	Zahustěte omáčku rozmícháním 40 g bramborový škrob v troše vody a povařte 5 minut.	Zahustěte omáčku rozmícháním 40 g bramborového škrobu v troše vody	Zahustěte omáčku 40 g bramborového škrobu rozmíchaného v troše vody	yes
+step	Vymažte zapekací misku s 20 g másla, vložte uvařené těstoviny a polovinu strouhaného eidamu.	Vymažte zapekací misku s 1,5 lžíce másla	Vymažte zapékací misku 1,5 lžíce másla	yes
+step	Zalijte vaječnou směsí a posypte zbytkem 200 g eidam.	posypte zbytkem 200 g eidamu	posypte zbytkem eidamu	yes
+name	Pečené kuřecí stehna s dušenou rýží	Pečené kuřecí stehna s dušenou rýží	Pečená kuřecí stehna s dušenou rýží	yes
+step	Omyjte 600 g kuřecí stehno, osušte je a důkladně potřete 3 g sůl a 5 g sladká papriková prášek.	5 g sladká papriková prášku	5 g sladké papriky v prášku	yes
+step	Oloupeme 100 g cibule a nakrájíme ji na kolečka.	Oloupeme 100 g cibule a nakrájíme ji na kolečka	Oloupejte 100 g cibule a nakrájejte ji na kolečka	yes
+step	V pekáčku rozprostřete cibule, položte na ni ochucená kuřecí stehna, podlijte 100 g vody a pokapejte 15 g řepkový olej.	V pekáčku rozprostřete cibule	V pekáčku rozprostřete cibuli	yes
+name	Hrachová kaše s uzenou tempehovou cibulkou a chlebem	Hrachová kaše s uzenou tempehovou cibulkou a chlebem	Hrachová kaše s uzeným tempehem, cibulkou a chlebem	yes
+step	Když je hrách měkký, rozmixujte ho nebo rozmačkejte na kaši, vmíchejte 3 g soli a utřený 10 g česneku.	utřený 2 stroužky česneku	2 utřené stroužky česneku	yes
+name	Hovězí guláši podobná polévka s kořenovou zeleninou	Hovězí guláši podobná polévka s kořenovou zeleninou	Hovězí gulášová polévka s kořenovou zeleninou	yes
+step	Přidejte 10 g mletá papriková a 300 g hovězí maso a restujte 4 minuty.	Přidejte 10 g mletá papriková	Přidejte 10 g mleté papriky	yes
+step	Oloupte 120 g banánu a nakrájejte ho na kolečka.	Oloupte 120 g banánu	Oloupejte 120 g banánu	yes
+step	V hrnci rozpusťte 40 g máslo a orestujte cibule do zlatova za 5 minut.	orestujte cibule do zlatova	orestujte cibuli do zlatova	yes
+step	Přidejte červená paprika a 5 g sůl, podlijte trochou vody a duste pod pokličkou 15 minut.	Přidejte červená paprika a 1 lžičku soli	Přidejte červenou papriku a 1 lžičku soli	yes
+step	V hrnci rozpalte 30 g rostlinného oleje a osmahněte cibule dozlatova.	osmahněte cibule dozlatova	osmahněte cibuli dozlatova	yes
+step	Nakrájejte 150.0 g párků na kolečka a 100.0 g rajčat na menší kousky.	Nakrájejte 150.0 g párků na kolečka a 100.0 g rajčat	Nakrájejte 150 g párků na kolečka a 100 g rajčat	yes
+step	Vmíkejte cibulku do tvarohové směsi, přidejte 3 g soli a 1 g mletého černého pepře a důkladně promíchejte.	Vmíkejte cibulku do tvarohové směsi	Vmíchejte cibulku do tvarohové směsi	yes
+step	Do uvařené kaše vmícháme 2 g mletá krystalická skořice.	1 lžičku mleté krystalické skořice	1 lžičku mleté skořice	yes
+step	Vejce nalijte na pánev k šunce a za občasného míchání opékejte 4 minuty, dokud vajíčka nejsou ztuhlá dle preferencí.	dokud vajíčka nejsou ztuhlá dle preferencí	dokud vajíčka neztuhnou podle vaší chuti	yes
+step	Směs tvarujte do tvaru tyčinek a nechte 15 minut ztuhnout v lednici.	Směs tvarujte do tvaru tyčinek	Ze směsi vytvarujte tyčinky	yes
+step	Přiveďte k varu a za občasného míchání vařte na mírném ohni 20 minut, dokud rýže zcela změkne a nevstřebá tekutinu.	dokud rýže zcela změkne a nevstřebá tekutinu	dokud rýže zcela nezměkne a nevstřebá tekutinu	yes
+step	Přidejte nakrájenou 100 g šunka a opékejte dalších 2 minut.	Přidejte nakrájenou 100 g šunky	Přidejte 100 g nakrájené šunky	yes
+step	Vlijte vejce na panvu k šunce a cibuli a za konstantního míchání nechte ztuhnout po dobu 4 minut.	za konstantního míchání nechte ztuhnout	za stálého míchání nechte ztuhnout	yes
+step	Uvařte 160 g pšeničných nudlí ve 800 ml vroucí vody podle návodu po dobu 8 minut a scedte je.	ve 800 ml vroucí vody	v 800 ml vroucí vody	yes
+step	V misce smíchejte 30 g sójové omáčky, 20 g medu, nastrouhaný 10 g zázvoru a prolisovaný 6 g česneku.	nastrouhaný 2 cm zázvoru	2 cm nastrouhaného zázvoru	yes
+step	Podávejte upečeného lososa s nudlemi, přelité zbylou omáčkou a posypané jarní cibulkou.	lososa s nudlemi, přelité zbylou omáčkou a posypané jarní cibulkou	lososa s nudlemi, přelitého zbylou omáčkou a posypaného jarní cibulkou	yes
+step	Na omeletu rovnoměrně rozprostřete šunka a nastrouhaný eidam.	rovnoměrně rozprostřete šunka a nastrouhaný eidam	rovnoměrně rozprostřete šunku a nastrouhaný eidam	yes
+step	Do rozpuštěného másla vlijte vejce a za stálého míchání opékejte 4 minutes, dokud nezmírní tekutost.	dokud nezmírní tekutost	dokud nezhoustnou	yes
+step	Přidejte 400 g hovězí zadní, 4 g sůl a opečte ze všech stran.	Přidejte 400 g hovězí zadní	Přidejte 400 g hovězího zadního	yes
+step	Uvařené brambory sced'te, přidejte 20 g másla, 100 g mléka a 2 g soli a rozmačkejte na jemnou kaši.	Uvařené brambory sced'te	Uvařené brambory sceďte	yes
+step	Rozehřejte 40 g másla v hluboké pánvi a orestujte 100 g cibule dorůstova za 4 minut.	orestujte 100 g cibule dorůstova	orestujte 100 g cibule dorůžova	yes
+step	Uvařené brambory scedíme, rozšťouchejte s 50 g máslo a přilijte 200 g mléko, poté vyšlehejte v hladkou kaši.	Uvařené brambory scedíme, rozšťouchejte s 50 g másla	Uvařené brambory sceďte, rozšťouchejte s 50 g másla	yes
+name	Míchaná vaječná snídaně s máslem a čerstvými rajčaty	Míchaná vaječná snídaně s máslem a čerstvými rajčaty	Míchaná vejce k snídani s máslem a čerstvými rajčaty	yes
+step	Podávejte s 200 g rajčata nakrájenými na plátky.	s 200 g rajčat nakrájenými na plátky	s 200 g rajčat nakrájených na plátky	yes
+step	Uvařte 160 g jasmínové rýže v 320 ml vody s 2 g soli po dobu 15 minut a nechte 5 minut odpočinout.	160 g jasmínové rýže v 320 ml vody	160 g jasmínové rýže ve 320 ml vody	yes
+step	Kůži na 400 g kachních prsou nařízněte do mřížky a maso osolte 1 g soli a 1 g mletého černého pepře.	osolte špetkou soli a půl lžičkou mletého černého pepře	ochuťte špetkou soli a půl lžičkou mletého černého pepře	yes
+step	Vařte na mírném ohni pod lidicí po dobu 30 minut, dokud maso a zelenina nezměknou.	Vařte na mírném ohni pod lidicí	Vařte na mírném ohni pod poklicí	yes
+step	Propláchněte 250.0 g rýže, vložte do hrnce, zalijte vodou, osolte 2.0 g sůl a duste pod pokličkou po dobu 18 minut.	Propláchněte 250.0 g rýže	Propláchněte 250 g rýže	yes
+step	Oloupejte a nasekejte 200.0 g cibule a nakrájejte 250.0 g párky na kolečka.	nasekejte 200.0 g cibule a nakrájejte 250.0 g párků	nasekejte 200 g cibule a nakrájejte 250 g párků	yes
+step	Přilijte 100.0 g mléko, vmíchejte 200.0 g kysaná smetana a zbývajících 2.0 g sůl.	Přilijte 100.0 g mléka, vmíchejte 200.0 g kysané smetany	Přilijte 100 g mléka, vmíchejte 200 g kysané smetany	yes
+step	Shrňte směs na okraj pánve, do středu rozklepněte 100 g vejce a nechejte 2 minuty srazit.	rozklepněte 2 vejce a nechejte 2 minuty srazit	rozklepněte 2 vejce a nechejte je 2 minuty ztuhnout	yes
+step	Na stejné pánvi uvařte 100 g vajec jako volská oka po dobu 3 minut.	uvařte 2 vejce jako volská oka	osmažte 2 vejce jako volská oka	yes
+step	Podávejte bramborovou kaši s opečenou šunkou a volským oknem.	s opečenou šunkou a volským oknem	s opečenou šunkou a volským okem	yes
+step	Přidejte 400 g hovězí zadní, osolte 5 g sůl a poduste doměkka po dobu 90 minut.	Přidejte 400 g hovězí zadní	Přidejte 400 g hovězího zadního	yes
+step	V hrnci rozehřejte 30 g sádla a přidejte nasekanou cibuli, kterou smažte 5 minut do zlatova.	přidejte nasekanou cibuli, kterou smažte 5 minut do zlatova	přidejte nasekanou cibuli a smažte ji 5 minut do zlatova	yes
+step	Přisypte červená paprika, přidejte 5 g sůl a duste pod pokličkou 10 minut.	Přisypte červená paprika	Přisypte červenou papriku	yes
+step	Směs důkladně rozmačkejte na hladkou, kašovitou texturu vhodnou pro dítě.	rozmačkejte na hladkou, kašovitou texturu vhodnou pro dítě	rozmačkejte na hladkou kaši vhodnou pro dítě	yes
+step	Mažte 250 g vánočky pomocí 40 g másla.	Mažte 250 g vánočky pomocí 2,5 lžíce másla	Namažte 250 g vánočky 2,5 lžíce másla	yes
+step	Okořeňte 400 g kuřecí prsa pomocí 2 g černý pepř a části soli.	Okořeňte 400 g kuřecích prsou pomocí 1 lžičky černého pepře a části soli	Okořeňte 400 g kuřecích prsou 1 lžičkou černého pepře a částí soli	yes
+step	Oloupeme 800 g brambor a 300 g mrkve, nakrájejte je na menší kousky. 150 g cibule nakrájejte na měsíčky.	Oloupeme 800 g brambor a 300 g mrkve, nakrájejte je	Oloupejte 800 g brambor a 300 g mrkve, nakrájejte je	yes
+step	V pekáči promíchejte brambory, mrkev a cibuli s rozpuštěným máslem, 6 g soli a 3 g drceného kmínu.	s rozpuštěným máslem, 1 lžičku soli a 1,5 lžičky drceného kmínu	s rozpuštěným máslem, 1 lžičkou soli a 1,5 lžičky drceného kmínu	yes
+step	Zalijte 800 g voda, zakryjte pokličkou a vařte 20 minut, dokud brambory zcela změknou.	dokud brambory zcela změknou	dokud brambory zcela nezměknou	yes
+step	Vneste do hrnce vodu a přiveďte ji k varu.	Vneste do hrnce vodu	Nalijte do hrnce vodu	yes
+step	Namočte 20 g sušené houby do teplé vody na 15 minut.	Namočte 20 g sušené houby	Namočte 20 g sušených hub	yes
+step	Oloupejte a nakrájejte na kostičky 400 g brambory a 200 g kořenová zelenina mrkev a celer.	200 g kořenové zeleniny mrkev a celer	200 g kořenové zeleniny (mrkve a celeru)	yes
+step	Nakonec přidejte rozetřený 10 g česnek a 3 g sušená majoránka, povařte 2 minut a odstavte.	rozetřený 2 stroužky česneku	2 rozetřené stroužky česneku	yes
+step	V hrnci rozehřejte 50 g másla a osmahněte cibule dozlatova za 8 minut.	osmahněte cibule dozlatova	osmahněte cibuli dozlatova	yes
+step	Přidejte nakrájenou 300 g červená paprika, zalijte 250 g smetana na vaření a přidejte 6 g sůl.	Přidejte nakrájenou 300 g červené papriky	Přidejte 300 g nakrájené červené papriky	yes
+step	Dusíme pod pokličkou 20 minut, dokud maso a paprika nejsou měkké.	Dusíme pod pokličkou 20 minut	Duste pod pokličkou 20 minut	yes
+step	Propláchněte 300.0 g rýže, vložte do hrnce s vodou, přidejte 3.0 g sůl a vařte po dobu 18 minut do měkka.	Propláchněte 300.0 g rýže	Propláchněte 300 g rýže	yes
+step	Nakrájejte 100.0 g cibule nadrobno, 400.0 g rajčata na kostky a 300.0 g párky na kolečka.	Nakrájejte 100.0 g cibule nadrobno, 400.0 g rajčat na kostky a 300.0 g párků	Nakrájejte 100 g cibule nadrobno, 400 g rajčat na kostky a 300 g párků	yes
+step	Rozpusťte 30.0 g másla v hluboké panvi a opékejte 100.0 g cibule po dobu 4 minut.	opékejte 100.0 g cibule	opékejte 100 g cibule	yes
+step	Přidejte 300.0 g párky a opékejte dalších 5 minut.	Přidejte 300.0 g párků	Přidejte 300 g párků	yes
+step	Přidejte 400.0 g rajčata a 2.0 g sůl a duste omáčku po dobu 10 minut.	Přidejte 400.0 g rajčat	Přidejte 400 g rajčat	yes
+step	Rovnoměrně namažte 30 g másla na jednotlivé kousky loupáku a ihned podávejte.	namažte 2 lžícemi másla na jednotlivé kousky loupáku	namažte 2 lžíce másla na jednotlivé kousky loupáku	yes
+step	Vymažte zapekací misku pomocí 30 g máslo.	Vymažte zapekací misku pomocí 2 lžic másla	Vymažte zapékací misku 2 lžícemi másla	yes
+step	Směs přendáme do zapekací misky a přelijte ji smetanovou směsí s vejci.	Směs přendáme do zapekací misky a přelijte ji	Směs přendejte do zapékací misky a přelijte ji	yes
+step	Posypte zbytek sýra navrch a pečte v troubě po dobu 25 minut dozlatova.	Posypte zbytek sýra navrch	Nasypte zbytek sýra navrch	yes
+step	Vařte na mírném ohni 25 minut, dokud brambory zcela změknou.	dokud brambory zcela změknou	dokud brambory zcela nezměknou	yes
+step	Přidejte houby k cibuli a tofu, přidejte uvařené kroupy, 2 g majoránky, 1 g mletého černého pepře, 2 g soli, utřený 10 g česneku a podlijte zbytkem houbového vývaru.	utřený 2 stroužky česneku	2 utřené stroužky česneku	yes
+step	Přidejte 400 g kuřecí prsa, 2 g černý pepř a zbytek 2 g sůl a opékejte 10 minut do zezlátnutí.	zbytek půl lžičky soli	zbývající půl lžičky soli	yes
+step	Přidejte nastrouhanou 200 g mrkev a poduste pod pokličkou po dobu 10 minut.	Přidejte nastrouhanou 200 g mrkve	Přidejte 200 g nastrouhané mrkve	yes
+step	Na rozpuštěném zbývajícím oleji opečte z těsta tenké palačinky dozlatova po dobu 15 minut.	Na rozpuštěném zbývajícím oleji	Na zbývajícím rozpáleném oleji	yes
+step	Oloupejte a nakrájejte 800.0 g brambory na kostky, 150.0 g cibule nadrobno a 200.0 g červená paprika na proužky.	800.0 g brambor na kostky, 150.0 g cibule nadrobno a 200.0 g červené papriky	800 g brambor na kostky, 150 g cibule nadrobno a 200 g červené papriky	yes
+step	Nakrájejte 250.0 g párků na kolečka.	Nakrájejte 250.0 g párků na kolečka	Nakrájejte 250 g párků na kolečka	yes
+step	Přidejte nakrájené párky a 150.0 g smetana na vaření a povařte dalších 5 minut do změknutí brambor.	150.0 g smetany na vaření	150 g smetany na vaření	yes
+step	Na stejné pánvi upečte 120 g vejce po dobu 4 minut.	Na stejné pánvi upečte 2 vejce po dobu 4 minut	Na stejné pánvi smažte 2 vejce 4 minuty	yes
+step	Očistěte a nakrájejte 150.0 g mrkve a 100.0 g cibule na drobné kousky. Nakrájejte 200.0 g kuřecí prsa na malé kostičky.	150.0 g mrkve a 100.0 g cibule	150 g mrkve a 100 g cibule	yes
+step	Přidejte kolečka 300 g párky a povařte dalších 5 minut.	Přidejte kolečka 300 g párků	Přidejte 300 g párků nakrájených na kolečka	yes
+step	Propláchněte 200.0 g rýže a uvařte ji v osolené vodě doměkka po dobu 18 minut.	Propláchněte 200.0 g rýže	Propláchněte 200 g rýže	yes
+step	Rozehřejte v hrnci 30.0 g másla a orestujte cibule dozlatova po dobu 5 minut.	orestujte cibule dozlatova	orestujte cibuli dozlatova	yes
+name	Vaječná omeleta na toastovém chlebu	Vaječná omeleta na toastovém chlebu	Vaječná omeleta na toustovém chlebu	yes
+step	Potřete opečádané tousty zbývajícími 10 g másla a navrstvěte na ně připravenou vaječnou omeletu.	Potřete opečádané tousty	Potřete opečené tousty	yes
+step	Nakrájejte 150.0 g párky na kolečka a 150.0 g rajčata na kousky.	Nakrájejte 150.0 g párků na kolečka a 150.0 g rajčat	Nakrájejte 150 g párků na kolečka a 150 g rajčat	yes
+step	V hrnci rozehřejte 40 g máslo a orestujte cibule po dobu 5 minut.	orestujte cibule po dobu 5 minut	restujte cibuli po dobu 5 minut	yes
+step	Tresku podávejte s petrželovými bramborami a pokapanou 80 g citronu.	pokapanou 80 g citronu	pokapanou šťávou z 80 g citronu	yes
+step	Smíchejte teplé těstoviny s nastrouhaným sýrem a 60 g kečupu, dokud se sýr nerozpustí.	Smíchejte teplé těstoviny s nastrouhaným sýrem a 60 g kečupu, dokud se sýr nerozpustí	Míchejte teplé těstoviny s nastrouhaným sýrem a 60 g kečupu, dokud se sýr nerozpustí	yes
+step	Uvařené brambory Sceďte, přidejte 50 g másla a 200 g mléka a rozmačkejte na hladkou kaši.	Uvařené brambory Sceďte	Uvařené brambory sceďte	yes
+step	Přiveďte k varu 1000 g voda se 5 sůl v hrnci.	1000 g vody se 5 sůl v hrnci	1000 g vody s 5 g soli v hrnci	yes
+step	V misce rozšlehejte 100 g vejce s 150 g mléko a 5 g sůl.	rozšlehejte 2 vejce s 150 g mléka	rozšlehejte 2 vejce se 150 g mléka	yes
+step	Podávejte tvarohový dip s 80 g celozrnných kracherů a mrkvovými hranolky.	80 g celozrnných kracherů	80 g celozrnných krekrů	yes
+name	hovězí nudle stir-fry se zeleninou a nudlemi	hovězí nudle stir-fry se zeleninou a nudlemi	Hovězí nudle stir-fry se zeleninou a nudlemi	yes
+name	hovězí nudle stir-fry se zeleninou a nudlemi	hovězí nudle stir-fry	Restované hovězí nudličky	yes
+step	Uvařte 160 g pšeničných nudlí ve 1000 ml vroucí vody s 2 g soli po dobu 6 minut a poté sceďte.	ve 1000 ml vroucí vody	v 1000 ml vroucí vody	yes
+step	Rozpalte wok nebo hlubokou pánev s 20 g rostlinného oleje a zprudka orestujte 300 g hovězího masa po dobu 5 minut, dokud se zatáhne.	po dobu 5 minut, dokud se zatáhne	po dobu 5 minut, dokud se nezatáhne	yes
+step	Oloupeme a nakrájíme 400 g brambory a 100 g cibule.	Oloupeme a nakrájíme 400 g brambor	Oloupejte a nakrájejte 400 g brambor	yes
+step	Přidejte nakrájené brambory, 5 sůl, 2 černý pepř a zalijte 800 g voda.	5 sůl, 2 černý pepř	5 g soli, 2 g černého pepře	yes
+step	Připravte zálivku smícháním 20 g olivového oleje a 30 g citronové šťávy a promíchejte se salátem.	smícháním 20 g olivového oleje a 2 lžíce citronové šťávy	smícháním 20 g olivového oleje a 2 lžic citronové šťávy	yes
+step	V hrnci rozehřejte 30 g máslo a orestujte cibule do zlatova.	orestujte cibule do zlatova	orestujte cibuli do zlatova	yes
+step	Omyjte a nakrájejte 250 g salátové okurky na tenké plátky, promíchejte s 100 ml vody, 15 g octa, 10 g cukru a 1 g soli a nechte 10 minut odpočinout.	promíchejte s 100 ml vody	promíchejte se 100 ml vody	yes
+step	Omyjte 300 g kuřecích prsou, naklapněte je na plátky, osolte 1 g soli a obalte postupně v 40 g hladké mouky, 60 g rozšlehaném vajíčku a 60 g strouhance.	naklapněte je na plátky	naklepejte je na plátky	yes
+step	Omyjte 300 g kuřecích prsou, naklapněte je na plátky, osolte 1 g soli a obalte postupně v 40 g hladké mouky, 60 g rozšlehaném vajíčku a 60 g strouhance.	obalte postupně v 40 g hladké mouky	obalte postupně ve 40 g hladké mouky	yes
+step	Omyjte 300 g kuřecích prsou, naklapněte je na plátky, osolte 1 g soli a obalte postupně v 40 g hladké mouky, 60 g rozšlehaném vajíčku a 60 g strouhance.	60 g rozšlehaném vajíčku a 60 g strouhance	60 g rozšlehaného vajíčka a 60 g strouhanky	yes
+step	Oloupejte 120 g banánu, nakrájejte ho na kolečka a rozložte navrch kaše před podáváním.	rozložte navrch kaše před podáváním	před podáváním rozložte na kaši	yes
+step	Oloupejte a nakrájejte 800.0 g brambory a 200.0 g cibule na kostky, nakrájejte 250.0 g párky a 200.0 g červená paprika na kousky.	800.0 g brambor a 200.0 g cibule	800 g brambor a 200 g cibule	yes
+step	Přidejte brambory, červená paprika, 6.0 g sůl a zalijte vodou, aby bylo vše ponořené.	Přidejte brambory, červená paprika, 1 lžičku soli	Přidejte brambory, červenou papriku, 1 lžičku soli	yes
+step	Omyjte a nadrobno nasekejte 30 g jarní cibulky, přidejte ji do pomazánky a osolte 2 g soli a 1 g mletého černého pepře.	osolte půl lžičkou soli a půl lžičkou mletého černého pepře	osolte půl lžičkou soli a opepřete půl lžičkou mletého černého pepře	yes
+step	Namažte 30 g másla rovnoměrně na opečené plátky chleba.	Namažte 2 lžícemi másla rovnoměrně na opečené plátky	Namažte 2 lžíce másla rovnoměrně na opečené plátky	yes
+step	Na pánvi rozehřejte 10 g slunečnicového oleje, přidejte 250 g vepřové klobásy a nakrájenou cibuli a opékejte za občasného otočení 12 minut dozlatova.	opékejte za občasného otočení 12 minut	opékejte za občasného otáčení 12 minut	yes
+step	Přilijte 800 g zeleninový vývar a 400 g plechovka krájených rajčat.	400 g plechovka krájených rajčat	400 g krájených rajčat z plechovky	yes
+step	Obložte 200 g chléb plátky 120 g eidam.	Obložte 200 g chleba plátky 120 g eidamu	Obložte 200 g chleba 120 g eidamu nakrájeného na plátky	yes
+step	Osolte 500 g kuřecích stehem pomocí 3 g soli a posypte 2 g mletého černého pepře.	Osolte 500 g kuřecích stehem	Osolte 500 g kuřecích stehen	yes
+step	Mezitím propláchněte 200 g bílé rýže, vložte ji do hrnce, zalijte 400 g vody, přidejte 2 g soli a vařte na mírném ohni pod lidem 15 minut, poté nechte 10 minut dojít.	vařte na mírném ohni pod lidem	vařte na mírném ohni pod pokličkou	yes
+step	Přidejte krůtí maso a opékejte 8 minut, dokud se zatáhne.	opékejte 8 minut, dokud se zatáhne	opékejte 8 minut, dokud se nezatáhne	yes
+name	Palačinky s švestkovým džemem	Palačinky s švestkovým džemem	Palačinky se švestkovým džemem	yes
+step	Nakrájejte nadrobno 150 g cibule a očistěné 400 g čerstvých žampionů na plátky.	očistěné 400 g čerstvých žampionů na plátky	400 g očištěných čerstvých žampionů na plátky	yes
+name	Míchaná vaječná snídaně s máslem a mlékem	Míchaná vaječná snídaně s máslem a mlékem	Míchaná vejce s máslem a mlékem	yes
+step	Vmíchejte do teplých těstovin 30 g másla, dokud se nerozpustí.	Vmíchejte do teplých těstovin 2 lžíce másla, dokud se nerozpustí	Přidejte do teplých těstovin 2 lžíce másla a míchejte, dokud se nerozpustí	yes
+step	Nastrouhejte 150 g eidamu a vmíchejte ho k těstovinám spolu s 1 g soli, dokud se sýr neroztaví, poté ihned podávejte.	vmíchejte ho k těstovinám	vmíchejte ho do těstovin	yes
+step	Nastrouhejte 150 g eidamu a vmíchejte ho k těstovinám spolu s 1 g soli, dokud se sýr neroztaví, poté ihned podávejte.	spolu se špetkou soli, dokud se sýr neroztaví	spolu se špetkou soli a míchejte, dokud se sýr neroztaví	yes
+step	Vmíchejte většinu jarní cibulky, nechte 2 minuty prohřát a podávejte posypané zbytkem cibulky.	podávejte posypané zbytkem cibulky	podávejte posypanou zbytkem cibulky	yes
+name	Vaječná omeleta s šunkou a sýrem	Vaječná omeleta s šunkou a sýrem	Vaječná omeleta se šunkou a sýrem	yes
+step	Uvařené brambory sced'te, přidejte 50 g máslo a 150 g mléko a rozmačkejte na jemnou kaši.	Uvařené brambory sced'te	Uvařené brambory sceďte	yes
+step	Na stejné pánvi upečte 120 g vejce jako volská oka po dobu 4 minut.	upečte 2 vejce jako volská oka	usmažte 2 vejce jako volská oka	yes
+step	Namočte 30 g sušené houby do teplé vody na 15 minut.	Namočte 30 g sušené houby	Namočte 30 g sušených hub	yes
+step	Nakonec vmíchejte 10 g česnek utřený se solí a 2 g majoránka, povařte ještě 2 minuty a odstavte.	vmíchejte 10 g česnek utřený se solí	vmíchejte 10 g česneku utřeného se solí	yes
+step	Oloupejte 800 g brambory, nakrájejte je na kousky, vložte do hrnce s osolenou vodou (s použitím 3 g z celkové sůl) a vařte 20 minut do měkka.	s použitím 3 g z celkové sůl	s použitím 3 g z celkového množství soli	yes
+step	Dejte vařit 1000 g voda s přídavkem 6 g sůl a uvařte 300 g těstoviny doměkka podle návodu po dobu 10 minut, poté je sceďte.	s přídavkem 1 lžičku soli	s přídavkem 1 lžičky soli	yes
+name	vaječná omeleta s toustovým chlebem	vaječná omeleta s toustovým chlebem	Vaječná omeleta s toustovým chlebem	yes
+step	Smíchejte uvařené těstoviny s 150 g kysaná smetana, šunkou a polovinou sýra.	těstoviny s 150 g kysané smetany	těstoviny se 150 g kysané smetany	yes
+name	Bramborový Eintopf s párky a paprikou	Bramborový Eintopf s párky a paprikou	Hustá bramborová polévka s párky a paprikou	yes
+step	Vložte nakrájené brambory a červenou papriku, zalijte vodou tak, aby byla surovina ponořená, přidejte 5 g soli a vařte 15 minut.	aby byla surovina ponořená	aby byly suroviny ponořené	yes
+name	Míchaná vaječná snídaně s máslem a mlékem	Míchaná vaječná snídaně	Míchaná vejce k snídani	yes
+step	Přidejte nakrájená kuřecí prsa a opékejte je po dobu 8 minut, dokud se zatáhnou.	po dobu 8 minut, dokud se zatáhnou	po dobu 8 minut, dokud se nezatáhnou	yes
+step	Osolte 600 g kachních čtvrtků 3 g soli a posypte 2 g kmínu.	Osolte 600 g kachních čtvrtků	Osolte 600 g kachních čtvrtek	yes
+step	V hrnci poduste 400 g červeného zelí s nakrájenou cibulí, 100 ml vody, 1 g kmínu, 10 g cukru a 15 g octa po dobu 20 minut.	s nakrájenou cibulí, 100 ml vody, půl lžičky kmínu, 2,5 lžičky cukru a 1 lžíci octa	s nakrájenou cibulí, 100 ml vody, půl lžičkou kmínu, 2,5 lžičky cukru a 1 lžící octa	yes
+step	Vložte 500 g hovězí kosti do hrnce a zalijte 1500 g voda.	Vložte 500 g hovězí kosti do hrnce	Vložte 500 g hovězích kostí do hrnce	yes
+step	Oloupejte a nakrájejte 800.0 g brambory na kostky, 150.0 g cibule nasekejte nadrobno a 150.0 g mrkev nakrájejte na kolečka.	800.0 g brambor na kostky, 150.0 g cibule	800 g brambor na kostky, 150 g cibule	yes
+step	V hrnci rozehřejte 30.0 g máslo a orestujte cibule a mrkev po dobu 6 minutes.	orestujte cibule a mrkev po dobu 6 minut	restujte cibuli a mrkev po dobu 6 minut	yes
+step	Oloupejte a nakrájejte 800.0 g brambor na kostky, 150.0 g cibule nadrobno a 200.0 g mrkve na kolečka.	800.0 g brambor na kostky, 150.0 g cibule	800 g brambor na kostky, 150 g cibule	yes
+step	Nakrájejte 100 g šunka na menší kousky a vhoďte je na pánev společně s 100 g eidam, který jste strouhali.	na pánev společně s 100 g eidamu	na pánev společně se 100 g eidamu	yes
+step	Nakrájejte 100 g šunka na menší kousky a vhoďte je na pánev společně s 100 g eidam, který jste strouhali.	100 g eidamu, který jste strouhali	100 g nastrouhaného eidamu	yes
+step	Připravte si trojobal: obalte 300 g vepřová kýta v 50 g pšeničná mouka, ve 100 g vejce rozšlehaném s trochou soli a v 80 g strouhanka.	ve 100 g vejce rozšlehaném s trochou soli	ve 100 g vejce rozšlehaného s trochou soli	yes
+step	Sceďte uvařené 600 g brambory, přidejte 50 g máslo, 150 g mléko a 1 g soli a rozšťouchejte na hladkou kaši.	Sceďte uvařené 600 g brambor	Sceďte 600 g uvařených brambor	yes
+name	Míchaná vaječná snídaně s opečenými párky	Míchaná vaječná snídaně s opečenými párky	Míchaná vejce s opečenými párky	yes
+name	Hlávkové zelí s pečeným vejcem a chlebem	Hlávkové zelí s pečeným vejcem a chlebem	Hlávkové zelí s volským okem a chlebem	yes
+step	Na pánvi rozehřejte zbývajících 10 g řepkového oleje a upečte 120 g vajec jako volská oka po dobu 4 minut.	upečte 2 vejce jako volská oka po dobu 4 minut	smažte 2 vejce jako volská oka po dobu 4 minut	yes
+step	Podávejte dušené zelí s pečenými vejci a 150 g chleba.	Podávejte dušené zelí s pečenými vejci	Podávejte dušené zelí s volskými oky	yes
+name	pečená kachní prsa s červeným zelím a bramborovým knedlíkem	pečená kachní prsa s červeným zelím	Pečená kachní prsa s červeným zelím	yes
+step	Nakrájejte 150.0 g párky na kolečka.	Nakrájejte 150.0 g párků na kolečka	Nakrájejte 150 g párků na kolečka	yes
+step	Do hrnce dejte 1000 g voda, 500 g hovězí kosti, 100 g mrkev, 50 g celer a 5 g sůl.	500 g hovězí kosti, 100 g mrkve	500 g hovězích kostí, 100 g mrkve	yes
+step	Oloupeme a nakrájíme 800 g brambory na kostky.	Oloupeme a nakrájíme 800 g brambor na kostky	Oloupejte a nakrájejte 800 g brambor na kostky	yes
+name	Pečené kuřecí prsa s vařeným bramborem a mrkví	Pečené kuřecí prsa s vařeným bramborem	Pečená kuřecí prsa s vařeným bramborem	yes
+step	Oloupejte 800.0 g brambory a 200.0 g mrkev a nakrájejte je na menší kousky.	Oloupejte 800.0 g brambor a 200.0 g mrkve	Oloupejte 800 g brambor a 200 g mrkve	yes
+step	Ochutíte 400.0 g kuřecí prsa pomocí 2.0 g sůl a 3.0 g mletý černý pepř.	Ochutíte 400.0 g kuřecích prsou	Ochuťte 400 g kuřecích prsou	yes
+step	Uvařte 300 g těstoviny v osolené vodě podle návodu po dobu 10 minut a sced'te je.	po dobu 10 minut a sced'te je	po dobu 10 minut a sceďte je	yes
+step	V misce prošlehejte 200 g kysaná smetana s 120 g vejce a 4 g sůl.	200 g kysané smetany s 120 g vejce	200 g kysané smetany se 120 g vejce	yes
+step	Propláchněte 200.0 g rýže, vložte ji do hrnce, zalijte 400.0 g voda, osolte 2.0 g sůl a duste pod pokličkou 18 minutes.	Propláchněte 200.0 g rýže	Propláchněte 200 g rýže	yes
+step	Vmíchejte 100 g nastrouhaného eidamu do teplé kaše, dokud se sýr nerozpustí, a ihned podávejte.	do teplé kaše, dokud se sýr nerozpustí	do teplé kaše a míchejte, dokud se sýr nerozpustí	yes
+step	V menším hrnci rozmícháme 60 g rýžová mouka v 300 g voda.	rozmícháme 60 g rýžové mouky	rozmíchejte 60 g rýžové mouky	yes
+step	V menším hrnci rozmícháme 60 g rýžová mouka v 300 g voda.	60 g rýžové mouky v 300 g vody	60 g rýžové mouky ve 300 g vody	yes
+step	Směs přivedeme k varu a za konstantního míchání vaříme po dobu 6 minut, dokud kaše nezhoustne.	Směs přivedeme k varu	Směs přiveďte k varu	yes
+step	Směs přivedeme k varu a za konstantního míchání vaříme po dobu 6 minut, dokud kaše nezhoustne.	za konstantního míchání	za stálého míchání	yes
+step	Směs přivedeme k varu a za konstantního míchání vaříme po dobu 6 minut, dokud kaše nezhoustne.	vaříme po dobu 6 minut	vařte po dobu 6 minut	yes
+step	Oloupeme 100 g banán a vidličkou ho důkladně rozmačkáme na kaši.	Oloupeme 100 g banánu a vidličkou ho důkladně rozmačkáme	Oloupejte 100 g banánu a vidličkou ho důkladně rozmačkejte	yes
+step	Rozmačkaný banán vmícháme do uvařené rýžové kaše.	Rozmačkaný banán vmícháme do uvařené rýžové kaše	Rozmačkaný banán vmíchejte do uvařené rýžové kaše	yes
+step	Kaši necháme vychladnout po dobu 5 minut před podáváním.	Kaši necháme vychladnout	Kaši nechte vychladnout	yes
+name	Bramborový kaše se šunkou a vejcem	Bramborový kaše se šunkou	Bramborová kaše se šunkou	no
+step	Na stejné pánvi upečte 120 g vejce jako volská oka po dobu 4 minut.	upečte 2 vejce jako volská oka	usmažte 2 vejce jako volská oka	no
+name	smažené tofu s rýží a omáčkou	smažené tofu s rýží a omáčkou	Smažené tofu s rýží a omáčkou	no
+step	Na polovinu omelety nasypte šunka a eidam, přeložte ji a opékejte ještě 2 minuty.	nasypte šunka a eidam	nasypte šunku a eidam	no
+step	Podávejte teplou omeletu s 100 g chléb.	teplou omeletu s 100 g chleba	teplou omeletu se 100 g chleba	no
+step	Vlijte vejce k párkům a za stálého míchání míchejte 3 minuty, dokud vejce neztuhnou.	za stálého míchání míchejte 3 minuty	za stálého míchání opékejte 3 minuty	no
+step	Vlijte vejce do pánve k šunce a za stálého míchání míchat 4 minutes, dokud vajíčka nejsou ztuhlá.	za stálého míchání míchat 4 minuty	za stálého míchání opékejte 4 minuty	no
+step	V hrnci rozpusťte 30 g máslo a orestujte cibule do zlatova po dobu 5 minut.	orestujte cibule do zlatova	orestujte cibuli do zlatova	no
+step	Přilijte 200 g mléko, nechte přejít vřelost a vařte ještě 5 minut před podáváním.	nechte přejít vřelost	přiveďte k varu	no
+step	Rozválíme těsto na kulatý tvar pizzy a položte jej na plech.	Rozválíme těsto na kulatý tvar	Rozválejte těsto na kulatý tvar	no
+step	Přisypte 120 g jemné ovesné vločky a za konstantního míchání vařte na mírném ohni po dobu 5 minut.	za konstantního míchání vařte	za stálého míchání vařte	no
+step	Uvařte 120 g vejce ve vodě po dobu 10 minut, poté jej zchlaďte, oloupejte a nakrájejte na plátky.	poté jej zchlaďte, oloupejte	poté je zchlaďte, oloupejte	no
+name	srbské zeleninové rizoto s rýží a sýrem	srbské zeleninové rizoto	Srbské zeleninové rizoto	no
+step	Podávejte teplé párky s 60 g hořčice a 60 g kečupu.	teplé párky s 60 g hořčice	teplé párky se 60 g hořčice	no
+step	Propláchněte 120 g jáhel horkou vodou, abyste zbavili hořkosti.	abyste zbavili hořkosti	abyste je zbavili hořkosti	no
+step	Uvařte 100 g vejce ve vodě po dobu 10 minut a poté ho oloupejte.	a poté ho oloupejte	a poté je oloupejte	no
+step	Nakrájejte uvařené vejce na plátky.	Nakrájejte uvařené vejce na plátky	Nakrájejte uvařená vejce na plátky	no
+step	Přidejte tofu kostičky a opékejte další 3 minuty.	Přidejte tofu kostičky	Přidejte kostičky tofu	no
+step	Přisypte 4 g mleté sladké papriky, 3 g mletého cuminu a 4 g soli, promíchejte.	1,5 lžičky mletého cuminu	1,5 lžičky mletého římského kmínu	no
+name	chléb s máslem a sýrem eidam	chléb s máslem a sýrem eidam	Chléb s máslem a sýrem eidam	no
+step	Omyjte 150 g rajčete a podávejte vedle snídaně.	podávejte vedle snídaně	podávejte k chlebu	no
+name	tuňákový salát s rajčaty, olivami a celozrnnou bagetou	tuňákový salát s rajčaty	Tuňákový salát s rajčaty	no
+step	Připomeňte si zálivku: promíchejte 30 g olivového oleje, 20 g citronové šťávy a 3 g soli, a přelijte jí salát.	Připomeňte si zálivku	Připravte si zálivku	no
+step	Nakrájejte 150.0 g párky na kolečka.	Nakrájejte 150.0 g párků	Nakrájejte 150 g párků	no
+step	Nastrouhejte 60.0 g eidam na jemném struhadle.	Nastrouhejte 60.0 g eidamu	Nastrouhejte 60 g eidamu	no
+step	Po uvaření brambory Slijte a rozmačkejte.	Po uvaření brambory Slijte	Po uvaření brambory slijte	no
+step	Smíchejte uvařené těstoviny se smetanovou směsí a vložte do zapekací mísy.	vložte do zapekací mísy	vložte do zapékací mísy	no
+step	Přidejte 300 g omyvaných krevet a opékejte 4 minuty, dokud nezhubnou a nezezlátnou.	Přidejte 300 g omyvaných krevet	Přidejte 300 g omytých krevet	no
+step	Přidejte 300 g omyvaných krevet a opékejte 4 minuty, dokud nezhubnou a nezezlátnou.	dokud nezhubnou a nezezlátnou	dokud nezrůžoví a nezezlátnou	no
+step	Podávejte hovězí maso s omáčkou, plátky knedlíku a zbývající solí 1 g.	plátky knedlíku a zbývající solí 1 g	plátky knedlíku a zbývajícím 1 g soli	no
+step	Do teplých těstovin vmíchejte 200 g kysané smetany a polovinu nastrouhaného sýru, dokud se nerozpustí.	polovinu nastrouhaného sýru	polovinu nastrouhaného sýra	no
+step	Přidejte 2 g sůl a postupně přisypávejte nastrouhaný eidam za neustálého míchání, dokud se sýr nerozpustí a omáčka nezhoustne za 5 minutes.	a omáčka nezhoustne za 5 minut	a omáčka nezhoustne, což trvá asi 5 minut	no
+step	Nakonec vmíchejte 10 g česnek utřený se solí a 3 g sušená majoránka, povařte ještě 2 minuty a odstavte.	10 g česnek utřený se solí	10 g česneku utřeného se solí	no
+step	Ochutíme směs 30 g sójové omáčky, 2 g římského kmínu a 2 g soli.	Ochutíme směs 2 lžícemi sójové omáčky	Ochuťte směs 2 lžícemi sójové omáčky	no
+step	Vyklopte 300 g cottage sýru do misky.	300 g cottage sýru do misky	300 g cottage sýra do misky	no
+step	Vmíchejte pažitku a ředkvičky do sýru, ochuťte 2 g soli a 1 g mletého černého pepře.	pažitku a ředkvičky do sýru	pažitku a ředkvičky do sýra	no
+step	Přidejte maso a opékejte 8 minut, dokud se zatáhne.	dokud se zatáhne	dokud se nezatáhne	no
+step	V hrnci rozpusťte 30 g másla a osmažte cibule po dobu 5 minut.	osmažte cibule po dobu 5 minut	osmažte cibuli po dobu 5 minut	no
+step	Přidejte nakrájené brambory, červená paprika a rajčata a 4 g sůl.	nakrájené brambory, červená paprika a rajčata	nakrájené brambory, červenou papriku a rajčata	no
+step	Propláchněte 200.0 g rýže vodou, dejte do hrnce, zalijte vodou a vařte 18 minut do změknutí.	Propláchněte 200.0 g rýže	Propláchněte 200 g rýže	no
+step	Nakrájejte 400.0 g kuřecí prsa na kousky, 100.0 g cibule nadrobno a očistěte a nastrouhejte 200.0 g mrkev.	Nakrájejte 400.0 g kuřecích prsou na kousky, 100.0 g cibule	Nakrájejte 400 g kuřecích prsou na kousky, 100 g cibule	no
+step	Nakrájejte 400.0 g kuřecí prsa na kousky, 100.0 g cibule nadrobno a očistěte a nastrouhejte 200.0 g mrkev.	nastrouhejte 200.0 g mrkve	nastrouhejte 200 g mrkve	no
+step	Přidejte kuřecí prsa a 5.0 g sůl a opékejte 10 minut, dokud maso není ztažené a lehce zlatavé.	dokud maso není ztažené	dokud maso není zatažené	no
+step	Oloupejte a nakrájejte 500.0 g brambory a 150.0 g cibule na malé kostičky.	500.0 g brambor a 150.0 g cibule	500 g brambor a 150 g cibule	no
+step	Vařte pod pokličkou na mírném ohni po dobu 20 minut, dokud brambory úplně změknou.	dokud brambory úplně změknou	dokud brambory úplně nezměknou	no
+step	Nakrájejte 150.0 g párků na kolečka a 100.0 g rajčat na menší kousky.	150.0 g párků na kolečka a 100.0 g rajčat	150 g párků na kolečka a 100 g rajčat	no
+step	V misce rozšlehejte 120 g vajec s 100 ml mléka.	2 vejce s 100 ml mléka	2 vejce se 100 ml mléka	no
+step	Přidejte nakrájenou mrkev, podlijte trochou vody a dusíme pod pokličkou po dobu 20 minut.	a dusíme pod pokličkou	a duste pod pokličkou	no
+step	Podávejte s 160 g chléb.	Podávejte s 160 g chleba	Podávejte se 160 g chleba	no
+step	Přidejte nastrouhanou 200 g mrkve a duste pod pokličkou 15 minutes.	Přidejte nastrouhanou 200 g mrkve	Přidejte 200 g nastrouhané mrkve	no
+step	Přilijte 250 g mléko, nechte krátce prohřát a vmíchejte nastrouhaný sýr, dokud se nerozpustí za 3 minuty.	dokud se nerozpustí za 3 minuty	a míchejte asi 3 minuty, dokud se nerozpustí	no
+step	Na chléb položte 100 g vysočiny salámu a 80 g tvrdého sýra guda.	100 g vysočiny salámu	100 g salámu vysočina	no
+step	V pekáči vymazaném 10 g máslo vrstvěte plátky brambor, cibuli a kolečka párků, přičemž každou vrstvu mírně osolte částí z 5 g sůl a 2 g mletý černý pepř.	každou vrstvu mírně osolte částí z 1 lžičky soli	každou vrstvu mírně osolte a opepřete částí z 1 lžičky soli	no
+step	Smíchejte 200 g kysaná smetana s trochou solí a polijte tím vrstvené brambory.	kysané smetany s trochou solí	kysané smetany s trochou soli	no
+step	Nakrájejte 50.0 g cibule nadrobno.	Nakrájejte 50.0 g cibule	Nakrájejte 50 g cibule	no
+step	Rozpusťte 30.0 g másla na pánvi a opékejte 50.0 g cibule po dobu 5 minut do zlatova.	opékejte 50.0 g cibule	opékejte 50 g cibule	no
+step	Vlijte vejce na panvi k cibuli a opékejte na mírném ohni po dobu 4 minut, dokud omeleta neztuhne.	Vlijte vejce na pánvi k cibuli	Vlijte vejce na pánev k cibuli	no
+step	Přidejte 500 g hovězí zadní, osolte 6 g sůl a zalijte 500 g voda.	Přidejte 500 g hovězí zadní	Přidejte 500 g hovězího zadního	no
+step	Dusíme pod pokličkou doměkka 90 minut.	Dusíme pod pokličkou doměkka	Duste pod pokličkou doměkka	no
+step	Podávejte s plátky masa, omáčkou a 300 g houskový knedlík.	Podávejte s plátky masa, omáčkou	Podávejte plátky masa s omáčkou	no
+name	Tradiční bramborový guláš s hlívou ustricovou	guláš s hlívou ustricovou	guláš s hlívou ústřičnou	no
+step	Nakrájejte 200 g cibule nadrobno a 300 g hlíva ústřičná na menší proužky.	300 g hlíva ústřičná na menší proužky	300 g hlívy ústřičné na menší proužky	no
+step	V hrnci rozehřejte 30 g řepkový olej a restujte cibule dozlatova po dobu 8 minut.	restujte cibule dozlatova	restujte cibuli dozlatova	no
+step	Vařte na mírném ohni 25 minut, dokud brambory změknou.	dokud brambory změknou	dokud brambory nezměknou	no
+step	Nakonec vmíchejte 10 g česnek (prolisovaný) a 3 g sušená majoránka, povařte ještě 2 minuty a odstavte.	2 stroužky česneku (prolisovaný)	2 prolisované stroužky česneku	no
+step	Vařte těstoviny 10 minutes doměkka, poté je scedíte.	poté je scedíte	poté je sceďte	no
+name	Smažené kroužky squid s chilli omáčkou a rýží	Smažené kroužky squid s chilli omáčkou	Smažené kalamárové kroužky s chilli omáčkou	no
+step	V misce rozšlehejte 50 g vaječného vejce s 2 g soli a do další misky připravte 50 g pšeničné mouky.	50 g vaječného vejce	50 g vejce	no
+step	Osušte 300 g kroužků squid, obalte je v pšeničné mouce, pak ve vajíčku a znovu v mouce.	Osušte 300 g kroužků squid	Osušte 300 g kalamárových kroužků	no
+step	Rozehřejte 40 g slunečnicového oleje na pánvi a smažte 300 g obalených kroužků squid z každé strany po dobu 3 minut dozlatova.	300 g obalených kroužků squid	300 g obalených kalamárových kroužků	no
+step	Podávejte smažené kroužky squid s uvařenou jasmínovou rýží a 60 g sladké chilli omáčky.	Podávejte smažené kroužky squid	Podávejte smažené kalamárové kroužky	no
+step	Na téže pánvi upečte 300 g vejce jako míchaná vejce po dobu 5 minut.	upečte 5 vajec jako míchaná vejce	připravte 5 vajec jako míchaná vejce	no
+name	Sušenky káva a máslo	Sušenky káva a máslo	Máslové sušenky s kávou	no
+step	Vmíchejte nastrouhaný 200 g eidam, dokud se sýr nerozpustí.	Vmíchejte nastrouhaný 200 g eidamu	Vmíchejte 200 g nastrouhaného eidamu	no
+step	Propláchněte 300.0 g rýže a uvařte ji v osolené vodě s 3.0 g sůl po dobu 18 minut.	Propláchněte 300.0 g rýže	Propláchněte 300 g rýže	no
+step	Nakrájejte 400.0 g kuřecí prsa na nudličky, 100.0 g cibule nadrobno a 200.0 g mrkev na kolečka.	Nakrájejte 400.0 g kuřecích prsou na nudličky, 100.0 g cibule	Nakrájejte 400 g kuřecích prsou na nudličky, 100 g cibule	no
+step	Nakrájejte 400.0 g kuřecí prsa na nudličky, 100.0 g cibule nadrobno a 200.0 g mrkev na kolečka.	a 200.0 g mrkve na kolečka	a 200 g mrkve na kolečka	no

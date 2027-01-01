@@ -1,0 +1,121 @@
+case	repeat	model	day	name	first_reader	second_reader
+week-h-cs-3	6	gemini/gemini-3.5-flash-lite	2026-12-27	Krupicová kaše	14	14
+week-h-cs-2	2	gemini/gemini-3.5-flash-lite	2026-12-27	Rohlík s máslem a salámem	4	4
+week-h-cs-1	5	gemini/gemini-3.5-flash-lite	2026-12-27	Fazole v rajčatové omáčce s párkem a chlebem	18	19
+week-h-en-ie	4	gemini/gemini-3.5-flash-lite	2026-12-27	pan-fried irish mackerel with brown bread and butter	15	17
+week-cs-exp	3	gemini/gemini-3.5-flash-lite	2026-12-27	Pečený losos s petrželkovými bramborami a citronem	35	36
+week-cs-vegan	0	gemini/gemini-3.5-flash-lite	2026-12-27	Uzené tofu s bramborovou kaší a kyselou okurkou	35	37
+week-cs-vegan	6	gemini/gemini-3.5-flash-lite	2026-12-27	Nudle s arašídovou omáčkou a tofu	18	18
+week-h-cs-4	5	gemini/gemini-3.5-flash-lite	2026-12-27	proteinové smoothie s banánem, špenátem a mandlovým mlékem	7	7
+week-en-us	4	gemini/gemini-3.5-flash-lite	2026-12-27	greek yogurt parfait with granola and mixed berries	5	5
+week-h-en-exp	1	gemini/gemini-3.5-flash-lite	2026-12-27	Sliced turkey wrap with lettuce, tomato, and mayonnaise	10	9
+week-cs-vegan	5	gemini/gemini-3.5-flash-lite	2026-12-27	Duhové zelí s tempehem a bramborovým knedlíkem	42	40
+week-en-us	6	gemini/gemini-3.5-flash-lite	2026-12-27	Bacon Lettuce and Tomato Sandwich with a Side of Chips	13	14
+week-h-cs-4	3	gemini/gemini-3.5-flash-lite	2026-12-27	pečená kachní prsa s červeným zelím a bramborovým knedlíkem	50	52
+week-h-cs-3	0	gemini/gemini-3.5-flash-lite	2026-12-27	Vaječná omeleta s chlebem	10	10
+week-cs-plain	2	gemini/gemini-3.5-flash-lite	2026-12-27	Hovězí guláš s houskovým knedlíkem	137	135
+week-h-en-exp	5	gemini/gemini-3.5-flash-lite	2026-12-27	Black bean rice bowl with avocado, salsa, and lime	27	26
+week-en-us-family	4	gemini/gemini-3.5-flash-lite	2026-12-27	Air-popped buttered popcorn with cheddar cheese cubes	10	9
+week-h-en-us	0	gemini/gemini-3.5-flash-lite	2026-12-27	Spaghetti Marinara with Parmesan Cheese and Garlic Bread	26	25
+week-h-en-vege	0	gemini/gemini-3.5-flash-lite	2026-12-27	Black Bean Burrito Bowl with Rice and Cheese	45	43
+week-h-en-vege	3	gemini/gemini-3.5-flash-lite	2026-12-27	red lentil dahl with basmati rice	42	42
+week-h-cs-4	3	gemini/gemini-3.5-flash-lite	2026-12-27	cottage sýr s pažitkou a křupavým pečivem	13	12
+pairing-cs-mixed-urgent-nochip-day5-nocountry	3	gemini/gemini-3.5-flash-lite	2026-11-26	Párky s hořčicí a chlebem	11	10
+week-h-en-exp	3	gemini/gemini-3.5-flash-lite	2026-12-27	Fluffy pancakes with maple syrup and melted butter	26	26
+shape-czech-default	2	gemini/gemini-flash-lite-latest	2026-10-31	Míchaná vajíčka s chlebem	9	9
+week-cs-vegan	6	gemini/gemini-3.5-flash-lite	2026-12-27	Krupičná kaše ze sójového mléka s kakaem	17	16
+pairing-cs-mixed-urgent-nochip-day5-nocountry	3	gemini/gemini-3.5-flash-lite	2026-11-26	Šunkové těstoviny se sýrem	23	23
+week-h-en-exp	2	gemini/gemini-3.5-flash-lite	2026-12-27	Tuna salad sandwich with celery and whole wheat bread	9	9
+week-h-en-uk	6	gemini/gemini-3.5-flash-lite	2026-12-27	Cottage Pie with Minced Beef, Vegetable Medley and Cheesy Potato Crust	69	68
+week-h-cs-2	5	gemini/gemini-3.5-flash-lite	2026-12-27	Čokoládová kobliha	88	94
+week-en-us-protein	1	gemini/gemini-3.5-flash-lite	2026-12-27	greek yogurt bowl with honey and granola	4	4
+week-h-cs-3	0	gemini/gemini-3.5-flash-lite	2026-12-27	Chléb s máslem a eidamem	5	5
+week-cs-asian	5	gemini/gemini-3.5-flash-lite	2026-12-27	zelené kari s tofu a kokosovým mlékem s rýží	30	32
+week-h-cs-2	0	gemini/gemini-3.5-flash-lite	2026-12-27	Tvarohová buchta	47	48
+week-h-cs-2	3	gemini/gemini-3.5-flash-lite	2026-12-27	Bagueta s taveným sýrem	8	7
+week-h-cs-4	4	gemini/gemini-3.5-flash-lite	2026-12-27	Čočková polévka s klobásou a čerstvým chlebem	46	49
+week-cs-vegan	1	gemini/gemini-3.5-flash-lite	2026-12-27	Fazolový guláš s chlebem	30	32
+week-h-en-exp	5	gemini/gemini-3.5-flash-lite	2026-12-27	Baked cod fillet with breadcrumbs and roasted zucchini	31	30
+week-h-en-ie	5	gemini/gemini-3.5-flash-lite	2026-12-27	Irish Cheddar Cheese Toastie with Tomato Soup	31	30
+week-h-en-ie	4	gemini/gemini-3.5-flash-lite	2026-12-27	natural irish yogurt with honey and muesli	4	4
+week-h-en-vege	2	gemini/gemini-3.5-flash-lite	2026-12-27	oatmeal with milk and banana	13	12
+shape-czech-default	1	gemini/gemini-flash-lite-latest	2026-10-31	Hovězí vývar s nudlemi a zeleninou	138	138
+week-h-cs-1	4	gemini/gemini-3.5-flash-lite	2026-12-27	Chléb s játrovou paštikou a kyselou okurkou	6	6
+week-h-cs-4	0	gemini/gemini-3.5-flash-lite	2026-12-27	Míchaná vajíčka s pažitkou a celozrnným chlebem	11	11
+week-h-cs-3	5	gemini/gemini-3.5-flash-lite	2026-12-27	Palačinky s tvarohem	25	28
+shape-czech-default	1	gemini/gemini-flash-lite-latest	2026-10-31	Míchaná vajíčka s pažitkou a chlebem	9	9
+week-h-en-exp	6	gemini/gemini-3.5-flash-lite	2026-12-27	Pan-roasted duck breast with cherry reduction and wild rice	50	50
+week-h-cs-2	0	gemini/gemini-3.5-flash-lite	2026-12-27	Palačinky s tvarohem a ovocem	27	30
+week-h-en-exp	6	gemini/gemini-3.5-flash-lite	2026-12-27	Mixed berry smoothie bowl topped with granola and chia seeds	7	6
+week-h-en-vege	3	gemini/gemini-3.5-flash-lite	2026-12-27	cottage cheese with sliced pineapple and crackers	7	6
+week-h-cs-1	3	gemini/gemini-3.5-flash-lite	2026-12-27	Vaječná omeleta s houbami a chlebem	20	21
+week-h-en-uk	0	gemini/gemini-3.5-flash-lite	2026-12-27	fresh fruit scone with clotted cream and jam	39	39
+week-h-cs-4	5	gemini/gemini-3.5-flash-lite	2026-12-27	jehněčí kotlety s rozmarýnovou omáčkou a šťouchanými bramborami	42	46
+week-cs-asian	5	gemini/gemini-3.5-flash-lite	2026-12-27	chow mein nudle s hovězím masem a zeleninou	25	25
+week-h-en-us	5	gemini/gemini-3.5-flash-lite	2026-12-27	baked chicken parmesan with spaghetti and steamed broccoli	44	43
+week-h-en-uk	2	gemini/gemini-3.5-flash-lite	2026-12-27	blue stilton cheese ploughmans with crusty bread and chutney	10	10
+week-cs-vegan	3	gemini/gemini-3.5-flash-lite	2026-12-27	Kukuřičné lupínky se sójovým nápojem	2	2
+week-h-en-exp	0	gemini/gemini-3.5-flash-lite	2026-12-27	Pan-seared beef steak with roasted potatoes and asparagus	43	43
+week-en-us-family	6	gemini/gemini-3.5-flash-lite	2026-12-27	sweet red grapes with baby bell cheese rounds	5	5
+week-en-us	5	gemini/gemini-3.5-flash-lite	2026-12-27	scrambled egg and cheddar breakfast burrito with salsa	12	12
+shape-czech-default	3	gemini/gemini-flash-lite-latest	2026-10-31	Hovězí vývar s nudlemi a zeleninou	117	116
+week-h-en-uk	3	gemini/gemini-3.5-flash-lite	2026-12-27	quiche lorraine with bacon and a side salad	75	73
+week-h-cs-1	4	gemini/gemini-3.5-flash-lite	2026-12-27	Pečené brambory ve slupce s tvarohovým dipem	49	47
+week-cs-exp	1	gemini/gemini-3.5-flash-lite	2026-12-27	Ovesná kaše s jablky a skořicí	17	16
+week-h-cs-2	6	gemini/gemini-3.5-flash-lite	2026-12-27	Tousty se sýrem a šunkou	13	11
+week-cs-vegan	1	gemini/gemini-3.5-flash-lite	2026-12-27	Smažený tempeh s vařenými bramborami a tatarskou omáčkou z kešu	36	38
+week-en-us-family	5	gemini/gemini-3.5-flash-lite	2026-12-27	Pretzel twists with peanut butter dip	3	3
+week-h-cs-4	0	gemini/gemini-3.5-flash-lite	2026-12-27	Hovězí steak s pečenými bramborami a česnekovým dipem	47	47
+week-en-us-protein	6	gemini/gemini-3.5-flash-lite	2026-12-27	protein waffles with eggs and berries	17	18
+week-en-us-protein	4	gemini/gemini-3.5-flash-lite	2026-12-27	garlic butter shrimp with white rice and zucchini	24	23
+week-h-en-exp	1	gemini/gemini-3.5-flash-lite	2026-12-27	Baked salmon fillet with lemon butter and quinoa	29	28
+week-en-us	3	gemini/gemini-3.5-flash-lite	2026-12-27	cinnamon french toast with powdered sugar and bacon	17	17
+week-h-en-vege	4	gemini/gemini-3.5-flash-lite	2026-12-27	roasted chickpea grain bowl with tahini dressing	39	38
+week-h-en-us	0	gemini/gemini-3.5-flash-lite	2026-12-27	Scrambled Eggs with Toast and Butter	10	9
+week-cs-plain	4	gemini/gemini-3.5-flash-lite	2026-12-27	Vařená čočková kaše s uzeným masem	43	43
+week-h-en-ie	3	gemini/gemini-3.5-flash-lite	2026-12-27	baked cod fillet with parsley sauce and boiled potatoes	38	41
+week-cs-asian	5	gemini/gemini-3.5-flash-lite	2026-12-27	pečivo s máslem a šunkou	4	4
+week-en-us-family	3	gemini/gemini-3.5-flash-lite	2026-12-27	peanut butter banana slices	7	7
+week-en-us-protein	2	gemini/gemini-3.5-flash-lite	2026-12-27	pan-seared pork chop with baked sweet potato	60	59
+week-cs-vegan	5	gemini/gemini-3.5-flash-lite	2026-12-27	Rizoto s čočkou a zeleninou	43	43
+week-cs-plain	2	gemini/gemini-3.5-flash-lite	2026-12-27	Tvarohová pomazánka s celozrnným chlebem	10	10
+week-h-en-us	6	gemini/gemini-3.5-flash-lite	2026-12-27	Potato gnocchi baked with tomato sauce and mozzarella cheese	35	38
+week-h-cs-4	2	gemini/gemini-3.5-flash-lite	2026-12-27	Ovesná kaše s čerstvým ovocem a skořicí	24	24
+week-h-en-vege	1	gemini/gemini-3.5-flash-lite	2026-12-27	macaroni and cheese with steamed broccoli	24	24
+week-cs-asian	4	gemini/gemini-3.5-flash-lite	2026-12-27	Vepřové knedlíčky gyoza se zeleninovým salátem	21	20
+week-cs-vegan	2	gemini/gemini-3.5-flash-lite	2026-12-27	Seitánový paprikáš s těstovinami	40	39
+week-cs-exp	0	gemini/gemini-3.5-flash-lite	2026-12-27	Palačinky s tvarohem a ovocem	26	30
+week-h-en-vege	2	gemini/gemini-3.5-flash-lite	2026-12-27	vegetable frittata with side salad	24	25
+week-en-us-protein	2	gemini/gemini-3.5-flash-lite	2026-12-27	ham and cheese croissant with side salad	20	19
+week-h-en-uk	0	gemini/gemini-3.5-flash-lite	2026-12-27	warm porridge with honey and milk	20	20
+week-en-us-protein	6	gemini/gemini-3.5-flash-lite	2026-12-27	sirloin steak with baked potato and roasted carrots	60	60
+week-en-us-protein	3	gemini/gemini-3.5-flash-lite	2026-12-27	Cottage cheese bowl with pineapple chunks and almonds	5	4
+week-cs-exp	6	gemini/gemini-3.5-flash-lite	2026-12-27	Jehněčí kotlety s bramborovou kaší	36	40
+week-cs-plain	3	gemini/gemini-3.5-flash-lite	2026-12-27	Topinka s dušenou šunkou	9	9
+week-h-en-vege	5	gemini/gemini-3.5-flash-lite	2026-12-27	Belgian waffles with fresh strawberries	26	27
+week-h-en-uk	5	gemini/gemini-3.5-flash-lite	2026-12-27	Baked beans on toasted sourdough bread	8	8
+week-h-en-vege	0	gemini/gemini-3.5-flash-lite	2026-12-27	Scrambled Eggs with Toasted Wheat Bread	11	10
+week-h-cs-2	6	gemini/gemini-3.5-flash-lite	2026-12-27	Gnocchi s omáčkou z gorgonzoly	16	15
+week-h-en-us	2	gemini/gemini-3.5-flash-lite	2026-12-27	bean and rice burrito with guacamole and cheese	15	14
+week-h-cs-4	1	gemini/gemini-3.5-flash-lite	2026-12-27	Pečený losos s citronovou omáčkou a vařeným bramborem	39	43
+week-h-en-uk	6	gemini/gemini-3.5-flash-lite	2026-12-27	British Cheese Board with Mature Cheddar, Crackers and Grapes	5	5
+week-cs-exp	2	gemini/gemini-3.5-flash-lite	2026-12-27	Vanilkový pudink s čerstvým ovocem	24	24
+pairing-cs-mixed-urgent-nochip-day5-nocountry	3	gemini/gemini-3.5-flash-lite	2026-11-26	Bramborová kaše s cibulkou a kysanou smetanou	39	42
+week-h-en-vege	5	gemini/gemini-3.5-flash-lite	2026-12-27	Spinach and feta omelet with toast	14	15
+week-cs-vegan	2	gemini/gemini-3.5-flash-lite	2026-12-27	Cizrnové karbanátky s bramborovou kaší a salátem	41	42
+week-cs-plain	1	gemini/gemini-3.5-flash-lite	2026-12-27	Rohlík s máslem a sýrem gouda	4	4
+week-en-us-gf	0	gemini/gemini-3.5-flash-lite	2026-12-27	grilled beef steak with roasted potatoes and green beans	49	48
+week-h-en-exp	2	gemini/gemini-3.5-flash-lite	2026-12-27	Pan-fried pork chop with applesauce and steamed green beans	22	23
+week-h-en-ie	6	gemini/gemini-3.5-flash-lite	2026-12-27	traditional shepherd pie with minced beef and potato crust	78	79
+week-en-us	3	gemini/gemini-3.5-flash-lite	2026-12-27	classic egg salad on whole wheat bread with fruit cup	28	28
+week-en-us-gf	6	gemini/gemini-3.5-flash-lite	2026-12-27	Lentil soup with diced tomatoes and gluten-free cornbread	50	52
+week-h-cs-4	2	gemini/gemini-3.5-flash-lite	2026-12-27	Grilovaný hermelín s brusinkami a pečenou zeleninou	53	50
+week-h-cs-1	6	gemini/gemini-3.5-flash-lite	2026-12-27	Pečený králík na česneku s bramborovými knedlíky a špenátem	75	73
+week-cs-plain	6	gemini/gemini-3.5-flash-lite	2026-12-27	Kukuřičné lupínky s mlékem	2	2
+week-h-cs-3	2	gemini/gemini-3.5-flash-lite	2026-12-27	fazole na kyselo s chlebem	29	31
+week-en-us-family	3	gemini/gemini-3.5-flash-lite	2026-12-27	diced chicken salad sandwich on white bread with potato chips	14	14
+week-en-us	3	gemini/gemini-3.5-flash-lite	2026-12-27	pan-seared pork chops with applesauce and roasted sweet potatoes	39	39
+week-cs-plain	6	gemini/gemini-3.5-flash-lite	2026-12-27	Bramborová polévka s uzeninou	47	47
+week-en-us-family	4	gemini/gemini-3.5-flash-lite	2026-12-27	Crispy buttered toast spread with peanut butter and sliced strawberries	14	13
+week-en-us	4	gemini/gemini-3.5-flash-lite	2026-12-27	roast beef and cheddar roll-up with coleslaw	15	15
+week-en-us-gf	2	gemini/gemini-3.5-flash-lite	2026-12-27	tuna salad with mayonnaise and celery over gluten-free crackers	9	8

@@ -250,6 +250,7 @@ describe('parseDurationSeconds', () => {
   it.each([
     ['Czech', 'Vařte 5 minut, dokud se nezatáhnou', 300],
     ['Slovak', 'Varte 25 minút', 1500],
+    ['Slovak, one', 'Opekajte 1 minútu', 60],
     ['Polish', 'Gotuj przez 15 minut', 900],
     ['German', '20 Minuten backen', 1200],
     ['Spanish', 'Cocinar durante 20 minutos', 1200],

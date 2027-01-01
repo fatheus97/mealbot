@@ -386,6 +386,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Jídla se uvaří pro všechny, kdo jsou tu zaškrtnutí, s jejich uloženými dietami, alergiemi a surovinami k vynechání a s tím, co vyberete níže. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
   "eaters.hintRepeat":
     "Opakovaný jídelníček se zkopíruje pro všechny, kdo jsou tu zaškrtnutí. Jeho jídla se zkontrolují podle jejich uložených alergií a dětské stravy, a pokud některé nevyhovuje, kopie se odmítne. Najdete je v Nastavení v části Domácnost. Zaškrtnutý vždy zůstane aspoň jeden člověk a koho odškrtnete, to si zařízení pamatuje.",
+  "eaters.childrenInPart": "Malé dítě sní jen část porce, proto je tu méně osob, než je zaškrtnutých.",
   "eaters.you": "{email} (vy)",
   "eaters.summaryTitle": "Jejich uložené diety a alergie, přidané k tomu, co vyberete níže:",
   "eaters.summaryTitleRepeat": "Jejich uložené diety a alergie, pro které se kopie vytvoří:",
@@ -867,7 +868,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.homeMealsNone": "Klepněte na jídla, která chcete uvařit z\u00a0toho, co máte doma. Dokud žádné nevyberete, nakoupí se na celý plán.",
   "planner.stockOnlyHintLabel": "Nápověda: jen ze zásob",
   "planner.stockOnlyHint":
-    "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
+    "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte. Když je volba vypnutá, vybíráme jídla volněji: z\u00a0lednice použijeme to, co se musí brzy sníst, a\u00a0suroviny, které zadáte ke spotřebování, a\u00a0zbytek se nakoupí. Co už doma máte, na nákupní seznam nedáme.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
     "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. „Bez hub“ platí jako surovina, které se vyhnout. Použije se prvních 20.",
@@ -1198,6 +1199,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.colDish": "kcal v jídle",
   "nutrition.colConfidence": "Spolehlivost",
   "nutrition.toTaste": "dle chuti",
+  "nutrition.withoutBone": "({grams} g bez kosti)",
   "nutrition.confidenceHint":
     "Spolehlivost: nejhorší hodnocení, které Ciqual dává bílkovinám, tukům a sacharidům dané potraviny, od A (nejspolehlivější) po D (nejméně spolehlivé).",
   "nutrition.matchedByAiHint":
@@ -1221,6 +1223,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "nutrition.offRows": "Hodnoty z etiket, které používáme, zveřejňujeme pod stejnou licencí {folder}.",
   "nutrition.offRows.folderLink": "v našem veřejném repozitáři",
   "nutrition.usdaNotice": "Hodnoty některých potravin, které v\u00a0tabulce Ciqual nejsou, bereme z\u00a0americké tabulky {usda} a\u00a0přepočítáváme je podle evropských pravidel.",
+  "nutrition.mvtNotice": "Hodnoty několika potravin, třeba kořenové petržele, bereme beze změny z\u00a0tabulky {mvt} norského potravinového úřadu ({licence}).",
   "nutrition.unavailable": "U tohoto jídelníčku se výživové hodnoty nezobrazují.",
   "nutrition.unavailableHintLabel": "Proč tu hodnoty nejsou",
   "nutrition.unavailableInfantHint":
@@ -1471,8 +1474,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "expired.body_other": "V lednici je {count} položek po uvedeném datu.",
   "expired.whyAsked": "Ptáme se, protože máte v Nastavení zapnuté „Ptát se, kam potravina zmizela“.",
   "expired.dated": "Datum {date}",
-  "expired.stillFine": "Nechat · +1 týden",
+  "expired.stillFine": "Nechat · +1\u00a0týden",
   "expired.thrownOut": "Vyhodili jsme",
+  "expired.eaten": "Snědli jsme",
   "expired.skip": "Přeskočit",
   "expired.bestBeforeHint":
     "„Nechat“ posune datum na {date}. Datum minimální trvanlivosti se týká kvality (EFSA), potravinu ověřte zrakem, čichem nebo chutí.",
@@ -1538,6 +1542,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "spoon.tea_many": "{count} lžičky ({grams} g)",
   "spoon.tea_other": "{count} lžiček ({grams} g)",
   "spoon.halfTea": "půl lžičky ({grams} g)",
+  "spoon.handful": "hrst ({grams} g)",
   "spoon.cloves_one": "{count} stroužek ({grams} g)",
   "spoon.cloves_few": "{count} stroužky ({grams} g)",
   "spoon.cloves_many": "{count} stroužku ({grams} g)",

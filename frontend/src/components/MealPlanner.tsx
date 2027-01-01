@@ -1001,6 +1001,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           />
           <Stepper
             label={t("planner.people")}
+            note={eaterChoice.childrenInPart && peopleCount === eaterChoice.portions ? t("eaters.childrenInPart") : undefined}
             value={peopleCount}
             min={1}
             max={10}

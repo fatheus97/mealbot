@@ -53,9 +53,10 @@ def word_gate(key: str, ciqual_name: str) -> bool:
 
 def named_part(food: Food) -> str:
     """The part of a food's name that says what it is. The USDA goes from the
-    kind to the food ("Cabbage, kimchi"), so there it is the whole name, without
-    the shelf it may begin with ("Sauce, salsa")."""
-    if food.source != "usda":
+    kind to the food ("Cabbage, kimchi"), and so does the Norwegian table ("Cheese,
+    Halloumi"), so there it is the whole name, without the shelf it may begin with
+    ("Sauce, salsa")."""
+    if food.source not in ("usda", "mvt"):
         return food.name
     shelf, _, rest = food.name.partition(", ")
     return (rest if shelf in USDA_SHELVES else food.name).replace(",", "")
@@ -374,7 +375,8 @@ def test_a_row_failing_a_gate_says_why(alias: Alias) -> None:
 
 @pytest.mark.parametrize("alias", ALIASES, ids=_alias_id)
 def test_no_alias_needs_refuse_arithmetic(alias: Alias) -> None:
-    assert not WASTE.search(alias.key)
+    # Meat on the bone may, where its row says how much of it is eaten.
+    assert REF.foods[alias.food].eaten < 1 or not WASTE.search(alias.key)
 
 
 @pytest.mark.parametrize(
