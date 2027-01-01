@@ -242,7 +242,8 @@ def test_broken_letters_are_mended() -> None:
     ("7 up", "7 up"), ("žampiony", "žampiony"), ("—", "—"),
 ])
 def test_what_stands_before_a_name_by_mistake_goes(written: str, read: str) -> None:
-    meal = _tidied("Cook.", **{written: 10})
+    meal = _tidied("Cook.", salt=10)
+    meal.ingredients[0].name = written
     mend_letters([meal])
     assert meal.ingredients[0].name == read
 
