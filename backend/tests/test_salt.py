@@ -86,6 +86,8 @@ def test_the_rest_stays_as_written(foods: dict[str, float], steps: tuple[str, ..
 
 @pytest.mark.parametrize(("meal_type", "foods", "last", "tasted"), [
     (MealType.DINNER, {"brambory": 600, "sůl": 2}, "Podávejte s rybou.", True),
+    (MealType.DINNER, {"cuketa": 400, "sůl": 2}, "Podávejte s rybou.", True),  # no sugar
+    (MealType.DINNER, {"červené zelí": 600, "cukr": 15, "sůl": 2}, "Podávejte s kachnou.", True),
     (MealType.BREAKFAST, {"vejce": 240, "sůl": 2}, "Podávejte s chlebem.", False),  # enough for eggs
     (MealType.LUNCH, {"mléko": 600, "cukr": 20, "sůl": 1}, "Podávejte teplé.", False),  # sweet porridge
     (MealType.DINNER, {"brambory": 600, "sůl": 2}, "Dochuťte podle chuti.", False),  # says so itself
