@@ -28,6 +28,13 @@
   color: var(--primary-text);
 }
 
+.madeFor {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--fg-muted);
+}
+
 /* Board P-Result-Draft's compact outline button: 44px, 14px, the bag first. */
 .shopping {
   flex: none;

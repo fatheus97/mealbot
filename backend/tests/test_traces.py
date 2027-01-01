@@ -43,6 +43,29 @@ async def _confirm(client: AsyncClient, db: AsyncSession, plan_id: int) -> None:
     _forget(db)
 
 
+class TestWhatAPlanWasMadeFor:
+    async def test_a_plan_says_its_diets_and_allergies_or_that_there_are_none(
+        self, client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        plan_id, _ = await _plan(client, db_session, {**NUTS, "diet_types": ["vegetarian"]})
+        said = (await client.get(f"/api/plan/{plan_id}")).json()
+        assert (said["diet_types"], said["allergens"]) == (["vegetarian"], NUTS["allergens"])
+
+        plain, _ = await _plan(client, db_session, {})
+        said = (await client.get(f"/api/plan/{plain}")).json()
+        assert (said["diet_types"], said["allergens"]) == ([], [])
+
+    async def test_it_says_nothing_once_they_were_taken_off_it(
+        self, client: AsyncClient, db_session: AsyncSession
+    ) -> None:
+        plan_id, _ = await _plan(client, db_session, NUTS)
+        await _confirm(client, db_session, plan_id)
+        assert (await client.delete("/api/users/health-consent")).status_code == 200
+        _forget(db_session)
+        said = (await client.get(f"/api/plan/{plan_id}")).json()
+        assert (said["diet_types"], said["allergens"]) == (None, None)
+
+
 class TestAlone:
     async def test_a_plan_says_them_and_keeps_them_with_its_health_data(
         self, client: AsyncClient, db_session: AsyncSession
@@ -58,6 +81,7 @@ class TestAlone:
         # Neither stored copy, which a withdrawal would not reach.
         assert json.loads(plan.request_json)["traces"] == []
         assert json.loads(plan.response_json)["traces"] == []
+        assert json.loads(plan.response_json)["allergens"] is None
         kept = (await db_session.execute(select(col(MachineGeneration.request_json)))).scalars().all()
         assert kept and not any("traces" in (raw or "") for raw in kept)
 

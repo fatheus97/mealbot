@@ -715,6 +715,17 @@ def _lost(plan: MealPlan, rows: Sequence[PlanHealth]) -> bool:
     return not isinstance(data, dict) or _says_removed(data)
 
 
+async def made_for(session: AsyncSession, plan: MealPlan) -> tuple[list[DietType], list[Allergen]] | None:
+    """The diets and allergies ``plan`` was made for, everybody's together as the
+    recipes keep to them; None when it lost them."""
+    rows = (await plan_health_rows(session, [plan.id])).get(plan.id, []) if plan.id is not None else []
+    if _lost(plan, rows):
+        return None
+    diets = {d for row in rows for d in row.diet_types}
+    allergens = {a for row in rows for a in row.allergens}
+    return [d for d in DietType if d.value in diets], [a for a in Allergen if a.value in allergens]
+
+
 async def traces_to_avoid(session: AsyncSession, user: User, plans: Sequence[MealPlan]) -> list[Allergen]:
     """What somebody ``plans`` are for must avoid even in traces, for the line at a
     recipe and in the shopping list: as the plans were made, and as saved about

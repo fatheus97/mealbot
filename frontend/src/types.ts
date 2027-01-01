@@ -249,6 +249,9 @@ export interface MealPlanResponse {
   entry_ids?: (number | null)[][] | null;
   days: SingleDayPlan[];
   shopping_list: IngredientAmount[];
+  // What it was made for; null once the plan no longer knows.
+  diet_types?: DietType[] | null;
+  allergens?: Allergen[] | null;
   // The allergens somebody it is for must avoid even in traces, as saved now
   // (TracesNote).
   traces?: string[];

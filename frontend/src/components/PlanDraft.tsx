@@ -156,6 +156,11 @@ export function PlanDraft({
   // that the grid scrolls sideways rather than squeezing.
   const gridWidth = { minWidth: Math.max(640, 72 + columns * 186) };
   const mealCount = plan.days.reduce((sum, d) => sum + d.meals.length, 0);
+  const madeFor = [
+    ...(plan.diet_types ?? []).map((d) => t(`diet.${d}` as const)),
+    ...(plan.allergens ?? []).map((a) => t(`allergen.${a}` as const)),
+    ...(plan.allergens?.length && plan.traces?.length ? [t("diet.tracesToo")] : []),
+  ];
 
   const lockButton = (d: number, mi: number, m: PlannedMeal) => {
     const on = locked.has(`${d}-${mi}`);
@@ -336,6 +341,11 @@ export function PlanDraft({
               <h2 ref={titleRef} tabIndex={-1} className={styles.title}>
                 {startParts ? t("draft.from", { date: startParts.date }) : t("draft.title")}
               </h2>
+              {plan.diet_types && plan.allergens && (
+                <p className={styles.madeFor}>
+                  {madeFor.length > 0 ? t("draft.madeFor", { list: madeFor.join(", ") }) : t("draft.madeForNone")}
+                </p>
+              )}
             </div>
             {onShopping && (
               <button type="button" onClick={onShopping} className={`${ui.secondary} ${styles.shopping}`}>

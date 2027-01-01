@@ -1394,6 +1394,10 @@ class MealPlanResponse(BaseModel):
     # What somebody it is for must avoid even in traces (health_consent.
     # traces_to_avoid), read on every answer. Health data: never in the stored copy.
     traces: list[Allergen] = Field(default_factory=list)
+    # What it was made for (health_consent.made_for), read on every answer like
+    # traces; null once the plan no longer knows.
+    diet_types: list[DietType] | None = None
+    allergens: list[Allergen] | None = None
     # The MealEntry of every meal, day by day as in `days`; null for a draft,
     # which has none. Stamped the same way.
     entry_ids: list[list[int | None]] | None = None

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { PlanDraft } from "./PlanDraft";
@@ -95,6 +95,18 @@ it.each([false, true])("says which dish comes from the cookbook (phone: %s)", (p
 });
 
 describe("PlanDraft on a desktop", () => {
+  it('says which diets and allergies it was made for, or that none are set', () => {
+    renderDraft({ plan: { ...PLAN, diet_types: ['vegetarian'], allergens: ['milk'], traces: ['milk'] } });
+    expect(screen.getByText('Diets and allergies: Vegetarian, Milk / dairy, traces too')).toBeInTheDocument();
+    cleanup();
+    renderDraft({ plan: { ...PLAN, diet_types: [], allergens: [] } });
+    expect(screen.getByText('No diets or allergies are set.')).toBeInTheDocument();
+    cleanup();
+    // A plan that lost them must not say that there were none.
+    renderDraft({ plan: { ...PLAN, diet_types: null, allergens: null } });
+    expect(screen.queryByText(/allergies/)).not.toBeInTheDocument();
+  });
+
   it("lays the days out against their meal types", () => {
     renderDraft();
     expect(screen.getByText("Draft to approve · 2 days · 4 meals")).toBeInTheDocument();
