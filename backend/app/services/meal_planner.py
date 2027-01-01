@@ -81,6 +81,7 @@ from app.services.recipe_wording import (
 from app.services.rule_counts import count_rule
 from app.services.salt import salt_to_taste
 from app.services.step_amounts import thicken_batter
+from app.services.step_order import sauce_before_pasta
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 
@@ -437,6 +438,7 @@ async def ask_and_screen[A: _DayAnswer](
         heat_the_oven(day.meals)
         tidy_wording(day.meals)
         salt_to_taste(day.meals)  # after it: the salt is in spoons by then
+        sauce_before_pasta(day.meals)
         allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)
         enough_oil_for_breading(day.meals)

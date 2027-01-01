@@ -28,6 +28,7 @@ class Measured(NamedTuple):
 _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 27)
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
 _DEC31 = date(2026, 12, 31)
+_JAN1 = date(2027, 1, 1)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
@@ -169,6 +170,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "recorded test recipes. Fresh herbs go by the handful, a few more spices by the spoon"),
     Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
+    Measured("plan.wording", _JAN1, "Drained pasta or rice that waits 10 minutes or more for the rest", "20 of 32", "13 of 32",
+             "December's recorded recipes that boil and drain it. Left: fish, fried food and stir-fries, which cannot wait for the pasta either"),
     Measured("plan.wording", _DEC31, "Dishes with broth or soy sauce a cook finds too salty or too bland", "14 of 54", "3 of 54",
              "December's recorded recipes judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too salty: 8 before, 1 after"),
     Measured("plan.wording", _DEC31, "Breaded dishes that say how deep the oil has to be", "0 of 6", "6 of 6",

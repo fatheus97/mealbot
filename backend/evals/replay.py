@@ -66,6 +66,7 @@ from app.services.recipe_wording import (
 )
 from app.services.salt import salt_to_taste
 from app.services.step_amounts import BATTER, thicken_batter
+from app.services.step_order import pasta_waits, sauce_before_pasta
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
@@ -173,6 +174,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     heat_the_oven([meal])
     tidy_wording([meal])
     salt_to_taste([meal])
+    sauce_before_pasta([meal])
     allow_for_the_work([meal])
     return meal
 
@@ -243,6 +245,15 @@ def _times(recordings: Sequence[Recording]) -> list[Number]:
             short.count(off <= -5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
             long.count(off >= 5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
     return [short, long]
+
+
+def _waiting(recordings: Sequence[Recording]) -> list[Number]:
+    cold = Number("plan.wording", "drained pasta or rice that waits 10 minutes or more for the rest")
+    for r in recordings:
+        for meal in r.answer.meals:
+            if (minutes := pasta_waits(_tidied(meal, r.request))) is not None:
+                cold.count(minutes >= 10, f"{meal.name}: {minutes} minutes")
+    return [cold]
 
 
 def _salted(recordings: Sequence[Recording]) -> list[Number]:
@@ -551,7 +562,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache

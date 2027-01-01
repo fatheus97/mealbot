@@ -26,9 +26,13 @@ WORK: Final = 5
 
 def minutes_in_steps(meal: PlannedMeal) -> int:
     """All minutes the steps name, one after another. "4 minutes per side" are eight."""
+    return sum(map(minutes_in, meal.steps))
+
+
+def minutes_in(step: str) -> int:
     return sum(
         int(float(match["n"].replace(",", ".")) * (60 if match["hours"] else 1)) * (2 if _BOTH_SIDES.search(step[max(0, match.start() - 24): match.end() + 22]) else 1)
-        for step in meal.steps for match in _MINUTES.finditer(step)
+        for match in _MINUTES.finditer(step)
     )
 
 
