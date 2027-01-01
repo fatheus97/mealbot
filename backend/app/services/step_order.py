@@ -11,8 +11,9 @@ _PASTA: Final = re.compile(
     r"\b(?:těstov|cestov|špaget|špagiet|nudl|rezanc|makar[oó]n|rýž|ryž|pasta|spaghetti|noodles|macaroni|penne|fusilli|linguine|tagliatelle|fettuccine|orzo|rice)", re.IGNORECASE,
 )
 _BOILED: Final = re.compile(r"\b(?:boil|cook|simmer|u?vařte|u?varte)", re.IGNORECASE)
-_DRAINED: Final = re.compile(r"\bs[cl][ei][dďj]|\bzceď|\bdrain", re.IGNORECASE)
-#: What keeps hot under a lid. Fried, grilled and baked food does not wait for the pasta.
+_DRAINED: Final = re.compile(r"\bsc[ei][dď]|\bsl[ei]j|\bzceď|\bdrain", re.IGNORECASE)
+#: What keeps hot under a lid. Fried, grilled and baked food does not wait for the pasta; only the last
+#: step before the pasta counts, what was fried before it is in the sauce by then.
 _SAUCE: Final = re.compile(r"\bsimmer|\b(?:po)?duste|\bpovař|\bpovar|\bvařte|\bvarte", re.IGNORECASE)
 _CRISP: Final = re.compile(r"\b(?:grill|bake|roast|fry|sear|steam|grilu|peč|upeč|smaž|opék|opek)", re.IGNORECASE)
 _TIED: Final = re.compile(r"^(?:meanwhile|while|in the meantime|mezitím|zatímco|medzitým)|(?:pasta|cooking|starchy) water|vod\w* z (?:těstovin|cestovin|vaření|varenia|nudlí)|\boven\b|\btroub|\brúr", re.IGNORECASE)
