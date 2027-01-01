@@ -89,7 +89,7 @@ from app.services.salt import (
 )
 from app.services.seasonings import list_what_is_used, pepper_gently
 from app.services.step_amounts import lemon_as_listed, thicken_batter
-from app.services.step_order import sauce_before_pasta
+from app.services.step_order import sauce_before_pasta, toast_before_eggs
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
 from app.services.white_meat import fry_pieces_briefly
@@ -450,6 +450,7 @@ async def ask_and_screen[A: _DayAnswer](
         tidy_wording(day.meals)
         salt_as_listed(day.meals, youngest)  # after it: the salt is in spoons by then
         salt_to_taste(day.meals)
+        toast_before_eggs(day.meals)
         taste_a_main(day.meals)
         salt_the_water(day.meals, youngest, diet_types)
         salt_the_eggs(day.meals, youngest, diet_types)

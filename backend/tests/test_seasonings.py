@@ -28,6 +28,9 @@ def _listed(foods: dict[str, float], *steps: str, spice: bool = False) -> dict[s
     ({"sůl": 2, "mletá sladká paprika": 10, "mletá uzená paprika": 2}, ("Vmíchejte 2 lžičky sladké papriky, 1 lžičku uzené papriky a 1 lžičku soli.",), {"sůl": 6, "mletá sladká paprika": 4, "mletá uzená paprika": 2}),
     ({"sušená majoránka": 3, "sůl": 1}, ("Přisypte 1 lžičku majoránky a půl lžičky soli.",), {"sušená majoránka": 1, "sůl": 3}),
     ({"salt": 6}, ("Add half an teaspoon of salt.",), {"salt": 3}),
+    ({"olive oil": 30, "olives": 50}, ("Heat 1 tbsp olive oil in a pan.", "Add the olives and the vegetables."), {"olive oil": 15, "olives": 50}),
+    ({"butter": 20}, ("Spread with 1 tbsp butter.", "Melt 1 tbsp of butter in a pan."), {"butter": 30}),
+    ({"řepkový olej": 30, "máslo": 30}, ("Maso potřete 1 lžící řepkového oleje.", "Rozpalte pánev s 1 lžičkou oleje.", "Přidejte 1 lžíci másla."), {"řepkový olej": 20, "máslo": 15}),
     ({"soľ": 3}, ("Pridajte 1 lyžičku soli a štipku soli.",), {"soľ": 6.5}),
 ])
 def test_the_list_follows_the_steps(foods: dict[str, float], steps: tuple[str, ...], read: dict[str, float]) -> None:
@@ -41,7 +44,8 @@ def test_the_list_follows_the_steps(foods: dict[str, float], steps: tuple[str, .
     ({"sůl": 2}, ("Přidejte třetinu lžičky soli.",)), ({"salt": 2}, ("Add 1/2 tsp salt.",)), ({"salt": 2}, ("Add 1-2 tsp salt.",)), ({"salt": 2}, ("Add three quarters of a teaspoon of salt.",)),
     ({"sweet paprika": 4, "smoked paprika": 4}, ("Add a pinch of paprika.",)),  # which one?
     ({"mletá paprika": 2.5}, ("Přidejte 1 lžičku mleté papriky.",)),  # as near as a spoon is
-    ({"olive oil": 30}, ("Heat 1 tbsp of olive oil.",)), ({"garlic": 10}, ("Add 1 tsp garlic powder.",)),
+    ({"olive oil": 30}, ("Heat 1 tbsp of olive oil.", "Brush the fish with oil.")), ({"butter": 30}, ("Melt 1 tbsp butter.", "Spread the remaining butter.")),
+    ({"butter": 150, "flour": 300}, ("Rub 1 tbsp butter into the tin.",)), ({"peanut butter": 40}, ("Add 1 tbsp peanut butter.",)), ({"garlic": 10}, ("Add 1 tsp garlic powder.",)),
     ({"salt": 4}, ("Put the meat in the pan.",)),
 ])
 def test_what_is_not_clear_stays(foods: dict[str, float], steps: tuple[str, ...]) -> None:
