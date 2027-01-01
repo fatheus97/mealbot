@@ -62,6 +62,7 @@ from app.services.diet_screen import (
     read_by_name,
     takes_a_diet_back,
 )
+from app.services.egg_dishes import enough_eggs, speaks_of_eggs
 from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
 from app.services.grains import cover_or_drain
 from app.services.infant_screen import (
@@ -358,6 +359,15 @@ def _misnamed_note(words: Sequence[str]) -> str:
     )
 
 
+def _heads(req: MealPlanRequest, slots: Sequence[str], portions: Sequence[int] | None, said: Sequence[str] = ()) -> list[float]:
+    """How many people each meal feeds; none where the food at home sets the amounts, nor for somebody
+    who spoke of eggs ("an omelette from two eggs"): they said how many, or meant to. None either in a
+    language the rule for eggs does not speak."""
+    if req.stock_only or not (is_english_language(req.language) or req.language in ("Czech", "Slovak")) or any(speaks_of_eggs(words) for words in (*said, *req.taste_preferences)):
+        return []
+    return [(req.portions or req.people_count) * meals for meals in portions or [1] * len(slots)]
+
+
 class _DayAnswer(Protocol):
     def to_planned_day(self, generated_by: str | None = None) -> SingleDayResponse: ...
 
@@ -375,6 +385,7 @@ async def _generate_and_screen(
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
     avoided: Callable[[IngredientAmount], bool] | None = None,
+    people: Sequence[float] = (),
 ) -> SingleDayResponse:
     """One day from the LLM, through ``ask_and_screen``."""
 
@@ -389,7 +400,7 @@ async def _generate_and_screen(
     _, day = await ask_and_screen(
         ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
         youngest=youngest, language=language, owned=owned, max_retries=max_retries, refused=refused,
-        avoided=avoided,
+        avoided=avoided, people=people,
     )
     return day
 
@@ -406,6 +417,7 @@ async def ask_and_screen[A: _DayAnswer](
     max_retries: int = _MAX_ALLERGEN_SCREEN_RETRIES,
     refused: list[str] | None = None,
     avoided: Callable[[IngredientAmount], bool] | None = None,
+    people: Sequence[float] = (),
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens and those of a gluten-free or dairy-free diet
@@ -430,6 +442,7 @@ async def ask_and_screen[A: _DayAnswer](
     from somebody's own words, which may ask for just that: there it does, and so does a food to
     avoid, read by its name. ``owned`` are the foods the model was shown:
     what the fridge may offer is not refused here.
+    ``people`` who eat each meal, where the amounts are free (``app.services.egg_dishes``).
     ``template_name`` is carried only for log attribution.
     """
     allergens = with_diet_allergens(allergens, diet_types)
@@ -448,6 +461,7 @@ async def ask_and_screen[A: _DayAnswer](
         heat_the_oven(day.meals)
         fry_pieces_briefly(day.meals)  # before it: "4 minut" becomes "4 minuty" there
         tidy_wording(day.meals)
+        enough_eggs(day.meals, people, youngest)  # after it: eggs are counted by then, and get their salt below
         salt_as_listed(day.meals, youngest)  # after it: the salt is in spoons by then
         salt_to_taste(day.meals)
         toast_before_eggs(day.meals)
@@ -591,6 +605,9 @@ async def generate_single_day(
     # model's schema (see GeneratedMeal). _generate_and_screen wraps the call in
     # the deterministic allergen screen + reject/regenerate loop.
     refused: list[str] = []
+    heads = _heads(req, slot_layout or (), slot_portions)
+    if home:  # the food at home sets the amounts of its dishes
+        heads = [n if foods is None else 0 for n, foods in zip(heads, home.foods, strict=False)]
 
     async def generate(planned: list[str | None] | None, max_retries: int, note: str = "") -> SingleDayResponse:
         return await _generate_and_screen(
@@ -607,6 +624,7 @@ async def generate_single_day(
             mock_context=mock_context,
             max_retries=max_retries,
             refused=refused,
+            people=heads,
         )
 
     try:
@@ -779,6 +797,7 @@ async def generate_partial_day(
             },
             max_retries=max_retries,
             avoided=(lambda food: holds_avoided(food, req)) if checked else None,
+            people=_heads(req, slots_to_generate, slot_portions, words),
         )
 
     # Their own words may take as long as they take.

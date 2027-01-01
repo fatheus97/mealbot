@@ -38,13 +38,14 @@ const PAGES = [
 ];
 
 const read = (file: string): string => readFileSync(resolve(process.cwd(), file), "utf-8");
+const parsed = (html: string): Document => new DOMParser().parseFromString(html, "text/html");
 const clean = (node: Element | null): string => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 describe.each(PAGES)("/cs/$NAME", ({ NAME, h1, title }) => {
   const FILE = `cs/${NAME}.html`;
   const URL = `https://trymealbot.com/cs/${NAME}`;
   const html = read(FILE);
-  const doc = new DOMParser().parseFromString(html, "text/html");
+  const doc = parsed(html);
   const all = (selector: string): HTMLElement[] => [...doc.querySelectorAll<HTMLElement>(selector)];
   const mainText = clean(doc.querySelector("main"));
 
@@ -72,8 +73,9 @@ describe.each(PAGES)("/cs/$NAME", ({ NAME, h1, title }) => {
 
   it("leads on to another of these pages, and one of them leads here", () => {
     const others = PAGES.filter((page) => page.NAME !== NAME);
-    expect(others.some((page) => doc.querySelector(`main a[href="/cs/${page.NAME}"]`))).toBe(true);
-    expect(others.some((page) => read(`cs/${page.NAME}.html`).includes(`<a href="/cs/${NAME}">`))).toBe(true);
+    const leads = (from: Document, to: string) => from.querySelector(`main a[href="/cs/${to}"]`) !== null;
+    expect(others.some((page) => leads(doc, page.NAME))).toBe(true);
+    expect(others.some((page) => leads(parsed(read(`cs/${page.NAME}.html`)), NAME))).toBe(true);
   });
 
   it("is linked from the Czech home page", () => {

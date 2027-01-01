@@ -222,6 +222,7 @@ def test_raw_meat_is_patted_dry_not_washed(written: str, read: str) -> None:
     "Nakrájejte kuřecí prsa, omyjte prkénko a nůž.", "Kuřecí maso nakrájejte a omyjte ruce.", "Zeleninu a maso omyjte.",
     "Kuřecí prsa dejte do misky, umyjte ruce.", "Omyjte důkladně ruce i maso.",
     "Opláchněte 300 g pstruha a osušte ho.",
+    "Opláchněte 500 g hovězích kostí s masem pod studenou vodou.",
 ])
 def test_what_should_be_washed_still_is(step: str) -> None:
     meal = PlannedMeal(name="-", meal_type=MealType.HOT_DINNER, ingredients=[], steps=[step, "Vařte v hrnci, dokud není měkké."])
