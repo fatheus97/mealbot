@@ -16,7 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from app.core.food_state import WASTE
 from app.core.nutrition_reference import load_reference, sorted_form
 from app.core.storage_reference import (
     AFTER_OPENING,
@@ -156,17 +155,13 @@ FOLDED = {(lang, sorted_form(lang, key)): category for (lang, key), category in 
 
 
 class TestShippedCookKeys:
-    """cook_keys.csv is only for what nutrition's waste gate bars (bone,
-    shell or peel arithmetic): a name the nutrition table could hold belongs
-    in aliases.csv, where its figures are reviewed too. One it already
-    resolves would never be read in English, and in Czech would override the
-    reviewed alias."""
+    """cook_keys.csv is only for what has no figures in the nutrition table
+    (bone, shell or peel arithmetic, or a bare "pork" of any cut). One it
+    already resolves would never be read in English, and in Czech would
+    override the reviewed alias."""
 
-    def test_every_key_is_one_the_waste_gate_bars(self) -> None:
-        # Every row loaded, and the gate must not pass by seeing nothing.
-        assert len(COOK_KEYS) == len(STORAGE.cook_keys) >= 12
-        # The raw phrasing, as nutrition's gate reads its own keys.
-        assert [key for _, key in COOK_KEYS if not WASTE.search(key)] == []
+    def test_every_row_is_loaded(self) -> None:
+        assert len(COOK_KEYS) == len(STORAGE.cook_keys) >= 100
 
     def test_no_key_resolves_in_the_nutrition_table(self) -> None:
         assert [key for lang, key in COOK_KEYS if NUTRITION.lookup("en" if lang == "en" else "cs", key)] == []
@@ -185,6 +180,12 @@ class TestShippedCookKeys:
         ("cs", "celá ryba", "fish"),
         ("en", "bone-in chicken thighs", None),  # nutrition's alias decides
         ("en", "whole duck stock", None),
+        ("en", "Duck legs", "poultry"),
+        ("cs", "kuřecí křídla", "poultry"),
+        ("cs", "mleté maso", "minced"),
+        ("cs", "vepřová žebra", "pork"),
+        ("en", "pork gravy", None),
+        ("en", "sausages", None),  # as often cooked already
         ("cs", "whole duck", None),  # one list per index
     ])
     def test_word_order_and_punctuation_fold(self, lang: str, name: str, category: str | None) -> None:
