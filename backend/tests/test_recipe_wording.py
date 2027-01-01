@@ -314,6 +314,13 @@ def test_a_plan_stored_before_the_rules_reads_like_a_new_one_once() -> None:
     assert read(theirs).steps == theirs.steps
 
 
+@pytest.mark.parametrize("step", ["Kuhajte 200 g riža v 400 ml vode 15 minut.", "Dodajte 100 g luka i pecite 3 minute."])
+def test_slovenian_and_croatian_get_no_slovak_times(step: str) -> None:
+    meal = PlannedMeal(name="-", meal_type=MealType.DINNER, ingredients=[], steps=[step])
+    tidy_wording([meal])
+    assert meal.steps == [step]
+
+
 def test_a_czech_recipe_without_czech_letters_gets_no_slovak_times() -> None:
     assert _tidied("Nalijte olej a restujte cibuli 5 minut.").steps == ["Nalijte olej a restujte cibuli 5 minut."]
 
