@@ -81,6 +81,7 @@ export default defineConfig(({ mode }) => {
           csBezlepkovyJidelnicek: resolve(import.meta.dirname, 'cs/bezlepkovy-jidelnicek.html'),
           csPoOtevreni: resolve(import.meta.dirname, 'cs/jak-dlouho-vydrzi-po-otevreni.html'),
           csVLednici: resolve(import.meta.dirname, 'cs/jak-dlouho-vydrzi-v-lednici.html'),
+          csNaOsobu: resolve(import.meta.dirname, 'cs/kolik-ryze-testovin-a-masa-na-osobu.html'),
           support: resolve(import.meta.dirname, 'support.html'),
           csSupport: resolve(import.meta.dirname, 'cs/support.html'),
           privacy: resolve(import.meta.dirname, 'privacy.html'),
