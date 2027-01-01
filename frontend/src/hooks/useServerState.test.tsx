@@ -1,8 +1,9 @@
 import { describe, it, expect, onTestFinished, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
+import type { MealPlanResponse } from '../types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useRegeneratePlan, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal, useReadShoppingAtStart } from './useServerState';
+import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useDishAgain, useDishesAgain, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal, useReadShoppingAtStart } from './useServerState';
 import type { ReactNode } from 'react';
 import { keepList, readKeptList } from '../utils/keptShopping';
 
@@ -645,50 +646,58 @@ describe('the saved dietary profile', () => {
   });
 });
 
-describe('useRegeneratePlan', () => {
-  it('sends POST with frozen meals', async () => {
-    const plan = { plan_id: 1, days: [], shopping_list: [] };
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: () => Promise.resolve(plan),
-    });
+describe('useDishAgain', () => {
+  const answer = (status: number, body: unknown) =>
+    ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as unknown as Response;
+  /** A plan with one dish a day. */
+  const holds = (plan_id: number, ...dishes: string[]) =>
+    ({ plan_id, days: dishes.map((name) => ({ meals: [{ name }] })), shopping_list: [] }) as unknown as MealPlanResponse;
+  const tap = (day: number, dish: string, more = {}) => ({ planId: 5, day, meal: 0, dish, ...more });
 
-    const request = { frozen_meals: [{ day_index: 0, meal_index: 1 }] };
-
+  it('makes one dish after the other, and tells of each', async () => {
+    const answers: ((res: Response) => void)[] = [];
+    mockedAuthFetch.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
     const { wrapper } = createWrapper();
-    const { result } = renderHook(() => useRegeneratePlan(), { wrapper });
+    const { result } = renderHook(() => ({ again: useDishAgain(), last: useDishesAgain(holds(5, 'Soup', 'Stew')), other: useDishesAgain(holds(6)) }), { wrapper });
+    const states = () => Object.fromEntries([...result.current.last].map(([at, { status }]) => [at, status]));
 
-    result.current.mutate({ planId: 5, request });
+    result.current.again.mutate(tap(0, 'Soup', { wish: 'with eggs', startDate: '2027-03-06' }));
+    result.current.again.mutate(tap(1, 'Stew'));
+    await waitFor(() => expect(states()).toEqual({ '0-0': 'pending', '1-0': 'pending' }));
+    expect(mockedAuthFetch.mock.calls).toEqual([['/plan/5/days/0/meals/0/again', {
+      method: 'POST', body: JSON.stringify({ dish: 'Soup', wish: 'with eggs', start_date: '2027-03-06' }),
+    }]]);
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    // The first one fails: the second is asked for all the same, and each keeps its own end.
+    act(() => answers[0](answer(422, { detail: "We couldn't make a meal without fish." })));
+    await waitFor(() => expect(mockedAuthFetch).toHaveBeenCalledTimes(2));
+    expect(mockedAuthFetch.mock.calls[1]).toEqual(['/plan/5/days/1/meals/0/again', { method: 'POST', body: JSON.stringify({ dish: 'Stew' }) }]);
+    act(() => answers[1](answer(200, { plan_id: 5, days: [], shopping_list: [] })));
+    await waitFor(() => expect(states()).toEqual({ '0-0': 'error', '1-0': 'success' }));
+    expect(result.current.last.get('0-0')?.error?.message).toBe("We couldn't make a meal without fish.");
+    expect(result.current.other.size).toBe(0);
 
-    expect(mockedAuthFetch).toHaveBeenCalledWith('/plan/5/regenerate', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    });
+    // The next tap on a dish is what counts for it, and is the last of them.
+    result.current.again.mutate(tap(0, 'Soup'));
+    await waitFor(() => expect([...result.current.last.keys()]).toEqual(['1-0', '0-0']));
+    expect(states()['0-0']).toBe('pending');
   });
 
-  it('surfaces the backend fail-closed allergen detail on a 422 (not the raw JSON body)', async () => {
-    // Same guard for the regenerate path, which also runs the allergen screen.
-    mockedAuthFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 422,
-      json: () => Promise.resolve({
-        detail:
-          "We couldn't generate a meal that avoids Fish. Very restrictive " +
-          "combinations can be hard to satisfy. Try removing an allergen or " +
-          "diet and generating again.",
-      }),
-    });
-    const request = { frozen_meals: [{ day_index: 0, meal_index: 1 }] };
+  it.each([
+    // The dish was made and only the answer got lost; or somebody wrote their own there.
+    ['a failure of a dish that is gone', () => { throw new Error('offline'); }, 'Curry', undefined],
+    ['a failure of the dish that stands there', () => { throw new Error('offline'); }, 'Soup', 'error'],
+    ['a refusal, because the dish was changed', () => answer(409, { detail: 'changed' }), 'Curry', 'error'],
+    ['the dish that came', () => answer(200, holds(5, 'Risotto')), 'Risotto', 'success'],
+    ['a dish that came and was renamed', () => answer(200, holds(5, 'Risotto')), 'Mine', undefined],
+    ['no subscription, which a dialog says', () => answer(402, {}), 'Soup', undefined],
+  ])('tells of %s only while it is so', async (_, reply, stands, status) => {
+    mockedAuthFetch.mockImplementation(async () => reply());
     const { wrapper } = createWrapper();
-    const { result } = renderHook(() => useRegeneratePlan(), { wrapper });
-    result.current.mutate({ planId: 5, request });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.error?.message).toMatch(/try removing an allergen/i);
-    expect(result.current.error?.message).not.toMatch(/^Regeneration failed: 422/);
+    const { result } = renderHook(() => ({ again: useDishAgain(), last: useDishesAgain(holds(5, stands)) }), { wrapper });
+    result.current.again.mutate(tap(0, 'Soup'));
+    await waitFor(() => expect(result.current.again.isPending || result.current.again.isIdle).toBe(false));
+    expect(result.current.last.get('0-0')?.status).toBe(status);
   });
 });
 

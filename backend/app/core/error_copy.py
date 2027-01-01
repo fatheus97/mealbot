@@ -135,6 +135,7 @@ ErrorKey = Literal[
     "plan_generation_failed",
     "plan_regeneration_failed",
     "plan_regenerate_confirmed",
+    "plan_again_rate_limit",  # the limiter message of a dish made again
     "plan_changed_meanwhile",
     "proposal_not_screened",
     "plan_meal_changed_meanwhile",
@@ -421,7 +422,8 @@ _EN: Final[dict[str, str]] = {
     ),
     "plan_generation_failed": "Meal plan generation failed. Please try again.",
     "plan_regeneration_failed": "Meal plan regeneration failed. Please try again.",
-    "plan_regenerate_confirmed": "Cannot regenerate a confirmed plan",
+    "plan_regenerate_confirmed": "This plan is confirmed already, so nothing was changed.",
+    "plan_again_rate_limit": "That was many meals at once. Please wait a minute and try again.",
     "plan_changed_meanwhile": (
         "This plan changed in the meantime, so nothing was saved. "
         "Look over the current version before you go on."
@@ -823,7 +825,8 @@ _CS: Final[dict[str, str]] = {
     "plan_regeneration_failed": (
         "Přegenerování jídelníčku se nezdařilo. Zkuste to prosím znovu."
     ),
-    "plan_regenerate_confirmed": "Potvrzený jídelníček nelze přegenerovat",
+    "plan_regenerate_confirmed": "Jídelníček už je potvrzený, takže se nic nezměnilo.",
+    "plan_again_rate_limit": "To bylo hodně jídel najednou. Počkejte prosím minutu a zkuste to znovu.",
     "plan_changed_meanwhile": (
         "Jídelníček se mezitím změnil, takže se nic neuložilo. "
         "Než budete pokračovat, projděte si aktuální verzi."

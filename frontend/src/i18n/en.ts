@@ -977,13 +977,10 @@ export const en = {
   "planner.generating": "Generating Plan (This takes a moment)...",
   "planner.errorPrefix": "Error:",
   "planner.generateFailed": "Plan generation failed. Please try again.",
-  "planner.regenerateFailed": "Regeneration failed. Please try again.",
   // Over a draft just made on New: back to the form, as it was left.
   "planner.newPlan": "Back to the form",
   "planner.badgeFinished": "Finished",
 
-  "planner.regenerate": "Regenerate Unlocked",
-  "planner.regenerating": "Regenerating...",
   "planner.confirm": "Confirm Plan",
   "planner.confirming": "Confirming...",
   "planner.unconfirm": "Un-confirm",
@@ -994,12 +991,6 @@ export const en = {
   "planner.reopen": "Reopen",
   "planner.reopening": "Reopening...",
   "planner.reopenTitle": "Return to the active plan",
-  "planner.regenerateHintLabel": "About locking and regenerating",
-  "planner.regenerateHint":
-    "Lock the meals you want to keep, then use Regenerate Unlocked. It redoes the rest with this plan's original choices. Leftovers have no Lock button of their own and are kept when the meal they come from is locked.",
-  "planner.frozenCount_one": "1 meal locked.",
-  "planner.frozenCount_other": "{count} meals locked.",
-  "planner.unfrozenRegenerated": "Unlocked meals will be regenerated.",
   "planner.confirmHintLabel": "About confirming",
   "planner.finishEditFirst": "Save or cancel the recipe you are editing first.",
   "planner.confirmHint":
@@ -1066,13 +1057,7 @@ export const en = {
     "The AI is asked to leave these out, but nothing checks the recipe afterwards. For allergies, use the allergy chips above instead.",
 
   // ─── Meal card ────────────────────────────────────────────────────────────
-  // Keys say "freeze" for the code's frozen_meals; the copy says Lock, because
-  // food storage copy tells people to put food in the freezer.
-  "meal.freeze": "Lock",
-  "meal.frozen": "Locked",
-  "meal.freezeTitle": "Lock this meal",
-  "meal.unfreezeTitle": "Unlock this meal",
-  "meal.lockedWithSource": "Locked with the original meal",
+  "meal.again": "Another meal",
   "meal.people_one": "{count} person",
   "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
@@ -1898,8 +1883,15 @@ export const en = {
   "draft.meals_other": "{count} meals",
   "draft.from": "From {date}",
   "draft.title": "Draft plan",
-  "draft.nothingLocked": "Lock the meals you want to keep, then regenerate the rest.",
-  "draft.lock": "Lock: {meal}",
+  "draft.againHint": "Don't like a meal? Tap the arrow beside it and get another one.",
+  "draft.again": "Another meal instead of: {meal}",
+  "draft.making": "Making another meal…",
+  "draft.made": "\"{new}\" replaces \"{old}\".",
+  "draft.againFailed": "Another meal could not be made. Check your connection and try again.",
+  "draft.wishTitle": "We haven't got it right yet",
+  "draft.wishMessage":
+    "We'll make another meal in place of \"{name}\". It helps to know what you feel like, or what's wrong with this one.",
+  "draft.wishConfirm": "Make another meal",
   "draft.gridLabel": "The draft by day",
   "draft.dayColumn": "Day",
   "draft.mealN": "Meal {n}",

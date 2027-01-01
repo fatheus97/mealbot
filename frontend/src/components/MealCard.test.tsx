@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, onTestFinished } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MealCard } from "./MealCard";
 import { useLocaleStore, DEFAULT_LOCALE } from "../store/useLocaleStore";
@@ -43,7 +43,6 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MealCard>> = 
   const props: React.ComponentProps<typeof MealCard> = {
     meal: MEAL,
     entry: null,
-    isFrozen: false,
     isCooked: false,
     isEditing: false,
     isCooking: false,
@@ -57,7 +56,7 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof MealCard>> = 
     saveError: null,
     cookFailed: false,
     uncookFailed: false,
-    onToggleFreeze: vi.fn(),
+    onAgain: vi.fn(),
     onCookToggle: vi.fn(),
     onStartEdit: vi.fn(),
     onCancelEdit: vi.fn(),
@@ -98,7 +97,7 @@ describe("MealCard", () => {
     // Those labels swap on a ternary, so the default render never shows them —
     // the exact shape that let an English string ship twice in earlier slices.
     useLocaleStore.setState({ locale: "cs", explicit: true });
-    renderCard({ meal: MEAL_CS, isCooked: true, isFrozen: true });
+    renderCard({ meal: MEAL_CS, isCooked: true });
     expect(untranslatedEnglishIn(document.body)).toEqual([]);
   });
 
@@ -181,17 +180,28 @@ describe("MealCard", () => {
   });
 
   describe("pre-confirm", () => {
-    it("offers Lock and not Cook", () => {
+    it("offers another dish and not Cook", () => {
       renderCard();
-      expect(screen.getByRole("button", { name: "Lock" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Another meal" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Cooked", pressed: false })).not.toBeInTheDocument();
     });
 
-    it("reads Locked and fires onToggleFreeze when clicked", async () => {
-      const { props } = renderCard({ isFrozen: true });
-      const btn = screen.getByRole("button", { name: "Locked" });
-      await userEvent.click(btn);
-      expect(props.onToggleFreeze).toHaveBeenCalledOnce();
+    it("asks for another dish, waits, and says why there is none", async () => {
+      const tap = { planId: 1, day: 0, meal: 0, dish: "x", submittedAt: 1, error: null };
+      const { props } = renderCard();
+      await userEvent.click(screen.getByRole("button", { name: "Another meal" }));
+      expect(props.onAgain).toHaveBeenCalledOnce();
+      cleanup();
+
+      const waiting = renderCard({ again: { ...tap, status: "pending" } });
+      await userEvent.click(screen.getByRole("button", { name: "Making another meal…" }));
+      expect(waiting.props.onAgain).not.toHaveBeenCalled();
+      // What they would type goes with the dish.
+      expect(screen.getByRole("button", { name: "Edit" })).toBeDisabled();
+      cleanup();
+
+      renderCard({ again: { ...tap, status: "error", error: new Error("No luck.") } });
+      expect(screen.getByRole("alert")).toHaveTextContent("No luck.");
     });
 
     it("shows no cookbook heart without a persisted entry", () => {
@@ -203,9 +213,9 @@ describe("MealCard", () => {
   });
 
   describe("confirmed", () => {
-    it("swaps Lock for Cook and shows the cookbook heart", () => {
+    it("swaps the arrow for Cook and shows the cookbook heart", () => {
       renderCard({ isConfirmed: true, entry: ENTRY });
-      expect(screen.queryByRole("button", { name: /^(Lock|Locked)$/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Another meal" })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Cooked", pressed: false })).toBeInTheDocument();
       expect(screen.getByRole("switch", { name: "Add to cookbook" })).toBeInTheDocument();
     });
@@ -418,14 +428,14 @@ describe("MealCard — leftovers", () => {
     expect(screen.getByText(/Nothing extra to buy/)).toBeInTheDocument();
   });
 
-  it("hides Lock — the server locks link groups atomically", () => {
+  it("has no arrow: it follows the meal it comes from", () => {
     renderCard({ meal: LEFTOVER, leftoverSource: SOURCE_LABEL, isConfirmed: false });
-    expect(screen.queryByRole("button", { name: /^(Lock|Locked)$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Another meal" })).not.toBeInTheDocument();
   });
 
-  it("still offers Lock on an ordinary meal", () => {
+  it("offers another one instead of an ordinary meal of a draft", () => {
     renderCard({ isConfirmed: false });
-    expect(screen.getByRole("button", { name: "Lock" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Another meal" })).toBeInTheDocument();
   });
 
   it("hides Start cooking even though the leftover has a step", () => {

@@ -1705,23 +1705,39 @@ class MoveMealRequest(BaseModel):
 _Proposal = Annotated[str, Field(max_length=200_000)]
 
 
-class ProposeMealRequest(BaseModel):
-    """One more meal for a day of a running plan, or another one in place of a
-    meal of that day (its position, 0-based)."""
-    meal_type: MealType
-    instead_of: int | None = Field(default=None, ge=0, le=100)
+class _Wish(BaseModel):
     # What they feel like instead, in their own words, or what was wrong with
-    # the dish of ``rejected``. Never stored.
+    # the dish they turn down. Never stored.
     wish: str | None = Field(default=None, max_length=300)
-    #: The proposal they said no to.
-    rejected: _Proposal | None = None
-    #: The version of the plan the person looked at.
-    content_version: str = Field(max_length=64)
 
     @field_validator("wish", mode="before")
     @classmethod
     def _one_plain_line(cls, v: object) -> object:
         return " ".join(str(_strip_prompt_fence_tags(v)).split()) or None if isinstance(v, str) else v
+
+
+class ProposeMealRequest(_Wish):
+    """One more meal for a day of a running plan, or another one in place of a
+    meal of that day (its position, 0-based)."""
+    meal_type: MealType
+    instead_of: int | None = Field(default=None, ge=0, le=100)
+    #: The proposal they said no to.
+    rejected: _Proposal | None = None
+    #: The version of the plan the person looked at.
+    content_version: str = Field(max_length=64)
+
+
+class MakeAgainRequest(_Wish):
+    """Another dish in the place of one of a draft's."""
+    #: The dish they see there.
+    dish: str = Field(max_length=200)
+    # A day picked for the draft and not saved yet (Confirm does).
+    start_date: date | None = None
+
+    @field_validator("start_date")
+    @classmethod
+    def _within_range(cls, v: date | None) -> date | None:
+        return validate_plan_start_date(v)
 
 
 class MealProposal(BaseModel):
