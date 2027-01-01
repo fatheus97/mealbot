@@ -1606,19 +1606,27 @@ export function useDishAgain() {
 
 export type DishAgainState = DishAgain & { status: MutationStatus; error: Error | null; submittedAt: number };
 
-/** How the last tap on each dish of the plan went, by "day-meal", the latest tap last. */
-export function useDishesAgain(planId: number | null): ReadonlyMap<string, DishAgainState> {
+/** How the last tap on each dish of the plan went, by "day-meal", the latest tap last. Not
+ *  one whose dish is gone since: the answer got lost on the way and the new dish is there
+ *  all the same, or somebody wrote another one. A refusal over such a change stays. */
+export function useDishesAgain(plan: MealPlanResponse | null): ReadonlyMap<string, DishAgainState> {
   const taps = useMutationState({
     filters: { mutationKey: dishAgain },
-    select: ({ state: { variables, status, error, submittedAt } }) => ({ ...(variables as DishAgain), status, error, submittedAt }),
+    select: ({ state: { variables, data, status, error, submittedAt } }) => {
+      const tap = variables as DishAgain;
+      const made = (data as MealPlanResponse | undefined)?.days[tap.day]?.meals[tap.meal]?.name;
+      return { ...tap, made, status, error, submittedAt };
+    },
   });
   const last = new Map<string, DishAgainState>();
-  for (const tap of taps) {
-    // No subscription: the dialog about it is open, and says so.
-    if (tap.planId !== planId || tap.error instanceof PaywallError) continue;
+  for (const { made, ...tap } of taps) {
+    if (tap.planId !== plan?.plan_id) continue;
     const at = `${tap.day}-${tap.meal}`;
     last.delete(at);
-    last.set(at, tap);
+    // No subscription: the dialog about it is open, and says so.
+    if (tap.error instanceof PaywallError) continue;
+    const stands = plan.days[tap.day]?.meals[tap.meal]?.name === (made ?? tap.dish);
+    if (stands || tap.status === 'pending' || tap.error instanceof ConflictError) last.set(at, tap);
   }
   return last;
 }

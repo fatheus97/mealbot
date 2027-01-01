@@ -1,5 +1,6 @@
 import { describe, it, expect, onTestFinished, vi, afterEach, beforeEach } from 'vitest';
 import { stubLocationReload } from '../test/location';
+import type { MealPlanResponse } from '../types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFridge, useUserProfile, useUpdateFridge, useGeneratePlan, useDishAgain, useDishesAgain, useConfirmPlan, useDeletePlan, useRepeatPlan, useUnconfirmPlan, usePlanCalendar, useReschedulePlan, useSaveDietaryProfile, useDeleteDietaryProfile, useHousehold, useRestockStatus, useAnswerRestock, useUpdateStaples, useMergeFridge, useCookRecipe, useCookMeal, useUncookMeal, useReopenPlan, useFinishPlan, useUpdateMeal, useReadShoppingAtStart } from './useServerState';
@@ -648,13 +649,16 @@ describe('the saved dietary profile', () => {
 describe('useDishAgain', () => {
   const answer = (status: number, body: unknown) =>
     ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as unknown as Response;
+  /** A plan with one dish a day. */
+  const holds = (plan_id: number, ...dishes: string[]) =>
+    ({ plan_id, days: dishes.map((name) => ({ meals: [{ name }] })), shopping_list: [] }) as unknown as MealPlanResponse;
   const tap = (day: number, dish: string, more = {}) => ({ planId: 5, day, meal: 0, dish, ...more });
 
   it('makes one dish after the other, and tells of each', async () => {
     const answers: ((res: Response) => void)[] = [];
     mockedAuthFetch.mockImplementation(() => new Promise((resolve) => { answers.push(resolve); }));
     const { wrapper } = createWrapper();
-    const { result } = renderHook(() => ({ again: useDishAgain(), last: useDishesAgain(5), other: useDishesAgain(6) }), { wrapper });
+    const { result } = renderHook(() => ({ again: useDishAgain(), last: useDishesAgain(holds(5, 'Soup', 'Stew')), other: useDishesAgain(holds(6)) }), { wrapper });
     const states = () => Object.fromEntries([...result.current.last].map(([at, { status }]) => [at, status]));
 
     result.current.again.mutate(tap(0, 'Soup', { wish: 'with eggs', startDate: '2027-03-06' }));
@@ -677,6 +681,23 @@ describe('useDishAgain', () => {
     result.current.again.mutate(tap(0, 'Soup'));
     await waitFor(() => expect([...result.current.last.keys()]).toEqual(['1-0', '0-0']));
     expect(states()['0-0']).toBe('pending');
+  });
+
+  it.each([
+    // The dish was made and only the answer got lost; or somebody wrote their own there.
+    ['a failure of a dish that is gone', () => { throw new Error('offline'); }, 'Curry', undefined],
+    ['a failure of the dish that stands there', () => { throw new Error('offline'); }, 'Soup', 'error'],
+    ['a refusal, because the dish was changed', () => answer(409, { detail: 'changed' }), 'Curry', 'error'],
+    ['the dish that came', () => answer(200, holds(5, 'Risotto')), 'Risotto', 'success'],
+    ['a dish that came and was renamed', () => answer(200, holds(5, 'Risotto')), 'Mine', undefined],
+    ['no subscription, which a dialog says', () => answer(402, {}), 'Soup', undefined],
+  ])('tells of %s only while it is so', async (_, reply, stands, status) => {
+    mockedAuthFetch.mockImplementation(async () => reply());
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => ({ again: useDishAgain(), last: useDishesAgain(holds(5, stands)) }), { wrapper });
+    result.current.again.mutate(tap(0, 'Soup'));
+    await waitFor(() => expect(result.current.again.isPending || result.current.again.isIdle).toBe(false));
+    expect(result.current.last.get('0-0')?.status).toBe(status);
   });
 });
 

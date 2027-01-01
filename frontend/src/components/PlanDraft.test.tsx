@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { PlanDraft } from "./PlanDraft";
@@ -235,6 +235,16 @@ describe("PlanDraft on a desktop", () => {
     expect(within(opener(/Toast/).parentElement!).getByRole("alert")).toHaveTextContent("No luck.");
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(screen.getByRole("button", { name: /confirm plan/i })).toBeEnabled();
+    // Once is enough: the list hides under each recipe, and would light up on every return.
+    // The prefixed name is what React listens for where there is no AnimationEvent, as in jsdom.
+    for (const end of ["animationend", "webkitAnimationEnd"]) fireEvent(screen.getByText("Porridge"), new Event(end, { bubbles: true }));
+    expect(screen.getByText("Porridge")).not.toHaveClass(styles.lands);
+  });
+
+  it("says it on the recipe's own screen too", async () => {
+    renderDraft({ again: { "0-0": { status: "success", dish: "Pancakes" } } });
+    await userEvent.setup().click(opener(/Porridge/));
+    expect(screen.getByRole("status")).toHaveTextContent('"Porridge" replaces "Pancakes".');
   });
 
 

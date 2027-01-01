@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from httpx import AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import col, select
+from sqlmodel import select
 
 from app.core.dietary import Allergen
 from app.core.meal_types import MealType
@@ -52,7 +52,7 @@ async def _again(
 async def test_a_tap_makes_another_dish_at_once_and_the_rest_stays(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
 ) -> None:
-    plan_id = await _draft(client, db_session, test_user, ingredients_to_use=["leek", "curry"], taste_preferences=["spicy"])
+    plan_id = await _draft(client, db_session, test_user, ingredients_to_use=["leek", "curry", "chicken"], taste_preferences=["spicy"])
     assert test_user.household_id is not None
     db_session.add(StockItem(household_id=test_user.household_id, name="rice", quantity_grams=2000, need_to_use=True))
     await db_session.commit()
@@ -67,7 +67,7 @@ async def test_a_tap_makes_another_dish_at_once_and_the_rest_stays(
     told = model.await_args.kwargs
     assert [m.name for m in beside] == ["Goulash"] and kinds == ["hot_dinner"]
     assert asked.taste_preferences == ["spicy"] and {"Pasta", "Goulash", "Soup"} <= {*asked.past_meals}
-    # What was to be used up and no other meal uses. The curry is planned.
+    # What was to be used up and no other meal uses. The curry and the chicken are planned.
     assert asked.ingredients_to_use == ["leek"]
     # Goulash, curry and soup take 300 g of rice each.
     assert [i.quantity_grams for i in asked.stock_items] == [1100]
@@ -113,10 +113,12 @@ async def test_the_next_tap_does_not_wait_for_the_last_one(
 async def test_leftovers_follow_the_new_dish(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User,
 ) -> None:
-    plan_id = await _draft(client, db_session, test_user)
+    plan_id = await _draft(client, db_session, test_user, ingredients_to_use=["chicken"])
     resp, model = await _again(client, plan_id, 1, 1, "Chicken", "Rizoto")
     assert resp.status_code == 200, resp.text
     assert model.await_args is not None and model.await_args.kwargs["slot_portions"] == [2]
+    # Only its leftovers still have it, and they go with it.
+    assert model.await_args.args[0].ingredients_to_use == ["chicken"]
     assert await _days(client, plan_id) == [DAYS[0], ["Curry", "Rizoto"], ["Zbytky: Rizoto", "Soup"]]
     rest = PlannedMeal.model_validate(resp.json()["days"][2]["meals"][0])
     assert rest.leftover_of == LeftoverRef(day_index=1, meal_index=1) and "Rizoto" in rest.steps[0]
@@ -193,7 +195,7 @@ async def test_a_refused_dish_is_named_and_a_failure_changes_nothing(
 async def test_a_dish_from_home_is_made_again_from_home(
     client: AsyncClient, auth_headers: dict[str, str], db_session: AsyncSession, test_user: User, wish: str | None, home: bool,
 ) -> None:
-    plan_id = await _draft(client, db_session, test_user)
+    plan_id = await _draft(client, db_session, test_user, ingredients_to_use=["mushrooms", "leek"])
     assert test_user.household_id is not None
     db_session.add(StockItem(household_id=test_user.household_id, name="mushrooms", quantity_grams=290))
     plan = await db_session.get(MealPlan, plan_id)
@@ -207,6 +209,8 @@ async def test_a_dish_from_home_is_made_again_from_home(
     assert model.await_args.args[0].stock_only is home
     made = resp.json()["days"][0]["meals"][1]
     assert made["home_asked"] is home
-    plan = await db_session.get(MealPlan, plan_id, populate_existing=True)
-    assert plan is not None and "mushrooms" in plan.response_json
-    assert (await db_session.execute(select(MealPlan).where(col(MealPlan.id) == plan_id))).scalar_one().confirmed_at is None
+    # What is not at home cannot go into a dish made only of what is.
+    assert model.await_args.args[0].ingredients_to_use == (["mushrooms"] if home else ["mushrooms", "leek"])
+    # The dish asks for 300 g and 290 g are there: one from home makes do with them.
+    assert made["from_home"] is home and made["ingredients"][0]["quantity_grams"] == (290 if home else 300)
+    assert ("mushrooms" in str(resp.json()["shopping_list"])) is not home

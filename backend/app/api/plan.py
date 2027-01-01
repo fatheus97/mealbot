@@ -1448,7 +1448,10 @@ async def _write_dish(
     # A meal made of what is at home stays one, unless they say what they want.
     from_home = asked.from_home_only or any(speaks_of_home(turn.said) for turn in said)
     asked.stock_only = before is not None and not wish and (before.from_home or before.home_asked)
-    if not (from_home or asked.stock_only):
+    if asked.stock_only:
+        at_home = {food_key(item.name) for item in asked.stock_items}
+        asked.ingredients_to_use = [food for food in asked.ingredients_to_use if food_key(food) in at_home]
+    elif not from_home:
         asked.stock_items = must_be_eaten(asked, asked.stock_items, _last_day_of(plan, plan_obj))
     try:
         with first_choice(pick_arm()):
@@ -1486,8 +1489,10 @@ def _put_in_place(plan_obj: MealPlanResponse, day: int, at: int, meal: PlannedMe
     return leftovers
 
 
+# They tap the arrows of half a week at once and the app asks for one dish after the other, each
+# a few seconds: ten a minute would refuse the rest of them. The allowance counts the money.
 @router.post("/{plan_id}/days/{day_index}/meals/{meal_index}/again", response_model=MealPlanResponse)
-@limiter.limit("10/minute", key_func=user_id_key_func)
+@limiter.limit("30/minute", key_func=user_id_key_func, error_message="plan_again_rate_limit")
 async def make_again(
     request: Request,
     plan_id: int,
@@ -1520,7 +1525,9 @@ async def make_again(
     others = {
         (d, m): meal for d, day in enumerate(plan_obj.days) for m, meal in enumerate(day.meals) if meal is not before
     }
-    asked.ingredients_to_use = [food for food in wanted_foods(asked) if not is_cooked(food, others.values())]
+    # Its own leftovers go with it: they do not use the food up in its place.
+    stays = [meal for meal in others.values() if meal.leftover_of is None]
+    asked.ingredients_to_use = [food for food in wanted_foods(asked) if not is_cooked(food, stays)]
     tried = turned_down(before, asked.language)
     said = [TurnedDown(dish=dish.name) for dish in tried[-MAX_TURNED_DOWN:]]
     said[-1].said = body.wish

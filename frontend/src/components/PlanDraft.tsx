@@ -103,6 +103,9 @@ export function PlanDraft({
     if (landed !== undefined) window.scrollTo(0, 0);
   }, [landed]);
 
+  // Lit up already: the animation would play again each time the list comes back.
+  const [lit, setLit] = useState<ReadonlySet<number>>(new Set());
+
   const openRecipe = (key: string) => {
     // Confirm swaps the draft for Today: a recipe opened meanwhile would land
     // on a different meal of the confirmed plan.
@@ -206,7 +209,10 @@ export function PlanDraft({
         {/* By its name, so that a dish that has just landed is a new element and lights up. */}
         <span
           key={m.name}
-          className={[styles.name, isMaking(d, mi, m) && styles.goes, tap?.status === "success" && styles.lands].filter(Boolean).join(" ")}
+          className={[
+            styles.name, isMaking(d, mi, m) && styles.goes, tap?.status === "success" && !lit.has(tap.submittedAt) && styles.lands,
+          ].filter(Boolean).join(" ")}
+          onAnimationEnd={() => tap && setLit((seen) => new Set(seen).add(tap.submittedAt))}
         >
           {m.name}
         </span>
@@ -218,11 +224,8 @@ export function PlanDraft({
 
   const last = taps.at(-1);
   const now = last && plan.days[last.day]?.meals[last.meal]?.name;
-  const againStatus = (
-    <p role="status" className={styles.againStatus}>
-      {making ? t("draft.making") : last?.status === "success" && now ? t("draft.made", { old: last.dish, new: now }) : t("draft.againHint")}
-    </p>
-  );
+  const saidAgain = making ? t("draft.making") : last?.status === "success" && now ? t("draft.made", { old: last.dish, new: now }) : null;
+  const againStatus = <p role="status" className={styles.againStatus}>{saidAgain ?? t("draft.againHint")}</p>;
   // Where they tapped: they may be at the other end of the week.
   const failure = (d: number, mi: number) => {
     const tap = again.get(`${d}-${mi}`);
@@ -394,6 +397,8 @@ export function PlanDraft({
             <h2 className={ui.subTitle}>{dayName(shownDay)}</h2>
           </div>
         )}
+        {/* The line in the review is out of sight here, and so not read out. */}
+        {shown && <p role="status" className={ui.srOnly}>{saidAgain}</p>}
         {nothingShown && <p className={styles.note}>{t("planner.dayEmpty")}</p>}
         {/* Only the shown recipe is mounted, and the one open in the editor,
             which keeps what was typed while the review is back on screen. */}

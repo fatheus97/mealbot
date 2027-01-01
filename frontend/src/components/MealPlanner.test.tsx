@@ -3965,9 +3965,9 @@ describe('MealPlanner: another dish in a draft', () => {
   const sent: Record<string, unknown>[] = [];
 
   /** The server makes "Dish 1", "Dish 2" … and remembers what stood there before. */
-  function serve(first: string) {
+  function serve(first: string, tried: string[] = []) {
     sent.length = 0;
-    let here = dish(first);
+    let here = dish(first, tried);
     const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
     const plan = () => ({ plan_id: 7, start_date: null, confirmed: false, days: [{ meals: [here, dish('Salad')] }], shopping_list: [] });
     mockedAuthFetch.mockImplementation((url: string, init?: RequestInit) => {
@@ -4025,6 +4025,24 @@ describe('MealPlanner: another dish in a draft', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sent).toHaveLength(4);
+  });
+
+  it('does not offer what they wrote about a dish of the last draft', async () => {
+    serve('Stew', ['Soup', 'Salad']);
+    const user = userEvent.setup();
+    render(<MealPlanner />, { wrapper: createWrapper() });
+    for (const wish of ['', 'without mushrooms', '']) {
+      await user.click(screen.getByRole('button', { name: 'Generate Plan' }));
+      await user.click((await screen.findAllByRole('button', { name: AGAIN }))[0]);
+      expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('');
+      if (wish) {
+        await user.type(within(screen.getByRole('dialog')).getByRole('textbox'), wish);
+        await user.click(screen.getByRole('button', { name: 'Make another meal' }));
+        await screen.findByText('"Dish 1" replaces "Stew".');
+      } else await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+      await user.click(screen.getByRole('button', { name: 'Back to the form' }));
+    }
+    expect(sent).toHaveLength(1);
   });
 
   it('says it all in Czech', async () => {

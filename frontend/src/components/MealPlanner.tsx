@@ -186,7 +186,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
   const [currentPlan, setCurrentPlan] = useState<MealPlanResponse | null>(initialPlan ?? null);
   const isConfirmed = currentPlan?.confirmed ?? false;
   const isFinished = currentPlan?.finished_at != null;
-  const dishesAgain = useDishesAgain(currentPlan?.plan_id ?? null);
+  const dishesAgain = useDishesAgain(currentPlan);
   // The window of the third tap on one dish's arrow, and what they wrote there.
   const [askedAgain, setAskedAgain] = useState<{ day: number; meal: number } | null>(null);
   const [saidAgain, setSaidAgain] = useState<Readonly<Record<string, string>>>({});
@@ -327,7 +327,8 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     setCurrentPlan(serverPlan);
     // Nothing left to finish.
     if (!serverPlan?.confirmed || serverPlan.finished_at != null) setFinishOpen(false);
-    if (!serverPlan?.confirmed) setMissingFrom(null);
+    if (serverPlan?.confirmed) setAskedAgain(null);
+    else setMissingFrom(null);
     if (serverPlan?.plan_id !== planId) {
       setChosen(false);
       setShowResult(false);
@@ -493,6 +494,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     };
 
     setCurrentPlan(null);
+    setSaidAgain({});
     // An editor left open on the old plan would hold the new draft's Confirm
     // with nothing on screen to close it. The finish screen,
     // left by the system's Back, would open over the new plan, and so would
