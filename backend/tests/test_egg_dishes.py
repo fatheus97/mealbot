@@ -115,3 +115,14 @@ async def test_only_the_dish_from_home_keeps_its_eggs(monkeypatch: pytest.Monkey
     req = MealPlanRequest(language="English", people_count=2, stock_only=False, stock_items=[eggs])
     day = await generate_single_day(req, slot_layout=["breakfast", "dinner"], home=HomeDay([[eggs], None], []))
     assert [meal.ingredients[0].quantity_grams for meal in day.meals] == [110, 220]
+
+
+async def test_a_language_the_rule_does_not_speak_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Norwegian has "omelett" and "egg" too, but not "eggs", and its ham is "skinke"."""
+    monkeypatch.setattr(settings, "llm_mock", False)
+    monkeypatch.setattr(llm_client, "chat_json", AsyncMock(return_value=LlmDayResponse(meals=[GeneratedMeal(
+        name="Omelett med skinke", meal_type=MealType.BREAKFAST, steps=["Knekk 2 egg i en bolle."],
+        ingredients=[IngredientAmount(name=name, name_en=english, quantity_grams=grams) for name, english, grams in (("egg", "egg", 110), ("skinke", "ham", 120))],
+    )])))
+    day = await generate_partial_day(MealPlanRequest(language="Norwegian", people_count=2, stock_only=False), [], ["breakfast"])
+    assert (day.meals[0].steps[0], day.meals[0].ingredients[0].quantity_grams) == ("Knekk 2 egg i en bolle.", 110)

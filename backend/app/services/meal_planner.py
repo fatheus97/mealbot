@@ -361,8 +361,9 @@ def _misnamed_note(words: Sequence[str]) -> str:
 
 def _heads(req: MealPlanRequest, slots: Sequence[str], portions: Sequence[int] | None, said: Sequence[str] = ()) -> list[float]:
     """How many people each meal feeds; none where the food at home sets the amounts, nor for somebody
-    who spoke of eggs ("an omelette from two eggs"): they said how many, or meant to."""
-    if req.stock_only or any(speaks_of_eggs(words) for words in (*said, *req.taste_preferences)):
+    who spoke of eggs ("an omelette from two eggs"): they said how many, or meant to. None either in a
+    language the rule for eggs does not speak."""
+    if req.stock_only or not (is_english_language(req.language) or req.language in ("Czech", "Slovak")) or any(speaks_of_eggs(words) for words in (*said, *req.taste_preferences)):
         return []
     return [(req.portions or req.people_count) * meals for meals in portions or [1] * len(slots)]
 
