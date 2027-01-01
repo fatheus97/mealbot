@@ -87,7 +87,7 @@ from app.services.salt import (
     salt_to_taste,
     taste_a_main,
 )
-from app.services.seasonings import list_what_is_used, pepper_gently
+from app.services.seasonings import list_what_is_used, paprika_for_goulash, pepper_gently
 from app.services.step_amounts import lemon_as_listed, thicken_batter
 from app.services.step_order import sauce_before_pasta, toast_before_eggs
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
@@ -456,6 +456,7 @@ async def ask_and_screen[A: _DayAnswer](
         salt_the_eggs(day.meals, youngest, diet_types)
         cover_or_drain(day.meals)
         pepper_gently(day.meals)
+        paprika_for_goulash(day.meals)
         lemon_as_listed(day.meals)
         list_what_is_used(day.meals)  # last: the steps say what is put in
         sauce_before_pasta(day.meals)

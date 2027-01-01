@@ -32,6 +32,13 @@ _TOO_LONG: Final = 10
 _TO_FINISH: Final = 3
 
 
+#: "Toss with the dressing, top with the chicken": its "and" went with "and serve".
+_CZECH_VERB: Final = re.compile(r", \w+te\b[^,]*$", re.IGNORECASE)
+_LAST_OF_THREE: Final = re.compile(
+    r"(?<!\bthen),(?: and)? (?=(?:\w+te|toss|top|stir|mix|sprinkle|drizzle|garnish|add|season|dress|pour|fold|spoon|cook|simmer|bake|arrange|combine|scatter|squeeze)\b[^,]*$)", re.IGNORECASE,
+)
+
+
 def sauce_before_pasta(meals: Iterable[PlannedMeal]) -> None:
     """Move the step that boils and drains pasta, noodles or rice behind its sauce, in place, when they
     would wait ten minutes or longer."""
@@ -54,6 +61,7 @@ def serving_apart(sentence: str) -> tuple[str, str]:
     said = sentence.strip()
     if found := _SERVING.search(said):
         before, after = said[:found.start()].rstrip(" ,;"), said[found.end():]
+        before = _LAST_OF_THREE.sub(" a " if _CZECH_VERB.search(before) else " and ", before)
         return f"{before}." if before else "", after[:1].upper() + after[1:]
     return "", said
 
@@ -69,6 +77,10 @@ def toast_before_eggs(meals: Iterable[PlannedMeal]) -> None:
             eggs -= 1
         if 0 < eggs < toast and _FAT_MELTS.match(steps[eggs - 1]) and _A_PAN.search(steps[eggs - 1]) and minutes_in(steps[eggs - 1]) <= _TO_FINISH:
             eggs -= 1
+        # Nor does what is already frying wait for the bread: spring onions brown in two minutes.
+        hot = next((n for n in range(eggs) if _FAT_MELTS.match(steps[n]) and _A_PAN.search(steps[n])), eggs)
+        if eggs < toast and sum(map(minutes_in, steps[hot:toast])) <= _TOO_LONG:
+            eggs = hot
         if eggs < toast and sum(map(minutes_in, steps[eggs:toast])) <= _TOO_LONG and not _THE_REST.search(steps[toast]):
             toasted, serve = serving_apart(steps[toast])
             meal.steps = [*steps[:eggs], toasted or serve, *steps[eggs:toast], *([_with_toast(serve)] if toasted else []), *steps[toast + 1:]]
@@ -77,6 +89,7 @@ def toast_before_eggs(meals: Iterable[PlannedMeal]) -> None:
 def _with_toast(serve: str) -> str:
     """"Serve alongside the eggs" lost what is served, now that the bread is toasted steps before."""
     serve = re.sub(r"^Serve (?=alongside|with|immediately|warm|hot)", "Serve the toast ", serve)
+    serve = re.sub(r"^(Serve (?:the )?(?:\w+ ){0,2}(?:eggs?|omelett?e)\b[^.]*) on top(?=\.|$)", r"\1 on the toast", serve)
     return re.sub(r"^P(?=od[aá]v[ae]jte (?:s|k|ihned|hned|hneď)\b)", "Opečený chléb p" if "podávejte" in serve.lower() else "Opečený chlieb p", serve)
 
 

@@ -11,7 +11,7 @@ from typing import Final
 
 from app.core.food_words import words_of
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.spoons import fat_spoon, seasoning_spoon
+from app.services.spoons import czech_spoons, english_spoons, fat_spoon, seasoning_spoon
 from app.services.step_amounts import same_word
 
 _PINCH_GRAMS: Final = 0.5
@@ -32,7 +32,7 @@ _ADJECTIVE: Final = re.compile(
 #: Garlic powder is not the garlic on the list.
 _FRESH_TOO: Final = re.compile(r"garlic|česne|cesnak|onion|cibul|ginger|zázvor|ďumbier", re.IGNORECASE)
 _POWDERED: Final = re.compile(r"powder|dried|ground|suš|mlet|granul", re.IGNORECASE)
-#: 15 g a tablespoon, as in spoons.py. Up to 100 g of it are for the pan, more is a dough.
+#: Its spoon is `spoons.fat_spoon`. Nut and cocoa butters weigh more. Up to 100 g of it are for the pan, more is a dough.
 _FAT: Final = re.compile(r"^(?!.*(?:peanut|almond|cashew|nut\b|araš|mandl|kešu|oříšk|orieš|cocoa|kakao))(?:.* )?(?:oil|oleje?|olejem?|oleja|butter|másl\w+|masl\w+|ghee)$", re.IGNORECASE)
 _MOST_FAT: Final = 100
 _SALT: Final = re.compile(r"\b(?:sůl|sol[ií]|soľ|salt)\b", re.IGNORECASE)
@@ -41,6 +41,10 @@ _PEPPER: Final = re.compile(
     r"(?<![\w/.,–-])(?P<number>\d+(?:[.,]\d+)?) (?:(?P<case>lžičk(?:u|y|ou|ami)|(?P<table>lžíc(?:e|i|í|emi)))"
     r"|(?P<en>(?:teaspoons?|tsp|(?P<entable>tablespoons?|tbsp))(?: of)?)) "
     r"(?=(?:(?:čerstvě|mlet\w+|černého|bílého|freshly|ground|black|white|cracked) )*(?:pepře|pepper)\b(?! (?:flakes|paste|sauce)))", re.IGNORECASE,
+)
+_GOULASH: Final = re.compile(r"guláš(?!ov)|goulash|na paprice|paprik[aá]š|paprikash", re.IGNORECASE)
+_PAPRIKA: Final = re.compile(
+    r"(?<![\w/.,–-])(?P<number>\d+(?:[.,]\d+)?|půl|half a) (?P<unit>lžičk(?:u|y|ou|ami)|teaspoons?|tsp)(?: of)? (?P<food>(?:(?:mlet|sladk|červen|ground|sweet|hungarian)\w* )*paprik[ya]\b)", re.IGNORECASE,
 )
 _NAMED_PEPPER: Final = re.compile(r"pepřov|na pepři|peppered|black pepper|pepper(?:corn)? (?:steak|sauce|chicken|beef|crab)|poivre", re.IGNORECASE)
 #: A dish for four. So much weighs what goes into the pot, water not counted where it is not listed.
@@ -68,6 +72,24 @@ def pepper_gently(meals: Iterable[PlannedMeal]) -> None:
             return f"{'1' if enough == 1 else 'půl'} lžič{'kou' if with_it else 'ku' if enough == 1 else 'ky'} "
 
         meal.steps = [re.sub(r"\b([Ss])e (?=(?:půl|1) lžičkou)", r"\1 ", _PEPPER.sub(less, step)) for step in meal.steps]
+
+
+def paprika_for_goulash(meals: Iterable[PlannedMeal]) -> None:
+    """A goulash takes the sweet paprika its list has, in place. The model lists 5 or 10 g and writes one
+    teaspoon for every five, which are two."""
+    for meal in meals:
+        listed = [ing.quantity_grams for ing in meal.ingredients if seasoning_spoon(ing.name) and re.search(r"paprik", ing.name, re.IGNORECASE)]
+        said = [(n, found) for n, step in enumerate(meal.steps) for found in _PAPRIKA.finditer(step)]
+        if not _GOULASH.search(meal.name) or len(listed) != 1 or len(said) != 1 or listed[0] > _MOST:
+            continue
+        (n, spoons), (teaspoon, tablespoon) = said[0], seasoning_spoon("paprika") or (2, 6)
+        if (_grams(spoons["number"], spoons["unit"].lower(), teaspoon, tablespoon) or listed[0]) >= listed[0] * (1 - _CLOSE):
+            continue
+        step = meal.steps[n]
+        weighed = f"{step[:spoons.start()]}{listed[0]:g} g {'of ' if spoons['unit'].lower().startswith('t') else ''}{spoons['food']}{step[spoons.end():]}"
+        told = (english_spoons if spoons["unit"].lower().startswith("t") else czech_spoons)(weighed)
+        if told != weighed:
+            meal.steps[n] = told
 
 
 def list_what_is_used(meals: Iterable[PlannedMeal]) -> None:

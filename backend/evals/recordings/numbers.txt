@@ -10,7 +10,7 @@ plan.wording     mistakes in Czech the rules had not seen, still there          
 plan.wording     correct Czech sentences our rules change all the same                 6 of 300    2 %
 plan.wording     recipes said to take 5 minutes or more less than they do             17 of 117   15 %
 plan.wording     recipes said to take 5 minutes or more longer than they do           11 of 117    9 %
-plan.wording     drained pasta or rice that waits 10 minutes or more for the rest     22 of 74    30 %
+plan.wording     drained pasta or rice that waits 10 minutes or more for the rest     22 of 73    30 %
 plan.wording     dishes a cook finds too salty, still salted by the spoon              0 of 8      0 %
 safe.pulses      recipes with beans the AI called neither a tin nor soaked            16 of 68    24 %
 safe.pulses      the same after our rule                                               0 of 68     0 %
