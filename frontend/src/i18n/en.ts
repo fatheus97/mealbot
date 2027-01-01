@@ -295,6 +295,7 @@ export const en = {
   "verify.cardTitle": "Confirm your email before you create your first meal plan",
   "verify.cardSentTo": "We sent the link to {email}.",
   "verify.cardSpam": "Check your spam folder too.",
+  "verify.cardMeanwhile": "You can carry on in the meantime.",
   "verify.cardResend": "Send again",
 
   // ─── Policy-change banner (TermsUpdateBanner) ─────────────────────────────
@@ -646,7 +647,7 @@ export const en = {
   "tastes.close": "Close",
   "tastes.newLead": "We didn't ask you this when you signed up. You don't have to answer, and you can change it any time in Preferences.",
   "tastes.step": "Your taste, {n} of {total}",
-  "tastes.lead": "Pick what you like or add your own. Mealbot will cook it now and then, and add dishes in the same spirit.",
+  "tastes.lead": "Pick what you like or add your own. Mealbot will plan it now and then, and add dishes in the same spirit.",
   "tastes.breakfasts.title": "What do you like for breakfast?",
   "tastes.breakfasts.examples":
     "scrambled eggs, porridge, yogurt with muesli, toast with cheese and ham, avocado toast, pancakes, boiled eggs, fruit with cottage cheese, sweet pastries, smoothies",
@@ -680,8 +681,10 @@ export const en = {
 
   "welcome.eyebrow": "Welcome to Mealbot",
   "welcome.title": "Where shall we start?",
-  "welcome.fridgeEmpty": "Your fridge is empty so far.",
-  "welcome.cooksFromHome": "Mealbot cooks from what you have at home, so starting with your shopping helps most.",
+  "welcome.lead": "Plan meals for several days, or start with what you have at home.",
+  "welcome.planTitle": "Plan meals for several days",
+  "welcome.planWhat": "Recipes and a shopping list in one go.",
+  "welcome.planNext": "In the next step you set the number of people, diets and allergies.",
   "welcome.recommended": "Recommended",
   "welcome.scanTitle": "Scan your shopping",
   "welcome.scanPhoto": "Take a photo of a receipt or of your food.",
@@ -923,7 +926,7 @@ export const en = {
   "planner.tastesPlaceholder": "e.g. spicy, savory, Asian",
   "planner.avoid": "Ingredients to avoid",
   "planner.avoidPlaceholder": "Type an ingredient to avoid and press Enter",
-  "planner.useUp": "Ingredients to use up (this run only)",
+  "planner.useUp": "Ingredients to use up (this plan only)",
   "planner.useUpPlaceholder": "Type an ingredient and press Enter (fridge items auto-suggest)",
   "planner.customizeDays": "Customize meal types per day",
   // Info hints (ROADMAP U-9). Only for controls whose BEHAVIOUR is not derivable
@@ -954,8 +957,8 @@ export const en = {
   // Settings the count is ignored either way (plan_service._resolve_layout).
   // Kept in step with planner.mealsPerDayHint — the two describe one behaviour
   // and contradicted each other before #451.
-  "planner.customizeDaysHint":
-    "Off: uses your saved default layout, or the \"Meals per day\" count if you have none · On: overrides it per day",
+  "planner.customizeDaysHint": "Only lunch on Sunday, for example.",
+  "planner.customizeDaysSaved": "Only lunch on Sunday, for example. When this is off, the layout saved in Settings applies.",
   "planner.day": "Day {n}",
   "planner.dayEmpty": "Nothing is planned for this day.",
   "planner.dayLayoutLabel": "Day {n} layout",
@@ -1380,6 +1383,7 @@ export const en = {
   "cook.resume": "Resume",
   "cook.addAnotherTimer": "Add another:",
   "cook.firstTimerHint": "Tap a time in the step, or set one:",
+  "cook.ownTimerHint": "Set a timer:",
   "cook.minutesAbbrev": "min",
   "cook.customTimerLabel": "Custom timer minutes",
   "cook.setTimer": "Set timer",
@@ -1715,7 +1719,7 @@ export const en = {
   "receipt.unnamed": "unnamed",
   "receipt.sourceLabel": "What are you scanning?",
   "receipt.sourceReceipt": "Receipt",
-  "receipt.sourceFoodPhoto": "Food photo",
+  "receipt.sourceFoodPhoto": "Food",
   "receipt.foodPhotoHintLabel": "About food photos",
   "receipt.foodPhotoHint": "Take a photo of the food itself: a shelf, a shopping bag, or a single package. Amounts are estimates, so check them. For an opened package you will be asked how much is left, and it is marked use soon.",
   "receipt.selectFoodPhoto": "Select a photo of your food",
@@ -1931,7 +1935,7 @@ export const en = {
   // Missed in the slice that translated the rest of this component: the
   // checker compares against `en`, so a literal with no key is invisible to
   // it. See test/i18nAssertions.ts.
-  "planner.heading": "New meal",
+  "planner.heading": "New meal plan",
 
   // ─── Planner: an edit that brought a declared allergen back ───────────────
   "planner.editAllergenHeadline": "Heads up: this recipe contains {allergens}.",

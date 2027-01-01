@@ -146,7 +146,7 @@ try {
   await see("Co rádi večeříte?");
   await page.getByLabel("Něco jiného").fill("bramboráky");
   await button("Dál").click();
-  await see("Kdy má být jídlo rychle hotové?");
+  await see("Které dny chcete mít jídlo rychle hotové?");
   await scan("days for quick meals");
   await button("Hotovo").click();
   await see("Čím začneme?");

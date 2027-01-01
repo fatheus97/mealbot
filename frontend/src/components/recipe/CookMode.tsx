@@ -452,7 +452,7 @@ export function CookMode({
           <LockNote />
           <div className={styles.custom}>
             <span className={styles.customHint}>
-              {timers.length > 0 ? t("cook.addAnotherTimer") : t("cook.firstTimerHint")}
+              {timers.length > 0 ? t("cook.addAnotherTimer") : t(stepSegments.some((seg) => seg.seconds != null) ? "cook.firstTimerHint" : "cook.ownTimerHint")}
             </span>
             <input
               type="number"

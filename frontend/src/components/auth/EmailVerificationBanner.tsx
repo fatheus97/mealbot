@@ -105,7 +105,7 @@ export function EmailVerificationBanner({ card = false }: { card?: boolean }) {
           <span className={styles.cardTitle}>{t("verify.cardTitle")}</span>
           {/* Two sentences, two keys; the address can be one long word. */}
           <span className={styles.cardText}>
-            <span className={styles.email}>{t("verify.cardSentTo", { email })}</span> {t("verify.cardSpam")}
+            <span className={styles.email}>{t("verify.cardSentTo", { email })}</span> {t("verify.cardSpam")} {t("verify.cardMeanwhile")}
           </span>
           {actions}
           {state === "error" && (
