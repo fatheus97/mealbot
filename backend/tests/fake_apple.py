@@ -28,6 +28,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 
 from app.core.config import settings
 from app.services import apple_service
+from tests.fake_google import steady_clock
 
 BUNDLE = "com.example.mealbot"
 APP_ID = 1234567890
@@ -225,6 +226,7 @@ class FakeApple:
 def install(monkeypatch: pytest.MonkeyPatch) -> FakeApple:
     """Configure Apple and answer for it."""
     fake = FakeApple()
+    monkeypatch.setattr(apple_service, "time", steady_clock())
     key = ec.generate_private_key(ec.SECP256R1()).private_bytes(
         serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8,

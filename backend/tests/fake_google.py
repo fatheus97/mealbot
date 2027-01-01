@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
+from types import SimpleNamespace
 from typing import cast
 from urllib.parse import unquote
 from uuid import UUID
@@ -245,9 +246,17 @@ class FakeGoogle:
         return response
 
 
+def steady_clock() -> SimpleNamespace:
+    """For a module's ``time``: a container's clock is now and then set back, and then the later
+    of two answers looks older, which both stores' services turn down."""
+    start = time.time() - time.monotonic()
+    return SimpleNamespace(time=lambda: start + time.monotonic())
+
+
 def install(monkeypatch: pytest.MonkeyPatch) -> FakeGoogle:
     """Configure Google Play and answer for it."""
     fake = FakeGoogle()
+    monkeypatch.setattr(google_play_service, "time", steady_clock())
     for name, value in {
         "billing_enabled": True,
         "google_play_package_name": PACKAGE,
