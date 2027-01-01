@@ -1982,16 +1982,16 @@ describe('the fridge in the new look', () => {
     { name: 'Limes', quantity_grams: 150, need_to_use: false, expiration_date: days(8), unit: 'ks', piece_grams: 60 },
   ];
 
-  it('shows each amount in its unit, a group in the unit its batches share, a mixed group in grams', async () => {
+  it('shows each amount in its unit, a group in the unit its batches share, pieces beside grams in grams', async () => {
     await show(UNITS);
     expect(screen.getByRole('button', { name: 'Edit Juice, 1000 ml' })).toBeInTheDocument();
     expect(screen.getByText('1000 ml')).toHaveClass(styles.qty);
     expect(screen.getByRole('button', { name: 'Edit Limes, 2.5 pcs' })).toBeInTheDocument();
-    // Pieces of one weight add up as pieces.
+    // Pieces add up as pieces, two big ones and two small ones too.
     expect(screen.getByRole('button', { name: 'Eggs, 8 pcs' })).toBeInTheDocument();
-    // Pieces and grams, or pieces of two weights: only grams add up.
+    expect(screen.getByRole('button', { name: 'Lemons, 4 pcs' })).toBeInTheDocument();
+    // Pieces and grams: only grams add up.
     expect(screen.getByRole('button', { name: 'Bananas, 500 g' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lemons, 350 g' })).toBeInTheDocument();
     // A row with no unit is grams, as before.
     expect(screen.getByRole('button', { name: 'Edit Milk, 500 g' })).toBeInTheDocument();
     // The batches of a group each read in their own unit.

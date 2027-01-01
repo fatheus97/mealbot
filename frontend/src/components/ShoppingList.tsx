@@ -252,19 +252,20 @@ function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
   const count = tin
     ? tinCount(item.quantity_grams, tin)
     : countsPieces(item.canonical_name, showPieces) ? pieceCount(item.canonical_name, item.quantity_grams) : null;
-  // Whole tins, and never less than the line asked for: 265 g is one tin, and
-  // a fridge given 240 g of it would leave 25 g on the list.
-  const grams = tin && count !== null ? Math.max(item.quantity_grams, count * tin.grams) : item.quantity_grams;
-  const pieceGrams = tin ? grams / (count ?? 1) : knownPieceGrams(item.canonical_name ?? "");
-  const pieces = count !== null && pieceGrams !== null;
+  const each = tin ? tin.grams : knownPieceGrams(item.canonical_name ?? "");
+  const pieces = count !== null && each !== null;
+  // Whole ones, and never less than the line asked for: 265 g is one tin and
+  // 350 g three onions, and a fridge given 240 g or 330 g of them would leave
+  // the rest on the list of somebody who bought all it said.
+  const grams = pieces ? Math.max(item.quantity_grams, count * each) : item.quantity_grams;
   return {
     name: item.name,
-    quantity_grams: pieces ? count * pieceGrams : item.quantity_grams,
+    quantity_grams: grams,
     need_to_use: false,
     expiration_date: null,
     date_kind: null,
     unit: pieces ? "ks" : "g",
-    piece_grams: pieces ? pieceGrams : null,
+    piece_grams: pieces ? grams / count : null,
     tin,
   };
 }
