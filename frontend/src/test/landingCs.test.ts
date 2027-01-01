@@ -49,7 +49,8 @@ describe("Czech landing page", () => {
       // an assertion written even slightly more forgivingly (`?? ""`) would
       // then pass against a page with no disclaimer at all.
       expect(disclaimer).toMatch(/pomůcka, ne záruka/);
-      expect(normalized).toContain(disclaimer);
+      // `normalized` has no non-breaking spaces, the dictionary does.
+      expect(normalized).toContain(disclaimer.replace(/\s+/g, " "));
     });
 
     it("matches zero forbidden Czech endorsement/medical-advice phrases", () => {
