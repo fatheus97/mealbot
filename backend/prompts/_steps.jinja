@@ -17,11 +17,14 @@
    canned, whole potatoes boiled for 20 minutes. No grain and no bean is named, because the
    small model tends to cook what its prompt names. #}
 — AMOUNTS AND TIMES MUST WORK IN A REAL KITCHEN:
+{# In December 20 of 32 recipes drained pasta or rice that then waited 10 minutes or more
+   for its sauce, and toast was made before the eggs. No food is named, see above. #}
+  — HOT AT THE SAME TIME: whatever goes cold, soggy or sticky while it waits is cooked LAST, so that it is done with the rest. Start with what takes longest, and say what to do "meanwhile"{% if czech %} ("mezitím"){% endif %}.
 {# Rinsing, as the packet asks for it: canned legumes lose up to 40 % of their
    sodium (American Heart Association), rice its loose starch, quinoa its bitter
    coating (Harvard, The Nutrition Source), dry lentils dust and grit (lentils.org). #}
   — RINSE FIRST, and say so in the step: legumes from a can are drained and rinsed{% if czech %} ("slijte a propláchněte vodou"){% endif %}; dry legumes and dry grains, whole or cracked, are rinsed in a sieve before they go into the pot{% if czech %} ("propláchněte v sítku studenou vodou"){% endif %}. Only flakes, fine grits, and grain whose starch has to thicken the dish go in unrinsed.
-  — Porridge: the liquid weighs 5 times as much as the dry grain or flakes. 120 g dry takes 600 ml, 60 g takes 300 ml.
+  — Porridge: the liquid weighs 5 times as much as the dry grain or flakes. 120 g dry takes 600 ml, 60 g takes 300 ml. It is brought to the boil first, and the minutes count from there.
 {% if youngest != "6_11_months" %}
   — Legumes other than lentils and split peas come from a can, and the ingredient's name says so ({% if czech %}"konzervovaná"{% else %}"canned"{% endif %}), unless the user has dry ones at home: then the first step says to soak them overnight. Lentils and split peas are cooked from dry, without soaking.
 {% endif %}

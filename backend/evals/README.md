@@ -45,6 +45,8 @@ Asking a model costs money, so an answer is asked for once and kept in `recordin
 - **One food on two lines of the shopping list** (`cook.list`): two meals of a recorded day use a food of the same English name, and the list has to see one food. Two that are one get the same key through `data/nutrition/aliases.csv`.
 - **A change of the prompt or of the model** needs new answers, but only for the questions that changed: `evals.run` takes an answer from the recordings when the same model was asked the same thing. `--count` says how many calls are left to pay for, `--record` keeps the new answers, `--fresh` asks everything again.
 
+Asked again with the prompts of 1 January 2027: all 76 cases once (225 meals). They took the place of the older answers to the same cases.
+
 The answers from before 30 December 2026 were kept without what was asked. They measure our rules, but `evals.run` does not reuse them. Those of the cases named `week-...` had been through the rules of 27 December already, so they count only for names and nutrition.
 
 Only answers to made-up requests go in there. The repo is public.

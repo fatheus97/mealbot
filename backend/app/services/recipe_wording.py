@@ -140,6 +140,10 @@ _DRIED_TOO: Final = re.compile(r"(?:,| a)(?: důkladně)? osušte(?: (?:je|ho|ji
 _BROKEN: Final = re.compile(r"(?<=[^\W\d_])[©½¡]")
 
 
+# ";oct" and "canonical_name_onion", seen in 5 of 8,000 names.
+_GARBLED: Final = re.compile(r"^(?:\W+|canonical_name_)+")
+
+
 def mend_letters(meals: Iterable[PlannedMeal]) -> None:
     """Put é, ý and á back where the model wrote ©, ½ and ¡ inside a word, in
     place. Before the allergen screen: "ml©ko" is milk."""
@@ -151,7 +155,7 @@ def mend_letters(meals: Iterable[PlannedMeal]) -> None:
         meal.meal_type_label = mended(meal.meal_type_label)
         meal.steps = [mended(step) for step in meal.steps]
         for ing in meal.ingredients:
-            ing.name = mended(ing.name)
+            ing.name = _GARBLED.sub("", mended(ing.name)) or ing.name
 
 
 def is_egg(english: str | None) -> bool:

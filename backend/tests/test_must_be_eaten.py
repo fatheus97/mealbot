@@ -57,7 +57,7 @@ def test_what_has_to_be_eaten() -> None:
     ("potřebuju spotřebovat to otevřené maso", True), ("something from the fridge", True), ("use what we have", True),
     ("něco asijského", False), ("nemám chuť na rýži", False), ("rychlejší", False), ("something lighter", False),
     ("something we have never tried", False), ("the food I already have", True), (None, False),
-    ("whatever we have", True), ("anything I have", True), ("the ingredients I have", True), ("the chicken I have to use", True),
+    ("whatever we have", True), ("anything I have", True), ("the ingredients I have", True), ("the chicken I have to use", True), ("I have to use my leftover rice", True), ("we have to use a leftover chicken", True),
     ("anything I have not had this week", False), ("things we have never cooked", False), ("I have to use less oil", False), ("I have to use a pressure cooker", False),
 ])
 def test_who_asks_for_food_from_home(said: str | None, home: bool) -> None:
