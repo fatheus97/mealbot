@@ -59,9 +59,9 @@ _EGG_NAME: Final = re.compile(r"(?:(?:whole|fresh|raw|large|medium|chicken|hen|f
 # Less than this is a part of an egg, as in a baby's portion, and stays a weight.
 _LEAST_EGG: Final = 35
 _SAID_EGGS: Final = re.compile(
-    r"(?<![\w.,/–-])(\d{1,2}|dvě|tři|čtyři|two|three|four|five|six) (?:ks |large |medium |whole |fresh |velk\w+ |čerstv\w+ |celá |celé )?(?:vejce|vajec|vajíč\w+|vajcia|eggs)\b", re.IGNORECASE,
+    r"(?<![\w.,/–-])(\d{1,2}|dvě|tři|čtyři|pět|šest|two|three|four|five|six) (?:ks |large |medium |whole |fresh |velk\w+ |čerstv\w+ |celá |celé )?(?:vejce|vajec|vajíč\w+|vajcia|eggs)\b", re.IGNORECASE,
 )
-_EGGS_SAID: Final = {"dvě": 2, "tři": 3, "čtyři": 4, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+_EGGS_SAID: Final = {"dvě": 2, "tři": 3, "čtyři": 4, "pět": 5, "šest": 6, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
 _NUMBER: Final = r"(?P<grams>\d+(?:[.,]\d+)?)\s?g"
 # A count the model put beside the grams itself: "(2 kusy)", "(cca 5 až 6 vajec)".

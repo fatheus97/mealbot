@@ -113,9 +113,9 @@ def test_a_savoury_main_meal_is_tasted(meal_type: MealType, foods: dict[str, flo
 
 def _listed(foods: dict[str, float], *steps: str) -> list[str]:
     meal = PlannedMeal(name="x", meal_type=MealType.DINNER, steps=list(steps), ingredients=[IngredientAmount(name=n, quantity_grams=g) for n, g in foods.items()])
-    salt_as_listed([meal])
+    salt_as_listed([meal], None)
     once = list(meal.steps)
-    salt_as_listed([meal])
+    salt_as_listed([meal], None)
     assert meal.steps == once
     return once
 
