@@ -372,6 +372,8 @@ _TIME: Final = re.compile(
 _ENGLISH_STEP: Final = re.compile(r"\b(?:the|until|for|and|with)\b", re.IGNORECASE)
 #: What Slovak has and Czech has not: "restujte" and "nalijte" are said in both.
 _SLOVAK: Final = re.compile(r"[ľĺŕô]|ajte\b")
+#: Slovenian and Croatian say "dodajte" too, and write none of these.
+_ACCENTS: Final = re.compile(r"[áéíóúýäľĺŕôňťď]")
 
 
 def _times(step: str, words: dict[str, tuple[str, str, str]]) -> str:
@@ -451,6 +453,6 @@ def _tidy_steps(meal: PlannedMeal) -> None:
         meal.steps = [_english(step) for step in meal.steps]
         meal.name = title_as_cooked(meal.name, [*(ing.name for ing in meal.ingredients), *meal.steps])
         _drain_tins(meal, _ENGLISH_TINS)
-    elif _SLOVAK.search(text):
+    elif _SLOVAK.search(text) and _ACCENTS.search(text):
         meal.steps = [_times(step, _SLOVAK_TIMES) for step in meal.steps]
     meal.wording = WORDING
