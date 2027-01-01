@@ -207,7 +207,7 @@ jobs:
           # re-matches into `location /`, which masks a broken
           # `location = /app` block if only the prefix form were tested —
           # confirmed by hand while building this job.
-          routes=("/" "/app" "/app/" "/privacy" "/terms" "/support" "/cs/support" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu")
+          routes=("/" "/app" "/app/" "/privacy" "/terms" "/support" "/cs/support" "/brand" "/brand/" "/brand/tokens.json" "/cs/lednice" "/cs/spotrebovat" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu" "/cs/kolik-vazi-cibule-mrkev-a-vejce")
           failed=0
           for route in "${routes[@]}"; do
             echo "--- ${route} ---"
@@ -247,7 +247,7 @@ jobs:
               failed=1
             fi
           done
-          for route in "/" "/cs" "/privacy" "/terms" "/brandnew" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu"; do
+          for route in "/" "/cs" "/privacy" "/terms" "/brandnew" "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu" "/cs/kolik-vazi-cibule-mrkev-a-vejce"; do
             headers="$(curl -sD - --connect-timeout 2 --max-time 5 -o /dev/null "http://localhost:8080${route}")"
             if grep -qi '^X-Robots-Tag:' <<<"$headers"; then
               echo "::error::${route} must stay indexable but sends X-Robots-Tag"
@@ -293,7 +293,7 @@ jobs:
           done
           # The search pages fail the same silent way, and must never carry the
           # ad landings' noindex (they are a copy of their markup).
-          for route in "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu"; do
+          for route in "/cs/bezlepkovy-jidelnicek" "/cs/jak-dlouho-vydrzi-po-otevreni" "/cs/jak-dlouho-vydrzi-v-lednici" "/cs/kolik-ryze-testovin-a-masa-na-osobu" "/cs/kolik-vazi-cibule-mrkev-a-vejce"; do
             body="$(curl -sf --connect-timeout 2 --max-time 5 "http://localhost:8080${route}")" || body=""
             if ! grep -q "<link rel=\"canonical\" href=\"https://trymealbot.com${route}\"" <<<"$body" || grep -q 'name="robots"' <<<"$body"; then
               echo "::error::${route} must be served from its own file and stay indexable"

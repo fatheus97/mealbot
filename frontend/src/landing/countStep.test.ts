@@ -18,6 +18,7 @@ const PAGES = [
   { file: "cs/jak-dlouho-vydrzi-po-otevreni.html", path: "/cs/jak-dlouho-vydrzi-po-otevreni", lang: "cs", login: false },
   { file: "cs/jak-dlouho-vydrzi-v-lednici.html", path: "/cs/jak-dlouho-vydrzi-v-lednici", lang: "cs", login: false },
   { file: "cs/kolik-ryze-testovin-a-masa-na-osobu.html", path: "/cs/kolik-ryze-testovin-a-masa-na-osobu", lang: "cs", login: false },
+  { file: "cs/kolik-vazi-cibule-mrkev-a-vejce.html", path: "/cs/kolik-vazi-cibule-mrkev-a-vejce", lang: "cs", login: false },
 ] as const;
 
 let sent: { body: Record<string, unknown>; init: RequestInit }[] = [];
@@ -133,6 +134,7 @@ it.each([
   [PAGES[5], "jak-dlouho-vydrzi-po-otevreni"],
   [PAGES[6], "jak-dlouho-vydrzi-v-lednici"],
   [PAGES[7], "kolik-ryze-testovin-a-masa-na-osobu"],
+  [PAGES[8], "kolik-vazi-cibule-mrkev-a-vejce"],
 ] as const)("counts a plain visit to a search page under the page's own name (%#)", async (page, utm_content) => {
   stubFetch();
   await load(page, "");

@@ -23,6 +23,7 @@ const PAGES = [
   "cs/jak-dlouho-vydrzi-po-otevreni.html",
   "cs/jak-dlouho-vydrzi-v-lednici.html",
   "cs/kolik-ryze-testovin-a-masa-na-osobu.html",
+  "cs/kolik-vazi-cibule-mrkev-a-vejce.html",
   "support.html",
   "cs/support.html",
 ];

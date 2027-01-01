@@ -4,7 +4,7 @@ Nobody who does not know our name can find us: until December 2026 every page we
 had was about Mealbot itself. This file says which few pages are worth having and
 how to make one. First page: `/cs/bezlepkovy-jidelnicek`. Second:
 `/cs/jak-dlouho-vydrzi-po-otevreni`. Third: `/cs/jak-dlouho-vydrzi-v-lednici`.
-Fourth: `/cs/kolik-ryze-testovin-a-masa-na-osobu`.
+Fourth: `/cs/kolik-ryze-testovin-a-masa-na-osobu`. Fifth: `/cs/kolik-vazi-cibule-mrkev-a-vejce`.
 
 ## What people look for, ranked
 
@@ -52,6 +52,23 @@ children's share of potatoes is ours, worked out from the guide's monthly amount
 (1,600, 1,900 and 2,300 g against 2,620 g), and the page says so. The grams stand once,
 in the table: `src/landing/perPerson.ts` adds them up for a family, and its test holds
 the table to the guide. This one needs no upkeep unless the guide is renewed.
+
+**What one onion, carrot, potato or egg weighs, built on 1 January 2027**
+(`/cs/kolik-vazi-cibule-mrkev-a-vejce`). A recipe says "2 onions" and the scale says grams, or the other
+way round. Three searches brought crop statistics, calorie pages, garden sites that read like machine
+translations, and no Czech table of such weights. Only the lists of results were read, not the pages.
+
+- The pieces are the portions of USDA FoodData Central (SR Legacy, `food_portion.csv`, public domain), to
+  the nearest 5 g from 30 g up. They are weights without peel and core: its pepper "2 1/4 per pound" is
+  202 g in the shop and 164 g in the table.
+- From the Norwegian table, which has them and the American one has not, or has another kind: a head of
+  garlic, parsley root, celeriac, aubergine, broccoli.
+- Potatoes are ours to judge: small and medium are the Norwegian medium (55 g) and large (100 g), large is
+  the American medium (213 g). The page says so.
+- What is lost by peeling is SZÚ's (the guide of page four, pages 61 and 62). What to buy is counted from it.
+- `src/test/pieceWeights.test.ts` checks the sums, the first sentences and that the app's own pieces
+  (`src/utils/pieces.ts`) agree. They differ on purpose for garlic (5 g), lemon, avocado, cucumber, aubergine
+  and potato: the app's number has to match what the AI means by "one".
 
 Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
 belongs to Monash), and everything about diabetes, losing weight, pregnancy and
