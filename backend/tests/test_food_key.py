@@ -91,7 +91,7 @@ class TestRealPlans:
         for name in names.split("; "):
             groups[food_key(name)].add(name)
         staples = {food_key(s) for s in STAPLES}
-        bought = {k: v for k, v in groups.items() if k not in staples and v != {"voda"}}
+        bought = {k: v for k, v in groups.items() if staples.isdisjoint((k, *does_as_well(k))) and v != {"voda"}}
         assert sorted(map(sorted, (v for v in bought.values() if len(v) > 1))) == sorted(map(sorted, merged))
 
         on_list = _list([_meal((n, 10)) for n in names.split("; ")], staples=STAPLES)
