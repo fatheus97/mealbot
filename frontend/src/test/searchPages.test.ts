@@ -2,7 +2,7 @@
 // What every page for SEARCH must hold (docs/search-pages.md), unlike the ad
 // landings (adLandings.test.ts), which must stay out of search. What is special
 // to a page has its own check: weeklyPlanPage.test.ts for the gluten-free week,
-// .github/scripts/check-opened-page.py for the times of opened food.
+// .github/scripts/check-opened-page.py for the times of the two pages about how long food keeps.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -18,6 +18,11 @@ const PAGES = [
     NAME: "jak-dlouho-vydrzi-po-otevreni",
     h1: "Jak dlouho vydrží potraviny po otevření",
     title: "Jak dlouho vydrží potraviny po otevření: tabulka | Mealbot",
+  },
+  {
+    NAME: "jak-dlouho-vydrzi-v-lednici",
+    h1: "Jak dlouho vydrží maso a hotové jídlo v lednici a mrazáku",
+    title: "Jak dlouho vydrží maso a hotové jídlo v lednici a mrazáku | Mealbot",
   },
 ];
 

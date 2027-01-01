@@ -3,7 +3,7 @@
 Nobody who does not know our name can find us: until December 2026 every page we
 had was about Mealbot itself. This file says which few pages are worth having and
 how to make one. First page: `/cs/bezlepkovy-jidelnicek`. Second:
-`/cs/jak-dlouho-vydrzi-po-otevreni`.
+`/cs/jak-dlouho-vydrzi-po-otevreni`. Third: `/cs/jak-dlouho-vydrzi-v-lednici`.
 
 ## What people look for, ranked
 
@@ -34,6 +34,13 @@ opened packs by them. It went ahead of the list above because it needs no recipe
 no checking by hand: every time on it is FoodKeeper's, and
 `.github/scripts/check-opened-page.py` compares the page with the data in CI. A change
 to the table is a change of the row's `data-fk`, never of the number alone.
+
+**Its sister, built on 31 December 2026: how long raw meat and cooked food keep**, in
+the fridge and in the freezer (`/cs/jak-dlouho-vydrzi-v-lednici`). Three searches showed
+many forum questions ("jak dlouho vydrží maso v lednici", cooked pasta, dishes with
+egg), some articles, and one table by a maker of fridges. Only the lists of results
+were read, not the pages. The same script checks it. Cooked rice is left out of the table on purpose:
+FoodKeeper has 4 to 6 days, the British food agency 24 hours, and the page says so.
 
 Left out on purpose: low FODMAP (a diet led by a therapist, and its portion data
 belongs to Monash), and everything about diabetes, losing weight, pregnancy and
