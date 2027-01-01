@@ -356,6 +356,8 @@ class TestDraftFromHome:
         )
         assert plan.week[0].dishes == [None, "losos"]
         assert asked == [["vejce"], ["vejce", "losos", "mléko"]]
+        # The other meals hear only of what has to be eaten or is wanted.
+        assert [s.name for s in plan.rest] == ["vejce"]
 
     async def test_without_the_second_outline_the_wanted_foods_name_the_dishes(
         self, monkeypatch: pytest.MonkeyPatch,
