@@ -236,8 +236,7 @@
 }
 
 @keyframes lands {
-  from { background: color-mix(in srgb, var(--primary-text) 24%, transparent); }
-  to { background: transparent; }
+  from, 40% { background: var(--primary-soft); }
 }
 
 /* It is at work, not out of reach. */
