@@ -85,7 +85,7 @@ def test_the_bread_is_toasted_before_the_eggs_go_into_the_pan(steps: tuple[str, 
 
 
 @pytest.mark.parametrize("steps", [
-    ("Toast 2 slices of bread.", POUR), (POUR, "Meanwhile, toast 2 slices of bread."), ("Cook 2 eggs in a pan of simmering water for 8 minutes.", "Toast 2 slices of bread."),
+    (), (POUR,), ("Toast 2 slices of bread.", POUR), (POUR, "Meanwhile, toast 2 slices of bread."), ("Cook 2 eggs in a pan of simmering water for 8 minutes.", "Toast 2 slices of bread."),
     (POUR, "Toast 2 slices of bread and spread with the remaining butter."), ("Fry the eggs in the pan for 15 minutes.", "Toast 2 slices of bread."),
     ("Fry the bacon in a pan for 5 minutes.", "Toast 2 slices of bread."), ("Cook the eggs in the pan for 4 minutes.", "Dice the tomatoes.", "Toast 2 slices of bread."),
 ])

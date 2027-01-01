@@ -69,8 +69,8 @@ def toast_before_eggs(meals: Iterable[PlannedMeal]) -> None:
             eggs -= 1
         if 0 < eggs < toast and _FAT_MELTS.match(steps[eggs - 1]) and _A_PAN.search(steps[eggs - 1]) and minutes_in(steps[eggs - 1]) <= _TO_FINISH:
             eggs -= 1
-        toasted, serve = serving_apart(steps[toast])
         if eggs < toast and sum(map(minutes_in, steps[eggs:toast])) <= _TOO_LONG and not _THE_REST.search(steps[toast]):
+            toasted, serve = serving_apart(steps[toast])
             meal.steps = [*steps[:eggs], toasted or serve, *steps[eggs:toast], *([_with_toast(serve)] if toasted else []), *steps[toast + 1:]]
 
 

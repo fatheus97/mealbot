@@ -11,7 +11,7 @@ from typing import Final
 
 from app.core.food_words import words_of
 from app.models.plan_models import IngredientAmount, PlannedMeal
-from app.services.spoons import seasoning_spoon
+from app.services.spoons import fat_spoon, seasoning_spoon
 from app.services.step_amounts import same_word
 
 _PINCH_GRAMS: Final = 0.5
@@ -82,7 +82,7 @@ def list_what_is_used(meals: Iterable[PlannedMeal]) -> None:
             food = _FOOD_ENDS.sub("", said["food"])
             at = said.start("food") + len(food)
             meant = _meant(food, seasonings)
-            grams = _grams(said["number"], said["unit"].lower(), *spoon) if (spoon := (5.0, 15.0) if _FAT.search(food) else seasoning_spoon(food) or seasoning_spoon(f"mleté {food}")) else None
+            grams = _grams(said["number"], said["unit"].lower(), *spoon) if (spoon := fat_spoon() if _FAT.search(food) else seasoning_spoon(food) or seasoning_spoon(f"mleté {food}")) else None
             if grams and len(meant) == 1:
                 used[meant[0]] = used.get(meant[0], 0) + grams
                 rest, done = rest + text[done:said.start()], at  # whatever is not read stays there, and is bare
