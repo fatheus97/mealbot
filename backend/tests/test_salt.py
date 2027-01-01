@@ -1,0 +1,65 @@
+"""A dish that has its salt from broth or soy sauce is salted to taste (services/salt.py)."""
+
+import pytest
+
+from app.core.meal_types import MealType
+from app.models.plan_models import IngredientAmount, PlannedMeal
+from app.services.salt import salt_to_taste
+
+CZ = "Jídlo ochutnejte a podle potřeby dosolte."
+EN = "Taste the dish and add salt if it needs any."
+
+
+def _after(foods: dict[str, float], *steps: str) -> PlannedMeal:
+    meal = PlannedMeal(
+        name="x", meal_type=MealType.SOUP, steps=list(steps),
+        ingredients=[IngredientAmount(name=name, quantity_grams=grams) for name, grams in foods.items()],
+    )
+    salt_to_taste([meal])
+    return meal
+
+
+def _salt(meal: PlannedMeal) -> float:
+    return next(ing.quantity_grams for ing in meal.ingredients if ing.name in ("sůl", "soľ", "salt"))
+
+
+@pytest.mark.parametrize(("foods", "step", "read", "salt"), [
+    ({"zeleninový vývar": 1000, "sůl": 4}, "Zalijte 1000 ml vývaru, přidejte 1 lžičku soli a vařte 20 minut.",
+     "Zalijte 1000 ml vývaru, přidejte špetku soli a vařte 20 minut.", 0.8),
+    ({"sójová omáčka": 30, "sůl": 2}, "Maso osolte půl lžičkou soli a přelijte 2 lžícemi sójové omáčky.",
+     "Maso osolte špetkou soli a přelijte 2 lžícemi sójové omáčky.", 0.8),
+    ({"chicken broth": 1000, "salt": 3}, "Add 1000 g chicken broth, 1.5 teaspoons of cumin and half a teaspoon of sea salt.",
+     "Add 1000 g chicken broth, 1.5 teaspoons of cumin and a pinch of sea salt.", 1.2),
+    ({"vegetable stock cube": 10, "salt": 4}, "Crumble in the stock cube and 1 teaspoon of salt.", "Crumble in the stock cube and a pinch of salt.", 0.8),
+])
+def test_the_teaspoon_becomes_a_pinch(foods: dict[str, float], step: str, read: str, salt: float) -> None:
+    meal = _after(foods, step, "Podávejte" if "sůl" in foods else "Serve.")
+    assert meal.steps == [read, f"Podávejte. {CZ}" if "sůl" in foods else f"Serve. {EN}"]
+    assert _salt(meal) == salt
+
+
+def test_slovak_is_told_in_slovak() -> None:
+    meal = _after({"zeleninový vývar": 800, "soľ": 4}, "Prilejte vývar a pridajte 1 lyžičku soli.")
+    assert meal.steps == ["Prilejte vývar a pridajte štipku soli. Jedlo ochutnajte a podľa potreby dosoľte."]
+
+
+def test_the_water_for_the_rice_keeps_its_salt() -> None:
+    water = "Boil 160 g rice in 320 ml water with half a teaspoon of salt."
+    meal = _after({"soy sauce": 40, "salt": 4}, water, "Add 40 g soy sauce and half a teaspoon of salt.")
+    assert meal.steps == [water, f"Add 40 g soy sauce and a pinch of salt. {EN}"]
+    assert _salt(meal) == 2.8
+
+
+@pytest.mark.parametrize(("foods", "steps"), [
+    ({"vývar": 200, "sůl": 4}, ("Zalijte vývarem a přidejte 1 lžičku soli.",)),  # 200 g of broth salt no pot
+    ({"vývar bez soli": 1000, "sůl": 4}, ("Zalijte vývarem a přidejte 1 lžičku soli.",)),
+    ({"low-sodium chicken broth": 1000, "salt": 4}, ("Add the broth and 1 teaspoon of salt.",)),
+    ({"klobása": 300, "sůl": 4}, ("Brambory rozmačkejte s 1 lžičkou soli.",)),  # the sausage lies next to them
+    ({"soy sauce": 40, "salt": 1}, ("Add the soy sauce and a pinch of salt.",)),
+    ({"soy sauce": 40, "salt": 2}, ("Boil the rice in water with half a teaspoon of salt.", "Add the soy sauce.")),
+    ({"soy sauce": 40}, ("Add the soy sauce.",)),
+])
+def test_the_rest_stays_as_written(foods: dict[str, float], steps: tuple[str, ...]) -> None:
+    meal = _after(foods, *steps)
+    assert meal.steps == list(steps)
+    assert {ing.name: ing.quantity_grams for ing in meal.ingredients} == foods

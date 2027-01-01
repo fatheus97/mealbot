@@ -169,6 +169,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "recorded test recipes. Fresh herbs go by the handful, a few more spices by the spoon"),
     Measured("plan.wording", _DEC31, "Czech and Slovak recipes with a time in English or a wrong ending", "72 of 521", "0 of 521",
              "recorded test recipes, most of them from October to December: “vařte 10 minutes”, “povařte 2 minut”"),
+    Measured("plan.wording", _DEC31, "Dishes with broth or soy sauce a cook finds too salty or too bland", "14 of 54", "3 of 54",
+             "December's recorded recipes judged by two AIs in the role of a cook that did not know our code, each dish by one before and by the other after. Too salty: 8 before, 1 after"),
     Measured("plan.wording", _DEC31, "Breaded dishes that say how deep the oil has to be", "0 of 6", "6 of 6",
              "December's recorded recipes that fry something breaded. They give 40 to 100 g of oil for two, and an AI in the role of a cook named four of them, one with a doubt"),
     Measured("plan.day", _DEC31, "Recipes with a fault that would annoy a cook or spoil the dish", None, "43 of 152",

@@ -64,6 +64,7 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
+from app.services.salt import salt_to_taste
 from app.services.step_amounts import BATTER, thicken_batter
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
 
@@ -171,6 +172,7 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     cook_through([meal])
     heat_the_oven([meal])
     tidy_wording([meal])
+    salt_to_taste([meal])
     allow_for_the_work([meal])
     return meal
 
@@ -241,6 +243,18 @@ def _times(recordings: Sequence[Recording]) -> list[Number]:
             short.count(off <= -5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
             long.count(off >= 5, f"{meal.name}: said {meal.total_time_minutes}, takes {real:g}")
     return [short, long]
+
+
+def _salted(recordings: Sequence[Recording]) -> list[Number]:
+    """``salt.tsv``: 54 December dishes with broth or soy sauce, tasted on paper by two AIs in the role of a cook,
+    each dish by one as the model wrote it and by the other with the rule (``services/salt.py``)."""
+    salty = Number("plan.wording", "dishes a cook finds too salty, still salted by the spoon")
+    meals = {meal.name.lower(): (meal, r.request) for r in reversed(recordings) if r.day >= date(2026, 12, 1) for meal in reversed(r.answer.meals)}
+    with (FOLDER / "salt.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if row["as_written"] == "HIGH" and (asked := meals.get(row["name"].lower())):
+                salty.count(not re.search("ochutn|Taste", _tidied(*asked).steps[-1]), row["name"])
+    return [salty]
 
 
 def _pulses(recordings: Sequence[Recording]) -> list[Number]:
@@ -536,7 +550,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _taken, _another, _tastes, _wishes)
 
 
 @cache
