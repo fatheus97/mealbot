@@ -189,6 +189,26 @@ describe('formatRecipeAmount', () => {
     expect(text(grams, name)).toBe(`${Math.round(grams)} g`);
   });
 
+  // What a plan really holds: no canonical_name, because oil is not counted. All of the above passed
+  // from the first day on while no recipe of anybody showed a single spoon.
+  it.each([
+    [30, { name: 'olivový olej', name_en: 'olive oil' }, '2 lžíce (30 g)'],
+    [15, { name: 'Butter' }, '1 lžíce (15 g)'],
+    [30, { name: 'olive oil', name_en: null, canonical_name: null }, '2 lžíce (30 g)'],
+    [10, { name: 'česnek', name_en: 'garlic', canonical_name: 'garlic clove' }, '2 stroužky (10 g)'],
+    [30, { name: 'citronová šťáva', name_en: 'lemon juice', canonical_name: 'lemon' }, '2 lžíce (30 g)'],
+    [30, { name: 'olivový olej' }, '30 g'], // typed in by hand: no English name
+  ])('takes the English name of %d g of %o', (grams, food, expected) => {
+    expect(formatRecipeAmount(grams, { canonical_name: null, ...food }, true, cs).text).toBe(expected);
+  });
+
+  it('counts garlic by the clove on a shopping list, where "4 pcs" would be four heads', () => {
+    const garlic = { canonical_name: 'garlic clove' };
+    expect(formatAmount(20, garlic, true, cs)).toEqual({ text: '4 stroužky (20 g)', exactGrams: '20 g', isPieces: false });
+    expect(formatAmount(20, garlic, false, cs).text).toBe('20 g');
+    expect(formatAmount(200, garlic, true, cs).text).toBe('200 g');
+  });
+
   it('leaves tins, pieces and the shopping list as they were', () => {
     const tin = { grams: 400, total_grams: 400 };
     expect(formatRecipeAmount(400, { canonical_name: 'tomato sauce', tin }, false, en).text).toBe('1 can (400 g)');

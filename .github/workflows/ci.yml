@@ -726,6 +726,26 @@ jobs:
               sys.exit(1)
           PY
 
+      # The server names the piece, the app knows what one weighs. A key only one
+      # of them has shows grams, and nothing else says so. Garlic is by the clove.
+      - name: Every food the server counts has a weight in the app
+        run: |
+          python3 - <<'PY'
+          import re, sys
+
+          def table(path: str, start: str, end: str, key: str) -> set[str]:
+              text = open(path, encoding="utf-8").read().split(start, 1)[1].split(end, 1)[0]
+              return {a or b for a, b in re.findall(key, text, re.M)}
+
+          server = table("backend/app/core/piece_key.py", "_PIECES: Final[", "\n}", r'^    "([^"]+)": \(()')
+          app = table("frontend/src/utils/pieces.ts", "PIECE_WEIGHTS_G: Readonly<Record<string, number>> = {", "\n};", r'^  (?:"([^"]+)"|(\w+)): \d')
+          missing = server - app - {"garlic clove"}
+          if len(server) < 25 or missing:
+              print(f"::error::{len(server)} foods in piece_key.py, without a weight in pieces.ts: {sorted(missing)}")
+              sys.exit(1)
+          print(f"{len(server)} foods, all with a weight")
+          PY
+
       - name: The pages on how long food keeps show FoodKeeper's times
         run: python3 .github/scripts/check-opened-page.py
 

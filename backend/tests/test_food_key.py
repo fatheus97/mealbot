@@ -261,7 +261,9 @@ class TestShoppingList:
             return item.canonical_name
 
         assert canonical(("vejce", "egg"), ("vajíčka", "egg")) == "egg"
-        assert canonical(("vejce", "egg"), ("vajíčka", None)) is None
+        # One meal without the key does not turn the line into grams; of a food we do not know, it does.
+        assert canonical(("vejce", "egg"), ("vajíčka", None)) == "egg"
+        assert canonical(("kiwano", "kiwano"), ("kiwano", None)) is None
 
     @pytest.mark.parametrize("name", [
         "voda", "Voda", "studená voda", "voda na rýži", "vroucí voda", "water", "cold water", "water for the rice",

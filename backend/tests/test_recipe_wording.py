@@ -85,7 +85,7 @@ class TestEggs:
     def test_part_of_an_egg_and_other_foods_keep_their_weight(self) -> None:
         meal = _tidied("Uvařte.", egg=25, egg_whites=120, eggplant=230, quail_eggs=60)
         assert [i.quantity_grams for i in meal.ingredients] == [25, 120, 230, 60]
-        assert {i.canonical_name for i in meal.ingredients} == {None}
+        assert [i.canonical_name for i in meal.ingredients] == ["egg", None, "aubergine", None]
 
     def test_which_names_are_eggs(self) -> None:
         assert all(is_egg(n) for n in ("egg", "Eggs", "free-range eggs", "large chicken eggs"))
