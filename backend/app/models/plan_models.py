@@ -19,6 +19,7 @@ from pydantic import (
 from app.core.ages import AgeBand, whole_portions
 from app.core.dietary import Allergen, DietType
 from app.core.meal_types import MealType
+from app.core.piece_key import piece_key
 from app.core.storage_reference import CookCategory, SourceCode
 from app.core.tins import Tin, tin_of
 
@@ -768,8 +769,8 @@ class IngredientAmount(BaseModel):
     # table, and an unrecognised key simply falls back to grams. That keeps a
     # hallucinated value from ever becoming a number the user reads.
     #
-    # Optional and nullable: plans generated before this field existed replay
-    # from `response_json` without it and degrade to grams.
+    # Optional and nullable: an unknown food stays in grams. A food we know gets
+    # its key from our own table, whatever the model said (``_count_what_we_know``).
     canonical_name: str | None = Field(
         default=None,
         max_length=60,
@@ -840,6 +841,13 @@ class IngredientAmount(BaseModel):
         if v > 30000:
             raise ValueError("Quantity is unrealistically high (>30kg). Verify units.")
         return v
+
+    @model_validator(mode="after")
+    def _count_what_we_know(self) -> Self:
+        # Here and not where a recipe is made, so that stored plans and what
+        # somebody typed in are counted too.
+        self.canonical_name = piece_key(self.name, self.name_en) or self.canonical_name
+        return self
 
     # The usual tin of a tinned food, so that every screen can say "2 cans
     # (480 g drained)". Only ever sent: worked out from the name on each read,

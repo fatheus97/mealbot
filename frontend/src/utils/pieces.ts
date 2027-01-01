@@ -8,8 +8,9 @@ import type { IngredientAmount, Tin } from "../types";
 // and leftover portion scaling all read `quantity_grams` and are untouched by
 // anything here. Nothing in this file can change what a plan buys or debits.
 //
-// Keyed on `canonical_name`, the lowercase-singular ENGLISH key the model
-// supplies alongside the localized ingredient name. It has to be a separate key
+// Keyed on `canonical_name`, a lowercase-singular ENGLISH key. For the foods it
+// knows the server sets it from its own table (app/core/piece_key.py, whose keys
+// CI compares with this table), for the others the model supplies it. It has to be a separate key
 // because `name` is written in the user's language, so a table keyed on names
 // would only ever work in English — the same trap that left cook-mode timers
 // dead in Czech (#318).
@@ -38,7 +39,6 @@ export const PIECE_WEIGHTS_G: Readonly<Record<string, number>> = {
   onion: 110,
   "red onion": 110,
   shallot: 40,
-  "garlic clove": 5,
   "spring onion": 15,
   leek: 90,
   // Citrus
@@ -161,21 +161,26 @@ const CLOVE_G = 5;
 const GINGER_CM_G = 5;
 const HANDFUL_G = { from: 8, to: 20 };
 
+/** Garlic by the clove. Never "4 pcs", on a shopping list or in the fridge: that is four heads. */
+function cloveText(grams: number, name: string | null | undefined, { tn }: Pick<I18n, "tn">, most: number): string | null {
+  if (name !== "garlic" && name !== "garlic clove") return null;
+  const cloves = Math.round(grams / CLOVE_G);
+  return cloves >= 1 && cloves <= most ? tn("spoon.cloves", cloves, { grams: Math.round(grams) }) : null;
+}
+
 /** "2 tbsp (30 g)" for a small amount of oil, "2 cloves (10 g)" for garlic,
  *  "2 cm (10 g)" for ginger, "a handful (15 g)" for fresh herbs, or null when no spoon comes near it. Grams stay beside it: they are what the
  *  fridge and the shopping list count with. */
-function spoonText(grams: number, canonicalName: string | null | undefined, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
+function spoonText(grams: number, name: string, { t, tn }: Pick<I18n, "t" | "tn">): string | null {
   const vars = { grams: Math.round(grams) };
-  if (canonicalName === "garlic" || canonicalName === "garlic clove") {
-    const cloves = Math.round(grams / CLOVE_G);
-    return cloves >= 1 && cloves <= 6 ? tn("spoon.cloves", cloves, vars) : null;
-  }
-  if (/^(?:fresh )?ginger(?: root)?$/.test(canonicalName ?? "")) {
+  const cloves = cloveText(grams, name, { tn }, 6);
+  if (cloves) return cloves;
+  if (/^(?:fresh )?ginger(?: root)?$/.test(name)) {
     const length = Math.round(grams / GINGER_CM_G);
     return length >= 1 && length <= 6 ? `${length} cm (${vars.grams} ${t("unit.g")})` : null;
   }
-  if (HERB.test(canonicalName ?? "") && grams >= HANDFUL_G.from) return grams <= HANDFUL_G.to ? t("spoon.handful", vars) : null;
-  const tablespoon = TABLESPOON_G.find(([name]) => name.test(canonicalName ?? ""))?.[1];
+  if (HERB.test(name) && grams >= HANDFUL_G.from) return grams <= HANDFUL_G.to ? t("spoon.handful", vars) : null;
+  const tablespoon = TABLESPOON_G.find(([foods]) => foods.test(name))?.[1];
   if (!tablespoon) return null;
   const weight = ([spoon, n]: (typeof SPOONS)[number]) => n * (spoon === "tea" ? tablespoon / 3 : tablespoon);
   const miss = (spoon: (typeof SPOONS)[number]) => Math.abs(weight(spoon) - grams) / weight(spoon);
@@ -186,11 +191,17 @@ function spoonText(grams: number, canonicalName: string | null | undefined, { t,
 }
 
 /** An amount in a recipe somebody cooks from: by the spoon where one would be
- *  used, otherwise as everywhere else. A shopping list keeps formatAmount. */
-export function formatRecipeAmount(...args: Parameters<typeof formatAmount>): ReturnType<typeof formatAmount> {
-  const [grams, food, , i18n] = args;
-  const amount = formatAmount(...args);
-  const spoons = food.tin ? null : spoonText(grams, food.canonical_name, i18n);
+ *  used, otherwise as everywhere else. A shopping list keeps formatAmount.
+ *  Oil and butter are not counted, so they carry no `canonical_name`: their
+ *  English name is `name_en`, or `name` itself in an English recipe. */
+export function formatRecipeAmount(
+  grams: number,
+  food: Parameters<typeof formatAmount>[1] & Partial<Pick<IngredientAmount, "name" | "name_en">>,
+  showPieces: boolean,
+  i18n: Pick<I18n, "t" | "tn">,
+): ReturnType<typeof formatAmount> {
+  const amount = formatAmount(grams, food, showPieces, i18n);
+  const spoons = food.tin ? null : spoonText(grams, (food.name_en ?? food.name ?? food.canonical_name ?? "").trim().toLowerCase(), i18n);
   return spoons ? { ...amount, text: spoons, isPieces: false } : amount;
 }
 
@@ -215,6 +226,8 @@ export function formatAmount(
     const part = tin.grams < tin.total_grams ? t("tin.part", { grams: Math.round(grams) }) : exactGrams;
     return { text: tins ? tinText(tins, grams, tin, { tn }) : part, exactGrams, isPieces: false };
   }
+  const cloves = showPieces ? cloveText(grams, canonicalName, { tn }, MAX_PLAUSIBLE_PIECES) : null;
+  if (cloves) return { text: cloves, exactGrams, isPieces: false };
   if (!countsPieces(canonicalName, showPieces)) return { text: exactGrams, exactGrams, isPieces: false };
 
   const count = pieceCount(canonicalName, grams);
