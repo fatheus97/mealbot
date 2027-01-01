@@ -944,7 +944,7 @@ export const en = {
   "planner.homeMealsNone": "Tap the meals to cook from what you have. Until you do, the whole plan is cooked with shopping.",
   "planner.stockOnlyHintLabel": "About stock-only mode",
   "planner.stockOnlyHint":
-    "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have.",
+    "As many meals as your food is enough for are made only from it, the soonest ones first. If you plan more, the others are cooked with shopping and the missing food goes on your shopping list. Salt, pepper and dried spices count as things you have. With this off, dishes are picked more freely: from your fridge they use what has to be eaten soon and what you pick to use up, and the rest is bought. Food you already have is not put on the shopping list.",
   "planner.tastesHintLabel": "About taste preferences",
   "planner.tastesHint":
     "These decide which dishes you get and how they are seasoned. In a plan for several days they are spread over the days, and a wish like “fish twice a week” is counted over the whole plan. “No mushrooms” counts like an ingredient to avoid. Only the first 20 are used.",

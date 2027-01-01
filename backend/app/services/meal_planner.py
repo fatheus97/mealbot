@@ -583,7 +583,7 @@ async def generate_single_day(
             diet_types=req.diet_types,
             youngest=req.youngest,
             language=req.language,
-            owned=[item.name for item in req.stock_items],
+            owned=req.owned,
             mock_context=mock_context,
             max_retries=max_retries,
             refused=refused,
@@ -682,7 +682,7 @@ async def generate_partial_day(
         req.stock_items = eatable(req.stock_items, req)
         req.ingredients_to_use = [name for name in req.ingredients_to_use if may_be_eaten(name, req)]
         staples = [name for name in staples if may_be_eaten(name, req)]
-    owned = [item.name for item in req.stock_items]
+    owned = req.owned
     asked = [*req.ingredients_to_use, *req.taste_preferences]
     to_use_up = {food_key(i.name) for i in req.stock_items if i.need_to_use or i.opened_on}
     kept = to_use_up if one_of_many or len(slots_to_generate) > 1 else set()
@@ -943,7 +943,7 @@ async def generate_single_day_with_rag(
         diet_types=req.diet_types,
         youngest=req.youngest,
         language=req.language,
-        owned=[item.name for item in req.stock_items],
+        owned=req.owned,
         # One shot on the RAG path — a screen hit falls back to the standard
         # pipeline (full budget) rather than re-sampling RAG. See the constant.
         max_retries=_RAG_MAX_ALLERGEN_SCREEN_RETRIES,

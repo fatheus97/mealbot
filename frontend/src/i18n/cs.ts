@@ -867,7 +867,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.homeMealsNone": "Klepněte na jídla, která chcete uvařit z\u00a0toho, co máte doma. Dokud žádné nevyberete, nakoupí se na celý plán.",
   "planner.stockOnlyHintLabel": "Nápověda: jen ze zásob",
   "planner.stockOnlyHint":
-    "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte.",
+    "Na kolik jídel zásoby stačí, tolik se jich uvaří jen z\u00a0nich, od nejbližších. Když jich naplánujete víc, u\u00a0ostatních se chybějící suroviny přidají na nákupní seznam. Počítáme s\u00a0tím, že sůl, pepř a\u00a0sušené koření doma máte. Když je volba vypnutá, vybíráme jídla volněji: z\u00a0lednice použijeme to, co se musí brzy sníst, a\u00a0suroviny, které zadáte ke spotřebování, a\u00a0zbytek se nakoupí. Co už doma máte, na nákupní seznam nedáme.",
   "planner.tastesHintLabel": "Nápověda: chuťové preference",
   "planner.tastesHint":
     "Podle nich se jídla vybírají a dochucují. V jídelníčku na více dní se rozloží mezi dny a přání jako „ryba dvakrát týdně“ se počítá za celý jídelníček. „Bez hub“ platí jako surovina, které se vyhnout. Použije se prvních 20.",

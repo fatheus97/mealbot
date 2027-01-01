@@ -57,6 +57,7 @@ from app.services.fridge_dates import shipped_dates
 from app.services.fridge_service import (
     get_fridge_items,
     group_and_sort_fridge,
+    must_be_eaten,
     replace_fridge_items,
     shelf_version,
     version_token,
@@ -872,6 +873,8 @@ async def generate_plan_days(
     portions = [portions_for_day(leftover_plan, d, size) for d, size in enumerate(sizes)]
     # What the diet leaves out is only in initial_fridge, for the shopping list.
     remaining_ingredients = at_home = eatable(remaining_ingredients, payload)
+    payload.has_at_home(at_home)
+    last_day = (start_date or date.today()) + timedelta(days=days - 1)
     picked = dict(enumerate(payload.home_meals or ()))
     asked = [
         (d, i) for d, size in enumerate(sizes) for i in range(size)
@@ -896,6 +899,7 @@ async def generate_plan_days(
         payload.ingredients_to_use = [food for food in payload.ingredients_to_use if food_key(food) not in has]
         if not home:  # else the meals cooked only from home are dealt their food first
             remaining_ingredients = at_home = subtract_used_from_fridge(at_home, [*favourites.values()])
+    remaining_ingredients = must_be_eaten(payload, remaining_ingredients, last_day)
     outline: list[OutlineDay] | None = None
     dealt: dict[tuple[int, int], list[StockItemDTO]] = {}
     ask = settings.week_outline_enabled and not settings.llm_mock
@@ -906,7 +910,7 @@ async def generate_plan_days(
     with first_choice(arm):
         if home:
             outline, dealt, remaining_ingredients = await draft_from_home(
-                payload, at_home, layouts, links, home, ask=ask,
+                payload, at_home, layouts, links, home, ask=ask, until=last_day,
             )
             remaining_ingredients = subtract_used_from_fridge(remaining_ingredients, [*favourites.values()])
         elif ask:
@@ -1023,7 +1027,10 @@ async def generate_plan_days(
                     max((n for i, n in enumerate(day) if (d, i) not in favourites), default=1)
                     for d, day in enumerate(portions)
                 ],
-                home=from_home, all_stock=at_home,
+                home=from_home,
+                all_stock=at_home if payload.from_home_only else [
+                    *(food for foods in dealt.values() for food in foods), *remaining_ingredients,
+                ],
                 # Every meal that is eaten there is cooked already or has its food.
                 covered=[
                     d for d, size in enumerate(sizes) if any((d, i) in favourites for i in range(size))

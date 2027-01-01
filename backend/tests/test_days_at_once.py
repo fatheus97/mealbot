@@ -221,7 +221,7 @@ async def test_what_the_wishes_turn_down_is_in_no_day(
     """Typed among the tastes, not into the list of foods to avoid: such food is not shown to the model."""
     model = SlowModel().install(monkeypatch)
     await client.put("/api/fridge", headers=auth_headers, json=[
-        {"name": name, "quantity_grams": 1000} for name in ("button mushrooms", "duck breast", "rice")
+        {"name": name, "quantity_grams": 1000, "need_to_use": True} for name in ("button mushrooms", "duck breast", "rice")
     ])
     resp = await client.post("/api/plan?days=7", headers=auth_headers, json={**BODY, "taste_preferences": tastes})
     assert resp.status_code == 200, resp.text
@@ -307,8 +307,10 @@ class TestSplitFridge:
 async def test_the_days_share_one_fridge(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    until = (date.today() + timedelta(days=6)).isoformat()  # it has to be eaten in this plan
     await client.put("/api/fridge", headers=auth_headers, json=[
-        {"name": "Cod fillet", "quantity_grams": 900}, {"name": "Butter", "quantity_grams": 250},
+        {"name": "Cod fillet", "quantity_grams": 900, "expiration_date": until},
+        {"name": "Butter", "quantity_grams": 250, "expiration_date": until},
     ])
     given: dict[int, dict[str, dict[int, float]]] = {}
     for at_once in (1, 4):
@@ -352,7 +354,7 @@ async def test_a_plan_counts_the_food_it_cooks_before_it_spoils(
 async def test_a_dinner_that_makes_tomorrows_lunch_is_shown_enough_fish(
     client: AsyncClient, auth_headers: dict[str, str], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "Cod fillet", "quantity_grams": 700}])
+    await client.put("/api/fridge", headers=auth_headers, json=[{"name": "Cod fillet", "quantity_grams": 700, "need_to_use": True}])
     model = SlowModel(uses={"1-hot_dinner": ["Cod fillet"], "7-hot_dinner": ["Cod fillet"]}).install(monkeypatch)
     resp = await client.post("/api/plan?days=7", headers=auth_headers, json=BODY)
     assert resp.status_code == 200, resp.text

@@ -348,7 +348,7 @@ class TestDraftFromHome:
         monkeypatch.setattr(week_outline, "draft_week", draft_week)
         layouts: list[list[str] | None] = [["breakfast", "dinner"]]
         stock = _stock(vejce=20, rýže=600, brambory=1000, eidam=300)
-        return await draft_from_home(self.REQ, stock, layouts, {}, {(0, 0): 2}, ask=True), asked
+        return await draft_from_home(self.REQ, stock, layouts, {}, {(0, 0): 2}, ask=True, until=date.today()), asked
 
     async def test_a_wanted_food_whose_dish_was_dropped_is_still_wanted(self, monkeypatch: pytest.MonkeyPatch) -> None:
         plan, asked = await self._draft(
@@ -403,9 +403,9 @@ class FakeModel:
             foods = re.findall(r"(?:^|, )([^,]+?) (\d+) g", home.group(1)) if home else [(self.bought, "300")]
             meals.append(self._meal(kind, [*foods, *([(extra, "50")] if extra and home else [])]))
         if not slots:  # one meal again, or Cook now
-            stock = re.findall(r"^ +— (.+?): (\d+)", user_prompt, re.MULTILINE)
+            stock = re.findall(r"^ +— ([^:\n]{1,40}): (\d+)[\d.]* g", user_prompt, re.MULTILINE)
             kind = user_prompt.split("meal slots: ")[1].split("\n")[0]
-            meals.append(self._meal(kind, [*stock[:2], *([(extra, "50")] if extra else [])]))
+            meals.append(self._meal(kind, [*(stock[:2] or [(self.bought, "300")]), *([(extra, "50")] if extra else [])]))
         return LlmDayResponse(meals=meals)
 
     @staticmethod
