@@ -452,7 +452,7 @@ export interface PastDateAnswer {
   quantity_grams: number;
   date_kind: DateKind | null;
   /** null leaves the row as it is. */
-  choice: "thrown_out" | "still_fine" | null;
+  choice: WasteReason | null;
 }
 
 export interface MealEntrySummary {
