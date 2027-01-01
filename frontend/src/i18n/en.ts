@@ -50,7 +50,7 @@ export const en = {
   "intro.stepPlan": "Get a plan for a day or a week. It starts with what will not keep.",
   "intro.stepShopping": "Buy only what is missing, from one shopping list.",
   "intro.haveAccount": "I already have an account",
-  "auth.logout": "Logout",
+  "auth.logout": "Log out",
   "auth.busy": "...",
   "auth.forgotPassword": "Forgot your password?",
   "auth.householdInvite":
@@ -245,11 +245,13 @@ export const en = {
   // ─── Diet/allergy consent (HealthConsentCheckbox, GDPR Art. 9) ────────────
   // The label IS the consent text: changing what it says about recipients or
   // purpose means bumping HEALTH_CONSENT_VERSION (src/legal.ts + backend).
+  "healthConsent.why":
+    "Mealbot needs your consent to leave out what you can't eat. What you enter goes to the AI as one list; we add no names or email addresses.",
   "healthConsent.label":
     "I consent to Mealbot using the diets, allergies and ingredients to avoid that I enter to generate and check meal plans and recipes for me and for the people I cook for, to sending them to Google and OpenAI for that purpose (both may process them outside the EU, including in the US), and to showing them to the members of my household. This information can reveal my health or religion, or theirs. I can withdraw this consent at any time in Settings. More in the {privacy}.",
   "healthConsent.privacyLink": "Privacy Policy",
   "healthConsent.note":
-    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can still generate plans, just without these restrictions, and not for people whose restrictions you saved.",
+    "Only enter other people's needs if they agree, or if you are their parent or guardian or have a parent's agreement. Without this consent you can make plans too, but they won't take diets, allergies or foods to avoid into account, and people you saved any of these for can't be added to them.",
   "healthConsent.failed": "Couldn't save your consent. Please try again.",
   "healthConsent.stale": "The consent text changed in the meantime. Please reload the page.",
 
@@ -481,7 +483,7 @@ export const en = {
   "household.members": "Members",
   "household.you": "{email} (you)",
   "household.inviteEmail": "Their email address",
-  "household.inviteButton": "Create invite",
+  "household.inviteButton": "Create invite link",
   "household.inviting": "Creating…",
   "household.full": "This household is full ({maximum} members).",
   "household.codeFor": "Invite for {email}",
@@ -500,7 +502,7 @@ export const en = {
     "Open the invite someone in that household sent you, or paste it here. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
   "household.joinInvited":
     "Someone invited you to share their kitchen. One subscription covers the whole household, so you don't need your own if one of them has it. Your confirmed plans, cookbook, fridge, staples and the people you cook for come with you, and stay there if you leave later. Your unconfirmed drafts are deleted.",
-  "household.joinCode": "Invite",
+  "household.joinCode": "Invite link",
   "household.joinButton": "Join",
   "household.joining": "Joining…",
   "household.leave": "Leave household",
@@ -518,6 +520,7 @@ export const en = {
   "household.profileHintLabel": "How your saved diets and allergies are used",
   "household.profileHint":
     "Plans for a shared household are cooked for everyone eating, with each person's saved diets, allergies and ingredients to avoid. The others in your household see what you save here. While you cook only for yourself, only what you type before Generate counts.",
+  "household.profileAutosave": "Changes save by themselves.",
   "household.profileSaving": "Saving…",
   "household.profileSaved": "Saved.",
   "household.profileSavedOn": "Last saved {date}.",
@@ -564,7 +567,7 @@ export const en = {
   "people.childHint": "What a child may eat depends on the age.",
   "people.month": "Month of birth",
   "people.year": "Year of birth",
-  "people.mustAvoid": "What they must avoid",
+  "people.mustAvoid": "Diet and what to avoid",
   "people.nothingNote": "If you choose nothing and tick the box below, we take it that they have no diet and no allergy.",
   "people.vouchChild": "I am this child's parent or guardian, or a parent agreed that I save this.",
   "people.vouchAdult": "This person knows that I save this about them, and agreed.",
@@ -619,6 +622,10 @@ export const en = {
     "You haven't consented to Mealbot processing diets, allergies or ingredients to avoid. Mealbot asks when you add them, or you can consent here.",
   "settings.healthConsent.changed":
     "The consent text has changed since then. Until you confirm it again, your saved diets and allergies are not used.",
+  "settings.healthConsent.where":
+    "You set the diets and allergies themselves when you make a plan.",
+  "settings.healthConsent.wherePeople":
+    "Those of the people you cook for can be saved in Household.",
   "settings.healthConsent.withdraw": "Withdraw consent",
   "settings.healthConsent.confirmPeople":
     "What you filled in about the children and guests you cook for is deleted too. Until somebody fills it in again, you can't cook for them.",
@@ -647,7 +654,8 @@ export const en = {
   "tastes.close": "Close",
   "tastes.newLead": "We didn't ask you this when you signed up. You don't have to answer, and you can change it any time in Preferences.",
   "tastes.step": "Your taste, {n} of {total}",
-  "tastes.lead": "Pick what you like or add your own. Mealbot will plan it now and then, and add dishes in the same spirit.",
+  "tastes.lead":
+    "Pick what you like or add your own. Mealbot will include these now and then, along with similar dishes.",
   "tastes.breakfasts.title": "What do you like for breakfast?",
   "tastes.breakfasts.examples":
     "scrambled eggs, porridge, yogurt with muesli, toast with cheese and ham, avocado toast, pancakes, boiled eggs, fruit with cottage cheese, sweet pastries, smoothies",
@@ -665,7 +673,8 @@ export const en = {
   "tastes.quick.breakfasts": "Breakfast in 15 minutes",
   "tastes.quick.lunches": "Lunch in 30 minutes",
   "tastes.quick.dinners": "Dinner in 30 minutes",
-  "tastes.dietsElsewhere": "Diets and allergies don't belong here. Those you set when you make a plan, and they apply to every meal.",
+  "tastes.dietsElsewhere":
+    "You set diets and allergies when you make a plan, not here. They apply to every meal.",
   "tastes.none": "Nothing picked yet",
   "tastes.own": "Something else",
   "tastes.add": "Add",
@@ -689,9 +698,9 @@ export const en = {
   "welcome.scanTitle": "Scan your shopping",
   "welcome.scanPhoto": "Take a photo of a receipt or of your food.",
   "welcome.scanReview": "You check the items and add them to the fridge.",
-  "welcome.cookTitle": "Come up with a meal right away",
-  "welcome.cookOne": "One recipe for now, for whatever you fancy.",
-  "welcome.cookLater": "You can fill the fridge in later.",
+  "welcome.cookTitle": "Get a meal idea for now",
+  "welcome.cookOne": "One recipe, for whatever you fancy.",
+  "welcome.cookLater": "You can add what's in your fridge later.",
   "welcome.prefsWhat": "Country, cuisine style, units",
   "welcome.prefsAction": "Set preferences",
 
@@ -721,16 +730,16 @@ export const en = {
     "Seasonings only (salt, pepper, herbs). If off, new plans leave them off the shopping list and don't take them from your fridge (they stay in the recipe steps). For groceries you always keep (oil, flour, rice), use the Pantry section.",
   "prefs.showPieces": "Show pieces instead of grams",
   "prefs.showPiecesHint":
-    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces. On a computer, point at the amount to see the exact grams.",
+    "For things you buy whole: \"2 onions\" rather than \"220 g\". Only where the amount matches whole pieces; everything else stays in grams. Eggs are always in pieces.",
   "prefs.showNutrition": "Show approximate nutrition",
   "prefs.showNutritionHint":
     "Energy, protein, fat and carbohydrate per serving on plan meals, calculated from the Ciqual 2025 food table, for some foods it does not have from the American table of the USDA or the Norwegian Matvaretabellen and, for a few packaged Czech foods, from product labels in Open Food Facts. Meals planned on or before 12 November 2026, and copies of them made with Repeat, may show none.",
   "prefs.trackSnacks": "Track snacks from receipts",
   "prefs.trackSnacksHint":
     "If off, ready-to-eat items (desserts, snacks, drinks) are left out when you scan receipts or food photos",
-  "prefs.needToUseEnabled": "Enable \"need to use\" tracking",
+  "prefs.needToUseEnabled": "Mark food to \"use soon\"",
   "prefs.needToUseEnabledHint":
-    "If off, the need-to-use flag is hidden everywhere in the fridge and no longer prioritized when generating meal plans. Turn it back on any time. Nothing is lost.",
+    "Marked food goes into your meal plans first. If this is off, you won't see the marks and plans don't follow them. Nothing is lost, you can turn it back on any time.",
 
   "prefs.wasteTracking": "Ask where food went",
   // Names BOTH surfaces. The preference gates the finish-plan review entirely,
@@ -768,8 +777,8 @@ export const en = {
 
   // ─── Day layout editor ────────────────────────────────────────────────────
   "layout.empty": "No default set. Plans will use the \"Meals per day\" count instead.",
-  "layout.addSlot": "+ Add slot",
-  "layout.addSlotMax": "+ Add slot (max {max})",
+  "layout.addSlot": "+ Add a meal",
+  "layout.addSlotMax": "+ Add a meal (max {max})",
   "layout.slot": "Slot {n}",
   "layout.moveUp": "Move slot {n} up",
   "layout.moveDown": "Move slot {n} down",
@@ -874,7 +883,7 @@ export const en = {
   "form.savedUnused":
     "While you are alone in your household, only the diets and allergies chosen here count, not your saved ones.",
   "form.savedAdd": "Add the saved ones",
-  "form.more": "More wishes",
+  "form.more": "Anything else?",
   "form.moreCook": "tastes, foods to avoid, note",
   // Under the use-up chips, only where the right panel stands beside the form (B6).
   "form.useUpPanelHint": "Add “use soon” items from the fridge on the right with the + button.",
@@ -927,8 +936,8 @@ export const en = {
   "planner.avoid": "Ingredients to avoid",
   "planner.avoidPlaceholder": "Type an ingredient to avoid and press Enter",
   "planner.useUp": "Ingredients to use up (this plan only)",
-  "planner.useUpPlaceholder": "Type an ingredient and press Enter (fridge items auto-suggest)",
-  "planner.customizeDays": "Customize meal types per day",
+  "planner.useUpPlaceholder": "Type an ingredient and press Enter",
+  "planner.customizeDays": "Choose the meals for each day",
   // Info hints (ROADMAP U-9). Only for controls whose BEHAVIOUR is not derivable
   // from the label — "Days to plan" and "People count" get none, because a hint
   // that restates its label teaches the user that hints are noise.
@@ -942,7 +951,7 @@ export const en = {
   // decline the interpolated noun.
   "planner.mealsPerDayHintLabel": "About meals per day",
   "planner.mealsPerDayHint":
-    "Ignored whenever a per-day layout applies: either because \"Customize meal types per day\" is on, or because you saved a default day layout in Settings.",
+    "Ignored whenever a per-day layout applies: either because \"Choose the meals for each day\" is on, or because you saved a default day layout in Settings.",
   "planner.homeMeals": "Only for some meals",
   "planner.homeMealsHint": "For example today's breakfast and lunch, before the shopping comes. The rest is cooked with shopping.",
   "planner.homeMealsNone": "Tap the meals to cook from what you have. Until you do, the whole plan is cooked with shopping.",
@@ -970,7 +979,7 @@ export const en = {
   "planner.generateFailed": "Plan generation failed. Please try again.",
   "planner.regenerateFailed": "Regeneration failed. Please try again.",
   // Over a draft just made on New: back to the form, as it was left.
-  "planner.newPlan": "New plan",
+  "planner.newPlan": "Back to the form",
   "planner.badgeFinished": "Finished",
 
   "planner.regenerate": "Regenerate Unlocked",
@@ -1037,7 +1046,8 @@ export const en = {
   "shopping.toFridgeNo": "No",
   "shopping.toFridgeTicked": "Add ticked to the fridge",
   "shopping.toFridgeOpening": "Looking up dates...",
-  "shopping.toFridgeIntro": "Check what you bought before adding it to the fridge.",
+  "shopping.toFridgeIntro":
+    "The dates are our estimate of how long things keep. Correct what the pack says otherwise, then add it all to the fridge.",
   "shopping.toFridgeHintLabel": "About these amounts",
   "shopping.toFridgeHint":
     "The amounts start as the shopping list has them. Change each to what you bought, say 500 g when the list asked for 100 g and the pack was bigger.",
@@ -1067,6 +1077,7 @@ export const en = {
   "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
   "meal.notCooked": "Not cooked",
+  "meal.cookedNote": "The food is out of your fridge. Tap Cooked again to put it back.",
   "meal.markCooked": "Mark as cooked",
   "meal.markNotCooked": "Mark as not cooked",
   "meal.eaten": "Eaten",
@@ -1083,11 +1094,12 @@ export const en = {
   "move.rests": "Eating something that's left instead? How many portions?",
   "move.loading": "Working out what moves where…",
   "move.first": "{name} moves to {day}. The food you have for it stays planned.",
-  "move.others": "These meals move too:",
+  "move.others": "More meals move, to these days. The rest stay where they are.",
   "move.empty": "The plan will then be missing a {meal} ({day}). Fill it with \"{button}\".",
   "addMeal.open": "Add a meal",
   "addMeal.title": "Add a meal to the plan?",
-  "addMeal.message": "Mealbot writes one meal for {day}, for the same people and with the same wishes as the rest of the plan. What you don't have at home goes on the shopping list. If you don't like it, you can try another one.",
+  "addMeal.message":
+    "Mealbot suggests one meal for {day}, for the same people and with the same wishes as the rest of the plan. It is added only when you say yes, and what you don't have for it goes on the shopping list.",
   "addMeal.confirm": "Suggest a meal",
   "addMeal.making": "Writing the meal…",
   "addMeal.failed": "The meal could not be added. Check your connection and try again.",
@@ -1097,8 +1109,9 @@ export const en = {
   "addMeal.anotherTitle": "Something else instead?",
   "addMeal.anotherMessage": "Mealbot suggests another meal in place of \"{name}\". It goes into the plan only when you say yes.",
   "addMeal.wish": "What do you feel like? (optional)",
-  "addMeal.wishPlaceholder": "For example fried eggs, sausages on the side and some asparagus",
-  "addMeal.wishNote": "You can dictate it too, with the microphone on your phone's keyboard. Leave it empty and Mealbot picks. Allergies don't belong here: we only check those set for the plan.",
+  "addMeal.wishPlaceholder": "For example fried eggs with some asparagus",
+  "addMeal.wishNote":
+    "You can dictate it too, with the microphone on your phone's keyboard. Leave it empty and Mealbot picks. Don't write allergies here: we only check those you set when you made the plan.",
   "addMeal.anotherRest": "To leave some for {days}, the new recipe makes more portions.",
   "addMeal.offerTitle": "Does this suit you?",
   "addMeal.offerMessage": "Nothing in your plan has changed yet.",
@@ -1113,7 +1126,7 @@ export const en = {
   "addMeal.again": "Try again",
   "addMeal.back": "Back to the suggestion",
   "addMeal.leave": "Leave the plan as it is",
-  "addMeal.anotherDone": "In your plan instead: {name}",
+  "addMeal.anotherDone": "Now in your plan: {name}",
   "remember.title": "Remember this?",
   "remember.message": "In your plan now: {name}. Mealbot can add it to what you like. It will plan it again now and then, and add dishes in the same spirit.",
   "remember.breakfasts": "What you like for breakfast",
@@ -1127,7 +1140,8 @@ export const en = {
   "move.longer": "Your plan then ends on {day}.",
   "move.taken": "You have another plan for {day}. The calendar shows both.",
   "move.expired": "Past its date already: {foods}. Check it before you cook, or buy it again.",
-  "move.pastDate": "This passes its date by then: {foods}. Freeze what can be frozen, or cook the meal sooner.",
+  "move.pastDate":
+    "By the time you cook the meals that move, this is past its date: {foods}. Freeze what can be frozen, or cook them sooner.",
   "move.confirm": "Move",
   "move.moving": "Moving…",
   "move.failed": "Couldn't move the meal. Check your connection and try again.",
@@ -1144,7 +1158,8 @@ export const en = {
   // "Something's missing" on a recipe (MissingIngredients.tsx).
   "missing.button": "Something's missing",
   "missing.title": "What don't you have?",
-  "missing.message": "Tick what you don't have or don't have enough of, and we'll see what you can do about it, going by your fridge.",
+  "missing.message":
+    "Tick what you don't have or don't have enough of. We'll look at what's in your fridge and say what you can do.",
   "missing.have": "How much you have (optional)",
   "missing.enough": "That's enough for the recipe, so it isn't missing.",
   "missing.ask": "What can I do?",
@@ -1343,7 +1358,7 @@ export const en = {
 
   // ─── Cook Now form ────────────────────────────────────────────────────────
   "cookNow.intro":
-    "Generate one recipe for what you're cooking right now. Mark it cooked to debit your fridge.",
+    "Get one recipe for right now. When you've cooked it, mark it cooked and we take the food out of your fridge.",
   "cookNow.markCookedHintLabel": "About marking as cooked",
   "cookNow.markCookedHint":
     "Subtracts these amounts from the same food in your fridge, even if it is written a little differently. Spices are subtracted too, unless “Include spices in shopping list” is off in Settings. Ingredients with no matching fridge item are skipped. There is no undo.",
@@ -1354,7 +1369,7 @@ export const en = {
   "cookNow.tastesPlaceholder": "e.g. spicy, light, Mediterranean",
   "cookNow.avoid": "Ingredients to avoid",
   "cookNow.avoidPlaceholder": "Type an ingredient to avoid and press Enter",
-  "cookNow.feature": "Ingredients to feature",
+  "cookNow.feature": "Ingredients to use",
   "cookNow.featurePlaceholder": "Type an ingredient and press Enter",
   "cookNow.note": "Note (optional)",
   "cookNow.notePlaceholder": "e.g. pasta-based, quick, use up cilantro",
@@ -1362,7 +1377,7 @@ export const en = {
   "cookNow.generating": "Generating…",
   "cookNow.generateFailed": "Failed to generate recipe.",
   // Over a recipe just made: back to the form, as it was left.
-  "cookNow.newRecipe": "New recipe",
+  "cookNow.newRecipe": "Back to the form",
   "cookNow.saveFailed": "Failed to save recipe.",
   "cookNow.dismissError": "Dismiss",
   "cookNow.favoriteFailed": "Couldn't save to your cookbook. Check your connection and try again.",
@@ -1446,7 +1461,7 @@ export const en = {
   "fridge.title": "Fridge",
   "fridge.titleHintLabel": "How the fridge changes",
   "fridge.titleHint":
-    "This is what you have at home. A confirmed plan only sets food aside. It is taken out when you mark the meal as cooked, soonest date first, and marking it as not cooked puts it back. “After planned meals” shows what is left once everything planned is cooked, and that is all your next plan counts on. When you correct an amount here, the shopping list follows right away.",
+    "This is what you have at home. A confirmed plan only sets food aside. It is taken out when you mark the meal as cooked, soonest date first, and marking it as not cooked puts it back. “Left after cooking” shows what is left once everything planned is cooked, and that is all your next plan counts on. When you correct an amount here, the shopping list follows right away.",
   "fridge.loginPrompt": "Please log in to view and edit your fridge.",
   "fridge.loading": "Loading inventory...",
   "fridge.connecting": "Connecting to server…",
@@ -1472,7 +1487,7 @@ export const en = {
   // food the plans will use: the amount the other view would show.
   "fridge.amounts": "Amounts to show",
   "fridge.amountsNow": "At home now",
-  "fridge.amountsLeft": "After planned meals",
+  "fridge.amountsLeft": "Left after cooking",
   "fridge.planned": "{amount} planned",
   "fridge.atHome": "{amount} at home",
   "fridge.sort": "Sort by",
@@ -1484,7 +1499,7 @@ export const en = {
   // The right panel's + on a use-soon row while a New form is on screen (B6);
   // a toggle, so the label stays and aria-pressed says it is in.
   "fridge.addToPlan": "Add {name} to the ingredients to use up",
-  "fridge.addToCook": "Add {name} to the ingredients to feature",
+  "fridge.addToCook": "Add {name} to the ingredients to use",
   "fridge.expires": "until {date}",
   "fridge.earliest": "earliest {date}",
   "fridge.removeGroupTitle": "Remove all batches?",
@@ -1554,6 +1569,7 @@ export const en = {
   // (plan_service.finish_plan_fridge): the fridge stays as it is, so food of a
   // meal eaten but not marked cooked is still listed, and cook marks and edits
   // stop. Nothing more.
+  "finish.notOver": "This plan isn't over yet: its last day is {day}.",
   "finish.whatHappens": "What happens",
   "finish.food_one": "The food for {count} uncooked meal stays in the fridge. If you did cook it, mark it as cooked first.",
   "finish.food_other": "The food for {count} uncooked meals stays in the fridge. If you did cook any of them, mark those as cooked first.",
@@ -1561,7 +1577,7 @@ export const en = {
   // Until the preview arrives, or when it fails: the same line without a count.
   "finish.foodUnknown": "The food for uncooked meals stays in the fridge.",
   "finish.locks": "After that, meals can't be edited or marked cooked.",
-  "finish.reopen": "You can reopen it later.",
+  "finish.reopen": "You can reopen the plan later.",
   "finish.back": "Back without finishing",
   "finish.previewFailed": "Couldn't check the fridge for food past its date. You can finish without it.",
   "finish.failed": "Couldn't finish the plan. Nothing changed. Try again.",
@@ -1596,8 +1612,8 @@ export const en = {
   "expired.skipNote": "Optional. Skip finishes the plan and leaves these items in the fridge as they are.",
   // Under a generated plan or Cook Now recipe: food past its date never
   // reaches the model (backend planned_food.stock_for_generation).
-  "expired.leftOut_one": "1 item past its date was left out. Check it in the Fridge panel.",
-  "expired.leftOut_other": "{count} items past their date were left out. Check them in the Fridge panel.",
+  "expired.leftOut_one": "1 item past its date was left out. You'll find it in the Fridge.",
+  "expired.leftOut_other": "{count} items past their date were left out. You'll find them in the Fridge.",
 
   // ─── Fridge item screen ────────────────────────────────────────────────────
   "fridgeItem.addTitle": "Add ingredient",
@@ -1619,16 +1635,17 @@ export const en = {
   // scan's estimate while its date is untouched; see FridgeItemEditor.
   "fridgeItem.dateKind": "Date from the pack?",
   "fridgeItem.dateKindNone": "No",
-  "fridgeItem.dateKindUseBy": "Yes, Use by",
-  "fridgeItem.dateKindBestBefore": "Yes, Best before",
+  "fridgeItem.dateKindUseBy": "Yes, \"use by\"",
+  "fridgeItem.dateKindBestBefore": "Yes, \"best before\"",
   // Under the date of an add once Use by or Best before is picked and the
   // field is empty: a picked pack kind takes the table's suggestion away.
   "fridgeItem.typePackDate": "Type the date printed on the pack.",
   "fridgeItem.opened": "Open pack",
-  "fridgeItem.openedNote": "If we know how long the food keeps once open, we shorten its date. Of several packs, one is opened.",
+  "fridgeItem.openedNote":
+    "Food keeps for less time once it's open. If we know how long, we bring the date forward. Of several packs, one counts as opened.",
   "fridgeItem.closedNote": "The date stays as it is. Set it from the pack.",
   "fridgeItem.needToUse": "Need to use",
-  "fridgeItem.needToUseNote": "New meal adds it to the ingredients to use.",
+  "fridgeItem.needToUseNote": "When you make your next meal, it joins the ingredients to use up.",
   "fridgeItem.save": "Save",
   "fridgeItem.name": "Name",
   // A fridge item's unit, after its amount ("250 g", "6 pcs").
@@ -1881,7 +1898,7 @@ export const en = {
   "draft.meals_other": "{count} meals",
   "draft.from": "From {date}",
   "draft.title": "Draft plan",
-  "draft.nothingLocked": "Nothing locked yet.",
+  "draft.nothingLocked": "Lock the meals you want to keep, then regenerate the rest.",
   "draft.lock": "Lock: {meal}",
   "draft.gridLabel": "The draft by day",
   "draft.dayColumn": "Day",
@@ -1904,7 +1921,7 @@ export const en = {
   "cookbook.noMatches": "No recipes match your search.",
   "cookbook.empty": "Your cookbook is empty.",
   "cookbook.inPlans": "Mealbot puts these into your plans now and then, once you haven't had them for a while.",
-  "cookbook.emptyHint": "Tap the heart on a recipe in the planner or Cook Now to keep it here.",
+  "cookbook.emptyHint": "Tap the heart on a recipe and you'll find it here.",
   // Over a saved recipe, with the foods it was found in listed under it.
   "cookbook.allergens": "Watch out, someone in your household avoids this: {allergens}.",
   "cookbook.ingredients": "Ingredients",

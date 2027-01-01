@@ -54,7 +54,7 @@ describe("a meal added to a day", () => {
     show(PLAN, { onAdded });
     await userEvent.click(screen.getByRole("button", { name: "Next day" }));
     await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
-    expect(screen.getByText(/^Mealbot writes one meal for Day 2, for the same people/)).toBeInTheDocument();
+    expect(screen.getByText(/^Mealbot suggests one meal for Day 2, for the same people.* only when you say yes/)).toBeInTheDocument();
     // The first day has a light lunch, this one has none.
     expect(screen.getByRole("combobox", { name: "Meal type" })).toHaveValue("light_lunch");
     await userEvent.selectOptions(screen.getByRole("combobox"), "soup");
@@ -149,6 +149,16 @@ describe("a meal added to a day", () => {
     expect(screen.queryByText(/^Mealbot could not suggest a meal/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Leave the plan as it is" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("lets them leave the plan as it is right from the first suggestion", async () => {
+    serve(["Risotto"], PLAN);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave the plan as it is" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetched).toHaveBeenCalledTimes(1);
   });
 
   it("asks before anything goes to the AI in a phone app, and sends nothing after a no", async () => {

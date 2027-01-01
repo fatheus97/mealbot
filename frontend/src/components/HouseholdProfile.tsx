@@ -166,7 +166,7 @@ export function HouseholdProfile() {
             ? t("household.profileSaved")
             : profile?.updated_at
               ? t("household.profileSavedOn", { date: formatDate(profile.updated_at, locale) })
-              : ""}
+              : held ? "" : t("household.profileAutosave")}
       </p>
       {profile?.updated_at &&
         (!confirmingRemove ? (

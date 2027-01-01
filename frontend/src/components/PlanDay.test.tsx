@@ -308,6 +308,13 @@ describe("PlanDay on a phone", () => {
     expect(recipe("Porridge")).toBeVisible();
   });
 
+  it("names the day over a recipe of a plan with dates", async () => {
+    const user = userEvent.setup();
+    renderDay(planFrom("2026-12-07"));
+    await user.click(screen.getByRole("button", { name: /Curry/ }));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^\w+day, December \d$/);
+  });
+
   it("disables the recipe screen's day switcher at either end of the plan", async () => {
     const user = userEvent.setup();
     renderDay(planFrom(null));

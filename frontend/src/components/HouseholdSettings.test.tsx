@@ -95,12 +95,12 @@ describe("HouseholdSettings", () => {
     const user = userEvent.setup();
     expect(isPrivate(await screen.findByRole("list", { name: "Members" }))).toBe(true);
     expect(isPrivate(screen.getByText(/a@example\.com/))).toBe(true);
-    expect(isPrivate(screen.getByLabelText("Invite"))).toBe(true);
+    expect(isPrivate(screen.getByLabelText("Invite link"))).toBe(true);
     await user.type(screen.getByLabelText("Their email address"), "partner@example.com");
-    await user.click(screen.getByRole("button", { name: "Create invite" }));
+    await user.click(screen.getByRole("button", { name: "Create invite link" }));
     expect(isPrivate(await screen.findByDisplayValue(/the-secret-code/))).toBe(true);
     expect(isPrivate(screen.getByRole("button", { name: "Revoke" }))).toBe(true);
-    expect(isPrivate(screen.getByRole("button", { name: "Create invite" }))).toBe(false);
+    expect(isPrivate(screen.getByRole("button", { name: "Create invite link" }))).toBe(false);
   });
 
   it("shows a new invite's link once, with a way to copy and to share it", async () => {
@@ -121,7 +121,7 @@ describe("HouseholdSettings", () => {
     const link = `${window.location.origin}/app/settings/household?join=the-secret-code`;
 
     await user.type(await screen.findByLabelText("Their email address"), " partner@example.com ");
-    await user.click(screen.getByRole("button", { name: "Create invite" }));
+    await user.click(screen.getByRole("button", { name: "Create invite link" }));
 
     expect(create).toHaveBeenCalledWith("partner@example.com", expect.anything());
     expect(await screen.findByDisplayValue(link)).toBeInTheDocument();
@@ -141,16 +141,16 @@ describe("HouseholdSettings", () => {
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("Their email address"), "a@example.com");
-    await user.click(screen.getByRole("button", { name: "Create invite" }));
+    await user.click(screen.getByRole("button", { name: "Create invite link" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("already in your household");
   });
 
   // The section is longer than a phone's screen: at its end, an answer to a
   // button at its start went unseen.
   it.each([
-    ["createHouseholdInvite", "Create invite", "Their email address", false],
+    ["createHouseholdInvite", "Create invite link", "Their email address", false],
     ["revokeHouseholdInvite", "Revoke", null, false],
-    ["joinHousehold", "Join", "Invite", false],
+    ["joinHousehold", "Join", "Invite link", false],
     ["leaveHousehold", "Leave", null, true],
   ] as const)("answers a refused %s under its own button", async (call, name, field, shares) => {
     const invites = [{ id: 5, email: "a@example.com", expires_at: "2026-11-10T10:00:00Z" }];
@@ -213,7 +213,7 @@ describe("HouseholdSettings", () => {
     const join = vi.spyOn(api, "joinHousehold").mockResolvedValue(undefined);
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Invite"), pasted);
+    await user.type(await screen.findByLabelText("Invite link"), pasted);
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(join).toHaveBeenCalledWith("abc123", expect.anything());
     await waitFor(() => expect(window.location.reload).toHaveBeenCalledTimes(1));
@@ -232,7 +232,7 @@ describe("HouseholdSettings", () => {
       const button = await screen.findByRole("button", { name: "Join" });
       const members = screen.getByRole("list", { name: "Members" });
       expect(button.compareDocumentPosition(members)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-      expect(screen.queryByLabelText("Invite")).toBeNull();
+      expect(screen.queryByLabelText("Invite link")).toBeNull();
       expect(window.location.pathname + window.location.search).toBe("/app/settings/household");
       await userEvent.click(button);
       expect(join).toHaveBeenCalledWith("abc123", expect.anything());
@@ -251,7 +251,7 @@ describe("HouseholdSettings", () => {
     vi.spyOn(api, "joinHousehold").mockRejectedValue(new Error("This invite no longer exists."));
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText("Invite"), "abc");
+    await user.type(await screen.findByLabelText("Invite link"), "abc");
     await user.click(screen.getByRole("button", { name: "Join" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This invite no longer exists.");
     expect(window.location.reload).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("HouseholdSettings", () => {
     renderWithProviders(<HouseholdSettings />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Leave household" }));
-    expect(screen.queryByLabelText("Invite")).toBeNull();
+    expect(screen.queryByLabelText("Invite link")).toBeNull();
     expect(leave).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Leave household" })).toBeNull();
     expect(screen.getByText(/You keep your saved profile/)).toBeInTheDocument();

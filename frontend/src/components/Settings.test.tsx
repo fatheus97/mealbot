@@ -163,7 +163,7 @@ describe('Settings on a desktop', () => {
     ]);
     expect(within(nav).getByRole('button', { name: 'Preferences' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('heading', { level: 2, name: 'Preferences' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
   });
 
   it('opens a section in place, without a history entry per click', async () => {
@@ -236,10 +236,10 @@ describe('Settings on a desktop', () => {
     await user.click(screen.getByRole('checkbox', { name: /include spices/i }));
     await user.click(piecesSwitch());
     await user.click(screen.getByRole('checkbox', { name: /track snacks/i }));
-    await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
+    await user.click(screen.getByRole('checkbox', { name: /mark food to "use soon"/i }));
     await user.click(screen.getByRole('checkbox', { name: /ask where food went/i }));
     // The day layout's buttons fire no change event of their own.
-    await user.click(screen.getByRole('button', { name: /add slot/i }));
+    await user.click(screen.getByRole('button', { name: /add a meal/i }));
     // Taste: the whole answer each time, so nothing else in it is lost.
     await user.click(screen.getByText('What do you like for breakfast?'));
     await user.click(screen.getByRole('button', { name: 'porridge' }));
@@ -297,7 +297,7 @@ describe('Settings on a desktop', () => {
     await formReady();
     expect(client.getQueryState(['fridge', 1])?.isInvalidated).toBe(false);
 
-    await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
+    await user.click(screen.getByRole('checkbox', { name: /mark food to "use soon"/i }));
 
     await waitFor(() => expect(client.getQueryState(['fridge', 1])?.isInvalidated).toBe(true));
   });
@@ -849,7 +849,7 @@ describe('Settings: logout', () => {
     client.setQueryData(['planList', 1], [{ id: 99, label: 'A secret plan' }]);
     renderSettings(client);
 
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     const calls = mockedAuthFetch.mock.calls.filter((c) => c[0] === '/auth/logout');
     expect(calls).toHaveLength(1);
@@ -875,10 +875,10 @@ describe('Settings: logout', () => {
 
     await user.click(piecesSwitch());
     await user.click(piecesSwitch());
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     expect(logouts()).toHaveLength(0);
-    expect(screen.getByRole('button', { name: 'Logout' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeDisabled();
 
     await act(async () => answers[0]());
     await waitFor(() => expect(patches()).toHaveLength(2));
@@ -901,7 +901,7 @@ describe('Settings: logout', () => {
 
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
       await act(async () => { await vi.advanceTimersByTimeAsync(9_900); });
       expect(logouts()).toHaveLength(0);
       await act(async () => { await vi.advanceTimersByTimeAsync(100); });
@@ -921,7 +921,7 @@ describe('Settings: logout', () => {
 
     await user.click(screen.getByRole('radio', { name: /experimental/i }));
     await waitFor(() => expect(saveStatus()).toHaveTextContent('Saved'));
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     await waitFor(() => expect(mockedAuthFetch.mock.calls.filter(([url]) => url === '/auth/logout')).toHaveLength(1));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -932,7 +932,7 @@ describe('Settings: logout', () => {
     stubAuthFetch({ logout: () => Promise.reject(new Error('network down')) });
     renderSettings();
 
-    await user.click(screen.getByRole('button', { name: 'Logout' }));
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     await waitFor(() => expect(localStorage.getItem('mealbot_user_id')).toBeNull());
   });
@@ -960,7 +960,7 @@ describe('Settings on a phone', () => {
     // The stubbed profile has no subscription, and billing is on for it.
     expect(screen.getByRole('button', { name: 'Subscription No subscription' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'App language English' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Logout' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     // No section is open on the index.
     expect(screen.queryByRole('radio', { name: /traditional/i })).not.toBeInTheDocument();
   });
@@ -1050,7 +1050,7 @@ describe('Settings on a phone', () => {
     expect(window.history.state).toEqual({ from: 'account' });
     expect(screen.getByRole('heading', { name: 'Pantry' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to settings' })).toHaveFocus();
-    expect(screen.queryByRole('button', { name: 'Logout' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Back to settings' }));
 

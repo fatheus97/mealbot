@@ -47,6 +47,9 @@ export function HealthConsentCheckbox({ active, id = "health-consent" }: {
 
   return (
     <div className={styles.wrap}>
+      {/* Beside the consent, not a part of it: HEALTH_CONSENT_VERSION covers the
+          label only. The privacy policy says the same of names and addresses. */}
+      <p className={styles.why}>{t("healthConsent.why")}</p>
       <label htmlFor={id} className={styles.row}>
         <input
           id={id}

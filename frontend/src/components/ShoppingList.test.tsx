@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager, onlineManager } from '@tanstack/react-query';
@@ -33,6 +33,11 @@ const PLAN = 7;
 const reply = (status: number, body: unknown) =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
 
+let staples: unknown[] = [];
+beforeEach(() => {
+  staples = [{ name: 'Flour' }];
+});
+
 /** GET /plan/{id}/shopping as the server answers it: what confirming the
  *  draft would add. `fail` answers 500 until cleared; `asked` records each
  *  request's path and its `today`. */
@@ -46,6 +51,7 @@ function draftServer(list: { name: string; quantity_grams: number; canonical_nam
   vi.mocked(authFetch).mockImplementation(async (full: string) => {
     const [path, query = ''] = full.split('?');
     asked.push({ path, today: new URLSearchParams(query).get('today') });
+    if (path === '/staples') return reply(200, staples);
     if (path !== `/plan/${PLAN}/shopping`) return reply(404, null);
     return net.fail ? reply(500, { detail: 'down' }) : reply(200, list);
   });
@@ -118,6 +124,7 @@ describe('DraftShoppingList', () => {
   });
 
   it('explains what the list is and why nothing ticks, in its hint', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
     draftServer();
     const { user } = show();
     expect(await screen.findByRole('note')).toHaveTextContent('Your pantry staples are left off.');
@@ -276,6 +283,7 @@ function sharedServer(
   vi.mocked(authFetch).mockImplementation(async (full: string, init?: RequestInit) => {
     const [url, query = ''] = full.split('?');
     if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
+    if (url === '/staples') return reply(200, staples);
     if (url === '/shopping' && init?.method !== 'PUT') {
       if (net.noSignal) throw new TypeError('Failed to fetch');
       if (net.failGets) return reply(500, { detail: 'down' });
@@ -307,14 +315,25 @@ function showShared(advanceTimers?: (ms: number) => void) {
 }
 
 describe('SharedShoppingList', () => {
+  it('says nothing of staples to those who have none', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
+    staples = [];
+    sharedServer(undefined, ['rice']);
+    showShared();
+    expect(await screen.findByText('1 of 3 in the basket')).toBeInTheDocument();
+    await waitFor(() => expect(authFetch).toHaveBeenCalledWith('/staples'));
+    expect(screen.queryByText(/pantry staples/)).not.toBeInTheDocument();
+  });
+
   it('heads the list as the one for all planned meals, with what the hint says it holds', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
     sharedServer(undefined, ['rice']);
     const { user } = showShared();
     expect(screen.getByText('For all planned meals')).toHaveClass(ui.eyebrow);
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
     expect(await screen.findByText('1 of 3 in the basket')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
-    expect(screen.getByRole('note')).toHaveTextContent('Your pantry staples are left off.');
+    expect(await screen.findByText('Your pantry staples are left off.')).toHaveAttribute('role', 'note');
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
     expect(await screen.findByText(/uncooked meals of all your confirmed plans/)).toBeInTheDocument();
   });
@@ -771,14 +790,19 @@ const reviewNames = () =>
 
 describe('SharedShoppingList, bought food to the fridge', () => {
   it('asks after Bought everything whether to add it to the fridge too, and No only closes the question', async () => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'share'));
     sharedServer();
     const { user } = showShared();
     await screen.findByText('0 of 3 in the basket');
     expect(screen.queryByRole('group', { name: 'Add them to the fridge too?' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
     const ask = await screen.findByRole('group', { name: 'Add them to the fridge too?' });
+    // One green button at a time: Share steps back while the fridge is the next step.
+    expect(screen.getByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.secondary);
     await user.click(within(ask).getByRole('button', { name: 'No' }));
     expect(screen.queryByRole('group', { name: 'Add them to the fridge too?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.primary);
     expect(mergeFridgeItems).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     // The ticked lines can still go in later.
@@ -804,7 +828,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(screen.queryByText('What are you scanning?')).not.toBeInTheDocument();
     expect(screen.queryByText('Select receipt image or PDF')).not.toBeInTheDocument();
     expect(screen.queryByText('Review the extracted items before adding to your fridge.')).not.toBeInTheDocument();
-    expect(screen.getByText('Check what you bought before adding it to the fridge.')).toBeInTheDocument();
+    expect(screen.getByText('The dates are our estimate of how long things keep. Correct what the pack says otherwise, then add it all to the fridge.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'About these amounts' }));
     expect(await screen.findByText(/start as the shopping list has them/)).toBeInTheDocument();
   });
@@ -818,7 +842,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
       await screen.findByText('1 of 3 in the basket');
       const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
       await user.click(screen.getByRole('button', { name: 'Add ticked to the fridge' }));
-      const intro = await screen.findByText('Check what you bought before adding it to the fridge.');
+      const intro = await screen.findByText('The dates are our estimate of how long things keep. Correct what the pack says otherwise, then add it all to the fridge.');
       expect(intro).toHaveFocus();
       expect(scrollTo.mock.calls).toEqual(phone ? [[0, 0]] : []);
       expect(screen.getByRole('button', { name: 'Add to Fridge' }).parentElement?.style.bottom).toBe(below);
@@ -1161,7 +1185,7 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(within(ask).getByRole('button', { name: 'Ne' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
     await user.click(within(ask).getByRole('button', { name: 'Ano' }));
-    expect(screen.getByText('Než nákup přidáte do lednice, zkontrolujte ho.')).toBeInTheDocument();
+    expect(screen.getByText('Data jsou náš odhad, do kdy co vydrží. Co nesedí s obalem, opravte, a nákup přidejte do lednice.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Přidat do lednice' })).toBeInTheDocument();
     expect(untranslatedEnglishIn(container)).toEqual([]);
   });

@@ -22,7 +22,7 @@ const defaultValues = {
 };
 
 // "Date from the pack?" is three radios; these read and set it by its labels.
-const KIND_NAMES = { "": "No", use_by: "Yes, Use by", best_before: "Yes, Best before" } as const;
+const KIND_NAMES = { "": "No", use_by: 'Yes, "use by"', best_before: 'Yes, "best before"' } as const;
 const picked = () =>
   (within(screen.getByRole("group", { name: "Date from the pack?" })).getAllByRole("radio") as HTMLInputElement[])
     .find((r) => r.checked)?.value;
@@ -196,12 +196,26 @@ describe("FridgeItemEditor", () => {
     });
   });
 
+  it("starts a new item with no amount, and asks for one before it saves", async () => {
+    const onOk = vi.fn();
+    render(<FridgeItemEditor mode="add" initialValues={{ ...defaultValues, quantity_grams: 0 }} onOk={onOk} onCancel={vi.fn()} />);
+    const amount = screen.getByRole("textbox", { name: "Quantity" });
+    expect(amount).toHaveValue("");
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "rice");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(amount).toHaveAttribute("aria-invalid", "true");
+    expect(onOk).not.toHaveBeenCalled();
+    await userEvent.type(amount, "500");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onOk).toHaveBeenCalledWith(expect.objectContaining({ name: "rice", quantity_grams: 500 }));
+  });
+
   it("says under the need-to-use switch that New meal puts the item first (B6)", () => {
     render(
       <FridgeItemEditor mode="edit" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />,
     );
     expect(screen.getByRole("switch", { name: "Need to use" })).toHaveAccessibleDescription(
-      "New meal adds it to the ingredients to use.",
+      "When you make your next meal, it joins the ingredients to use up.",
     );
   });
 
@@ -557,7 +571,7 @@ describe("FridgeItemEditor in the new look", () => {
     render(<FridgeItemEditor mode="add" initialValues={defaultValues} onOk={vi.fn()} onCancel={vi.fn()} />);
     const group = screen.getByRole("group", { name: "Date from the pack?" });
     const radios = within(group).getAllByRole("radio");
-    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(["No", "Yes, Use by", "Yes, Best before"]);
+    expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(Object.values(KIND_NAMES));
     for (const radio of radios) expect(radio.closest("label")).toHaveClass(styles.kind);
     await pickKind(user, "use_by");
     expect(picked()).toBe("use_by");

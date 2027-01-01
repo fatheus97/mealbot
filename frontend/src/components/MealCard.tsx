@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type CSSProperties, type ReactNode } from "react";
 import { AllergenRecipeNote } from "./AllergenEditWarning";
 import { FavoriteHeart } from "./FavoriteHeart";
 import { InfoHint } from "./InfoHint";
@@ -172,6 +172,7 @@ export function MealCard({
   const nutritionPanelId = useId();
 
   const wide = !isMobile;
+  const away: CSSProperties = wide ? { visibility: "hidden" } : { display: "none" };
   const showCookToggle = isConfirmed && !isFinished && !!entry && !isCooking;
   const showLock = !isConfirmed && !isLeftover;
   const showEdit = !isEditing && !isFinished && !isCooking;
@@ -287,23 +288,27 @@ export function MealCard({
                 <IngredientsList ingredients={meal.ingredients ?? []} />
                 <TracesNote traces={traces} className={styles.notice} />
                 {/* When it does not go to plan. Where the ingredients are
-                    checked before cooking. Cooked, they keep their place, so
-                    Cooked stays under the finger. */}
+                    checked before cooking. Cooked, one line says in their
+                    place what happened. On a phone Cooked sits in the bar at
+                    the bottom; when wide it is under this, so the room stays. */}
                 {showCookToggle && (
-                  <div className={styles.missing} style={isCooked ? { visibility: "hidden" } : undefined}>
-                    {onAnother && (
-                      <button type="button" data-used="swap" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
-                    )}
-                    {onMissing && meal.ingredients.length > 0 && (
-                      <button type="button" data-used="missing" onClick={onMissing} className={ui.secondary}>
-                        {t("missing.button")}
-                      </button>
-                    )}
-                    {onMove && (
-                      <button type="button" data-used="move_meal" onClick={onMove} className={ui.secondary}>
-                        {t(isToday ? "move.today" : "move.other")}
-                      </button>
-                    )}
+                  <div className={styles.aside}>
+                    <div className={styles.missing} style={isCooked ? away : undefined}>
+                      {onAnother && (
+                        <button type="button" data-used="swap" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
+                      )}
+                      {onMissing && meal.ingredients.length > 0 && (
+                        <button type="button" data-used="missing" onClick={onMissing} className={ui.secondary}>
+                          {t("missing.button")}
+                        </button>
+                      )}
+                      {onMove && (
+                        <button type="button" data-used="move_meal" onClick={onMove} className={ui.secondary}>
+                          {t(isToday ? "move.today" : "move.other")}
+                        </button>
+                      )}
+                    </div>
+                    <p className={`${styles.note} ${styles.cookedNote}`} style={isCooked ? undefined : away}>{t("meal.cookedNote")}</p>
                   </div>
                 )}
               </section>

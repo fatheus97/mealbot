@@ -9,6 +9,7 @@ import {
   useFridge,
   usePlanList,
   useSharedShopping,
+  useStaples,
   useSendKeptTicks,
   useTicksWaiting,
   useTickSharedShopping,
@@ -125,7 +126,8 @@ function copyWithoutClipboard(text: string): boolean {
   }
 }
 
-function CopyShare({ items }: { items: IngredientAmount[] }) {
+/** `quiet`: another button is the next step, and only one is green. */
+function CopyShare({ items, quiet = false }: { items: IngredientAmount[]; quiet?: boolean }) {
   const i18n = useI18n();
   const { t } = i18n;
   const showPieces = useShowPieces();
@@ -162,12 +164,20 @@ function CopyShare({ items }: { items: IngredientAmount[] }) {
         {t(copied ?? "planner.copy")}
       </button>
       {canShare && (
-        <button type="button" data-used="list_share" onClick={share} aria-label={t("planner.shareLabel")} className={ui.primary}>
+        <button type="button" data-used="list_share" onClick={share} aria-label={t("planner.shareLabel")} className={quiet ? ui.secondary : ui.primary}>
           {t("planner.share")}
         </button>
       )}
     </div>
   );
+}
+
+/** Only for those who have any: to the others it says that something is missing. */
+function StaplesNote() {
+  const { t } = useI18n();
+  const { userId } = useAuth();
+  const { data: staples } = useStaples(userId);
+  return staples?.length ? <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p> : null;
 }
 
 /** A failed load with its retry, or the loading line. */
@@ -222,7 +232,7 @@ export function DraftShoppingList({ planId, startDate, traces }: {
         <>
           <TracesNote traces={traces} className={styles.note} />
           <Lines items={items} />
-          <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
+          <StaplesNote />
           <CopyShare items={items} />
         </>
       )}
@@ -495,8 +505,8 @@ export function SharedShoppingList() {
           </button>
         )
       )}
-      <p role="note" className={styles.note}>{t("shopping.staplesLeftOff")}</p>
-      <CopyShare items={items} />
+      <StaplesNote />
+      <CopyShare items={items} quiet={ask} />
     </ListScreen>
   );
 }

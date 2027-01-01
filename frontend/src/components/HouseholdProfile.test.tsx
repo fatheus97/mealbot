@@ -38,6 +38,12 @@ beforeEach(() => vi.restoreAllMocks());
 afterEach(() => act(() => useLocaleStore.setState({ locale: DEFAULT_LOCALE, explicit: false })));
 
 describe("HouseholdProfile", () => {
+  it("says that changes save by themselves before anything was saved", async () => {
+    setUp(null);
+    renderWithProviders(<HouseholdProfile />);
+    expect(await screen.findByText("Changes save by themselves.")).toBeInTheDocument();
+  });
+
   it("shows what is saved, with no Save button", async () => {
     setUp();
     renderWithProviders(<HouseholdProfile />);

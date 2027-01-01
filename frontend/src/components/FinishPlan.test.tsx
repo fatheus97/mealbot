@@ -115,12 +115,21 @@ describe('FinishPlan — what finishing does', () => {
 
     expect(await screen.findByText(/^The food for 16 uncooked meals stays in the fridge\./)).toBeInTheDocument();
     expect(screen.getByText(/can't be edited or marked cooked/)).toBeInTheDocument();
-    expect(screen.getByText('You can reopen it later.')).toBeInTheDocument();
+    expect(screen.getByText('You can reopen the plan later.')).toBeInTheDocument();
     // The plan it is about, from the plan list.
     expect(await screen.findByText(/5 of 21 cooked/)).toBeInTheDocument();
     // Opening the screen wrote nothing.
     expect(finishBodies()).toEqual([]);
   });
+
+  it.each([['with days ahead', 1, true], ['on its last day', 0, false], ['when it is over', -1, false]])(
+    'says that the plan is not over yet only %s', async (_when, daysLeft, said) => {
+      setProfile(false);
+      mockServer({ plans: () => [{ ...PLAN, start_date: addDaysISO(TODAY, daysLeft - PLAN.days + 1) }] });
+      renderScreen();
+      expect(await screen.findByText(/5 of 21 cooked/)).toBeInTheDocument();
+      expect(screen.queryAllByText(/^This plan isn't over yet: its last day is \w+, \w+ \d+\./)).toHaveLength(said ? 1 : 0);
+    });
 
   it('says the fridge stays as it is when everything was cooked', async () => {
     setProfile(false);

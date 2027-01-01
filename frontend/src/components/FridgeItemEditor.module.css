@@ -112,7 +112,7 @@
 }
 
 /* "No" is as wide as it needs, the two answers share the rest. */
-.kind:first-child {
+.segmented > .kind:first-child {
   flex: none;
   min-width: 64px;
 }

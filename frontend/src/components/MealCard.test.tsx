@@ -111,6 +111,16 @@ describe("MealCard", () => {
     expect(screen.getByText("· 4 porce")).toBeInTheDocument();
   });
 
+  it("says in place of those buttons what Cooked did and how to take it back", () => {
+    const note = "The food is out of your fridge. Tap Cooked again to put it back.";
+    const planned = { isConfirmed: true, entry: ENTRY, onMissing: vi.fn() };
+    const { unmount } = renderCard({ ...planned, isCooked: true });
+    expect(screen.getByText(note)).toBeVisible();
+    unmount();
+    renderCard(planned);
+    expect(screen.getByText(note)).not.toBeVisible();
+  });
+
   it("offers Something's missing only while the recipe can still change", async () => {
     const onMissing = vi.fn();
     const shown = (overrides: Partial<React.ComponentProps<typeof MealCard>>) => {

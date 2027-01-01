@@ -200,11 +200,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "auth.acceptTerms.privacyLink": "Zásadami ochrany osobních údajů",
 
   // ─── Souhlas se zpracováním údajů o stravě (HealthConsentCheckbox) ────────
+  "healthConsent.why":
+    "Aby Mealbot vynechal, co nesmíte jíst, potřebuje váš souhlas. AI to od nás dostane jako jeden seznam, jména ani e-maily k\u00a0němu nepřidáváme.",
   "healthConsent.label":
     "Souhlasím, aby Mealbot údaje, které zadám (typy stravy, alergie a suroviny k vynechání), používal ke generování a kontrole jídelníčků a receptů pro mě a pro lidi, pro které vařím, za tímto účelem je předával společnostem Google a OpenAI (obě je mohou zpracovávat i mimo EU, včetně USA) a zobrazoval je členům mé domácnosti. Tyto údaje mohou vypovídat o zdraví nebo náboženském vyznání, mém i těchto lidí. Souhlas mohu kdykoli odvolat v Nastavení. Více v {privacy}.",
   "healthConsent.privacyLink": "Zásadách ochrany osobních údajů",
   "healthConsent.note":
-    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Bez tohoto souhlasu můžete jídelníčky generovat dál, jen bez těchto omezení. Lidi, u kterých jste nějaké omezení uložili, do nich ale nezařadíte.",
+    "Potřeby jiných lidí zadávejte jen s jejich souhlasem, nebo pokud jste jejich rodič či zákonný zástupce nebo vám to rodič dovolil. Jídelníčky můžete tvořit i\u00a0bez souhlasu, jen nebudou brát ohled na diety, alergie ani na to, čemu se chcete vyhnout. Lidi, u\u00a0kterých máte něco z\u00a0toho uložené, do nich přidat nepůjde.",
   "healthConsent.failed": "Souhlas se nepodařilo uložit. Zkuste to prosím znovu.",
   "healthConsent.stale": "Text souhlasu se mezitím změnil. Obnovte prosím stránku.",
 
@@ -415,11 +417,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "U {email} chybí potvrzený souhlas s použitím diet a alergií. Zrušte zaškrtnutí, chcete-li vařit bez nich, nebo požádejte o potvrzení v Nastavení.",
   "household.title": "Domácnost",
   "household.hint":
-    "Všichni v domácnosti sdílejí jednu lednici, zásoby spíže, potvrzené plány a kuchařku a vidí navzájem své uložené diety a alergie. Plány vytvořené dřív, než se někdo připojil, s jeho dietami a alergiemi nepočítají. Každý má dál svůj vlastní účet a jedno předplatné platí pro všechny.",
+    "Všichni v\u00a0domácnosti mají společnou lednici, spíž, potvrzené jídelníčky a\u00a0kuchařku a\u00a0navzájem vidí své uložené diety a\u00a0alergie. Jídelníčky vytvořené dřív, než se někdo připojil, s\u00a0jeho dietami a\u00a0alergiemi nepočítají. Každý má dál svůj vlastní účet a\u00a0jedno předplatné platí pro všechny.",
   "household.members": "Členové",
   "household.you": "{email} (vy)",
   "household.inviteEmail": "E-mail toho, koho zvete",
-  "household.inviteButton": "Vytvořit pozvánku",
+  "household.inviteButton": "Vytvořit odkaz s\u00a0pozvánkou",
   "household.inviting": "Vytvářím…",
   "household.full": "Tato domácnost je plná ({maximum} členů).",
   "household.codeFor": "Pozvánka pro {email}",
@@ -435,10 +437,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.revoke": "Zrušit",
   "household.joinTitle": "Připojit se k domácnosti",
   "household.joinHint":
-    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
+    "Otevřete pozvánku, kterou vám někdo z té domácnosti poslal, nebo ji vložte sem. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Přidají se k\u00a0ní vaše potvrzené jídelníčky, kuchařka, lednice, spíž i\u00a0lidé, pro které vaříte, a\u00a0zůstanou v\u00a0ní, i\u00a0když později odejdete. Nepotvrzené návrhy jídelníčků se smažou.",
   "household.joinInvited":
-    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Vaše potvrzené plány, kuchařka, lednice, zásoby spíže a lidé, pro které vaříte, půjdou s vámi a zůstanou tam, i když později odejdete. Nepotvrzené návrhy se smažou.",
-  "household.joinCode": "Pozvánka",
+    "Někdo vás zve do společné domácnosti. Jedno předplatné platí pro celou domácnost, takže když ho někdo z ní má, vy už vlastní nepotřebujete. Přidají se k\u00a0ní vaše potvrzené jídelníčky, kuchařka, lednice, spíž i\u00a0lidé, pro které vaříte, a\u00a0zůstanou v\u00a0ní, i\u00a0když později odejdete. Nepotvrzené návrhy jídelníčků se smažou.",
+  "household.joinCode": "Odkaz z\u00a0pozvánky",
   "household.joinButton": "Připojit se",
   "household.joining": "Připojuji…",
   "household.leave": "Odejít z domácnosti",
@@ -456,6 +458,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "household.profileHintLabel": "K čemu slouží uložené diety a alergie",
   "household.profileHint":
     "Plány pro sdílenou domácnost se vaří pro všechny, kdo jedí, s uloženými dietami, alergiemi a surovinami k vynechání každého z nich. Ostatní v domácnosti vidí, co si tu uložíte. Dokud vaříte jen pro sebe, počítá se jen to, co zadáte před generováním.",
+  "household.profileAutosave": "Změny se ukládají samy.",
   "household.profileSaving": "Ukládám…",
   "household.profileSaved": "Uloženo.",
   "household.profileSavedOn": "Naposledy uloženo {date}.",
@@ -512,7 +515,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "people.childHint": "Co dítě smí jíst, záleží na věku.",
   "people.month": "Měsíc narození",
   "people.year": "Rok narození",
-  "people.mustAvoid": "Co nesmí jíst",
+  "people.mustAvoid": "Jak jí a\u00a0čemu se vyhýbá",
   "people.nothingNote": "Když nic nevyberete a zaškrtnete potvrzení níže, počítáme s tím, že žádnou dietu ani alergii nemá.",
   "people.vouchChild": "Jsem rodič nebo zákonný zástupce dítěte, nebo s uložením souhlasil jeho rodič.",
   "people.vouchAdult": "Tato osoba ví, že to o ní ukládám, a souhlasí s tím.",
@@ -573,6 +576,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Se zpracováním typů stravy, alergií ani surovin, kterým se chcete vyhnout, jste zatím nesouhlasili. Mealbot se zeptá, až je přidáte, nebo můžete souhlas udělit zde.",
   "settings.healthConsent.changed":
     "Text souhlasu se od té doby změnil. Dokud ho nepotvrdíte znovu, uložené diety a\u00a0alergie nepoužíváme.",
+  "settings.healthConsent.where":
+    "Samotné diety a\u00a0alergie nastavíte při tvorbě jídelníčku.",
+  "settings.healthConsent.wherePeople":
+    "U\u00a0lidí, pro které vaříte, je můžete uložit v\u00a0části Domácnost.",
   "settings.healthConsent.withdraw": "Odvolat souhlas",
   "settings.healthConsent.confirmPeople":
     "Smaže se i\u00a0to, co jste vyplnili o\u00a0dětech a\u00a0hostech, pro které vaříte. Dokud to někdo nevyplní znovu, nepůjde pro ně vařit.",
@@ -615,7 +622,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.quick.breakfasts": "Snídaně do 15\u00a0minut",
   "tastes.quick.lunches": "Oběd do 30\u00a0minut",
   "tastes.quick.dinners": "Večeře do 30\u00a0minut",
-  "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
+  "tastes.dietsElsewhere":
+    "Diety a\u00a0alergie nastavíte při tvorbě jídelníčku, ne tady. Platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
   "tastes.add": "Přidat",
@@ -670,16 +678,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nové jídelníčky je nedají na nákupní seznam ani je neodečtou z lednice (v postupu zůstávají). Na potraviny, které máte doma vždy (olej, mouku, rýži), použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
-    "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
+    "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
     "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025, u některých potravin, které v ní nejsou, z americké tabulky USDA nebo z norské Matvaretabellen a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
   "prefs.trackSnacks": "Sledovat sladkosti a snacky z účtenek",
   "prefs.trackSnacksHint":
     "Když je volba vypnutá, hotové výrobky (dezerty, snacky, nápoje) se při skenování účtenek a fotek jídla přeskočí",
-  "prefs.needToUseEnabled": "Zapnout sledování „spotřebovat brzy“",
+  "prefs.needToUseEnabled": "Označovat, co „spotřebovat brzy“",
   "prefs.needToUseEnabledHint":
-    "Když je volba vypnutá, příznak „spotřebovat brzy“ se nikde v lednici nezobrazuje a při generování jídelníčku se už nezohledňuje. Kdykoliv ji můžete znovu zapnout, nic se neztratí.",
+    "Označené potraviny se do jídelníčku dostanou jako první. Když je volba vypnutá, označení nevidíte a\u00a0jídelníček se jím neřídí. Nic se neztratí, kdykoliv ji můžete zase zapnout.",
 
   "prefs.wasteTracking": "Ptát se, kam potravina zmizela",
   "prefs.wasteTrackingHint":
@@ -743,9 +751,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "diet.askDoctor":
     "Pokud takhle jíte kvůli zdravotnímu stavu nebo vaříte pro miminko, řiďte se radami svého lékaře. Mealbot neposkytuje lékařské rady.",
   "diet.screeningDisclaimer":
-    "Recepty kontrolujeme proti vámi zvoleným alergenům a jejich běžným derivátům — je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
+    "V\u00a0receptech kontrolujeme vámi zvolené alergeny a\u00a0běžné výrobky z\u00a0nich. Je to pomůcka, ne záruka. Vždy si sami zkontrolujte etikety výrobků.",
   "diet.sectionDiets": "Diety (lze kombinovat)",
-  "diet.sectionAllergies": "Alergeny, kterým se vyhnout",
+  "diet.sectionAllergies": "Alergeny, kterým se chcete vyhnout",
   "diet.traces": "Vyhnout se i stopám",
   "diet.tracesNote":
     "Stopy alergenů Mealbot nevidí. Když tohle zapnete, recept i nákupní seznam vám připomenou, abyste u všeho baleného zkontrolovali etiketu.",
@@ -854,18 +862,18 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.stockOnly": "Vařit jen z\u00a0toho, co máte doma",
   "planner.tastes": "Chuťové preference (oddělené čárkou)",
   "planner.tastesPlaceholder": "např. pikantní, slané, asijské",
-  "planner.avoid": "Suroviny, kterým se vyhnout",
+  "planner.avoid": "Suroviny, kterým se chcete vyhnout",
   "planner.avoidPlaceholder": "Napište surovinu a potvrďte",
   "planner.useUp": "Co potřebujete spotřebovat (jen pro tento jídelníček)",
   "planner.useUpPlaceholder": "Napište surovinu a potvrďte",
-  "planner.customizeDays": "Upravit typy jídel pro jednotlivé dny",
+  "planner.customizeDays": "Vybrat jídla pro každý den zvlášť",
   // Info hints (ROADMAP U-9). Vykání ("dostanete", "vaše") jako ve zbytku aplikace.
   // "Nápověda: X" keeps X in the nominative, so the interpolated label never has
   // to be declined — the same reason the plural keys elsewhere avoid gluing a
   // numeral onto a noun.
   "planner.mealsPerDayHintLabel": "Nápověda: jídel denně",
   "planner.mealsPerDayHint":
-    "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Upravit typy jídel pro jednotlivé dny“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
+    "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Vybrat jídla pro každý den zvlášť“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
   "planner.homeMeals": "Jen u\u00a0některých jídel",
   "planner.homeMealsHint": "Třeba dnešní snídaně a\u00a0oběd, než přijde nákup. Na ostatní jídla se nakoupí.",
   "planner.homeMealsNone": "Klepněte na jídla, která chcete uvařit z\u00a0toho, co máte doma. Dokud žádné nevyberete, nakoupí se na celý plán.",
@@ -888,7 +896,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.errorPrefix": "Chyba:",
   "planner.generateFailed": "Jídelníček se nepodařilo vytvořit. Zkuste to prosím znovu.",
   "planner.regenerateFailed": "Přegenerovat se nepodařilo. Zkuste to prosím znovu.",
-  "planner.newPlan": "Nový jídelníček",
+  "planner.newPlan": "Zpět k\u00a0zadání",
   "planner.badgeFinished": "Dokončeno",
 
   "planner.regenerate": "Přegenerovat nezamčené",
@@ -959,7 +967,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "shopping.toFridgeNo": "Ne",
   "shopping.toFridgeTicked": "Přidat odškrtnuté do lednice",
   "shopping.toFridgeOpening": "Zjišťuji trvanlivost...",
-  "shopping.toFridgeIntro": "Než nákup přidáte do lednice, zkontrolujte ho.",
+  "shopping.toFridgeIntro":
+    "Data jsou náš odhad, do kdy co vydrží. Co nesedí s\u00a0obalem, opravte, a\u00a0nákup přidejte do lednice.",
   "shopping.toFridgeHintLabel": "O těchto množstvích",
   "shopping.toFridgeHint":
     "Množství se přebírají z nákupního seznamu. Upravte je podle toho, co jste koupili, třeba na 500 g, když seznam chtěl 100 g a balení bylo větší.",
@@ -988,6 +997,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "meal.people_other": "{count}\u00a0osob",
   "meal.cooked": "Uvařeno",
   "meal.notCooked": "Neuvařeno",
+  "meal.cookedNote": "Suroviny jsme odečetli z\u00a0lednice. Dalším klepnutím na Uvařeno je vrátíte.",
   "meal.markCooked": "Označit jako uvařené",
   "meal.markNotCooked": "Označit jako neuvařené",
   "meal.eaten": "Snědeno",
@@ -1003,12 +1013,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "move.title": "Posunout jídlo?",
   "move.rests": "Sníte místo toho něco, co zbylo? Kolik porcí?",
   "move.loading": "Zjišťuju, co se kam posune…",
-  "move.first": "Jídlo „{name}“ se posune na {day} a suroviny na něj zůstanou zamluvené.",
-  "move.others": "Posunou se i další jídla:",
+  "move.first": "Jídlo „{name}“ se posune na {day}. Co na něj máte doma, zůstane stranou pro něj.",
+  "move.others": "Posunou se i\u00a0další jídla, na tyhle dny. Ostatní zůstanou, kde jsou.",
   "move.empty": "V jídelníčku pak bude chybět {meal} ({day}). Jídlo doplníte tlačítkem „{button}“.",
   "addMeal.open": "Přidat jídlo",
   "addMeal.title": "Přidat jídlo do jídelníčku?",
-  "addMeal.message": "Mealbot na {day} vymyslí jedno jídlo, pro stejné lidi a se stejnými přáními jako zbytek jídelníčku. Co nemáte doma, přibude do nákupu. Když se vám nebude líbit, zkusíte jiné.",
+  "addMeal.message":
+    "Mealbot navrhne jedno jídlo na {day}, pro stejné lidi a\u00a0podle stejných přání jako zbytek jídelníčku. Přidá se, až když řeknete ano, a\u00a0co na něj nemáte doma, přibude do nákupu.",
   "addMeal.confirm": "Navrhnout jídlo",
   "addMeal.making": "Vymýšlím jídlo…",
   "addMeal.failed": "Jídlo se nepodařilo přidat. Zkontrolujte připojení a zkuste to znovu.",
@@ -1016,10 +1027,12 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "addMeal.done": "Jídlo je v jídelníčku.",
   "addMeal.another": "Na tohle nemám chuť",
   "addMeal.anotherTitle": "Dáte si něco jiného?",
-  "addMeal.anotherMessage": "Místo „{name}“ Mealbot navrhne jiné jídlo. Do jídelníčku půjde, až když řeknete ano.",
+  "addMeal.anotherMessage":
+    "Místo jídla „{name}“ navrhne Mealbot jiné. Do jídelníčku půjde, až když řeknete ano.",
   "addMeal.wish": "Na co máte chuť? (nepovinné)",
-  "addMeal.wishPlaceholder": "Třeba volská oka, párky zvlášť a\u00a0k\u00a0tomu chřest",
-  "addMeal.wishNote": "Můžete i\u00a0diktovat, mikrofonem na klávesnici telefonu. Když nic nenapíšete, vybere Mealbot sám. Alergie sem nepište, hlídáme jen ty, které má jídelníček nastavené.",
+  "addMeal.wishPlaceholder": "Třeba volská oka a\u00a0k\u00a0tomu chřest",
+  "addMeal.wishNote":
+    "Můžete i\u00a0diktovat mikrofonem na klávesnici telefonu. Když nic nenapíšete, vybere Mealbot sám. Alergie sem nepište, hlídáme jen ty, které jste nastavili při tvorbě jídelníčku.",
   "addMeal.anotherRest": "Aby zbylo i\u00a0na {days}, bude nový recept na víc porcí.",
   "addMeal.offerTitle": "Vyhovuje vám to?",
   "addMeal.offerMessage": "V\u00a0jídelníčku se zatím nic nezměnilo.",
@@ -1027,14 +1040,14 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "addMeal.saving": "Dávám do jídelníčku…",
   "addMeal.no": "Ne, chci něco jiného",
   "addMeal.againTitle": "Co na tom změnit?",
-  "addMeal.againMessage": "Místo „{name}“ Mealbot navrhne jiné jídlo.",
+  "addMeal.againMessage": "Místo jídla „{name}“ navrhne Mealbot jiné.",
   "addMeal.wrong": "Co vám nesedí? (nepovinné)",
   "addMeal.wrongPlaceholder": "Třeba bez hub, nebo něco rychlejšího",
   "addMeal.stillCounts": "Co jste napsali předtím, platí dál.",
   "addMeal.again": "Zkusit znovu",
   "addMeal.back": "Zpět k\u00a0návrhu",
   "addMeal.leave": "Nechat jídelníček, jak je",
-  "addMeal.anotherDone": "Místo toho máte v\u00a0jídelníčku: {name}",
+  "addMeal.anotherDone": "V\u00a0jídelníčku teď máte: {name}",
   "remember.title": "Zapamatovat si to?",
   "remember.message": "V\u00a0jídelníčku teď máte: {name}. Mealbot to může přidat k\u00a0tomu, co máte rádi. Občas to pak zařadí znovu a\u00a0přidá jídla v\u00a0podobném duchu.",
   "remember.breakfasts": "Co rádi snídáte",
@@ -1045,10 +1058,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "remember.saving": "Ukládám…",
   "remember.no": "Teď ne",
   "remember.failed": "Nepodařilo se to uložit. Zkuste to prosím znovu.",
-  "move.longer": "Jídelníček se prodlouží a {day} bude poslední.",
+  "move.longer": "Jídelníček se prodlouží, poslední den pak bude {day}.",
   "move.taken": "Na {day} už máte jiný jídelníček. V\u00a0kalendáři uvidíte oba.",
   "move.expired": "Datum už prošlo: {foods}. Než začnete vařit, zkontrolujte to, nebo kupte nové.",
-  "move.pastDate": "Do té doby projde datum: {foods}. Co jde zamrazit, dejte do mrazáku, nebo jídlo uvařte dřív.",
+  "move.pastDate":
+    "Než na posunutá jídla dojde řada, projde datum: {foods}. Co jde zamrazit, dejte do mrazáku, nebo ta jídla uvařte dřív.",
   "move.confirm": "Posunout",
   "move.moving": "Posouvám…",
   "move.failed": "Jídlo se nepodařilo posunout. Zkontrolujte připojení a zkuste to znovu.",
@@ -1062,7 +1076,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Úpravy zde se promítnou do nákupního seznamu. Z\u00a0lednice se suroviny odečtou, až jídlo označíte jako uvařené. Položky označené jako koření se neodečítají nikdy.",
   "missing.button": "Něco mi chybí",
   "missing.title": "Co vám chybí?",
-  "missing.message": "Zaškrtněte, co nemáte nebo čeho máte málo, a\u00a0my se podle vaší lednice podíváme, jak si poradit.",
+  "missing.message":
+    "Zaškrtněte, co nemáte nebo čeho máte málo. Podíváme se do vaší lednice a\u00a0poradíme, co s\u00a0tím.",
   "missing.have": "Kolik toho máte (nepovinné)",
   "missing.enough": "Na recept to stačí, takže to nechybí.",
   "missing.ask": "Jak si poradit?",
@@ -1079,7 +1094,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "missing.makeUp": "Na doplnění: {use}",
   "missing.isEnough": "To, co máte, stačí",
   "missing.needsMore": "Tohle jídlo toho potřebuje víc",
-  "missing.leaveOut": "Klidně to vynechte",
+  "missing.leaveOut": "Klidně vynechte",
   "missing.needed": "Tohle jídlo to potřebuje",
   "missing.atHome": "Máte doma",
   "missing.notAtHome": "Podle vašich seznamů toho doma není dost, tak se podívejte, jestli to máte.",
@@ -1236,7 +1251,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
 
   // ─── Cook Now form ────────────────────────────────────────────────────────
   "cookNow.intro":
-    "Vygenerujte jeden recept na to, co právě vaříte. Označte ho jako uvařený a suroviny se odečtou z lednice.",
+    "Navrhneme vám jeden recept na teď. Až ho uvaříte, označte ho jako uvařený a\u00a0suroviny odečteme z\u00a0lednice.",
   "cookNow.markCookedHintLabel": "O označení jako uvařené",
   "cookNow.markCookedHint":
     "Odečte tato množství ze stejných surovin v lednici, i když jsou zapsané trochu jinak. Koření se odečte také, pokud v Nastavení nemáte vypnuté „Zahrnout koření do nákupního seznamu“. Suroviny, které v lednici nemáte, se přeskočí. Vrátit to nelze.",
@@ -1245,16 +1260,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookNow.stockOnly": "Použít jen to, co je v lednici",
   "cookNow.tastes": "Chuťové preference (oddělené čárkou)",
   "cookNow.tastesPlaceholder": "např. pikantní, lehké, středomořské",
-  "cookNow.avoid": "Suroviny, kterým se vyhnout",
+  "cookNow.avoid": "Suroviny, kterým se chcete vyhnout",
   "cookNow.avoidPlaceholder": "Napište surovinu a potvrďte",
-  "cookNow.feature": "Suroviny, které použít",
+  "cookNow.feature": "Co chcete použít",
   "cookNow.featurePlaceholder": "Napište surovinu a potvrďte",
   "cookNow.note": "Poznámka (nepovinné)",
   "cookNow.notePlaceholder": "např. těstoviny, rychlovka, spotřebovat koriandr",
   "cookNow.generate": "Vytvořit recept",
   "cookNow.generating": "Vytvářím…",
   "cookNow.generateFailed": "Recept se nepodařilo vytvořit.",
-  "cookNow.newRecipe": "Nový recept",
+  "cookNow.newRecipe": "Zpět k\u00a0zadání",
   "cookNow.saveFailed": "Recept se nepodařilo uložit.",
   "cookNow.dismissError": "Zavřít",
   "cookNow.favoriteFailed": "Nepodařilo se uložit do kuchařky. Zkontrolujte připojení a zkuste to znovu.",
@@ -1332,7 +1347,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.title": "Lednice",
   "fridge.titleHintLabel": "Jak se mění obsah lednice",
   "fridge.titleHint":
-    "Tady je to, co máte doma. Potvrzený jídelníček si suroviny jen zamluví a\u00a0odečtou se, až jídlo označíte jako uvařené, nejdříve ty s\u00a0nejbližším datem. Když ho pak označíte jako neuvařené, zase se vrátí. „Po jídlech z\u00a0plánu“ ukazuje, co zbude, až všechno naplánované uvaříte. Jen s\u00a0tím počítá další jídelníček. Když tu množství opravíte, nákupní seznam se podle toho hned upraví.",
+    "Tady je to, co máte doma. Potvrzený jídelníček si suroviny jen zamluví a\u00a0odečtou se, až jídlo označíte jako uvařené, nejdříve ty s\u00a0nejbližším datem. Když ho pak označíte jako neuvařené, zase se vrátí. „Zbude po uvaření“ ukazuje, co zbude, až všechno naplánované uvaříte. Jen s\u00a0tím počítá další jídelníček. Když tu množství opravíte, nákupní seznam se podle toho hned upraví.",
   "fridge.loginPrompt": "Pro zobrazení a úpravu lednice se prosím přihlaste.",
   "fridge.loading": "Načítání zásob...",
   "fridge.connecting": "Připojování k serveru…",
@@ -1357,8 +1372,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.removing": "Odebírám…",
   "fridge.amounts": "Které množství ukázat",
   "fridge.amountsNow": "Doma teď",
-  "fridge.amountsLeft": "Po jídlech z\u00a0plánu",
-  "fridge.planned": "na plán {amount}",
+  "fridge.amountsLeft": "Zbude po uvaření",
+  "fridge.planned": "z\u00a0toho {amount} na jídelníček",
   "fridge.atHome": "doma {amount}",
   "fridge.sort": "Řadit podle",
   "fridge.sortName": "Název",
@@ -1367,7 +1382,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridge.useSoon": "spotřebovat brzy",
   "fridge.opened": "otevřené",
   "fridge.addToPlan": "Přidat {name} mezi suroviny ke spotřebování",
-  "fridge.addToCook": "Přidat {name} mezi suroviny, které použít",
+  "fridge.addToCook": "Přidat {name} k\u00a0tomu, co chcete použít",
   "fridge.expires": "do {date}",
   "fridge.earliest": "nejdříve {date}",
   "fridge.removeGroupTitle": "Odebrat všechna balení?",
@@ -1450,6 +1465,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "pastMeals.failed": "Uložení se nepodařilo. Zkuste to znovu.",
 
   // ─── Finish screen (B7) ───────────────────────────────────────────────────
+  "finish.notOver": "Jídelníček ještě neskončil, poslední den je {day}.",
   "finish.whatHappens": "Co se stane",
   // Accusative after "na": 1 neuvařené jídlo / 2–4 neuvařená jídla / 5+ neuvařených jídel.
   "finish.food_one": "Suroviny na {count} neuvařené jídlo zůstanou v\u00a0lednici. Jestli jste ho uvařili, nejdřív ho označte jako uvařené.",
@@ -1459,7 +1475,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "finish.foodAllCooked": "Suroviny na tahle jídla se už z\u00a0lednice odečetly.",
   "finish.foodUnknown": "Suroviny na neuvařená jídla zůstanou v\u00a0lednici.",
   "finish.locks": "Jídla pak už nepůjde upravit ani označit jako uvařená.",
-  "finish.reopen": "Později ho můžete znovu otevřít.",
+  "finish.reopen": "Jídelníček můžete později znovu otevřít.",
   "finish.back": "Zpět bez dokončení",
   "finish.previewFailed": "Nepodařilo se zjistit, jestli je v lednici něco po datu. Dokončit jde i bez toho.",
   "finish.failed": "Jídelníček se nepodařilo dokončit. Nic se nezměnilo. Zkuste to znovu.",
@@ -1489,10 +1505,10 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "„Nechat“ jde jen u data minimální trvanlivosti z obalu. To nastavíte při úpravě položky v Lednici.",
   "expired.skipNote": "Nepovinné. „Přeskočit“ jídelníček dokončí a položky nechá v lednici, jak jsou.",
   // Accusative after "vynechali jsme": 1 položku / 2–4 položky / 5+ položek.
-  "expired.leftOut_one": "Vynechali jsme 1 položku po uvedeném datu. Zkontrolujte ji v sekci Lednice.",
-  "expired.leftOut_few": "Vynechali jsme {count} položky po uvedeném datu. Zkontrolujte je v sekci Lednice.",
-  "expired.leftOut_many": "Vynechali jsme {count} položky po uvedeném datu. Zkontrolujte je v sekci Lednice.",
-  "expired.leftOut_other": "Vynechali jsme {count} položek po uvedeném datu. Zkontrolujte je v sekci Lednice.",
+  "expired.leftOut_one": "1\u00a0položku jsme vynechali, je po datu. Najdete ji v\u00a0Lednici.",
+  "expired.leftOut_few": "{count} položky jsme vynechali, jsou po datu. Najdete je v\u00a0Lednici.",
+  "expired.leftOut_many": "{count} položky jsme vynechali, jsou po datu. Najdete je v\u00a0Lednici.",
+  "expired.leftOut_other": "{count} položek jsme vynechali, jsou po datu. Najdete je v\u00a0Lednici.",
 
   // ─── Fridge item modal ────────────────────────────────────────────────────
   "fridgeItem.addTitle": "Přidat surovinu",
@@ -1511,14 +1527,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "fridgeItem.expiration": "Datum",
   "fridgeItem.dateKind": "Datum z obalu?",
   "fridgeItem.dateKindNone": "Ne",
-  "fridgeItem.dateKindUseBy": "Ano, Spotřebujte do",
-  "fridgeItem.dateKindBestBefore": "Ano, Minimální trvanlivost do",
+  "fridgeItem.dateKindUseBy": "Ano, „spotřebujte do“",
+  "fridgeItem.dateKindBestBefore": "Ano, „minimální trvanlivost do“",
   "fridgeItem.typePackDate": "Zadejte datum vytištěné na obalu.",
   "fridgeItem.opened": "Otevřené balení",
-  "fridgeItem.openedNote": "Když víme, jak dlouho potravina po otevření vydrží, zkrátíme jí datum. Z více balení se otevře jedno.",
+  "fridgeItem.openedNote":
+    "Otevřené vydrží kratší dobu. Když ji známe, posuneme podle ní datum. Z\u00a0více balení počítáme jako otevřené jedno.",
   "fridgeItem.closedNote": "Datum zůstane, jak je. Opravte ho podle obalu.",
   "fridgeItem.needToUse": "Spotřebovat brzy",
-  "fridgeItem.needToUseNote": "Nové jídlo ji předvyplní mezi suroviny k použití.",
+  "fridgeItem.needToUseNote":
+    "Až budete tvořit další jídlo, sama se přidá k\u00a0tomu, co chcete spotřebovat.",
   "fridgeItem.save": "Uložit",
   "fridgeItem.name": "Název",
   "unit.g": "g",
@@ -1792,7 +1810,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.meals_other": "{count} jídel",
   "draft.from": "Od {date}",
   "draft.title": "Návrh jídelníčku",
-  "draft.nothingLocked": "Zatím nic není zamčené.",
+  "draft.nothingLocked": "Zamkněte jídla, která chcete nechat. Ostatní pak přegenerujete.",
   "draft.lock": "Zamknout: {meal}",
   "draft.gridLabel": "Návrh po dnech",
   "draft.dayColumn": "Den",
@@ -1812,7 +1830,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "cookbook.noMatches": "Vašemu hledání neodpovídá žádný recept.",
   "cookbook.empty": "Vaše kuchařka je prázdná.",
   "cookbook.inPlans": "Když jste některé z\u00a0těchto jídel dlouho neměli, Mealbot ho občas zařadí do jídelníčku.",
-  "cookbook.emptyHint": "Klepněte na srdíčko u receptu v plánovači nebo v Uvařit hned a recept zůstane tady.",
+  "cookbook.emptyHint": "Klepněte u\u00a0receptu na srdíčko a\u00a0najdete ho tady.",
   "cookbook.allergens": "Pozor, někdo z\u00a0vaší domácnosti se tomuhle vyhýbá: {allergens}.",
   "cookbook.ingredients": "Suroviny",
   "cookbook.servings": "Porce",

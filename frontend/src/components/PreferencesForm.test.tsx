@@ -118,7 +118,7 @@ describe('PreferencesForm', () => {
     const onChange = vi.fn();
     render(<PreferencesForm initialValues={defaultValues} onChange={onChange} />);
 
-    await user.click(screen.getByRole('checkbox', { name: /enable "need to use" tracking/i }));
+    await user.click(screen.getByRole('checkbox', { name: /mark food to "use soon"/i }));
 
     expect(onChange).toHaveBeenCalledWith({ need_to_use_enabled: false }, expect.anything());
   });

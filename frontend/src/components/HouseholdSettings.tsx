@@ -273,8 +273,8 @@ export function HouseholdSettings() {
           {/* Outside the list: the refused invite may have been its last one. */}
           <DialogError message={errorAt("revoke")} />
 
-          <HouseholdProfile />
           <HouseholdPeople household={household} />
+          <HouseholdProfile />
 
           {members.length === 1 ? (
             !invited && joinForm

@@ -164,7 +164,8 @@
 }
 
 .name {
-  flex: 1 1 100%;
+  flex: 1 1 calc(100% - 64px);
+  order: -2;
   min-width: 0;
   display: flex;
   gap: 4px;
@@ -248,7 +249,9 @@
   accent-color: var(--primary);
 }
 
+/* Beside the name it takes away; beside "use soon" it read as clearing the tick. */
 .remove {
+  order: -1;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -372,6 +375,11 @@
   .head {
     display: grid;
     padding: 6px 0;
+  }
+
+  .name,
+  .remove {
+    order: 0;
   }
 
   .fieldLabel {

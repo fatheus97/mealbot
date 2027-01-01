@@ -156,6 +156,7 @@ export function Fridge({
     const timer = setTimeout(() => setAdded(false), 3000);
     return () => clearTimeout(timer);
   }, [added]);
+  const sortId = useId();
   const scanTitleId = useId();
   const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(null);
   // The "where did it go?" answer for the removal currently being confirmed.
@@ -883,7 +884,8 @@ export function Fridge({
       )}
 
       {fridge.length > 0 && (
-        <div role="group" aria-label={t("fridge.sort")} className={styles.sort}>
+        <div role="group" aria-labelledby={sortId} className={styles.sort}>
+          <span id={sortId} className={styles.sortLabel}>{t("fridge.sort")}</span>
           {(["expires", "name", "quantity"] as SortKey[]).map((k) => (
             <button
               key={k}
@@ -942,7 +944,7 @@ export function Fridge({
                   opened: !!fridge[editIndex].opened_on,
                 }
               : {
-                  name: "", quantity_grams: 100, expiration_date: null, need_to_use: false, date_kind: null,
+                  name: "", quantity_grams: 0, expiration_date: null, need_to_use: false, date_kind: null,
                   unit: "g", piece_grams: null,
                 }
           }
