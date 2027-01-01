@@ -79,8 +79,8 @@ def compute_shopping_list_from_plan(
                     # cumin for, and the hint at the switch says spices are assumed.
                     continue
                 key = food_key(ing.name)
-                if key in staple_keys or is_water(ing.name, ing.name_en):
-                    # A user "always have" staple, or water: never on the list.
+                if not staple_keys.isdisjoint((key, *does_as_well(key))) or is_water(ing.name, ing.name_en):
+                    # A user "always have" staple or what it does for, or water: never on the list.
                     continue
                 spellings = required.setdefault(key, defaultdict(float))
                 spellings[ing.name.lower()] += ing.quantity_grams
