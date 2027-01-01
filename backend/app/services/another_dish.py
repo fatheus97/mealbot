@@ -197,12 +197,13 @@ def wants_it_used_up(said: str) -> bool:
 
 _FROM_HOME: Final = re.compile(
     r"\b(?:doma|ledni\w+|lednick\w+|chladnick\w+|mraz\w+|zasob\w*|spiz\w*|co mam\w*|nemusi\w* nakup\w+|nechc\w+ nakup\w+|bez nakup\w*"
-    r"|at home|fridge|freezer|pantry|(?:i|we)(?: already)? have|no shopping)\b",
+    r"|at home|fridge|freezer|pantry|(?:what|food|things) (?:i|we)(?: already)? have|no shopping)\b",
 )
 
 
 def speaks_of_home(said: str | None) -> bool:
-    """They mean food they have, so the next dish is made knowing all of it."""
+    """They mean food they have, so the next dish is made knowing all of it. "Not from the
+    fridge" counts too: it only makes the fridge known, as it was for every dish before."""
     return said is not None and (wants_it_used_up(said) or _FROM_HOME.search(_plain(said)) is not None)
 
 
