@@ -80,7 +80,7 @@ def paprika_for_goulash(meals: Iterable[PlannedMeal]) -> None:
     for meal in meals:
         listed = [ing.quantity_grams for ing in meal.ingredients if seasoning_spoon(ing.name) and re.search(r"paprik", ing.name, re.IGNORECASE)]
         said = [(n, found) for n, step in enumerate(meal.steps) for found in _PAPRIKA.finditer(step)]
-        if not _GOULASH.search(meal.name) or len(listed) != 1 or len(said) != 1 or listed[0] > _MOST:
+        if not _GOULASH.search(meal.name) or len(listed) != 1 or len(said) != 1:
             continue
         (n, spoons), (teaspoon, tablespoon) = said[0], seasoning_spoon("paprika") or (2, 6)
         if (_grams(spoons["number"], spoons["unit"].lower(), teaspoon, tablespoon) or listed[0]) >= listed[0] * (1 - _CLOSE):

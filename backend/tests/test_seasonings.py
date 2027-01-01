@@ -64,6 +64,7 @@ def test_a_seasoning_without_an_amount_stays_one() -> None:
     ("Beef goulash", {"sweet paprika": 5}, "Stir in 2 teaspoons of sweet paprika.", None), ("Chicken with potatoes", {"sweet paprika": 5}, "Stir in 1 teaspoon of sweet paprika.", None),
     ("Guláš", {"mletá pálivá paprika": 5}, "Přidejte 1 lžičku pálivé papriky.", None), ("Guláš", {"mletá sladká paprika": 5, "uzená paprika": 5}, "Přidejte 1 lžičku mleté papriky.", None),
     ("Guláš", {"paprika": 150}, "Přidejte 1 lžičku mleté papriky.", None), ("Guláš", {"mletá paprika": 5}, "Přidejte 1 lžičku mleté papriky.", "Přidejte 2,5 lžičky mleté papriky."),
+    ("Guláš", {"mletá paprika": 60}, "Přidejte 1 lžičku mleté papriky.", None),
     ("Guláš", {"mletá paprika": 10}, "Přidejte 1 lžičku mleté papriky, pak ještě 1 lžičku mleté papriky.", None),
 ])
 def test_a_goulash_gets_the_paprika_on_its_list(name: str, listed: dict[str, float], step: str, read: str | None) -> None:

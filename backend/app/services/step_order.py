@@ -35,7 +35,7 @@ _TO_FINISH: Final = 3
 #: "Toss with the dressing, top with the chicken": its "and" went with "and serve".
 _CZECH_VERB: Final = re.compile(r", \w+te\b[^,]*$", re.IGNORECASE)
 _LAST_OF_THREE: Final = re.compile(
-    r"(?<!\bthen),(?: and)? (?=(?:\w+te|toss|top|stir|mix|sprinkle|drizzle|garnish|add|season|dress|pour|fold|spoon|cook|simmer|bake|arrange|combine|scatter|squeeze)\b[^,]*$)", re.IGNORECASE,
+    r",(?: and)? (?=(?:\w+te|toss|top|stir|mix|sprinkle|drizzle|garnish|add|season|dress|pour|fold|spoon|cook|simmer|bake|arrange|combine|scatter|squeeze)\b[^,]*$)", re.IGNORECASE,
 )
 
 
