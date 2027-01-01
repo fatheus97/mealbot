@@ -206,12 +206,20 @@ describe('FinishPlan — food past its date', () => {
     const keepYogurt = within(screen.getByRole('group', { name: 'Yogurt' })).getByRole('button', { name: /^Keep/ });
     const binMilk = within(screen.getByRole('group', { name: 'Milk' })).getByRole('button', { name: 'Threw it out' });
     const binHam = within(screen.getByRole('group', { name: 'Ham' })).getByRole('button', { name: 'Threw it out' });
+    const ateHam = within(screen.getByRole('group', { name: 'Ham' })).getByRole('button', { name: 'Ate it' });
     await user.click(keepYogurt);
     await user.click(binMilk);
     expect(keepYogurt).toHaveAttribute('aria-pressed', 'true');
     // A second press takes an answer back.
     await user.click(binHam);
     await user.click(binHam);
+    expect(binHam).toHaveAttribute('aria-pressed', 'false');
+    // Another answer takes the place of the one before it.
+    await user.click(binMilk);
+    await user.click(ateHam);
+    expect(binMilk).toHaveAttribute('aria-pressed', 'false');
+    await user.click(within(screen.getByRole('group', { name: 'Ham' })).getByRole('button', { name: 'Threw it out' }));
+    await user.click(ateHam);
     expect(binHam).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Finish Plan' }));
@@ -221,7 +229,7 @@ describe('FinishPlan — food past its date', () => {
       {
         today: TODAY,
         fridge_version: VERSION,
-        past_date: [row(YOGURT, 'still_fine'), row(MILK, 'thrown_out'), row(HAM, null)],
+        past_date: [row(YOGURT, 'still_fine'), row(MILK, null), row(HAM, 'eaten')],
       },
     ]);
   });
@@ -334,7 +342,7 @@ describe('FinishPlan — answers stay with the rows the user saw', () => {
 
     await queryClient.invalidateQueries({ queryKey: ['finishPreview'] });
     await waitFor(() => expect(previewCalls()).toHaveLength(2));
-    expect(pressed(screen.getByRole('group', { name: 'Yogurt' }))).toEqual(['Keep · +1 week']);
+    expect(pressed(screen.getByRole('group', { name: 'Yogurt' }))).toEqual(['Keep · +1\u00a0week']);
 
     pastDate = [MILK, YOGURT];
     await queryClient.invalidateQueries({ queryKey: ['finishPreview'] });

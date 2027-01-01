@@ -383,7 +383,7 @@ def apply_past_date_answers(
     items: list[StockItemDTO], answers: Sequence[PastDateAnswer], today: date,
 ) -> tuple[list[StockItemDTO], list[WasteEntryDTO]]:
     """The finish screen's answers applied to ``items``: one answer per row of
-    its past-date list, in order. "thrown_out" drops the row, "still_fine"
+    its past-date list, in order. "thrown_out" and "eaten" drop the row, "still_fine"
     moves its date ``STILL_FINE_EXTENSION_DAYS`` on from ``today``, None
     leaves it. Returns the new list and one waste entry per row answered.
 
