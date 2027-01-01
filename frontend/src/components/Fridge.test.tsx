@@ -2000,6 +2000,15 @@ describe('the fridge in the new look', () => {
     expect(screen.getByRole('button', { name: 'Edit Batch 2, 200 g' })).toBeInTheDocument();
   });
 
+  it.each([[true, false], [false, true]])('adds a tin and a loose piece of one food up in grams (a tin first: %s)', async (first, second) => {
+    const corn = (tin: boolean, n: number) => ({
+      name: 'Corn', quantity_grams: tin ? 285 : 200, need_to_use: false, expiration_date: days(n), unit: 'ks' as const, piece_grams: tin ? 285 : 200,
+      ...(tin ? { tin: { grams: 285, total_grams: 340 } } : {}),
+    });
+    await show([...FOOD, corn(first, 3), corn(second, 4)]);
+    expect(screen.getByRole('button', { name: 'Corn, 485 g' })).toBeInTheDocument();
+  });
+
   it('counts pieces with a decimal comma in Czech', async () => {
     useLocaleStore.setState({ locale: 'cs', explicit: true });
     await show(UNITS);
