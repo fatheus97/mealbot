@@ -38,12 +38,13 @@ def test_absent_by_default_so_old_plans_still_load() -> None:
 
 
 def test_normalized_to_a_stable_lookup_key() -> None:
+    # A food our own table does not know, where the model's key stands.
     assert IngredientAmount(
-        name="vejce", quantity_grams=120, canonical_name="  EGG  "
-    ).canonical_name == "egg"
+        name="rohlík", quantity_grams=120, canonical_name="  BREAD Slice  "
+    ).canonical_name == "bread slice"
     # Empty and blank collapse to None rather than becoming a third state.
     assert IngredientAmount(
-        name="vejce", quantity_grams=120, canonical_name="   "
+        name="rohlík", quantity_grams=120, canonical_name="   "
     ).canonical_name is None
 
 
@@ -82,8 +83,8 @@ def test_dropped_when_two_meals_disagree_about_the_same_name() -> None:
 def test_absent_on_one_side_is_also_a_disagreement() -> None:
     days = [
         _day(
-            _meal(IngredientAmount(name="onion", quantity_grams=150, canonical_name="onion")),
-            _meal(IngredientAmount(name="onion", quantity_grams=150)),
+            _meal(IngredientAmount(name="sausage", quantity_grams=150, canonical_name="sausage")),
+            _meal(IngredientAmount(name="sausage", quantity_grams=150)),
         )
     ]
     assert compute_shopping_list_from_plan(days, [])[0].canonical_name is None
