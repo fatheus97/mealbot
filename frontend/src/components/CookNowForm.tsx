@@ -365,6 +365,15 @@ export function CookNowForm() {
                 fewerLabel={t("form.fewerPeople")}
                 moreLabel={t("form.morePeople")}
               />
+              <DietChoice
+                dietTypes={dietTypes}
+                allergens={allergens}
+                onToggleDiet={toggleDietType}
+                onToggleAllergen={toggleAllergen}
+                traces={avoidTraces}
+                onTraces={setAvoidTraces}
+                unused={eaterChoice.unusedProfile}
+              />
               <WhoEats choice={eaterChoice} />
             </div>
 
@@ -386,15 +395,6 @@ export function CookNowForm() {
                 {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
               </div>
               <SwitchRow label={t("cookNow.stockOnly")} note={atHome.note} checked={stockOnly} onChange={setStockOnly} />
-              <DietChoice
-                dietTypes={dietTypes}
-                allergens={allergens}
-                onToggleDiet={toggleDietType}
-                onToggleAllergen={toggleAllergen}
-                traces={avoidTraces}
-                onTraces={setAvoidTraces}
-                unused={eaterChoice.unusedProfile}
-              />
               <MoreWishes summary={t("form.moreCook")}>
                 <div className={newForm.block}>
                   <label htmlFor={tastesId} className={newForm.label}>{t("cookNow.tastes")}</label>

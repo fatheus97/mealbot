@@ -1779,6 +1779,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "today.menu": "Akce jídelníčku",
   "today.back": "Zpět na den",
   "today.mealsLabel": "Jídla dne",
+  "draft.madeFor": "Dieta a alergeny: {list}",
+  "draft.madeForNone": "Dieta ani alergeny nejsou nastavené.",
   "draft.toApprove": "Návrh ke schválení",
   "draft.days_one": "{count} den",
   "draft.days_few": "{count} dny",

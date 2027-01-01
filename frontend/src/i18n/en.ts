@@ -1872,6 +1872,8 @@ export const en = {
   "today.menu": "Plan actions",
   "today.back": "Back to the day",
   "today.mealsLabel": "Meals of the day",
+  "draft.madeFor": "Diets and allergies: {list}",
+  "draft.madeForNone": "No diets or allergies are set.",
   "draft.toApprove": "Draft to approve",
   "draft.days_one": "{count} day",
   "draft.days_other": "{count} days",
