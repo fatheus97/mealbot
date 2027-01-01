@@ -52,6 +52,7 @@ from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.fridge_dates import shipped_dates
+from app.services.grains import cover_or_drain
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out, leave_out_of_the_plan
 from app.services.nutrition import day_nutrition, missing_key
@@ -64,10 +65,18 @@ from app.services.recipe_wording import (
     say_how_pulses_come,
     tidy_wording,
 )
-from app.services.salt import salt_to_taste, taste_a_main
-from app.services.step_amounts import BATTER, thicken_batter
-from app.services.step_order import pasta_waits, sauce_before_pasta
+from app.services.salt import (
+    salt_as_listed,
+    salt_the_eggs,
+    salt_the_water,
+    salt_to_taste,
+    taste_a_main,
+)
+from app.services.seasonings import list_what_is_used, pepper_gently
+from app.services.step_amounts import BATTER, lemon_as_listed, thicken_batter
+from app.services.step_order import pasta_waits, sauce_before_pasta, toast_before_eggs
 from app.services.week_outline import eatable, holds_avoided, is_avoided, may_be_eaten
+from app.services.white_meat import fry_pieces_briefly
 
 FOLDER = Path(__file__).resolve().parent / "recordings"
 DAYS = FOLDER / "days.jsonl.gz"
@@ -172,9 +181,18 @@ def _tidied(meal: PlannedMeal, req: MealPlanRequest) -> PlannedMeal:
     thicken_batter([meal])
     cook_through([meal])
     heat_the_oven([meal])
+    fry_pieces_briefly([meal])
     tidy_wording([meal])
+    salt_as_listed([meal], req.youngest)
     salt_to_taste([meal])
+    toast_before_eggs([meal])
     taste_a_main([meal])
+    salt_the_water([meal], req.youngest, req.diet_types)
+    salt_the_eggs([meal], req.youngest, req.diet_types)
+    cover_or_drain([meal])
+    pepper_gently([meal])
+    lemon_as_listed([meal])
+    list_what_is_used([meal])
     sauce_before_pasta([meal])
     allow_for_the_work([meal])
     return meal
@@ -309,6 +327,56 @@ def _ovens(recordings: Sequence[Recording]) -> list[Number]:
             if bakes(meal):
                 cold.count(len(tidy.steps) > len(meal.steps), meal.name)
     return [cold]
+
+
+_BOILED_IN_WATER: Final = re.compile(r"(?:potato|pasta|noodle|\brice|quinoa|brambor|těstovin|nudl|rýž)[^.]*(?:\bwater|\bvod)", re.IGNORECASE)
+
+
+def _by_the_cook(recordings: Sequence[Recording]) -> list[Number]:
+    """How often the model makes the faults a cook named most in January 2027, which our rules put right."""
+    salty = Number("plan.wording", "recipes that salt the meat or the dish too much, now as listed")
+    dry = Number("plan.wording", "recipes that fry pieces of chicken breast too long, now 8 minutes")
+    plain = Number("plan.wording", "recipes that boil potatoes, pasta or grains in unsalted water, now salted")
+    hot = Number("plan.wording", "recipes for two with a teaspoon of pepper or more, now half a one")
+    cold = Number("plan.wording", "egg dishes whose bread is toasted after the eggs, now before")
+    wet = Number("plan.wording", "recipes that boil rice, quinoa or bulgur with no lid and no draining, now said")
+    listed = Number("plan.wording", "recipes whose list has other salt, spices or oil than the steps, now the same")
+    for r in recordings:
+        for meal in r.answer.meals:
+            tidy = meal.model_copy(deep=True)
+            foods = "; ".join(ing.name for ing in meal.ingredients)
+            tidy_wording([tidy])
+            steps = list(tidy.steps)
+            salt_as_listed([tidy], r.request.youngest)
+            if re.search(r"\b(?:sůl|soľ|salt)(?:;|$)", foods, re.IGNORECASE):
+                salty.count(tidy.steps != steps, meal.name)
+                steps = list(tidy.steps)
+                salt_the_water([tidy], r.request.youngest, r.request.diet_types)
+                if _BOILED_IN_WATER.search(" ".join(steps)):
+                    plain.count(tidy.steps != steps, meal.name)
+            steps = list(tidy.steps)
+            fry_pieces_briefly([tidy])
+            if re.search(r"(?:kuřecí|krůtí|kuracie|chicken|turkey) (?:prs|breast)", foods, re.IGNORECASE):
+                dry.count(tidy.steps != steps, meal.name)
+            steps = list(tidy.steps)
+            cover_or_drain([tidy])
+            if re.search(r"\b(?:rýž|ryž|rice|quino|bulgur)", foods, re.IGNORECASE):
+                wet.count(tidy.steps != steps, meal.name)
+            steps = list(tidy.steps)
+            toast_before_eggs([tidy])
+            if re.search(r"\b(?:toast|opečte)", " ".join(steps), re.IGNORECASE) and re.search(r"\b(?:egg|vejce|vajce)", foods, re.IGNORECASE):
+                cold.count(tidy.steps != steps, meal.name)
+            salt_to_taste([tidy])
+            salt_the_eggs([tidy], r.request.youngest, r.request.diet_types)
+            steps = list(tidy.steps)
+            pepper_gently([tidy])
+            if re.search(r"pepř|pepper", foods, re.IGNORECASE):
+                hot.count(tidy.steps != steps, meal.name)
+            amounts = [(ing.name, ing.quantity_grams) for ing in tidy.ingredients]
+            list_what_is_used([tidy])
+            off = [f"{name} {grams:g} g, in the steps {ing.quantity_grams:g} g" for (name, grams), ing in zip(amounts, tidy.ingredients, strict=True) if grams != ing.quantity_grams]
+            listed.count(bool(off), f"{meal.name}: {'; '.join(off)}")
+    return [salty, dry, plain, cold, wet, hot, listed]
 
 
 #: What a grown-up's lunch or dinner should stay between, in kcal. Wide on purpose: a soup is
@@ -595,7 +663,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _by_the_cook, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
 
 
 @cache

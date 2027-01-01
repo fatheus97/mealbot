@@ -315,3 +315,12 @@ def test_a_plan_stored_before_the_rules_reads_like_a_new_one_once() -> None:
 
 def test_a_czech_recipe_without_czech_letters_gets_no_slovak_times() -> None:
     assert _tidied("Nalijte olej a restujte cibuli 5 minut.").steps == ["Nalijte olej a restujte cibuli 5 minut."]
+
+
+@pytest.mark.parametrize(("grams", "steps", "read"), [
+    (180, ("Crack 4 eggs into a bowl.",), 220), (720, ("Whisk 12 eggs with salt.",), 660), (165, ("Rozklepněte čtyři vejce do misky.",), 220), (200, ("Rozbite 4 vajcia.",), 220), (300, ("Rozšlehejte šest vajec.",), 330),
+    # Two numbers, one that cannot be meant, and none.
+    (260, ("Whisk 4 eggs.", "Boil 2 eggs."), 275), (110, ("Serve with 4 eggs.",), 110), (165, ("Crack the eggs.",), 165), (165, ("Whisk 2-3 eggs.",), 165),
+])
+def test_the_list_has_the_eggs_that_are_cracked(grams: float, steps: tuple[str, ...], read: float) -> None:
+    assert _tidied(*steps, eggs=grams).ingredients[0].quantity_grams == read

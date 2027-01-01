@@ -15,6 +15,8 @@ def _tidied(step: str) -> str:
 
 @pytest.mark.parametrize(("written", "read"), [
     ("Rinse and drain 400 g canned chickpea.", "Rinse and drain 400 g canned chickpeas."),
+    ("Drain and rinse 1 can (240 g drained) of canned chickpeas.", "Drain and rinse 1 can (240 g drained) of chickpeas."),
+    ("Open 2 cans of tinned tuna and 100 g canned corn.", "Open 2 cans of tuna and 100 g canned corn."),
     ("Toast 120 g bread slice until crisp.", "Toast 120 g bread slices until crisp."),
     ("Fold in 120 g blueberry gently.", "Fold in 120 g blueberries gently."),
     ("Halve 200 g cherry tomato and slice 60 g kalamata olive.", "Halve 200 g cherry tomatoes and slice 60 g kalamata olives."),

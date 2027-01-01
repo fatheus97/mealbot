@@ -27,7 +27,7 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
             re.split(r"[\d,.;:()]", text[:match.start() - 1])[-1] if text[:match.start()].endswith("(")
             else _NEXT.split(text[match.end():].strip(), maxsplit=1)[0]
         )
-        if abs(grams - old) > 0.5 or not any(_same_word(name, word) for name in names for word in words_of(beside)):
+        if abs(grams - old) > 0.5 or not any(same_word(name, word) for name in names for word in words_of(beside)):
             return match[0]
         said = True
         unit = "ml" if match["unit"] in ("dl", "l") else match["unit"]
@@ -36,7 +36,7 @@ def say_amount(steps: Sequence[str], food: str, old: float, new: float) -> tuple
     return [_AMOUNT.sub(written, step) for step in steps], said
 
 
-def _same_word(name: str, word: str) -> bool:
+def same_word(name: str, word: str) -> bool:
     """In any form: "mléko" and "mléka", "vločky" and "vloček". Not "cukr" and "cuketa", nor
     "ryba" and "rybíz"."""
     name, word = name.removesuffix("s"), word.removesuffix("s")
@@ -68,11 +68,27 @@ def follow_the_list(meal: PlannedMeal, before: Sequence[IngredientAmount], langu
         meal.steps = [*meal.steps[:at], f"{meal.steps[at].rstrip()} {also.format(', '.join(new))}", *meal.steps[at + 1:]]
 
 
+_WHOLE_LEMON: Final = re.compile(
+    r"\b(?:1|one|a whole) (?P<en>lemon)\b(?! (?:juice|zest|wedge|slice))|(?P<z>\bz )(?:1|jednoho|celého) (?P<cz>citron|citrón)u\b", re.IGNORECASE,
+)
+#: A lemon is about 100 g (frontend/src/utils/pieces.ts).
+_HALF_OF_IT: Final = 60
+
+
+def lemon_as_listed(meals: Iterable[PlannedMeal]) -> None:
+    """"The juice of 1 lemon" is half of it where the list has up to 60 g, in place: three spoons of juice to one of oil are sour."""
+    for meal in meals:
+        listed = [ing.quantity_grams for ing in meal.ingredients if re.fullmatch(r"(?:fresh |čerstv\w+ )?(?:lemon|citr[oó]n)", ing.name.strip(), re.IGNORECASE)]
+        if len(listed) != 1 or not 0 < listed[0] <= _HALF_OF_IT or len(_WHOLE_LEMON.findall(" ".join(meal.steps))) != 1:
+            continue
+        meal.steps = [_WHOLE_LEMON.sub(lambda said: f"half a {said['en']}" if said["en"] else f"{said['z']}půlky {said['cz']}u", step) for step in meal.steps]
+
+
 def _says(step: str, food: str) -> bool:
     if food.strip().casefold() in ("sůl", "soľ"):
         return re.search(r"\b(?:o?sol|sůl)", step, re.IGNORECASE) is not None
     return said_at(food, step, listed=True) is not None or any(
-        _same_word(name, word) for name in words_of(food) if len(name) > 2 for word in words_of(step)
+        same_word(name, word) for name in words_of(food) if len(name) > 2 for word in words_of(step)
     )
 
 

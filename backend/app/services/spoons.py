@@ -175,6 +175,17 @@ def _spoons(food: str, foods: tuple[tuple[re.Pattern[str], _Kind], ...], grams: 
     return (spoon, count) if abs(weight - grams) <= weight / (3 if kind is _SALT else 5) + 0.01 else None
 
 
+def fat_spoon() -> tuple[float, float]:
+    """Grams of a teaspoon and a tablespoon of oil or butter."""
+    return _WET.teaspoon, _WET.tablespoon
+
+
+def seasoning_spoon(food: str) -> tuple[float, float] | None:
+    """Grams of a teaspoon and of a tablespoon of salt, a ground spice or a dried herb, as a step names it."""
+    kind = next((kind for name, kind in (*_CZECH_FOODS, *_ENGLISH_FOODS) if name.fullmatch(food.lower())), None)
+    return (kind.teaspoon, kind.tablespoon) if kind in (_SALT, _SPICE, _DRIED) else None
+
+
 def _cloves(grams: float) -> int:
     count = round(grams / _CLOVE_GRAMS)
     return count if grams >= 3 and count <= _MOST_CLOVES else 0

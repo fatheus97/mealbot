@@ -63,6 +63,7 @@ from app.services.diet_screen import (
     takes_a_diet_back,
 )
 from app.services.frying_oil import enough_oil_for_breading, fry_in_another_oil
+from app.services.grains import cover_or_drain
 from app.services.infant_screen import (
     InfantScreenError,
     InfantViolation,
@@ -79,11 +80,19 @@ from app.services.recipe_wording import (
     tidy_wording,
 )
 from app.services.rule_counts import count_rule
-from app.services.salt import salt_to_taste, taste_a_main
-from app.services.step_amounts import thicken_batter
-from app.services.step_order import sauce_before_pasta
+from app.services.salt import (
+    salt_as_listed,
+    salt_the_eggs,
+    salt_the_water,
+    salt_to_taste,
+    taste_a_main,
+)
+from app.services.seasonings import list_what_is_used, pepper_gently
+from app.services.step_amounts import lemon_as_listed, thicken_batter
+from app.services.step_order import sauce_before_pasta, toast_before_eggs
 from app.services.stock_meals import made_as, makes_a_main, not_enough_for
 from app.services.tastes import Favourite, cuisines_of, favourites_for, minutes_for, takes_longer
+from app.services.white_meat import fry_pieces_briefly
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
@@ -437,9 +446,18 @@ async def ask_and_screen[A: _DayAnswer](
         thicken_batter(day.meals)  # first, while the steps say it in ml
         cook_through(day.meals)
         heat_the_oven(day.meals)
+        fry_pieces_briefly(day.meals)  # before it: "4 minut" becomes "4 minuty" there
         tidy_wording(day.meals)
-        salt_to_taste(day.meals)  # after it: the salt is in spoons by then
+        salt_as_listed(day.meals, youngest)  # after it: the salt is in spoons by then
+        salt_to_taste(day.meals)
+        toast_before_eggs(day.meals)
         taste_a_main(day.meals)
+        salt_the_water(day.meals, youngest, diet_types)
+        salt_the_eggs(day.meals, youngest, diet_types)
+        cover_or_drain(day.meals)
+        pepper_gently(day.meals)
+        lemon_as_listed(day.meals)
+        list_what_is_used(day.meals)  # last: the steps say what is put in
         sauce_before_pasta(day.meals)
         allow_for_the_work(day.meals)
         fry_in_another_oil(day.meals, home=owned)

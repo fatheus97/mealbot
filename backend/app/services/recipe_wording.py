@@ -46,7 +46,7 @@ from app.core.tins import tin_of
 from app.models.plan_models import PlannedMeal
 from app.services.amount_case import decline_amounts
 from app.services.czech_phrases import phrases, sayings, verbs
-from app.services.dish_title import honest_title
+from app.services.dish_title import honest_title, title_as_cooked
 from app.services.english_phrases import plurals, units
 from app.services.spoons import RANGE_BEFORE, czech_spoons, english_spoons
 
@@ -58,6 +58,10 @@ EGG_GRAMS: Final = 55
 _EGG_NAME: Final = re.compile(r"(?:(?:whole|fresh|raw|large|medium|chicken|hen|free[- ]range|organic) )*eggs?")
 # Less than this is a part of an egg, as in a baby's portion, and stays a weight.
 _LEAST_EGG: Final = 35
+_SAID_EGGS: Final = re.compile(
+    r"(?<![\w.,/–-])(\d{1,2}|dvě|tři|čtyři|pět|šest|two|three|four|five|six) (?:ks |large |medium |whole |fresh |velk\w+ |čerstv\w+ |celá |celé )?(?:vejce|vajec|vajíč\w+|vajcia|eggs)\b", re.IGNORECASE,
+)
+_EGGS_SAID: Final = {"dvě": 2, "tři": 3, "čtyři": 4, "pět": 5, "šest": 6, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 
 _NUMBER: Final = r"(?P<grams>\d+(?:[.,]\d+)?)\s?g"
 # A count the model put beside the grams itself: "(2 kusy)", "(cca 5 až 6 vajec)".
@@ -108,7 +112,7 @@ _SPELLING: Final = {
     "stehien": "stehen", "gouláš": "guláš", "jížku": "jíšku", "omlety": "omelety", "guda": "gouda", "chute": "chutě",
     "rozpustěného": "rozpuštěného", "zapekací": "zapékací", "zapekacího": "zapékacího", "nezhustne": "nezhoustne", "nezhustnou": "nezhoustnou",
     "zhustne": "zhoustne", "dorůstova": "dorůžova", "vmíkejte": "vmíchejte", "lidicí": "pokličkou", "oloupte": "oloupejte", "naklapněte": "naklepejte", "stehem": "stehen",
-    "opečádané": "opečené", "toastovém": "toustovém", "toastový": "toustový", "toastového": "toustového", "quinoi": "quinoy", "kracherů": "krekrů", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "stálého", "konstantního": "stálého",
+    "opečádané": "opečené", "toasty": "tousty", "mažte": "namažte", "sladkej": "sladké", "eidami": "eidamu", "mozzaarelly": "mozzarelly", "vyzmažte": "vymažte", "toastovém": "toustovém", "toastový": "toustový", "toastového": "toustového", "quinoi": "quinoy", "kracherů": "krekrů", "zcezené": "scezené", "dusené": "dušené", "změknnutí": "změknutí", "constantního": "stálého", "konstantního": "stálého",
     # In the names of dishes.
     **dict.fromkeys(("jahlová", "jehlová"), "jáhlová"), "talír": "talíř", "duřenou": "dušenou", "síčková": "svíčková",
 }
@@ -165,6 +169,11 @@ def is_egg(english: str | None) -> bool:
 
 def _count(grams: float) -> int | None:
     return max(1, round(grams / EGG_GRAMS)) if grams >= _LEAST_EGG else None
+
+
+def _as_cracked(cracked: list[int], grams: float) -> int | None:
+    """180 g and "crack 4 eggs" are four: the model takes 45 to 60 g for one."""
+    return cracked[0] if len(cracked) == 1 and cracked[0] and 40 <= grams / cracked[0] <= 70 else None
 
 
 def _czech_eggs(match: re.Match[str]) -> str:
@@ -408,8 +417,9 @@ def tidy_wording(meals: Iterable[PlannedMeal]) -> None:
     Slovak shares "vajec", "soli" and a right "panvici" with Czech but has no ě, ř,
     ů or "nakrájejte", and Norwegian shares "egg" and "salt" with English."""
     for meal in meals:
+        cracked = [_EGGS_SAID.get(said[1].lower()) or int(said[1]) for step in meal.steps for said in _SAID_EGGS.finditer(step)]
         for ing in meal.ingredients:
-            if is_egg(ing.canonical_name or ing.name_en) and (count := _count(ing.quantity_grams)):
+            if is_egg(ing.canonical_name or ing.name_en) and (count := _as_cracked(cracked, ing.quantity_grams) or _count(ing.quantity_grams)):
                 ing.quantity_grams = float(EGG_GRAMS * count)
                 ing.canonical_name = "egg"  # what the lists count pieces by
         _tidy_steps(meal)
@@ -433,11 +443,12 @@ def _tidy_steps(meal: PlannedMeal) -> None:
     if re.search(r"[dhjk]ejte\b" if english else r"[ěřůĚŘŮ]|[dhjk]ejte\b", text):
         meal.steps = [_czech(step) for step in meal.steps]
         said = [*(ing.name for ing in meal.ingredients), *meal.steps]
-        name = honest_title(sayings(_MISSPELT.sub(_spelt, meal.name)), said)
+        name = title_as_cooked(honest_title(sayings(_MISSPELT.sub(_spelt, meal.name)), said), said)
         meal.name = name[:1].upper() + name[1:]
         _drain_tins(meal, _CZECH_TINS)
     elif english:
         meal.steps = [_english(step) for step in meal.steps]
+        meal.name = title_as_cooked(meal.name, [*(ing.name for ing in meal.ingredients), *meal.steps])
         _drain_tins(meal, _ENGLISH_TINS)
     elif _SLOVAK.search(text):
         meal.steps = [_times(step, _SLOVAK_TIMES) for step in meal.steps]

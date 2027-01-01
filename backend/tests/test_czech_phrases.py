@@ -42,6 +42,10 @@ def _tidied(step: str, name: str = "Večeře") -> PlannedMeal:
     ("Pečte v předehřáté troubě na 180 °C 30 minut do zlatova.", "Pečte v troubě předehřáté na 180 °C 30 minut dozlatova."),
     ("Na rozpuštěném slunečnicovém oleji opékejte palačinky.", "Na rozehřátém slunečnicovém oleji opékejte palačinky."),
     ("Propláchněte 120 g jáhel horkou vodou, abyste zbavili hořkosti.", "Propláchněte 120 g jáhel horkou vodou, abyste je zbavili hořkosti."),
+    ("Mažte 2,5 lžíce másla na chléb.", "Namažte 2,5 lžíce másla na chléb."),
+    ("Odvažte 600 ml mléka a 200 g mouky.", "Odměřte 600 ml mléka a 200 g mouky."),
+    ("Přilijte 1 plechovku (400 g) loupaných rajčat v plechovce, promíchejte.", "Přilijte 1 plechovku (400 g) loupaných rajčat, promíchejte."),
+    ("Přidejte 1 plechovku tuňáka a nechte fazole v plechovce.", "Přidejte 1 plechovku tuňáka a nechte fazole v plechovce."),
     # "Dokud".
     ("Vařte, dokud brambory zcela změknou.", "Vařte, dokud brambory zcela nezměknou."),
     ("Opékejte 8 minut, dokud se maso zatáhne.", "Opékejte 8 minut, dokud se maso nezatáhne."),
@@ -50,6 +54,8 @@ def _tidied(step: str, name: str = "Večeře") -> PlannedMeal:
     ("Vařte rýži v 320 ml vody.", "Vařte rýži ve 320 ml vody."),
     ("Vařte nudle ve 1000 ml vody.", "Vařte nudle v 1000 ml vody."),
     ("Smíchejte těstoviny s 150 g smetany.", "Smíchejte těstoviny se 150 g smetany."),
+    ("Rozpalte pánev s 2 lžícemi másla a přidejte smetanu s 3 stroužky česneku.", "Rozpalte pánev se 2 lžícemi másla a přidejte smetanu se 3 stroužky česneku."),
+    ("Podávejte s 20 g sýra a s 5 plátky šunky.", "Podávejte s 20 g sýra a s 5 plátky šunky."),
     ("Podávejte s šunkou a s zelím.", "Podávejte se šunkou a se zelím."),
     # Salted once, with a spoon.
     ("Vařte těstoviny v osolené vodě s 1 lžičkou soli.", "Vařte těstoviny ve vodě s 1 lžičkou soli."),
