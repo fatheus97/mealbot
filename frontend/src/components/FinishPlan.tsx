@@ -278,6 +278,15 @@ export function FinishPlan({
                       >
                         {t("expired.thrownOut")}
                       </button>
+                      <button
+                        type="button"
+                        aria-pressed={choices[i] === "eaten"}
+                        disabled={busy}
+                        onClick={() => toggle(i, "eaten")}
+                        className={`${ui.toggle} ${styles.choice}`}
+                      >
+                        {t("expired.eaten")}
+                      </button>
                     </div>
                     <p className={styles.note}>{note(item)}</p>
                   </li>

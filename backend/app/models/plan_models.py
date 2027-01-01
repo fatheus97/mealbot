@@ -2187,7 +2187,7 @@ class PastDateAnswer(BaseModel):
     # None leaves the row as it is. "still_fine" moves a best-before date a
     # week on, and is refused on any other kind (food past a use-by date must
     # not be kept; the screen never offers it).
-    choice: Literal["thrown_out", "still_fine"] | None = None
+    choice: Literal["thrown_out", "eaten", "still_fine"] | None = None
 
 
 class FinishPlanRequest(BaseModel):

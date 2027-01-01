@@ -1573,8 +1573,9 @@ export const en = {
   "expired.dated": "Dated {date}",
   // Only for a best-before date. Says what the user decides, never that the
   // food is fine: the app cannot see it.
-  "expired.stillFine": "Keep · +1 week",
+  "expired.stillFine": "Keep · +1\u00a0week",
   "expired.thrownOut": "Threw it out",
+  "expired.eaten": "Ate it",
   "expired.skip": "Skip",
   // Under a best-before row. EFSA's Safe2Eat food date labelling page: the
   // date is about quality, so check by look, smell OR taste (EFSA gives

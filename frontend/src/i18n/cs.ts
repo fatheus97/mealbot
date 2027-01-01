@@ -1473,8 +1473,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "expired.body_other": "V lednici je {count} položek po uvedeném datu.",
   "expired.whyAsked": "Ptáme se, protože máte v Nastavení zapnuté „Ptát se, kam potravina zmizela“.",
   "expired.dated": "Datum {date}",
-  "expired.stillFine": "Nechat · +1 týden",
+  "expired.stillFine": "Nechat · +1\u00a0týden",
   "expired.thrownOut": "Vyhodili jsme",
+  "expired.eaten": "Snědli jsme",
   "expired.skip": "Přeskočit",
   "expired.bestBeforeHint":
     "„Nechat“ posune datum na {date}. Datum minimální trvanlivosti se týká kvality (EFSA), potravinu ověřte zrakem, čichem nebo chutí.",
