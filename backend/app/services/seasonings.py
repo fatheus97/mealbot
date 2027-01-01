@@ -27,11 +27,14 @@ _FOOD_ENDS: Final = re.compile(
 )
 _ADJECTIVE: Final = re.compile(
     r"mlet|suš|dried|ground|čern|čiern|black|bíl|biel|white|červen|red$|sladk|sweet|uzen|úden|smoked|pál|hot$|štipl|moř|mor|sea$|kuchy|table|čerst|fresh|cel[ýáé]|whole"
-    r"|drcen|drven|jemn|hrub|fine|coarse|kosher|jedl|powder|flakes|leaves|nov[éý]|římsk|rímsk|mix", re.IGNORECASE,
+    r"|drcen|drven|jemn|hrub|fine|coarse|kosher|jedl|powder|flakes|leaves|nov[éý]|římsk|rímsk|mix|extra|virgin|pan[ei]n|oliv|řepk|repk|slune[cč]|slnečn|rostl|rastl|vegetable|sunflower|rapeseed|canola|sesam|sezam|coconut|kokos|unsalted|nesolen", re.IGNORECASE,
 )
 #: Garlic powder is not the garlic on the list.
 _FRESH_TOO: Final = re.compile(r"garlic|česne|cesnak|onion|cibul|ginger|zázvor|ďumbier", re.IGNORECASE)
 _POWDERED: Final = re.compile(r"powder|dried|ground|suš|mlet|granul", re.IGNORECASE)
+#: 15 g a tablespoon, as in spoons.py. Up to 100 g of it are for the pan, more is a dough.
+_FAT: Final = re.compile(r"^(?!.*(?:peanut|almond|cashew|nut\b|araš|mandl|kešu|oříšk|orieš|cocoa|kakao))(?:.* )?(?:oil|oleje?|olejem?|oleja|butter|másl\w+|masl\w+|ghee)$", re.IGNORECASE)
+_MOST_FAT: Final = 100
 _SALT: Final = re.compile(r"\b(?:sůl|sol[ií]|soľ|salt)\b", re.IGNORECASE)
 _TO_TASTE: Final = re.compile(r"[^.]*(?:\btaste\b|ochutn|dle chuti|podle chuti|podľa chuti)[^.]*", re.IGNORECASE)
 _PEPPER: Final = re.compile(
@@ -71,15 +74,15 @@ def list_what_is_used(meals: Iterable[PlannedMeal]) -> None:
     """In place. A seasoning stays as it is where a step names it without an amount, or where two of the list could be meant."""
     for meal in meals:
         text = _TO_TASTE.sub("", " ".join(meal.steps))
-        vegetables = [ing.name for ing in meal.ingredients if ing.quantity_grams > _MOST]
-        seasonings = [ing for ing in meal.ingredients if ing.quantity_grams <= _MOST and not (ing.is_spice and ing.quantity_grams == 1)]  # 1 g: "to taste"
+        vegetables = [ing.name for ing in meal.ingredients if ing.quantity_grams > _MOST and not _FAT.search(ing.name)]
+        seasonings = [ing for ing in meal.ingredients if ing.quantity_grams <= (_MOST_FAT if _FAT.search(ing.name) else _MOST) and not (ing.is_spice and ing.quantity_grams == 1)]  # 1 g: "to taste"
         used: dict[int, float] = {}
         rest, done, at = "", 0, 0
         while said := _SAID.search(text, at):
             food = _FOOD_ENDS.sub("", said["food"])
             at = said.start("food") + len(food)
             meant = _meant(food, seasonings)
-            grams = _grams(said["number"], said["unit"].lower(), *spoon) if (spoon := seasoning_spoon(food) or seasoning_spoon(f"mleté {food}")) else None
+            grams = _grams(said["number"], said["unit"].lower(), *spoon) if (spoon := (5.0, 15.0) if _FAT.search(food) else seasoning_spoon(food) or seasoning_spoon(f"mleté {food}")) else None
             if grams and len(meant) == 1:
                 used[meant[0]] = used.get(meant[0], 0) + grams
                 rest, done = rest + text[done:said.start()], at  # whatever is not read stays there, and is bare
