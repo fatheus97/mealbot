@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="cs">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- The page ground of each scheme (the bg token), as on /cs.
+         landingTheme.test.ts pins both. -->
+    <meta name="theme-color" content="#151413" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#EFECE8" media="(prefers-color-scheme: light)" />
+
+    <!-- A page for SEARCH, unlike the ad landings: indexable and in
+         sitemap.xml. Czech only, so no hreflang (it has no English twin).
+         How to make the next one: docs/search-pages.md, which also says which
+         row comes from which table. -->
+    <link rel="canonical" href="https://trymealbot.com/cs/kolik-vazi-cibule-mrkev-a-vejce" />
+
+    <title>Kolik váží cibule, mrkev a vejce: tabulka v gramech | Mealbot</title>
+    <meta
+      name="description"
+      content="Kolik gramů má malá, střední a velká cibule, mrkev, brambora, rajče, paprika nebo jablko, kolik váží vejce a kolik zeleniny koupit, když ji budete loupat."
+    />
+
+    <!-- What a chat shows when somebody sends the page on. The card and why
+         its address is absolute: the og:image comment in ../index.html. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mealbot" />
+    <meta property="og:locale" content="cs_CZ" />
+    <meta property="og:url" content="https://trymealbot.com/cs/kolik-vazi-cibule-mrkev-a-vejce" />
+    <meta property="og:title" content="Kolik váží cibule, mrkev a vejce: tabulka v gramech" />
+    <meta
+      property="og:description"
+      content="Kolik gramů má malá, střední a velká cibule, mrkev, brambora, rajče, paprika nebo jablko, kolik váží vejce a kolik zeleniny koupit, když ji budete loupat."
+    />
+    <meta property="og:image" content="https://trymealbot.com/og-cs.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Mealbot: jídelníček na týden z toho, co máte doma"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- BRAND-STYLE: byte-identical to the first style block of
+         cs/index.html (adLandings.test.ts). Edit that page, then copy. -->
+    <style>
+      /* Real CSS @media theming, deliberately NOT the app's inline-style
+         pattern (.claude/rules/frontend.md), which can't reach @media at all.
+         Every colour below is reassigned under the dark query, and every rule
+         that sets a background sets its text colour too, so nothing here pairs
+         a background with an inherited text colour (the white-on-white trap).
+         The brand palette, copied from public/brand/tokens.json because this
+         page must paint its colours before any script runs. landingTheme.test.ts
+         fails if a value here drifts from the tokens, or if any colour is written
+         anywhere else in this sheet. The names are the app's (cssVarName), so a
+         rule reads the same here as in a CSS module. */
+      :root {
+        color-scheme: light dark;
+        --bg: #EFECE8;
+        --surface: #F9F7F4;
+        --line: #D6D1CA;
+        --line-strong: #1C1B1B;
+        --fg: #1C1B1B;
+        --fg-muted: #57534E;
+        --primary: #2F7D3B;
+        --on-primary: #FFFFFF;
+        --primary-soft: #DDEBDD;
+        --primary-text: #24632F;
+        --accent-soft: #F3E2DB;
+        --accent-text: #8F3620;
+        --scrim: rgba(28, 27, 27, 0.55);
+        --font: 'Archivo Variable', 'Archivo', system-ui, sans-serif;
+        --radius: 4px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #151413;
+          --surface: #1E1D1B;
+          --line: #36332F;
+          --line-strong: #EFECE8;
+          --fg: #EFECE8;
+          --fg-muted: #ABA59D;
+          --primary: #76C08A;
+          --on-primary: #0E1A11;
+          --primary-soft: #1F3324;
+          --primary-text: #8FD3A1;
+          --accent-soft: #3A211A;
+          --accent-text: #F4A58F;
+          --scrim: rgba(0, 0, 0, 0.62);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--font);
+        letter-spacing: 0.01em;
+        line-height: 1.55;
+      }
+      /* Keyboard focus as in the app (src/index.css): an ink ring with a band
+         of the page colour between it and the control, so it shows on any ground. */
+      :focus-visible {
+        outline: 2px solid var(--fg);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 0 1.25rem;
+      }
+      section {
+        padding: 3rem 0;
+      }
+      section + section {
+        border-top: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 2.125rem;
+        line-height: 1.18;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0 0 0.75rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+        line-height: 1.25;
+        font-weight: 600;
+        letter-spacing: 0;
+        margin: 0 0 0.9rem;
+      }
+      /* The wordmark, as the brand manual sets it: the name in capitals,
+         widely tracked. It stands alone; the bowl mark is for icons only. */
+      .site-head {
+        padding-top: 1.5rem;
+      }
+      .wordmark {
+        margin: 0;
+        font-weight: 700;
+        font-size: 0.875rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      .muted {
+        color: var(--fg-muted);
+      }
+      .card {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.25rem 1.5rem;
+      }
+      .disclaimer {
+        background: var(--accent-soft);
+        color: var(--fg);
+        border-radius: var(--radius);
+        padding: 0.9rem 1.1rem;
+        font-size: 0.9rem;
+      }
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 0.75rem 0 1.25rem;
+      }
+      .chip {
+        display: inline-block;
+        padding: 0.3rem 0.7rem;
+        font-size: 0.8rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--fg);
+      }
+      .steps {
+        display: grid;
+        gap: 1rem;
+        margin-top: 1rem;
+      }
+      .step {
+        display: flex;
+        gap: 1rem;
+        align-items: flex-start;
+      }
+      .step svg {
+        flex: none;
+        width: 40px;
+        height: 40px;
+      }
+      .pricing-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1rem;
+        margin: 1.25rem 0;
+      }
+      .price-card {
+        text-align: center;
+        position: relative;
+      }
+      .price-amount {
+        font-size: 1.6rem;
+        font-weight: 700;
+        margin: 0.4rem 0 0.15rem;
+      }
+      .badge {
+        position: absolute;
+        top: -0.6rem;
+        right: 0.75rem;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        padding: 0.15rem 0.55rem;
+        border-radius: var(--radius);
+      }
+      details.card {
+        padding: 0;
+        overflow: hidden;
+      }
+      details.card + details.card {
+        margin-top: 0.6rem;
+      }
+      details.card summary {
+        cursor: pointer;
+        padding: 1rem 1.25rem;
+        font-weight: 600;
+        list-style: none;
+      }
+      details.card summary::-webkit-details-marker {
+        display: none;
+      }
+      details.card summary::before {
+        content: "+";
+        display: inline-block;
+        width: 1.1rem;
+        color: var(--primary-text);
+        font-weight: 700;
+      }
+      details.card[open] summary::before {
+        content: "–";
+      }
+      details.card div.answer {
+        padding: 0 1.25rem 1.1rem 2.35rem;
+        color: var(--fg-muted);
+      }
+
+      /* The buttons. Once /api/config answers, cta.ts changes only their text
+         and href, so the row keeps its boxes and nothing below it moves. */
+      #cta-box {
+        display: flex;
+        align-items: center;
+      }
+      #cta-buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.6rem;
+        width: 100%;
+      }
+      .btn {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border-radius: var(--radius);
+        font-weight: 600;
+        text-decoration: none;
+        font-size: 0.95rem;
+        /* Declared, not inherited: .btn is used on both <a> and <button>, and a
+           <button> gets the UA's `font: -webkit-small-control`, whose font
+           shorthand resets line-height to `normal`. A UA declaration beats
+           inheritance, so without this the same class rendered 3.6px shorter on
+           the buttons (42.8 vs 46.3px) — and the two shortest were the submit
+           buttons. Same UA-reset trap .auth-submit / #access-submit already
+           patch with `font-family: inherit`; this is the line-height half. */
+        line-height: 1.55;
+        border: 1px solid transparent;
+      }
+      .btn-primary {
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      .btn-secondary {
+        background: transparent;
+        color: var(--fg);
+        border-color: var(--line-strong);
+      }
+      /* `.btn` sets display:inline-block, and an author rule beats the UA
+         stylesheet's `[hidden] { display: none }` — so a .btn carrying the
+         hidden attribute would otherwise render anyway. (That exact bug
+         shipped: a no-JS-only fallback button was visible to everyone.)
+         Restore the expected behaviour rather than relying on every future
+         author remembering it. */
+      .btn[hidden] {
+        display: none;
+      }
+      footer {
+        padding: 2rem 0 3rem;
+      }
+      footer a {
+        color: var(--primary-text);
+      }
+
+      /* Auth dialog. position:fixed keeps it out of flow, so showing it can
+         never shift the page behind it (the CLS rule). Hidden via the
+         `hidden` attribute, which is safe here precisely BECAUSE it's out of
+         flow — unlike the in-flow CTA buttons, where display:none would
+         resize the reserved container. */
+      #auth-modal[hidden] {
+        display: none;
+      }
+      #auth-modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        background: var(--scrim);
+      }
+      .auth-panel {
+        background: var(--surface);
+        color: var(--fg);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        width: 100%;
+        max-width: 380px;
+        position: relative;
+      }
+      .auth-panel h2 {
+        margin: 0 0 1rem;
+        font-size: 1.25rem;
+      }
+      .auth-field {
+        display: block;
+        margin-bottom: 0.85rem;
+      }
+      .auth-field span {
+        display: block;
+        font-size: 0.82rem;
+        font-weight: 600;
+        margin-bottom: 0.3rem;
+      }
+      .auth-field input {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px avoids iOS zooming the page on focus. */
+        font-size: 16px;
+      }
+      /* Uses the same matched-pair theme variables as everything else on this
+         page, so it follows dark/light rather than pinning one scheme's colour
+         onto the other's background. */
+      .auth-consent {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        margin: 0 0 0.85rem;
+        font-size: 0.82rem;
+        line-height: 1.4;
+        color: var(--fg);
+        cursor: pointer;
+      }
+      .auth-consent input {
+        margin-top: 0.15rem;
+        flex-shrink: 0;
+      }
+      .auth-consent a {
+        color: var(--primary-text);
+      }
+      .auth-submit {
+        width: 100%;
+        margin-top: 0.35rem;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .auth-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      #auth-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        border-radius: var(--radius);
+        padding: 0.55rem 0.7rem;
+        font-size: 0.85rem;
+        margin-bottom: 0.85rem;
+      }
+      #auth-error[hidden] {
+        display: none;
+      }
+      /* The password rules under the field, before the first try. */
+      .auth-rules {
+        margin: -0.5rem 0 0.85rem;
+        font-size: 0.82rem;
+        color: var(--fg-muted);
+      }
+      .auth-forgot {
+        margin: -0.35rem 0 0.85rem;
+        font-size: 0.85rem;
+      }
+      /* Grown like .auth-linkbtn below, and for the same reason. */
+      .auth-forgot a {
+        display: inline-block;
+        padding: 0.5rem 0;
+        margin: -0.5rem 0;
+        color: var(--primary-text);
+      }
+      .auth-switch {
+        margin: 0.9rem 0 0;
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+        text-align: center;
+      }
+      /* The modal's only login <-> register switch. `font: inherit` pulls in the
+         parent <p>'s 0.85rem and body's 1.55 line-height, and with no padding
+         that was the whole box: a 21px-tall thumb target for the registration
+         entry point. The padding grows the hit box to ~40px; the equal negative
+         margin keeps the margin box its original height, so the sentence it sits
+         in does not reflow. */
+      .auth-linkbtn {
+        background: none;
+        border: none;
+        padding: 0.6rem 0.3rem;
+        margin: -0.6rem -0.3rem;
+        color: var(--primary-text);
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: underline;
+      }
+      /* Smooth-scroll the "Request access" CTA down to the form, but honour a
+         reduced-motion preference (a long jump-scroll is a vestibular trigger). */
+      html {
+        scroll-behavior: smooth;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+      /* Anchor target: don't tuck the heading under the top edge on jump. */
+      #access {
+        scroll-margin-top: 1.5rem;
+      }
+      .access-form {
+        max-width: 420px;
+      }
+      .access-form textarea {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        border-radius: var(--radius);
+        border: 1px solid var(--line-strong);
+        background: var(--surface);
+        color: var(--fg);
+        font-family: inherit;
+        /* 16px, same iOS anti-zoom reason as .auth-field input above. */
+        font-size: 16px;
+        resize: vertical;
+      }
+      #access-submit {
+        width: 100%;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      #access-submit[disabled] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      .form-status {
+        border-radius: var(--radius);
+        padding: 0.7rem 0.9rem;
+        font-size: 0.9rem;
+        margin-bottom: 0.9rem;
+        max-width: 420px;
+      }
+      .form-status[hidden] {
+        display: none;
+      }
+      .form-status-error {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+      }
+      .form-status-success {
+        background: var(--primary-soft);
+        color: var(--fg);
+      }
+
+      /* Sized in px rather than by padding around the glyph. This is the only
+         button on the page that never pins a font-family (its siblings all set
+         `font-family: inherit`), so its width was the advance of U+00D7 in
+         whatever font the UA picked — 25.9px on Arial, i.e. 1.9px over the WCAG
+         2.2 minimum, decided by a metric the page does not control. */
+      #auth-close {
+        position: absolute;
+        top: 0.5rem;
+        right: 0.6rem;
+        background: none;
+        border: none;
+        color: var(--fg-muted);
+        font-family: inherit;
+        font-size: 1.4rem;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        cursor: pointer;
+      }
+
+      @media (max-width: 640px) {
+        h1 {
+          font-size: 1.65rem;
+        }
+        .pricing-grid {
+          grid-template-columns: 1fr;
+        }
+        section {
+          padding: 2.25rem 0;
+        }
+        /* Phone floor for form fields, mirroring src/index.css — iOS zooms the
+           whole viewport when a focused field renders below 16px and never
+           zooms back out. The two rules above that already pin 16px
+           (.auth-field input, .access-form textarea) are CONTAINER-scoped, so
+           they cover today's four fields only by markup coincidence: the access
+           form's email input is saved by sitting in a label classed for the
+           *modal*. A <select> anywhere, a <textarea> in .auth-field, or an
+           <input> in .access-form outside that label would match nothing and
+           fall to the UA default (~13.3px) — the exact shape of the bug #365
+           fixed in the SPA. This element-level rule is the backstop.
+
+           NO `!important` here, unlike src/index.css: that one exists only
+           because the React app is 100% inline `style={}` and had to outrank
+           it. Nothing on this page carries an inline style, and this selector
+           already outranks both container rules on specificity anyway. Keeping
+           index.css's the project's only one is deliberate. */
+        input:not([type="checkbox"]):not([type="radio"]),
+        select,
+        textarea {
+          font-size: 16px;
+          min-height: 40px;
+        }
+      }
+    </style>
+    <!-- What only this page has: the tables and the print view. Colours only through the brand's variables. -->
+    <style>
+      main a:not(.btn) {
+        color: var(--primary-text);
+      }
+      #hero {
+        padding-top: 1rem;
+      }
+      #hero + section {
+        border-top: none;
+        padding-top: 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        padding: 0.55rem 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+        font-weight: 400;
+        line-height: 1.35;
+      }
+      thead th {
+        padding-top: 0;
+        border-bottom-color: var(--line-strong);
+        font-size: 0.85rem;
+        color: var(--fg-muted);
+      }
+      td,
+      thead th + th {
+        width: 5rem;
+        padding-left: 0.5rem;
+        text-align: right;
+      }
+      tbody th[scope="rowgroup"] {
+        padding-top: 1.1rem;
+        font-weight: 700;
+      }
+      @media (max-width: 480px) {
+        td,
+        thead th + th {
+          width: 3.1rem;
+        }
+      }
+      #vejce td,
+      #vejce thead th + th {
+        width: 7.5rem;
+      }
+      table + p {
+        margin-top: 1rem;
+      }
+      td {
+        font-weight: 600;
+      }
+      .btn-big {
+        font-size: 1.125rem;
+        padding: 0.95rem 1.75rem;
+      }
+      /* On paper, for the fridge door: the tables and where they come from. */
+      @media print {
+        :root {
+          color-scheme: light;
+          --bg: Canvas;
+          --surface: Canvas;
+          --line: GrayText;
+          --fg: CanvasText;
+          --fg-muted: CanvasText;
+          --primary-text: CanvasText;
+        }
+        body {
+          font-size: 10.5pt;
+          line-height: 1.4;
+        }
+        .wrap {
+          max-width: none;
+          padding: 0;
+        }
+        .site-head,
+        #start,
+        #access,
+        footer,
+        #auth-modal {
+          display: none;
+        }
+        section {
+          padding: 0.5rem 0;
+        }
+        th,
+        td {
+          padding: 0.15rem 0;
+        }
+        h2 {
+          break-after: avoid;
+        }
+        tr {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="wrap site-head">
+      <p class="wordmark">Mealbot</p>
+    </header>
+    <!-- data-count-as: the name the step counter files a visit under when its
+         link has no campaign tags (src/landing/countStep.ts). -->
+    <main class="wrap" data-count-as="kolik-vazi-cibule-mrkev-a-vejce">
+      <section id="hero">
+        <h1>Kolik váží cibule, mrkev, brambora nebo vejce</h1>
+        <p class="muted">
+          Střední cibule váží oloupaná asi 110&nbsp;g, mrkev 60&nbsp;g, brambora 100&nbsp;g, rajče 125&nbsp;g a&nbsp;paprika 120&nbsp;g.
+          Stroužek česneku má 3&nbsp;g a&nbsp;vejce velikosti M&nbsp;bez skořápky 50&nbsp;g.
+        </p>
+      </section>
+
+      <section id="tabulka">
+        <h2 id="tabulka-h">Malý, střední a&nbsp;velký kus</h2>
+        <table aria-labelledby="tabulka-h">
+          <thead>
+            <tr><th scope="col">Gramů na kus</th><th scope="col">Malý</th><th scope="col">Střední</th><th scope="col">Velký</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="4">Zelenina</th></tr>
+            <tr><th scope="row">Cibule</th><td>70</td><td>110</td><td>150</td></tr>
+            <tr><th scope="row">Jarní cibulka</th><td>5</td><td>15</td><td>25</td></tr>
+            <tr><th scope="row">Mrkev</th><td>50</td><td>60</td><td>70</td></tr>
+            <tr><th scope="row">Brambora</th><td>55</td><td>100</td><td>210</td></tr>
+            <tr><th scope="row">Rajče</th><td>90</td><td>125</td><td>180</td></tr>
+            <tr><th scope="row">Paprika</th><td>75</td><td>120</td><td>165</td></tr>
+            <tr><th scope="row">Cuketa</th><td>120</td><td>195</td><td>325</td></tr>
+            <tr><th scope="row">Žampion</th><td>10</td><td>18</td><td>23</td></tr>
+            <tr><th scope="row">Řapík celeru</th><td>15</td><td>40</td><td>65</td></tr>
+            <tr><th scope="row">Květák</th><td>265</td><td>590</td><td>840</td></tr>
+            <tr><th scope="row">Hlávkové zelí</th><td>715</td><td>910</td><td>1250</td></tr>
+            <tr><th scope="row">Ledový salát</th><td>325</td><td>540</td><td>755</td></tr>
+          </tbody>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="4">Ovoce</th></tr>
+            <tr><th scope="row">Jablko</th><td>150</td><td>180</td><td>225</td></tr>
+            <tr><th scope="row">Hruška</th><td>150</td><td>180</td><td>230</td></tr>
+            <tr><th scope="row">Banán</th><td>100</td><td>120</td><td>135</td></tr>
+            <tr><th scope="row">Pomeranč</th><td>95</td><td>130</td><td>185</td></tr>
+            <tr><th scope="row">Mandarinka</th><td>75</td><td>90</td><td>120</td></tr>
+            <tr><th scope="row">Broskev</th><td>130</td><td>150</td><td>175</td></tr>
+            <tr><th scope="row">Jahoda</th><td>7</td><td>12</td><td>18</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Všechno je váha toho, co přijde do hrnce, tedy bez slupky, jádřince a&nbsp;pecky, pokud se nejedí.
+        </p>
+      </section>
+
+      <section id="jeden">
+        <h2 id="jeden-h">Jeden běžný kus</h2>
+        <table aria-labelledby="jeden-h">
+          <thead>
+            <tr><th scope="col">Potravina</th><th scope="col">Gramů</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="2">Zelenina</th></tr>
+            <tr><th scope="row">Stroužek česneku</th><td>3</td></tr>
+            <tr><th scope="row">Celá hlavička česneku</th><td>45</td></tr>
+            <tr><th scope="row">Pórek, bílá a&nbsp;světlá část</th><td>90</td></tr>
+            <tr><th scope="row">Kořen petržele</th><td>90</td></tr>
+            <tr><th scope="row">Bulva celeru</th><td>545</td></tr>
+            <tr><th scope="row">Červená řepa, průměr 5&nbsp;cm</th><td>80</td></tr>
+            <tr><th scope="row">Batát</th><td>130</td></tr>
+            <tr><th scope="row">Salátová okurka</th><td>300</td></tr>
+            <tr><th scope="row">Lilek</th><td>285</td></tr>
+            <tr><th scope="row">Brokolice</th><td>395</td></tr>
+            <tr><th scope="row">Fenykl</th><td>235</td></tr>
+            <tr><th scope="row">Cherry rajče</th><td>17</td></tr>
+            <tr><th scope="row">Zrna z jednoho klasu kukuřice</th><td>100</td></tr>
+          </tbody>
+          <tbody>
+            <tr><th scope="rowgroup" colspan="2">Ovoce</th></tr>
+            <tr><th scope="row">Citron bez kůry</th><td>85</td></tr>
+            <tr><th scope="row">Šťáva z jednoho citronu</th><td>48</td></tr>
+            <tr><th scope="row">Limetka</th><td>65</td></tr>
+            <tr><th scope="row">Avokádo</th><td>200</td></tr>
+            <tr><th scope="row">Kiwi</th><td>70</td></tr>
+            <tr><th scope="row">Mango</th><td>335</td></tr>
+            <tr><th scope="row">Ananas</th><td>905</td></tr>
+            <tr><th scope="row">Švestka</th><td>65</td></tr>
+            <tr><th scope="row">Meruňka</th><td>35</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Šťáva z&nbsp;jednoho citronu jsou asi tři lžíce.
+        </p>
+      </section>
+
+      <section id="vejce">
+        <h2 id="vejce-h">Vejce podle velikosti</h2>
+        <table aria-labelledby="vejce-h">
+          <thead>
+            <tr><th scope="col">Velikost</th><th scope="col">Se skořápkou</th><th scope="col">Bez ní</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">S</th><td>do 53&nbsp;g</td><td>do 47&nbsp;g</td></tr>
+            <tr><th scope="row">M</th><td>53 až 63&nbsp;g</td><td>asi 50&nbsp;g</td></tr>
+            <tr><th scope="row">L</th><td>63 až 73&nbsp;g</td><td>asi 60&nbsp;g</td></tr>
+            <tr><th scope="row">XL</th><td>od 73&nbsp;g</td><td>od 64&nbsp;g</td></tr>
+          </tbody>
+        </table>
+        <p>
+          Bílek má asi 33&nbsp;g a&nbsp;žloutek 17&nbsp;g. Když americký recept chce vejce „large“, myslí tím 50&nbsp;g
+          bez skořápky, takže vezměte naše M.
+        </p>
+      </section>
+
+      <section id="start">
+        <h2>Ať to nemusíte převádět</h2>
+        <p>
+          Aplikace Mealbot naplánuje jídla na týden z&nbsp;toho, co máte doma. V&nbsp;nastavení si zapnete kusy
+          a&nbsp;v&nbsp;receptu pak stojí „cibule 2&nbsp;ks“ místo „cibule 220&nbsp;g“. Vejce píše v&nbsp;kusech vždycky.
+          <a href="/cs">Jak Mealbot funguje</a>
+        </p>
+        <!-- Same contract as #cta-primary on /cs: a real link to /app while
+             registration is open (works with no JS) that opens the register
+             dialog; cta.ts makes it an in-page anchor to the request form only
+             when /api/config says registration is closed. -->
+        <a id="cta-primary" class="btn btn-primary btn-big" href="/app">Vyzkoušet 10 dní zdarma</a>
+        <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Kartu zadáte až po registraci, při spuštění zkušební doby. Po ní se strhne první platba. Předplatné stojí 4,99&nbsp;€ měsíčně, nebo 35,88&nbsp;€ za rok. Zrušit můžete kdykoli.</p>
+      </section>
+
+      <section id="ubytek">
+        <h2 id="ubytek-h">Kolik koupit, když recept chce 500&nbsp;g očištěné</h2>
+        <table aria-labelledby="ubytek-h">
+          <thead>
+            <tr><th scope="col">Potravina</th><th scope="col">Ubude</th><th scope="col">Kupte</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Cibule</th><td>15&nbsp;%</td><td>590&nbsp;g</td></tr>
+            <tr><th scope="row">Mrkev</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Brambory nové</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Brambory v zimě</th><td>35&nbsp;%</td><td>770&nbsp;g</td></tr>
+            <tr><th scope="row">Celer</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Petržel</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Pórek</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Paprika</th><td>25&nbsp;%</td><td>670&nbsp;g</td></tr>
+            <tr><th scope="row">Salátová okurka</th><td>20&nbsp;%</td><td>630&nbsp;g</td></tr>
+            <tr><th scope="row">Dýně</th><td>35&nbsp;%</td><td>770&nbsp;g</td></tr>
+            <tr><th scope="row">Květák</th><td>15&nbsp;%</td><td>590&nbsp;g</td></tr>
+            <tr><th scope="row">Brokolice</th><td>10&nbsp;%</td><td>560&nbsp;g</td></tr>
+            <tr><th scope="row">Rajčata</th><td>10&nbsp;%</td><td>560&nbsp;g</td></tr>
+            <tr><th scope="row">Jablka</th><td>35&nbsp;%</td><td>770&nbsp;g</td></tr>
+            <tr><th scope="row">Banány</th><td>40&nbsp;%</td><td>840&nbsp;g</td></tr>
+            <tr><th scope="row">Pomeranče</th><td>25&nbsp;%</td><td>670&nbsp;g</td></tr>
+          </tbody>
+        </table>
+        <p>
+          U&nbsp;jiného množství poměr zůstává: na 250&nbsp;g oloupaných brambor kupte v&nbsp;zimě 385&nbsp;g.
+        </p>
+      </section>
+
+      <section id="brambory">
+        <h2>Proč brambory raději zvážit</h2>
+        <p>
+          U&nbsp;brambor se tabulky liší nejvíc. V&nbsp;norské má střední brambora 55&nbsp;g a&nbsp;velká 100&nbsp;g,
+          v&nbsp;americké má střední 213&nbsp;g. Čtyři malé tak váží stejně jako jedna na pečení.
+          Na jednoho dospělého počítejte 260&nbsp;g, další jídla najdete v&nbsp;tabulce
+          <a href="/cs/kolik-ryze-testovin-a-masa-na-osobu">kolik rýže, těstovin a&nbsp;masa na osobu</a>.
+        </p>
+      </section>
+
+      <section id="puvod">
+        <h2>Odkud čísla jsou</h2>
+        <p>
+          Kusy jsou z&nbsp;tabulek
+          <a href="https://fdc.nal.usda.gov/food-details/170000/measures" rel="noopener">amerického ministerstva zemědělství</a>.
+          Hlavička česneku, petržel, bulva celeru, lilek, brokolice a&nbsp;dvě menší brambory jsou z&nbsp;norské tabulky
+          <a href="https://www.matvaretabellen.no/en/" rel="noopener">Matvaretabellen</a> (obojí anglicky). Větší čísla
+          jsme zaokrouhlili na pět gramů.
+        </p>
+        <p>
+          Kolik ubude čištěním, uvádí
+          <a href="https://szu.gov.cz/wp-content/uploads/2023/11/Radce_skolni_jidelny3_web2_2017.pdf" rel="noopener">Rádce školní jídelny 3</a>
+          Státního zdravotního ústavu (strany 61 a&nbsp;62). Nákup je z&nbsp;toho dopočítaný a&nbsp;zaokrouhlený nahoru.
+          Velikosti vajec platí v&nbsp;celé Evropské unii, váha bez skořápky počítá s&nbsp;tím, že skořápka je 12&nbsp;% vejce.
+        </p>
+        <p>
+          České kusy se mohou lišit, tabulka je vodítko. Našli jste v&nbsp;ní chybu? Napište nám na
+          <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>.
+        </p>
+      </section>
+
+      <section id="access">
+        <h2 id="access-heading">Máte otázku, než začnete?</h2>
+        <p id="access-intro">
+          Registrace je otevřená, použijte tlačítko „Vyzkoušet 10 dní zdarma“ výše. Pokud se chcete nejdříve na něco zeptat,
+          nechte nám e-mail a ozveme se.
+        </p>
+
+        <!-- No JS: hide the form entirely. Without this it would native-submit
+             to a dead end, and a GET submit would serialize the visitor's
+             email and the allergy/diet details we explicitly ask for into the
+             URL, the nginx access log and their browser history. The
+             always-visible "Prefer email?" line below the form is the no-JS
+             path — no separate fallback button needed. -->
+        <noscript>
+          <style>
+            #access-form { display: none; }
+          </style>
+        </noscript>
+
+        <!-- method=post so that even a JS *error* (rather than JS being off)
+             can't serialize these fields into the query string. -->
+        <form id="access-form" class="card access-form" method="post" action="#access">
+          <label class="auth-field" for="access-email">
+            <span>E-mail</span>
+            <input
+              type="email"
+              id="access-email"
+              name="email"
+              autocomplete="email"
+              required
+              maxlength="254"
+              placeholder="vas@email.cz"
+            />
+          </label>
+          <label class="auth-field" for="access-message">
+            <span>Chcete nám ještě něco sdělit? <span class="muted">(nepovinné)</span></span>
+            <textarea
+              id="access-message"
+              name="message"
+              rows="3"
+              maxlength="2000"
+              placeholder="Třeba kolik vás doma je nebo co rádi vaříte"
+            ></textarea>
+          </label>
+          <button type="submit" id="access-submit" class="btn btn-primary">Odeslat žádost</button>
+          <!-- BELOW the button on purpose: an error appearing above it would
+               shove the button out from under the cursor mid-click (the CLS
+               rule in .claude/rules/frontend.md). -->
+          <div id="access-error" class="form-status form-status-error" role="alert" hidden></div>
+        </form>
+
+        <div id="access-status" class="form-status form-status-success" role="status" tabindex="-1" hidden></div>
+
+        <p class="muted" style="font-size: 0.8rem; margin-top: 0.75rem;">
+          Vaši adresu použijeme jen k odpovědi ohledně přístupu. Raději e-mailem?
+          <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p class="muted" style="font-size: 0.85rem;">
+        Kontakt: <a href="mailto:info@trymealbot.com">info@trymealbot.com</a>
+        &middot;
+        <a href="/cs/privacy">Zásady ochrany osobních údajů</a>
+        &middot;
+        <a href="/cs/terms">Obchodní podmínky</a>
+      </p>
+    </footer>
+
+    <!-- Login / register dialog. Inert without JS — the CTAs above are real
+         links to /app, where the SPA's own auth form lives — so this markup
+         being present costs a no-JS visitor nothing. -->
+    <div id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title" hidden>
+      <div class="auth-panel">
+        <button type="button" id="auth-close" aria-label="Zavřít">&times;</button>
+        <h2 id="auth-modal-title">Přihlásit se</h2>
+
+        <div id="auth-error" role="alert" hidden></div>
+
+        <!-- Two forms, one per flow, and authModal.ts shows one at a time.
+             Password managers classify a form when the page loads, so one
+             form whose autocomplete flips at runtime stays a "login" to them:
+             Chrome then offers saved passwords on sign-up instead of a new
+             strong one. Chromium's guidance: never combine registration and
+             login in one form. Names and autocomplete are fixed per form. -->
+        <form id="auth-form" novalidate>
+          <label class="auth-field" for="auth-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-password"
+              name="current-password"
+              autocomplete="current-password"
+              required
+            />
+          </label>
+          <p class="auth-forgot"><a href="/app?forgot=1">Zapomněli jste heslo?</a></p>
+          <button type="submit" id="auth-submit" class="btn btn-primary auth-submit">Přihlásit se</button>
+        </form>
+        <form id="auth-register-form" novalidate hidden>
+          <label class="auth-field" for="auth-register-email">
+            <span>E-mail</span>
+            <input type="email" id="auth-register-email" name="email" autocomplete="username" required />
+          </label>
+          <label class="auth-field" for="auth-new-password">
+            <span>Heslo</span>
+            <input
+              type="password"
+              id="auth-new-password"
+              name="new-password"
+              autocomplete="new-password"
+              aria-describedby="auth-password-rules"
+              required
+            />
+          </label>
+          <p id="auth-password-rules" class="auth-rules">Aspoň 8 znaků, velké i malé písmeno a číslice.</p>
+          <!-- The affirmative consent the server records. Unticked by
+               default — a pre-ticked box is not consent — and both links open
+               in a new tab so reading them cannot cost a half-filled form. -->
+          <label class="auth-consent" for="auth-accept-terms">
+            <input type="checkbox" id="auth-accept-terms" name="accept_terms" />
+            <span>
+              Je mi alespoň 18 let a souhlasím s
+              <a href="/cs/terms" target="_blank" rel="noopener">Obchodními podmínkami</a>
+              a
+              <a href="/cs/privacy" target="_blank" rel="noopener">Zásadami ochrany osobních údajů</a>.
+            </span>
+          </label>
+          <button type="submit" id="auth-register-submit" class="btn btn-primary auth-submit">Vytvořit účet</button>
+        </form>
+
+        <p class="auth-switch">
+          <span id="auth-switch-prompt">Nemáte účet?</span>
+          <button type="button" id="auth-switch" class="auth-linkbtn">Vytvořte si ho</button>
+        </p>
+      </div>
+    </div>
+
+    <!-- Carries a link's campaign tags over the links within the site. -->
+    <script src="/lang-redirect.js" defer></script>
+    <script type="module" src="/src/landing/main.ts"></script>
+  </body>
+</html>
