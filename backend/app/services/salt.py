@@ -30,7 +30,7 @@ _PINCH: Final = re.compile(r"(?P<two>2 )?(?:(?P<cz>špet\w+)|(?P<sk>štip\w+)|(?
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
 _SERVES: Final = re.compile(r"(?:serve|ladle|garnish|plate|divide|spoon|podávejte|podávajte|rozdělte|rozdeľte|nalijte do (?:misek|misiek|talířů)|dobrou chuť|dobrú chuť)\b", re.IGNORECASE)
 _TASTED: Final = re.compile(r"ochutn|dle chuti|podle chuti|podľa chuti|\btaste\b", re.IGNORECASE)
-_SWEET: Final = re.compile(r"\b(?:cukr\w*|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|sugar|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
+_SWEET: Final = re.compile(r"\b(?:cukr(?!ov[áéýo]\w* (?:kukuřic|hrách|hráš|řep))\w*|sugar(?! (?:snap|pea|beet))|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
 #: Above this share of the weight the sugar makes a dish sweet; below it, it is in the cabbage.
 _SWEET_DISH: Final = 0.03
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
