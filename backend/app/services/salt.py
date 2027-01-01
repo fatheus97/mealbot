@@ -30,7 +30,9 @@ _PINCH: Final = re.compile(r"(?P<two>2 )?(?:(?P<cz>špet\w+)|(?P<sk>štip\w+)|(?
 _IN_WATER: Final = re.compile(r"\bvod[auyě]|\bvodou|\bwater", re.IGNORECASE)
 _SERVES: Final = re.compile(r"(?:serve|ladle|garnish|plate|divide|spoon|podávejte|podávajte|rozdělte|rozdeľte|nalijte do (?:misek|misiek|talířů)|dobrou chuť|dobrú chuť)\b", re.IGNORECASE)
 _TASTED: Final = re.compile(r"ochutn|dle chuti|podle chuti|podľa chuti|\btaste\b", re.IGNORECASE)
-_SWEET: Final = re.compile(r"\b(?:cuk[er]\w*|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|sugar|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
+_SWEET: Final = re.compile(r"\b(?:cukr\w*|med|medu|džem\w*|kaka\w+|čokolád\w*|javor\w*|sugar|honey|jam|cocoa|chocolate|maple)\b", re.IGNORECASE)
+#: Above this share of the weight the sugar makes a dish sweet; below it, it is in the cabbage.
+_SWEET_DISH: Final = 0.03
 _SENTENCE: Final = re.compile(r"[^.;]*(?:\.\d[^.;]*)*[.;]?")
 #: A pinch is half a gram, in teaspoons.
 _PINCHED: Final = 0.5 / 6
@@ -78,7 +80,9 @@ def taste_a_main(meals: Iterable[PlannedMeal]) -> None:
     teaspoon is right for eggs and toast and little for a pound of potatoes."""
     for meal in meals:
         said = " ".join(meal.steps)
-        if meal.meal_type not in MAIN_MEALS or _TASTED.search(said) or any(_SWEET.search(ing.name) for ing in meal.ingredients):
+        sugar = sum(ing.quantity_grams for ing in meal.ingredients if _SWEET.search(ing.name))
+        sweet = sugar > _SWEET_DISH * sum(ing.quantity_grams for ing in meal.ingredients)
+        if meal.meal_type not in MAIN_MEALS or _TASTED.search(said) or sweet:
             continue
         if amount := _SPOON.search(said) or _PINCH.search(said):
             meal.steps = _tasted(meal.steps, "en" if amount["en"] else "sk" if amount["sk"] else "cz")
