@@ -265,7 +265,7 @@ def _salted(recordings: Sequence[Recording]) -> list[Number]:
         for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
             if row["as_written"] == "HIGH" and meals:
                 asked = meals[row["name"].lower()]
-                salty.count(not re.search("ochutn|Taste", _tidied(*asked).steps[-1]), row["name"])
+                salty.count(not re.search("ochutn|Taste", " ".join(_tidied(*asked).steps[-2:])), row["name"])
     return [salty]
 
 

@@ -395,7 +395,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 18005,"Coffee, powder, instant",291,1230,18.5,1.1,41.9,0,20,0,0,,0,D
 18009,"Mineral sparkling water, bottled, lightly mineralized (average)",0.0036,0.015,0,0,0.00091,0,0,0,0,0,0,D
 18010,"Lemonade, with sugar(s)",33,140,0.000022,0.000021,8.24,0,0.14,8.22,0,0,1,A
-18011,Coconut water,11.8,49.8,0.25,0,3.33,0.7,0,2.48,0,0.051,1,A
 18017,"Syrup, to be diluted, with sugar(s)",252,1070,0.25,0,62.5,0,0,58.8,0,0.45,1,A
 18018,"Cola, with sugar(s)",40.1,170,0.000026,0.000023,10,0,0.000057,10,0,,0,A
 18041,Coconut milk,199,821,1.94,19.2,4.29,0,0.75,2.5,0,0,0,C
@@ -403,8 +402,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 18071,"Espresso coffee non instant coffee, no added sugars, ready-to-drink",6.54,27.5,0.25,0.2,1.16,0,0,0,0,0.033,1,D
 18100,"Cocoa powder, no added sugars, powder, instant",387,1610,22.4,20.6,11.6,0,29.5,0.9,0,2.4,1,A
 18101,"Cocoa or chocolate powder, for beverages, with sugar(s)",379,1600,6.65,3.29,75.6,0,10.5,67.9,0,,0,A
-18107,"Almond drink, plain, no added sugars, not fortified, prepacked",35.8,148,1.06,3.2,0.68,0,0,0,0,0.019,1,B
-18111,"Almond drink, prepacked (average)",35.8,148,1.06,3.2,0.68,0,0,0,0,0.019,1,D
 18112,"Plant-based drink, prepacked (average)",43.6,182,2.91,2.33,2.38,0.0025,0.63,1.32,0,0.12,0,D
 18154,"Black tea, brewed, no added sugars",1.26,5.36,0,0.007,0.3,0,0,0,0,0,0,D
 18155,"Green tea, brewed, no added sugars",5.1,21.7,0,0,1.09,0,0,,0,0.25,0,A
@@ -489,7 +486,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20084,"Garden peas, frozen, raw",77.9,328,5.86,0.4,9.5,,6.45,3.75,0,,0,C
 20085,"Sweet pepper, green, raw",22.5,93.9,0.81,0,3.43,0,3.2,3,0,0.27,1,A
 20087,"Sweet pepper, red, raw",33.6,141,1.06,0,5.98,1,3.2,4.8,0,0.45,1,A
-20089,"Radish, black, raw",28.2,119,0.94,0,5.52,0,1.2,4.3,0,0.0042,1,A
 20091,"Beetroot, raw",40.2,169,1.61,0.17,6.34,,2.8,6.34,0,0.43,0,C
 20093,"Garden peas and carrots, canned, drained",53.8,227,2.52,0.37,8.58,0.039,3.08,3.32,0,,0,C
 20097,"Shallot, raw",61.7,261,1.81,0,12.2,0,2.6,3.3,0,0.2,1,A
@@ -508,7 +504,6 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 20167,"Chinese cabbage (nappa cabbage), raw",16.4,69.2,1.25,0.2,2.1,,0.73,0.82,0,,0,D
 20168,"Sweet pepper, yellow, raw",29.4,124,0.94,0.3,4.73,0,1.2,4.3,0,1.1,1,A
 20169,"Tomato flesh without skin, canned",22.6,95.1,1.2,0,3.63,0,1.8,3.2,0,0.45,1,A
-20170,"Tomato puree, canned",47.6,202,1.5,0.2,8.42,0.011,1.6,3.3,0,1,0,D
 20171,"Cos or romaine lettuce, raw",17.2,71.8,1.23,0.3,1.35,,2.1,1.19,0,,0,D
 20172,"Tomato, cherry, raw",31.8,135,1.31,0,5.62,0,1.2,4.8,0,0.56,1,B
 20173,"Snow pea, raw",43,181,2.8,0.2,6.2,,2.6,4,0,,0,D
@@ -620,14 +615,13 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 26035,"European pilchard or sardine, in tomato sauce, canned, drained",194,811,20.2,11.6,1.83,0,1,0.5,0,,0,C
 26036,"Salmon, raw, farmed",193,806,20.5,12.4,0,0,0,0,0,0,1,B
 26037,"Salmon, smoked",184,768,22.2,10.5,0.13,0,0.26,0.13,0,0,0,A
-26039,"Tuna, canned in brine, drained",143,602,26.8,3.94,0,0,0,0,0,0,0,C
 26040,"European pilchard or sardine, in olive oil, canned, drained",224,936,23.3,14.5,0.11,0,0,0,0,0,0,A
 26043,"Cod, raw",77.4,328,18.1,0.57,0,0,0,0,0,0,1,B
 26044,"European hake, raw",82.6,349,17.6,1.35,0,0,0,0,0,0,1,D
 26046,"Surimi, on sticks, in slices or grated, crab flavour",117,492,7.54,4.33,11.8,0,0.73,2.71,0,0,1,A
 26051,"Mackerel, raw",198,823,18.1,13.5,0.93,0,0,0,0,0,1,B
-26053,"Tuna, raw",155,654,24,5.38,2.72,0,0,0,0,0,1,D
 26055,"European plaice, raw",88.6,375,20,0.94,0,0,0,0,0,0,1,B
+26064,"Yellowfin tuna, raw",112,476,25,0.94,1,0,0,0,0,0,1,D
 26065,"European pilchard or sardine, raw",160,671,19.5,9.17,0,0,0,0,0,0,1,D
 26082,"Swordfish, raw",134,560,18.9,5.97,1,0,0,0,0,0,1,D
 26087,"Mackerel, smoked",289,1200,19.8,22.9,0.92,0,0,0,0,0,1,D
@@ -651,13 +645,12 @@ alim_code,name,kcal,kj,protein,fat,carbohydrate,polyols,fibre,sugars,alcohol,org
 27024,"Pike-perch, raw",87.2,369,18.3,1.08,1.06,0,0,0,0,0,1,D
 27029,"Trout, smoked, farmed",171,717,22.3,7.69,3.17,0,0.28,0.21,0,0,0,B
 28001,"Pork, shoulder, raw",178,743,18.9,11.2,0.38,0,0,0,0,0,0,D
-28002,"Pork, belly, raw",253,1050,17,20.5,0,0,0,0,0,0,1,D
 28100,"Pork, chop, raw",164,687,19.8,9.3,0.38,0,0,0,0,0,0,D
 28204,"Pork, filet mignon, raw",123,519,21.2,4.09,0.4,0,0,0,0,0,0,D
 28302,"Pork, loin, raw",238,987,17.1,18.8,0.1,0,0,0,0,0,0,D
 28460,"Pork, ham escalope, raw",129,541,21.5,4.76,0,0,0,0,0,0,0,D
 28473,"Pork, way leg, without rind, fat and bone, raw",141,592,20.9,6.3,0.28,0,0,0.28,0,0,0,A
-28476,"Pork, 80/20 trimming, raw",293,1210,17.3,24.7,0.26,0,0,0.26,0,0,0,A
+28479,"Pork, belly, flank removed, raw",323,1340,15.9,28.7,0.22,0,0,0.22,0,0,0,A
 28480,"Pork, eye of shortloin, raw",146,615,22.3,6.2,0.37,0,0,0.37,0,0,0,A
 28502,"Pork belly, cured, smoked, raw",303,1250,15.6,26.1,0.79,0,1,0.75,0,0,0,A
 28803,"Cooked ham, smoked",135,569,20,5.8,0.79,0,0.1,0.62,0,0,0,A

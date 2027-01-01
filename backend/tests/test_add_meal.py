@@ -547,6 +547,8 @@ def test_only_the_last_tries_are_remembered() -> None:
     ({"špagety": 200, "rajčatová passata": 400}, "špagety"),
     ({"mléko": 800, "ovesné vločky": 120, "banány": 200}, "ovesné vločky"),
     ({"olivový olej": 30}, None),
+    # Kimchi has its figures from the American table, and is a vegetable by them too.
+    ({"rýže": 150, "kimchi": 200}, "rýže"),
     # Grated over the plate, and with more protein than what is under it.
     ({"špagety": 200, "parmezán": 60, "vejce": 120, "slanina": 100}, "slanina"),
 ])

@@ -34,13 +34,18 @@ def _salt(meal: PlannedMeal) -> float:
 ])
 def test_the_teaspoon_becomes_a_pinch(foods: dict[str, float], step: str, read: str, salt: float) -> None:
     meal = _after(foods, step, "Podávejte" if "sůl" in foods else "Serve.")
-    assert meal.steps == [read, f"Podávejte. {CZ}" if "sůl" in foods else f"Serve. {EN}"]
+    assert meal.steps == [f"{read} {CZ if 'sůl' in foods else EN}", "Podávejte" if "sůl" in foods else "Serve."]
     assert _salt(meal) == salt
 
 
 def test_a_half_spoon_more_and_a_cheerful_end() -> None:
     meal = _after({"vývar": 1000, "sůl": 6}, "Zalijte vývarem a přidejte 1,5 lžičky soli.", "Dobrou chuť!")
-    assert meal.steps == ["Zalijte vývarem a přidejte špetku soli.", f"Dobrou chuť. {CZ}"]
+    assert meal.steps == [f"Zalijte vývarem a přidejte špetku soli. {CZ}", "Dobrou chuť!"]
+
+
+def test_it_is_tasted_before_it_is_on_the_plates() -> None:
+    meal = _after({"chicken broth": 1000, "salt": 6}, "Add the broth and 1 teaspoon of salt.", "Simmer for 20 minutes!", "Ladle into bowls and serve.")
+    assert meal.steps[1:] == ["Simmer for 20 minutes. Taste the dish and add salt if it needs any.", "Ladle into bowls and serve."]
 
 
 def test_the_list_never_goes_up() -> None:
