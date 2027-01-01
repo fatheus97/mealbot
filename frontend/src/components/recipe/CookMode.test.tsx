@@ -197,7 +197,7 @@ describe('CookMode translation', () => {
     expect(screen.getByRole('button', { name: 'Zpět' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Další' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Postup vaření' })).toHaveAttribute('aria-valuetext', 'Krok 1 z 3');
-    expect(screen.getByRole('region', { name: 'Teplota uvnitř' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Teplota uvnitř jídla' })).toBeInTheDocument();
   });
 });
 
@@ -355,6 +355,13 @@ describe('CookMode', () => {
     expect(screen.getByRole('heading', { name: 'Tomato Soup' })).toHaveClass(styles.title);
   });
 
+  it('speaks of a time to tap only in a step that has one', () => {
+    renderCookMode();
+    expect(screen.getByText('Set a timer:')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(screen.getByText('Tap a time in the step, or set one:')).toBeInTheDocument();
+  });
+
   it('puts the step count in the top bar on a phone, the dish under it', () => {
     setMobileViewport(true);
     renderCookMode();
@@ -367,7 +374,7 @@ describe('CookMode', () => {
     expect(moduleRule('.phone .nav > button')).toMatch(/min-height: 60px;/);
     // The timer hint takes its own line there, so the minutes field never
     // wraps away from its Set timer button.
-    expect(screen.getByText('Tap a time in the step, or set one:')).toHaveClass(styles.customHint);
+    expect(screen.getByText('Set a timer:')).toHaveClass(styles.customHint);
     expect(moduleRule('.phone .customHint')).toMatch(/flex-basis: 100%;/);
     // index.css floors phone fields at min-height 40px !important; a height wins.
     expect(moduleRule('.customInput')).toMatch(/^\s+height: 44px;/m);

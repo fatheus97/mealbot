@@ -1011,7 +1011,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
           />
           <SwitchRow
             label={t("planner.customizeDays")}
-            note={t("planner.customizeDaysHint")}
+            note={t(profile?.default_day_layout?.length ? "planner.customizeDaysSaved" : "planner.customizeDaysHint")}
             checked={customizeDays}
             onChange={setCustomizeDays}
           />
@@ -1263,7 +1263,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
       <div hidden={!showForm}>
         <div className={newForm.screen}>
           <div className={newForm.head}>
-            <h2 className={newForm.title}>{t("planner.heading")}</h2>
+            <h2 className={newForm.title}>{t(mode === "cook_now" ? "nav.newMeal" : "planner.heading")}</h2>
             {/* Either tab leaves an opened plan for that mode's fresh form,
                 the highlighted one included: the bar's only way out of it. */}
             <div

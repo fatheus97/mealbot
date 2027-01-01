@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "../contexts/AuthContext";
-import { useFridge, useUserProfile } from "../hooks/useServerState";
+import { useUserProfile } from "../hooks/useServerState";
 import { useI18n } from "../i18n";
 import { navigate, openSettings } from "../navigation/view";
 import { usePreferencesStore } from "../store/usePreferencesStore";
@@ -40,11 +40,12 @@ const chevron = (
 /**
  * First run (board P-Welcome, behaviour B4): where Today would say no plan is
  * open, first what the person likes to eat (TasteQuestions, skipped with one
- * tap), then three ways in. The other preferences are one of the three, not a
- * step before the app: each has a default the server generates with.
+ * tap), then the ways in, the plan for several days first: that is what people
+ * come for. The other preferences are one of them, not a step before the app:
+ * each has a default the server generates with.
  *
  * First run means the server's `onboarding_completed` is false (a new
- * account, or one an admin sent back); MainLayout decides that. Any of the three choices completes it, so Welcome
+ * account, or one an admin sent back); MainLayout decides that. Any choice completes it, so Welcome
  * does not come back. The board draws no dismiss. A plan already open still
  * shows on Today instead (a household's, one made from New first), because
  * this only fills Today's empty slot.
@@ -56,7 +57,6 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
   const { userId, completeOnboarding } = useAuth();
   const { t } = useI18n();
   const setMode = usePreferencesStore((s) => s.setMode);
-  const { data: fridge } = useFridge(userId);
   const { data: profile, isPending } = useUserProfile(userId);
   // An admin reset sends back somebody who has answered. Without a profile
   // (it failed to load) there is no knowing, so nothing is asked.
@@ -96,19 +96,39 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
         <h2 ref={title} tabIndex={-1} className={styles.title}>
           {t("welcome.title")}
         </h2>
-        <p className={styles.lead}>
-          {/* Only when it is known to be empty: an admin reset or a new member
-              of a household can arrive to a full one. */}
-          {fridge?.length === 0 && `${t("welcome.fridgeEmpty")} `}
-          {t("welcome.cooksFromHome")}
-        </p>
+        <p className={styles.lead}>{t("welcome.lead")}</p>
       </div>
+
+      <button
+        type="button"
+        className={`${styles.card} ${styles.recommended}`}
+        onClick={() =>
+          choose(() => {
+            setMode("plan_ahead");
+            navigate("new");
+          })
+        }
+      >
+        <span className={`${styles.icon} ${styles.iconFilled}`}>
+          <Glyph width={22}>
+            <path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8" />
+          </Glyph>
+        </span>
+        <span className={styles.text}>
+          <span className={styles.flag}>{t("welcome.recommended")}</span>{" "}
+          <span className={styles.cardTitle}>{t("welcome.planTitle")}</span>{" "}
+          <span className={styles.note}>
+            {t("welcome.planWhat")} {t("welcome.planNext")}
+          </span>
+        </span>
+        {chevron}
+      </button>
 
       {/* Through the fridge list, so the scan's way back (its Back, or adding
           the items) lands on the list it just filled, not on an empty Today. */}
       <button
         type="button"
-        className={`${styles.card} ${styles.recommended}`}
+        className={styles.card}
         onClick={() =>
           choose(() => {
             navigate("fridge");
@@ -116,14 +136,13 @@ export function Welcome({ onShown }: { onShown: (shown: boolean) => void }) {
           })
         }
       >
-        <span className={`${styles.icon} ${styles.iconFilled}`}>
+        <span className={`${styles.icon} ${styles.iconOutline}`}>
           <Glyph width={22}>
             <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
             <circle cx="12" cy="13" r="3.5" />
           </Glyph>
         </span>
         <span className={styles.text}>
-          <span className={styles.flag}>{t("welcome.recommended")}</span>{" "}
           <span className={styles.cardTitle}>{t("welcome.scanTitle")}</span>{" "}
           <span className={styles.note}>
             {t("welcome.scanPhoto")} {t("welcome.scanReview")}
