@@ -120,7 +120,8 @@ indexed and worth quoting.
 
 **Text and links.** Czech in the formal "vy", through the humanizer, with Czech
 quotes and no dashes except in ranges. Facts about a diet link to their source.
-The owner reads the page before it goes out.
+The owner reads the page before it goes out. It leads on to one or two of our other
+pages where the text comes to what they answer, and one of those leads back to it.
 
 ## Making the next one
 

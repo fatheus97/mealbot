@@ -70,6 +70,12 @@ describe.each(PAGES)("/cs/$NAME", ({ NAME, h1, title }) => {
     );
   });
 
+  it("leads on to another of these pages, and one of them leads here", () => {
+    const others = PAGES.filter((page) => page.NAME !== NAME);
+    expect(others.some((page) => doc.querySelector(`main a[href="/cs/${page.NAME}"]`))).toBe(true);
+    expect(others.some((page) => read(`cs/${page.NAME}.html`).includes(`<a href="/cs/${NAME}">`))).toBe(true);
+  });
+
   it("is linked from the Czech home page", () => {
     expect(read("cs/index.html")).toContain(`<a href="/cs/${NAME}">`);
   });
