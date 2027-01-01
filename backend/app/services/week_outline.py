@@ -52,6 +52,7 @@ from app.models.plan_models import (
 )
 from app.services import infant_screen
 from app.services.allergen_screen import UNSCREENABLE_TERM, screen_meals_for_allergens
+from app.services.fridge_service import must_be_eaten
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import groups_of, names_of
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
@@ -729,7 +730,7 @@ def briefs_at_once(
             else set() if home else given.foods
         )
         briefs.append(DayBrief(
-            day_req, dishes, kept=[s.name for s in all_stock or req.stock_items if _key(s.name) not in mine],
+            day_req, dishes, kept=[*dict.fromkeys(s.name for s in all_stock or req.stock_items if _key(s.name) not in mine)],
             home=home[d] if home else None,
         ))
     return briefs
@@ -862,13 +863,14 @@ async def draft_from_home(
     layouts: Sequence[list[str] | None],
     leftovers: Mapping[tuple[int, int], tuple[int, int]],
     home: Mapping[tuple[int, int], int],
-    *, ask: bool,
+    *, ask: bool, until: date,
 ) -> HomePlan:
     """The outline of a plan where the ``home`` slots (home_slots) are cooked only
     from ``stock``. Those are planned first and their food is dealt; the others
     are then planned as in any plan, from what is left and with shopping. In one
     call the model built both on the same food. Without ``ask`` (mock answers,
-    outlines switched off), or where a call fails, the days choose their dishes."""
+    outlines switched off), or where a call fails, the days choose their dishes.
+    ``until``: the last day of the plan."""
     sizes = [len(layout) if layout else req.meals_per_day for layout in layouts]
     mains = _main_cells(layouts, sizes)
     names = {_key(s.name) for s in stock}
@@ -876,6 +878,7 @@ async def draft_from_home(
     week = await draft_week(first, stock, layouts, leftovers, only=home.keys(), from_home=True) if ask else None
     week = week or [OutlineDay(dishes=[None] * size) for size in sizes]
     dealt, rest = deal_home(stock, week, home, req.language, mains)
+    rest = must_be_eaten(req, rest, until)
     # What of the wanted foods those dishes really got.
     for d, day in enumerate(week):
         day.foods = {

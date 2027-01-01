@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.food_key import food_key
 from app.core.meal_types import MealType
@@ -120,8 +121,10 @@ def _fridge() -> list[dict[str, Any]]:
     ]
 
 
-# What every LLM path must see from _fridge(): name -> need_to_use.
+# What every LLM path must see from _fridge(): name -> need_to_use. A plan is not told of the
+# eggs, which keep (fridge_service.must_be_eaten).
 _EXPECTED_STOCK = {"oats": True, "eggs": False, "spinach": True}
+_EXPECTED_IN_A_PLAN = {"oats": True, "spinach": True}
 
 
 async def _seed(client: AsyncClient, auth_headers: dict[str, str]) -> None:
@@ -155,7 +158,7 @@ class TestNewPlan:
         assert resp.status_code == 200
         assert mock_gen.await_count == 2
         for call in mock_gen.call_args_list:
-            assert _stock_of(call) == _EXPECTED_STOCK
+            assert _stock_of(call) == _EXPECTED_IN_A_PLAN
         assert resp.json()["past_dated_left_out"] == 2
 
     @patch("app.services.plan_service.generate_single_day", new_callable=AsyncMock)
@@ -259,8 +262,8 @@ class TestRegenerate:
     @pytest.mark.parametrize(
         ("mask_on", "expected"),
         [
-            (True, _EXPECTED_STOCK),
-            (False, {"oats": False, "eggs": False, "spinach": False}),
+            (True, _EXPECTED_IN_A_PLAN),
+            (False, {"spinach": False}),
         ],
     )
     @patch("app.api.plan.generate_partial_day", new_callable=AsyncMock)
@@ -274,6 +277,7 @@ class TestRegenerate:
         client: AsyncClient,
         auth_headers: dict[str, str],
         test_user: User,
+        db_session: AsyncSession,
     ) -> None:
         """Regenerate re-reads the fridge on its own, a sibling call site that
         once missed the need_to_use mask. With the mask on it must see the
@@ -281,16 +285,17 @@ class TestRegenerate:
         await _seed(client, auth_headers)
         mock_gen.return_value = SingleDayResponse(meals=[*_day("oats").meals, *_day("eggs").meals])
         plan = await client.post(
-            "/api/plan?days=1", headers=auth_headers, json={"meals_per_day": 2, "people_count": 2}
+            "/api/plan?days=2", headers=auth_headers, json={"meals_per_day": 2, "people_count": 2}
         )
         assert plan.status_code == 200
 
         test_user.need_to_use_enabled = mask_on
+        await db_session.commit()
         mock_partial.return_value = _day("spinach")
         regen = await client.post(
             f"/api/plan/{plan.json()['plan_id']}/regenerate",
             headers=auth_headers,
-            json={"frozen_meals": [{"day_index": 0, "meal_index": 0}]},
+            json={"frozen_meals": [{"day_index": d, "meal_index": i} for d, i in ((0, 0), (1, 0), (1, 1))]},
         )
         assert regen.status_code == 200
         assert _stock_of(mock_partial.call_args) == expected
@@ -360,4 +365,4 @@ class TestThePromptItself:
         assert "anchovies" not in prompt
         urgent = _fence(prompt, "urgent_stock")
         assert "oats" in urgent and "spinach" in urgent
-        assert "eggs" in _fence(prompt, "stock")
+        assert "eggs" not in _fence(prompt, "stock")

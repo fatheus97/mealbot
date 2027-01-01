@@ -445,7 +445,7 @@ class TestAPlan:
     ) -> None:
         """Its lunch is reheated and its soup comes from the cookbook."""
         foods = ["cuketa", "pórek", "batáty", "kapusta"]
-        put = await client.put("/api/fridge", json=[{"name": food, "quantity_grams": 900} for food in foods])
+        put = await client.put("/api/fridge", json=[{"name": food, "quantity_grams": 900, "need_to_use": True} for food in foods])
         assert put.status_code == 200
         await _save(db_session, test_user, _dish("Vývar s nudlemi", "soup"))
         days = await _plan(client, [["dinner"], ["lunch", "soup"], ["dinner"], ["dinner"]])
@@ -458,7 +458,7 @@ class TestAPlan:
         self, client: AsyncClient, model: _Model, db_session: AsyncSession, test_user: User,
     ) -> None:
         foods = ["cuketa", "pórek", "batáty", "kapusta", "losos", "kuřecí prsa"]
-        put = await client.put("/api/fridge", json=[{"name": food, "quantity_grams": 900} for food in foods])
+        put = await client.put("/api/fridge", json=[{"name": food, "quantity_grams": 900, "need_to_use": True} for food in foods])
         assert put.status_code == 200
         await _save(db_session, test_user, _dish("Vývar s nudlemi", "soup"))
         days = await _plan(

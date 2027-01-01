@@ -92,11 +92,13 @@ from app.models.plan_models import (
 )
 from app.models.user_schemas import saved_tastes
 from app.services.allergen_screen import ScreenError, edit_warnings
+from app.services.another_dish import speaks_of_home
 from app.services.cooked_figures import cooked_figures
 from app.services.fridge_service import (
     MAX_FRIDGE_ITEMS,
     get_fridge_items,
     lock_kitchen,
+    must_be_eaten,
     record_waste_entries,
 )
 from app.services.health_consent import (
@@ -1128,6 +1130,7 @@ async def regenerate_plan(
     )
     initial_fridge: list[StockItemDTO] = [ing.model_copy() for ing in remaining_ingredients]
     remaining_ingredients = eatable(remaining_ingredients, original_req)
+    original_req.has_at_home(remaining_ingredients)
     staple_keys = await load_staple_keys(session, kitchen.household_id)
 
     # A day is written without seeing the others, so it is told what the whole
@@ -1212,7 +1215,7 @@ async def regenerate_plan(
                     *in_one(row for i in from_home for row in dealt[day_index, i]),
                     # What goes with a dish is in nobody's part.
                     *(s for s in remaining_ingredients if helping_grams(s.name, original_req.language) is None),
-                ] if day_req.stock_only else remaining_ingredients
+                ] if day_req.stock_only else must_be_eaten(original_req, remaining_ingredients, _last_day_of(plan, original_resp))
                 there = {food_key(s.name) for s in day_req.stock_items}
                 day_req.ingredients_to_use = [
                     f for f in wanted_today if f in still_wanted and (not day_req.stock_only or food_key(f) in there)
@@ -1462,6 +1465,7 @@ async def propose_meal(
     staples = await load_staple_keys(session, kitchen.household_id)
     asked.first_day = asked.first_day and asked.first_day + timedelta(days=day_index)
     asked.stock_items = eatable(stock, asked)
+    asked.has_at_home(asked.stock_items)
     eaten = [
         *await _cooked_this_week(session, kitchen.household_id),
         *(meal for day in plan_obj.days for meal in day.meals if meal.leftover_of is None and meal is not before),
@@ -1478,7 +1482,10 @@ async def propose_meal(
     # Both were about the plan as a whole. A meal made of what is at home stays one,
     # unless they say what they want.
     asked.ingredients_to_use = []
+    from_home = asked.from_home_only or any(speaks_of_home(turn.said) for turn in said)
     asked.stock_only = before is not None and not wish and (before.from_home or before.home_asked)
+    if not (from_home or asked.stock_only):
+        asked.stock_items = must_be_eaten(asked, asked.stock_items, _last_day_of(plan, plan_obj))
     try:
         with first_choice(pick_arm()):
             answer = await generate_partial_day(
@@ -1614,6 +1621,10 @@ def _screened_for(asked: MealPlanRequest) -> str:
         "allergens", "traces", "diet_type", "diet_types", "avoid_ingredients", "child_age",
     })
     return content_version(json.dumps({k: sorted(v) if isinstance(v, list) else v for k, v in about.items()}, sort_keys=True))
+
+
+def _last_day_of(plan: MealPlan, plan_obj: MealPlanResponse) -> date:
+    return (plan.start_date or date.today()) + timedelta(days=len(plan_obj.days) - 1)
 
 
 def _as_written(meal: PlannedMeal | None) -> str:
