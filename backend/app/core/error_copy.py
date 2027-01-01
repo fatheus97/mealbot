@@ -421,7 +421,7 @@ _EN: Final[dict[str, str]] = {
     ),
     "plan_generation_failed": "Meal plan generation failed. Please try again.",
     "plan_regeneration_failed": "Meal plan regeneration failed. Please try again.",
-    "plan_regenerate_confirmed": "Cannot regenerate a confirmed plan",
+    "plan_regenerate_confirmed": "This plan is confirmed already, so nothing was changed.",
     "plan_changed_meanwhile": (
         "This plan changed in the meantime, so nothing was saved. "
         "Look over the current version before you go on."
@@ -823,7 +823,7 @@ _CS: Final[dict[str, str]] = {
     "plan_regeneration_failed": (
         "Přegenerování jídelníčku se nezdařilo. Zkuste to prosím znovu."
     ),
-    "plan_regenerate_confirmed": "Potvrzený jídelníček nelze přegenerovat",
+    "plan_regenerate_confirmed": "Jídelníček už je potvrzený, takže se nic nezměnilo.",
     "plan_changed_meanwhile": (
         "Jídelníček se mezitím změnil, takže se nic neuložilo. "
         "Než budete pokračovat, projděte si aktuální verzi."

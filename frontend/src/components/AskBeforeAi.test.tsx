@@ -20,16 +20,16 @@ import { createTestQueryClient, setMobileViewport } from "../test/test-utils";
 vi.mock("../feedback/FeedbackWidget", () => ({ FeedbackWidget: () => <button>FEEDBACK</button> }));
 vi.mock("./Fridge", () => ({ Fridge: () => <button>SCAN</button> }));
 vi.mock("./MealPlanner", async () => {
-  const { useGeneratePlan, useRegeneratePlan } = await import("../hooks/useServerState");
+  const { useGeneratePlan, useDishAgain } = await import("../hooks/useServerState");
   const request = {} as never;
   return {
     MealPlanner: () => {
       const plan = useGeneratePlan();
-      const again = useRegeneratePlan();
+      const again = useDishAgain();
       return (
         <>
           <button onClick={() => plan.mutate({ userId: 1, days: 3, request })}>GENERATE</button>
-          <button onClick={() => again.mutate({ planId: 7, request })}>REGENERATE</button>
+          <button onClick={() => again.mutate({ planId: 7, day: 0, meal: 1, dish: "Soup" })}>AGAIN</button>
           <p>{plan.error?.message ?? again.error?.message}</p>
         </>
       );
@@ -198,14 +198,14 @@ describe("the question before any AI", () => {
       await waitFor(() => expect(sent()).toHaveLength(1));
       expect(sent()[0]).toContain("/plan?days=3");
 
-      fireEvent.click(screen.getByText("REGENERATE"));
+      fireEvent.click(screen.getByText("AGAIN"));
       await waitFor(() => expect(sent()).toHaveLength(2));
-      expect(sent()[1]).toContain("/plan/7/regenerate");
+      expect(sent()[1]).toContain("/plan/7/days/0/meals/1/again");
       expect(question()).toBeNull();
     });
 
     it("Escape is a no", async () => {
-      fireEvent.click(screen.getByText("REGENERATE"));
+      fireEvent.click(screen.getByText("AGAIN"));
       await waitFor(() => expect(question()).toBeInTheDocument());
       fireEvent.keyDown(window, { key: "Escape" });
       expect(await screen.findByText(getI18n().t("aiAsk.declined"))).toBeInTheDocument();

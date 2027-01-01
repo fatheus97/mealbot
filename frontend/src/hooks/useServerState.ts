@@ -1,6 +1,6 @@
-import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, matchMutation, notifyManager, onlineManager, queryOptions, skipToken, useInfiniteQuery, useIsMutating, useMutationState, useQuery, useMutation, useQueryClient, type InfiniteData, type MutationStatus, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
-import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealProposal, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, RegeneratePlanRequest, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, CookedFigures, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
+import type { DietaryProfileBody, IngredientAmount, RestockStatus, StockItem, PantryStaple, MealPlanRequest, MealPlanResponse, MealProposal, MealPlanSummary, MealEntrySummary, MealEditRequest, MealEditResponse, UserProfile, FinishPlanResponse, FinishPreview, PastMeal, CookedFigures, Rest, PastDateAnswer, PlanScheduleResponse, MoveMealPreview, CalendarResponse, SingleRecipeRequest, CookRecipeRequest, FavoriteRecipeRequest, CookbookListResponse, CookbookCountResponse, AdminUserUpdate, InviteCreateRequest, FeedbackCreateRequest, FeedbackModerationStatus, AccessRequestStatus, ScanSource, WasteEntry } from '../types';
 import { acceptAdminFeedback, answerRestockPrompt, authFetch, checkEditedRecipe, cookRecipe, createAdminUser, fetchCookTemperatures, fetchPlanNutrition, createHouseholdInvite, createInvite, deleteDietaryProfile, fetchDietaryProfile, fetchHousehold, fetchMealsAtHome, fetchRestockStatus, revokeHouseholdInvite, saveDietaryProfile, type RequestCopy, deleteAccessRequest, fetchAccessRequests, updateAccessRequest, deleteAdminUser, favoriteRecipe, fetchAdminFeedback, fetchAdminFeedbackDetail, fetchInvites, fetchPolicyNotice, fetchUserProfile, forceLogoutAdminUser, generateRecipe, mergeFridgeItems, resetAdminUserOnboarding, retriageAdminFeedback, revokeInvite, recordWaste, scanReceipt, sendPolicyNotice, submitFeedback, updateAdminFeedback, updateAdminUser, updateMeal, updateUserProfile, verifyAdminUserEmail, type AdminFeedbackQuery } from '../api';
 import { allowAi } from '../aiYes';
 import { ConflictError, extractErrorDetail, PaywallError } from '../utils/httpError';
@@ -314,7 +314,7 @@ export function useCountries() {
 //   empty instead of serving figures cached before a partner's edit.
 // * Not SHARED: the plan's own refetch (useOpenPlanData) resets this when the
 //   meals it brings are not the ones shown.
-// * An edit or a regenerate RESETS it (see those hooks), never invalidates.
+// * An edit or a dish made again RESETS it (see those hooks), never invalidates.
 // Not fetched while the user's show_nutrition setting is off, except in the
 // phone apps, which write cooked meals to the phone's health data.
 export const planNutritionKey = (planId: number) => ['plan', planId, 'nutrition'] as const;
@@ -528,7 +528,7 @@ export function useOpenPlanData(planId: number | null, held: MealPlanResponse | 
       if (before && ingredientsOf(before) !== ingredientsOf(plan)) {
         void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
       }
-      // Only the generate or regenerate answer says what was left out.
+      // Only the answer to a generate or to a dish made again says what was left out.
       return { ...plan, past_dated_left_out: before?.past_dated_left_out };
     },
     initialData: held ?? undefined,
@@ -1519,7 +1519,7 @@ export function useUpdateMeal() {
         ...plan,
         // Only a copy that was not behind is the new version now. One that was
         // lacks a change of somebody else's: called the new version, it would
-        // let Regenerate and Confirm act on meals that were never on screen.
+        // let Confirm act on meals that were never on screen.
         content_version: plan.content_version === meal.previous_content_version
           ? meal.content_version : plan.content_version,
         days: plan.days.map((day, d) => ({
@@ -1539,7 +1539,7 @@ export function useUpdateMeal() {
       readOpenPlanAgain(queryClient, variables.planId);
       queryClient.invalidateQueries({ queryKey: ['mealEntries', variables.planId] });
       // The edited meal's figure, and any leftover that copies it. Reset, not
-      // invalidate, for the reason given on useRegeneratePlan: an invalidated
+      // invalidate, for the reason given on useDishAgain: an invalidated
       // query keeps the pre-edit figure on the edited meal until (or, if the
       // refetch fails, after) the new one lands.
       void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
@@ -1553,42 +1553,74 @@ export function useUpdateMeal() {
   });
 }
 
-export function useRegeneratePlan() {
+const dishAgain = ['dishAgain'] as const;
+
+export interface DishAgain {
+  planId: number;
+  /** Where it stands, 0-based. */
+  day: number;
+  meal: number;
+  /** The dish they see there. */
+  dish: string;
+  /** What they feel like instead, or what is wrong with it, in their own words. */
+  wish?: string;
+  /** A date picked for the draft that Confirm has not saved yet. */
+  startDate?: string;
+}
+
+/** Another dish in place of one of a draft's, at once. They go down the plan and tap:
+ *  one is made after the other, so that the next is told what the last one became and
+ *  two taps do not bring the same dish twice. */
+export function useDishAgain() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({
-      planId,
-      request,
-    }: {
-      planId: number;
-      request: RegeneratePlanRequest;
-    }): Promise<MealPlanResponse> => {
+    mutationKey: dishAgain,
+    scope: { id: 'dishAgain' },
+    mutationFn: async ({ planId, day, meal, dish, wish, startDate }: DishAgain): Promise<MealPlanResponse> => {
       await allowAi();
-      const res = await authFetch(`/plan/${planId}/regenerate`, {
+      const res = await authFetch(`/plan/${planId}/days/${day}/meals/${meal}/again`, {
         method: "POST",
-        body: JSON.stringify(request),
+        body: JSON.stringify({ dish, wish, start_date: startDate }),
       });
       if (res.status === 402) throw new PaywallError();
       if (!res.ok) {
-        // Surface the backend `detail` — including the fail-closed allergen
-        // 422 — instead of dumping the raw JSON body into the error banner.
-        const detail = await extractErrorDetail(res, getI18n().t("planner.regenerateFailed"));
+        // With the backend's `detail`: the fail-closed allergen 422 names what it could not avoid.
+        const detail = await extractErrorDetail(res, getI18n().t("draft.againFailed"));
         throw res.status === 409 ? new ConflictError(detail) : new Error(detail);
       }
       return res.json();
     },
     onError: (_, { planId }) => readOpenPlanAgain(queryClient, planId),
-    onSuccess: (data, variables) => {
-      changeOpenPlan(queryClient, variables.planId, () => data);
-      // Reset, not invalidate: the same plan id now holds new meals, and an
-      // invalidated query keeps showing the OLD figures on them until the
-      // refetch lands. Not awaited, so the new plan appears without waiting.
-      void queryClient.resetQueries({ queryKey: planNutritionKey(variables.planId) });
+    onSuccess: (data, { planId }) => {
+      changeOpenPlan(queryClient, planId, () => data);
+      // Reset, not invalidate: the same plan id now holds another meal, and an
+      // invalidated query keeps showing the OLD figures on it until the
+      // refetch lands. Not awaited, so the new dish appears without waiting.
+      void queryClient.resetQueries({ queryKey: planNutritionKey(planId) });
       // The draft's list too, for the same reason: the old list under the
-      // new meals would read as theirs, and stay if the refetch failed.
-      void queryClient.resetQueries({ queryKey: draftShoppingKey(variables.planId) });
+      // new meal would read as its own, and stay if the refetch failed.
+      void queryClient.resetQueries({ queryKey: draftShoppingKey(planId) });
     },
   });
+}
+
+export type DishAgainState = DishAgain & { status: MutationStatus; error: Error | null; submittedAt: number };
+
+/** How the last tap on each dish of the plan went, by "day-meal", the latest tap last. */
+export function useDishesAgain(planId: number | null): ReadonlyMap<string, DishAgainState> {
+  const taps = useMutationState({
+    filters: { mutationKey: dishAgain },
+    select: ({ state: { variables, status, error, submittedAt } }) => ({ ...(variables as DishAgain), status, error, submittedAt }),
+  });
+  const last = new Map<string, DishAgainState>();
+  for (const tap of taps) {
+    // No subscription: the dialog about it is open, and says so.
+    if (tap.planId !== planId || tap.error instanceof PaywallError) continue;
+    const at = `${tap.day}-${tap.meal}`;
+    last.delete(at);
+    last.set(at, tap);
+  }
+  return last;
 }
 
 // --- Admin: user management (every endpoint is 403-gated server-side; each

@@ -387,9 +387,10 @@ async def test_plan_gated_402(client: AsyncClient, monkeypatch: pytest.MonkeyPat
     assert resp.status_code == 402
 
 
-async def test_regenerate_gated_402(client: AsyncClient, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("path", ["regenerate", "days/0/meals/0/again"])
+async def test_regenerate_gated_402(client: AsyncClient, monkeypatch: pytest.MonkeyPatch, path: str) -> None:
     monkeypatch.setattr(settings, "billing_enabled", True)
-    resp = await client.post("/api/plan/1/regenerate", json={})
+    resp = await client.post(f"/api/plan/1/{path}", json={"dish": "Soup"})
     assert resp.status_code == 402
 
 

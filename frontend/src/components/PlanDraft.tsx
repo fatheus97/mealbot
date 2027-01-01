@@ -1,12 +1,15 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
+import { FEEDBACK_PRIVATE } from "../feedback/context";
 import { useI18n, useMealTypeLabel } from "../i18n";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { cameFrom, navigate, useView } from "../navigation/view";
 import { dayShortParts, dayTitleLabel } from "../utils/planDates";
 import { formatDuration } from "../utils/duration";
+import { AgainIcon } from "./AgainIcon";
 import { InfoHint } from "./InfoHint";
 import type { MealPlanResponse, PlannedMeal } from "../types";
 import type { PlanSpot } from "../hooks/useOpenPlan";
+import type { DishAgainState } from "../hooks/useServerState";
 import ui from "../theme/ui.module.css";
 import styles from "./PlanDraft.module.css";
 
@@ -14,11 +17,10 @@ interface PlanDraftProps {
   plan: MealPlanResponse;
   /** The form's start date: a draft's days follow it until it is confirmed. */
   startDate: string | null;
-  /** What a regenerate keeps ("day-meal"), leftovers of a locked meal included. */
-  locked: ReadonlySet<string>;
-  onToggleLock: (day: number, meal: number) => void;
-  onRegenerate: () => void;
-  regenerating: boolean;
+  /** How the last tap on a dish's arrow went, by "day-meal", the latest tap last. */
+  again: ReadonlyMap<string, DishAgainState>;
+  /** Another dish in the place of this one. */
+  onAgain: (day: number, meal: number) => void;
   onConfirm: () => void;
   confirming: boolean;
   /** The meal open in the recipe editor ("day-meal"), if any. */
@@ -47,15 +49,6 @@ function BagIcon() {
   );
 }
 
-function LockIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="5" y="10.5" width="14" height="10" rx="1.5" />
-      <path d={open ? "M8 10.5V8a4 4 0 0 1 7.6-1.8" : "M8 10.5V8a4 4 0 0 1 8 0v2.5"} />
-    </svg>
-  );
-}
-
 /**
  * The draft review (boards P-Result-Draft, D-Draft): a phone lists the days
  * and opens one at a time, a desktop lays the days out against their meals.
@@ -63,7 +56,7 @@ function LockIcon({ open }: { open: boolean }) {
  * be edited, so Back returns to the review.
  */
 export function PlanDraft({
-  plan, startDate, locked, onToggleLock, onRegenerate, regenerating, onConfirm, confirming, editing, spot = null, renderMeal, dayExtra, titleRef, onShopping,
+  plan, startDate, again, onAgain, onConfirm, confirming, editing, spot = null, renderMeal, dayExtra, titleRef, onShopping,
 }: PlanDraftProps) {
   const { t, tn, locale } = useI18n();
   const mealTypeLabel = useMealTypeLabel();
@@ -103,6 +96,12 @@ export function PlanDraft({
       }
     }
   }, [onRecipe, shownKey]);
+
+  // A new dish on the recipe screen is read from its top.
+  const landed = shown !== null && again.get(shown)?.status === "success" ? again.get(shown)?.submittedAt : undefined;
+  useEffect(() => {
+    if (landed !== undefined) window.scrollTo(0, 0);
+  }, [landed]);
 
   const openRecipe = (key: string) => {
     // Confirm swaps the draft for Today: a recipe opened meanwhile would land
@@ -152,7 +151,7 @@ export function PlanDraft({
   );
   const columns = plan.days.reduce((n, d) => Math.max(n, d.meals.length), 0);
   const template = { gridTemplateColumns: columns > 0 ? `72px repeat(${columns}, minmax(0, 1fr))` : "72px" };
-  // Each meal column keeps room for a readable name beside its lock; past
+  // Each meal column keeps room for a readable name beside its arrow; past
   // that the grid scrolls sideways rather than squeezing.
   const gridWidth = { minWidth: Math.max(640, 72 + columns * 186) };
   const mealCount = plan.days.reduce((sum, d) => sum + d.meals.length, 0);
@@ -162,18 +161,29 @@ export function PlanDraft({
     ...(plan.allergens?.length && plan.traces?.length ? [t("diet.tracesToo")] : []),
   ];
 
-  const lockButton = (d: number, mi: number, m: PlannedMeal) => {
-    const on = locked.has(`${d}-${mi}`);
+  const taps = [...again.values()];
+  const making = taps.some((tap) => tap.status === "pending");
+  // Of a leftover too: it will be of the new dish.
+  const isMaking = (d: number, mi: number, m: PlannedMeal) =>
+    again.get(m.leftover_of ? `${m.leftover_of.day_index}-${m.leftover_of.meal_index}` : `${d}-${mi}`)?.status === "pending";
+
+  // None on a leftover: it follows the meal it comes from.
+  const againButton = (d: number, mi: number, m: PlannedMeal) => {
+    const busy = isMaking(d, mi, m);
+    // The new dish would come under the open editor.
+    const off = busy || confirming || editing === `${d}-${mi}`;
     return (
       <button
         type="button"
-        aria-pressed={on}
+        // Not `disabled`: it would lose the focus in the middle of the wait.
+        aria-disabled={off}
         // The name too: a day can hold two meals of one type.
-        aria-label={t("draft.lock", { meal: `${m.name} (${typeOf(m)}, ${dayShort(d)})` })}
-        onClick={() => onToggleLock(d, mi)}
-        className={`${ui.iconButton} ${styles.lock}`}
+        aria-label={t("draft.again", { meal: `${m.name} (${typeOf(m)}, ${dayShort(d)})` })}
+        title={t("meal.again")}
+        onClick={() => { if (!off) onAgain(d, mi); }}
+        className={busy ? `${ui.iconButton} ${styles.making}` : ui.iconButton}
       >
-        <LockIcon open={!on} />
+        <AgainIcon turning={busy} />
       </button>
     );
   };
@@ -183,44 +193,41 @@ export function PlanDraft({
   const mealButton = (d: number, mi: number, m: PlannedMeal) => {
     const key = `${d}-${mi}`;
     const leftover = m.leftover_of != null;
+    const wait = isMaking(d, mi, m) && !leftover ? t("draft.making") : null;
     const top = [
       (isMobile || !uniform) && typeOf(m),
-      leftover ? t("meal.leftovers") : isMobile && facts(m),
+      leftover ? t("meal.leftovers") : isMobile && (wait ?? facts(m)),
     ].filter(Boolean).join(" · ");
-    const meta = leftover ? sourceOf(m) : isMobile ? null : facts(m);
+    const meta = leftover ? sourceOf(m) : isMobile ? null : wait ?? facts(m);
+    const tap = again.get(key);
     return (
       <button type="button" data-meal={key} onClick={() => openRecipe(key)} className={styles.open}>
         {top && <span className={leftover ? `${ui.eyebrow} ${styles.leftover}` : ui.eyebrow}>{top}</span>}
-        <span className={styles.name}>{m.name}</span>
+        {/* By its name, so that a dish that has just landed is a new element and lights up. */}
+        <span
+          key={m.name}
+          className={[styles.name, isMaking(d, mi, m) && styles.goes, tap?.status === "success" && styles.lands].filter(Boolean).join(" ")}
+        >
+          {m.name}
+        </span>
         {meta && <span className={styles.meta}>{meta}</span>}
-        {/* A leftover has no lock to say so, and the server keeps it with
-            the meal it comes from. */}
-        {leftover && locked.has(key) && <span className={`${ui.tag} ${styles.wrapTag}`}>{t("meal.lockedWithSource")}</span>}
         {editing === key && <span className={`${ui.tag} ${styles.wrapTag}`}>{t("draft.editing")}</span>}
       </button>
     );
   };
 
-  const lockStatus = (
-    <>
-      <p role="status" className={styles.lockStatus}>
-        {locked.size > 0
-          ? `${tn("planner.frozenCount", locked.size)} ${t("planner.unfrozenRegenerated")}`
-          : t("draft.nothingLocked")}
-      </p>
-      <InfoHint text={t("planner.regenerateHint")} label={t("planner.regenerateHintLabel")} />
-      {/* Always there, so the first lock does not push the days down. */}
-      <button
-        type="button"
-        onClick={onRegenerate}
-        // Nothing to keep yet; and a regenerate swaps the meals under an open editor.
-        disabled={locked.size === 0 || regenerating || editing != null}
-        className={ui.secondary}
-      >
-        {regenerating ? t("planner.regenerating") : t("planner.regenerate")}
-      </button>
-    </>
+  const last = taps.at(-1);
+  const now = last && plan.days[last.day]?.meals[last.meal]?.name;
+  const againStatus = (
+    <p role="status" className={styles.againStatus}>
+      {making ? t("draft.making") : last?.status === "success" && now ? t("draft.made", { old: last.dish, new: now }) : t("draft.againHint")}
+    </p>
   );
+  // Where they tapped: they may be at the other end of the week.
+  const failure = (d: number, mi: number) => {
+    const tap = again.get(`${d}-${mi}`);
+    return tap?.status === "error" && <p role="alert" {...FEEDBACK_PRIVATE} className={styles.failed}>{tap.error?.message}</p>;
+  };
 
   const confirm = (
     <div className={isMobile ? `${styles.confirm} ${styles.confirmWide}` : styles.confirm}>
@@ -228,10 +235,10 @@ export function PlanDraft({
         type="button"
         onClick={onConfirm}
         // Confirm swaps the draft for Today, which remounts every card.
-        disabled={confirming || editing != null}
+        disabled={confirming || making || editing != null}
         className={isMobile ? `${ui.primary} ${ui.tall} ${styles.confirmWide}` : ui.primary}
       >
-        {confirming ? t("planner.confirming") : t("planner.confirm")}
+        {confirming ? t("planner.confirming") : making ? t("draft.making") : t("planner.confirm")}
       </button>
       <InfoHint text={t("planner.confirmHint")} label={t("planner.confirmHintLabel")} />
     </div>
@@ -259,7 +266,8 @@ export function PlanDraft({
                 {dayPlan.meals.map((m, mi) => (
                   <li key={mi} className={styles.row}>
                     {mealButton(d, mi, m)}
-                    {m.leftover_of == null && lockButton(d, mi, m)}
+                    {m.leftover_of == null && againButton(d, mi, m)}
+                    {failure(d, mi)}
                   </li>
                 ))}
               </ul>
@@ -295,13 +303,11 @@ export function PlanDraft({
                 const m = dayPlan.meals[mi];
                 if (!m) return <span key={mi} role="cell" />;
                 const leftover = m.leftover_of != null;
-                const cell = leftover
-                  ? `${styles.cell} ${styles.cellLeftover}`
-                  : locked.has(`${d}-${mi}`) ? `${styles.cell} ${styles.cellLocked}` : styles.cell;
                 return (
-                  <div key={mi} role="cell" className={cell}>
+                  <div key={mi} role="cell" className={leftover ? `${styles.cell} ${styles.cellLeftover}` : styles.cell}>
                     {mealButton(d, mi, m)}
-                    {!leftover && lockButton(d, mi, m)}
+                    {!leftover && againButton(d, mi, m)}
+                    {failure(d, mi)}
                   </div>
                 );
               })}
@@ -356,7 +362,7 @@ export function PlanDraft({
           </header>
           {isMobile ? (
             <>
-              <div className={`${styles.lockBar} ${styles.strip}`}>{lockStatus}</div>
+              {againStatus}
               {days}
             </>
           ) : (
@@ -372,7 +378,7 @@ export function PlanDraft({
               </p>
             )}
             <div className={styles.footerRow}>
-              {!isMobile && <div className={styles.lockBar}>{lockStatus}</div>}
+              {!isMobile && againStatus}
               {confirm}
             </div>
           </div>

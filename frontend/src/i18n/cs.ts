@@ -895,12 +895,9 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.generating": "Vytváříme jídelníček (chvíli to potrvá)...",
   "planner.errorPrefix": "Chyba:",
   "planner.generateFailed": "Jídelníček se nepodařilo vytvořit. Zkuste to prosím znovu.",
-  "planner.regenerateFailed": "Přegenerovat se nepodařilo. Zkuste to prosím znovu.",
   "planner.newPlan": "Zpět k\u00a0zadání",
   "planner.badgeFinished": "Dokončeno",
 
-  "planner.regenerate": "Přegenerovat nezamčené",
-  "planner.regenerating": "Přegenerovávám...",
   "planner.confirm": "Potvrdit jídelníček",
   "planner.confirming": "Potvrzuji...",
   "planner.unconfirm": "Zrušit potvrzení",
@@ -911,19 +908,11 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.reopen": "Znovu otevřít",
   "planner.reopening": "Otevírám...",
   "planner.reopenTitle": "Vrátit se k\u00a0aktivnímu jídelníčku",
-  "planner.regenerateHintLabel": "O zamykání a přegenerování",
-  "planner.regenerateHint":
-    "Zamkněte jídla, která chcete ponechat, a použijte „Přegenerovat nezamčené“. Zbývající jídla se vytvoří znovu podle původního zadání tohoto jídelníčku. Zbytky nemají vlastní tlačítko „Zamknout“ a zůstanou zachované, když zamknete jídlo, ze kterého pocházejí.",
   // "jídlo" declines after the numeral: 1 jídlo / 2–4 jídla / 5+ jídel, and
   // the verb agrees with it: "je zamčené" for one, "jsou zamčená" for the
   // 2–4 form, neuter singular "je zamčeno" for 5+ and for decimals (1,5 jídla).
   // PlanDraft joins this and planner.unfrozenRegenerated with a space: one
   // key per sentence.
-  "planner.frozenCount_one": "1 jídlo je zamčené.",
-  "planner.frozenCount_few": "{count} jídla jsou zamčená.",
-  "planner.frozenCount_many": "{count} jídla je zamčeno.",
-  "planner.frozenCount_other": "{count} jídel je zamčeno.",
-  "planner.unfrozenRegenerated": "Nezamčená jídla se přegenerují.",
   "planner.confirmHintLabel": "O potvrzení jídelníčku",
   "planner.finishEditFirst": "Nejdřív uložte nebo zrušte úpravu receptu.",
   "planner.confirmHint":
@@ -986,11 +975,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "AI dostane pokyn tyto suroviny vynechat, ale hotový recept už nic nekontroluje. U alergií raději použijte výběr alergenů výše.",
 
   // ─── Meal card ────────────────────────────────────────────────────────────
-  "meal.freeze": "Zamknout",
-  "meal.frozen": "Zamčeno",
-  "meal.freezeTitle": "Zamknout toto jídlo",
-  "meal.unfreezeTitle": "Odemknout toto jídlo",
-  "meal.lockedWithSource": "Zamčeno s původním jídlem",
+  "meal.again": "Jiné jídlo",
   "meal.people_one": "{count}\u00a0osoba",
   "meal.people_few": "{count}\u00a0osoby",
   "meal.people_many": "{count}\u00a0osoby",
@@ -1810,8 +1795,15 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.meals_other": "{count} jídel",
   "draft.from": "Od {date}",
   "draft.title": "Návrh jídelníčku",
-  "draft.nothingLocked": "Zamkněte jídla, která chcete nechat. Ostatní pak přegenerujete.",
-  "draft.lock": "Zamknout: {meal}",
+  "draft.againHint": "Nelíbí se vám nějaké jídlo? Ťukněte na šipku u\u00a0něj a\u00a0uděláme jiné.",
+  "draft.again": "Jiné jídlo místo: {meal}",
+  "draft.making": "Vymýšlím jiné jídlo…",
+  "draft.made": "Místo „{old}“ máte „{new}“.",
+  "draft.againFailed": "Jiné jídlo se nepodařilo udělat. Zkontrolujte připojení a\u00a0zkuste to znovu.",
+  "draft.wishTitle": "Zatím jsme se netrefili",
+  "draft.wishMessage":
+    "Místo jídla „{name}“ uděláme jiné. Pomůže, když napíšete, na co máte chuť nebo co vám na něm nesedí.",
+  "draft.wishConfirm": "Udělat jiné jídlo",
   "draft.gridLabel": "Návrh po dnech",
   "draft.dayColumn": "Den",
   "draft.mealN": "{n}. jídlo",
