@@ -210,7 +210,7 @@ describe("PlanDraft on a desktop", () => {
 
   it("keeps Regenerate in place, idle until something is locked", () => {
     renderDraft();
-    expect(screen.getByRole("status")).toHaveTextContent("Nothing locked yet.");
+    expect(screen.getByRole("status")).toHaveTextContent("Lock the meals you want to keep, then regenerate the rest.");
     // Present from the start, so the first lock does not push the days down.
     expect(screen.getByRole("button", { name: /regenerate unlocked/i })).toBeDisabled();
   });

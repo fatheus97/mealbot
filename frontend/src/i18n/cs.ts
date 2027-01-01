@@ -615,7 +615,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "tastes.quick.breakfasts": "Snídaně do 15\u00a0minut",
   "tastes.quick.lunches": "Oběd do 30\u00a0minut",
   "tastes.quick.dinners": "Večeře do 30\u00a0minut",
-  "tastes.dietsElsewhere": "Diety a\u00a0alergie sem nepište. Nastavíte je při tvorbě jídelníčku a\u00a0platí pro každé jídlo.",
+  "tastes.dietsElsewhere":
+    "Diety a\u00a0alergie nastavíte při tvorbě jídelníčku, ne tady. Platí pro každé jídlo.",
   "tastes.none": "Zatím nic nevybráno",
   "tastes.own": "Něco jiného",
   "tastes.add": "Přidat",
@@ -670,16 +671,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Jen dochucovadla (sůl, pepř, bylinky). Když je volba vypnutá, nové jídelníčky je nedají na nákupní seznam ani je neodečtou z lednice (v postupu zůstávají). Na potraviny, které máte doma vždy (olej, mouku, rýži), použijte oddíl Spíž.",
   "prefs.showPieces": "Zobrazovat kusy místo gramů",
   "prefs.showPiecesHint":
-    "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky. Na počítači uvidíte přesnou gramáž, když na množství najedete myší.",
+    "U věcí, které kupujete celé: „2 cibule“ místo „220 g“. Jen tam, kde množství odpovídá celým kusům; jinde zůstávají gramy. Vejce jsou v\u00a0kusech vždycky.",
   "prefs.showNutrition": "Zobrazovat přibližné výživové hodnoty",
   "prefs.showNutritionHint":
     "Energie, bílkoviny, tuky a sacharidy na porci u jídel v jídelníčku, spočítané z tabulky potravin Ciqual 2025, u některých potravin, které v ní nejsou, z americké tabulky USDA nebo z norské Matvaretabellen a u několika balených českých potravin z etiket výrobků v Open Food Facts. Jídla naplánovaná do 12. listopadu 2026 včetně a jejich kopie vytvořené přes Zopakovat hodnoty mít nemusí.",
   "prefs.trackSnacks": "Sledovat sladkosti a snacky z účtenek",
   "prefs.trackSnacksHint":
     "Když je volba vypnutá, hotové výrobky (dezerty, snacky, nápoje) se při skenování účtenek a fotek jídla přeskočí",
-  "prefs.needToUseEnabled": "Zapnout sledování „spotřebovat brzy“",
+  "prefs.needToUseEnabled": "Označovat, co „spotřebovat brzy“",
   "prefs.needToUseEnabledHint":
-    "Když je volba vypnutá, příznak „spotřebovat brzy“ se nikde v lednici nezobrazuje a při generování jídelníčku se už nezohledňuje. Kdykoliv ji můžete znovu zapnout, nic se neztratí.",
+    "Označené potraviny se do jídelníčku dostanou jako první. Když je volba vypnutá, označení nevidíte a\u00a0jídelníček se jím neřídí. Nic se neztratí, kdykoliv ji můžete zase zapnout.",
 
   "prefs.wasteTracking": "Ptát se, kam potravina zmizela",
   "prefs.wasteTrackingHint":
@@ -858,14 +859,14 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "planner.avoidPlaceholder": "Napište surovinu a potvrďte",
   "planner.useUp": "Co potřebujete spotřebovat (jen pro tento jídelníček)",
   "planner.useUpPlaceholder": "Napište surovinu a potvrďte",
-  "planner.customizeDays": "Upravit typy jídel pro jednotlivé dny",
+  "planner.customizeDays": "Vybrat jídla pro každý den zvlášť",
   // Info hints (ROADMAP U-9). Vykání ("dostanete", "vaše") jako ve zbytku aplikace.
   // "Nápověda: X" keeps X in the nominative, so the interpolated label never has
   // to be declined — the same reason the plural keys elsewhere avoid gluing a
   // numeral onto a noun.
   "planner.mealsPerDayHintLabel": "Nápověda: jídel denně",
   "planner.mealsPerDayHint":
-    "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Upravit typy jídel pro jednotlivé dny“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
+    "Tento počet se nepoužije, když platí rozvržení po dnech: buď je zapnuté „Vybrat jídla pro každý den zvlášť“, nebo máte v Nastavení uložené výchozí rozvržení dne.",
   "planner.homeMeals": "Jen u\u00a0některých jídel",
   "planner.homeMealsHint": "Třeba dnešní snídaně a\u00a0oběd, než přijde nákup. Na ostatní jídla se nakoupí.",
   "planner.homeMealsNone": "Klepněte na jídla, která chcete uvařit z\u00a0toho, co máte doma. Dokud žádné nevyberete, nakoupí se na celý plán.",
@@ -1792,7 +1793,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "draft.meals_other": "{count} jídel",
   "draft.from": "Od {date}",
   "draft.title": "Návrh jídelníčku",
-  "draft.nothingLocked": "Zatím nic není zamčené.",
+  "draft.nothingLocked": "Zamkněte jídla, která chcete nechat. Ostatní pak přegenerujete.",
   "draft.lock": "Zamknout: {meal}",
   "draft.gridLabel": "Návrh po dnech",
   "draft.dayColumn": "Den",

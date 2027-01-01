@@ -116,7 +116,7 @@ describe('Welcome', () => {
     expect(screen.getByText('Welcome to Mealbot')).toBeInTheDocument();
     expect(screen.getAllByRole('button')[0]).toBe(card(/Recommended Plan meals for several days/));
     expect(card(/Scan your shopping/)).toBeInTheDocument();
-    expect(card(/Come up with a meal right away/)).toBeInTheDocument();
+    expect(card(/Get a meal idea for now/)).toBeInTheDocument();
     expect(card(/Country, cuisine style, units Set preferences/)).toBeInTheDocument();
     // No forced step: no preferences form, no dialog, nothing saved yet.
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
@@ -152,7 +152,7 @@ describe('Welcome', () => {
   it('Cook now completes onboarding and opens New in Cook now mode', async () => {
     signIn({ verified: true });
     renderWelcome();
-    await userEvent.setup().click(card(/Come up with a meal right away/));
+    await userEvent.setup().click(card(/Get a meal idea for now/));
 
     expect(screen.getByText('ONBOARDING_DONE')).toBeInTheDocument();
     expect(mockedUpdateProfile).toHaveBeenCalledExactlyOnceWith({ onboarding_completed: true });
@@ -174,7 +174,7 @@ describe('Welcome', () => {
     mockedUpdateProfile.mockRejectedValue(new Error('Profile update failed: 500'));
     signIn({ verified: true });
     renderWelcome();
-    await userEvent.setup().click(card(/Come up with a meal right away/));
+    await userEvent.setup().click(card(/Get a meal idea for now/));
 
     // The server still says first run, so the flag follows it back.
     expect(await screen.findByRole('heading', { name: 'Where shall we start?' })).toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('Welcome, the questions about taste', () => {
     // Cuisines first: many stop after one question.
     expect(title('Which cuisines do you like?')).toBeInTheDocument();
     expect(screen.getByText('Your taste, 1 of 5')).toBeInTheDocument();
-    expect(screen.getByText(/^Diets and allergies don't belong here/)).toBeInTheDocument();
+    expect(screen.getByText(/^You set diets and allergies when you make a plan, not here/)).toBeInTheDocument();
     await user.click(answer('Italian'));
     await user.click(answer('Next'));
     await user.click(answer('porridge'));

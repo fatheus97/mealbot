@@ -308,7 +308,7 @@ describe('MoreWishes', () => {
         <input aria-label="Tastes" />
       </MoreWishes>,
     );
-    const row = screen.getByRole('button', { name: /more wishes/i });
+    const row = screen.getByRole('button', { name: /anything else/i });
     expect(row).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByLabelText('Tastes')).not.toBeVisible();
     await user.click(row);
@@ -322,7 +322,7 @@ describe('MoreWishes', () => {
         <input aria-label="Tastes" />
       </MoreWishes>,
     );
-    expect(screen.queryByRole('button', { name: /more wishes/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /anything else/i })).toBeNull();
     expect(screen.getByLabelText('Tastes')).toBeVisible();
   });
 
@@ -343,7 +343,7 @@ describe('MoreWishes', () => {
       </MoreWishes>,
     );
     // The row appearing proves the width really flipped.
-    expect(screen.getByRole('button', { name: /more wishes/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /anything else/i })).toBeInTheDocument();
     expect(screen.getByLabelText('Tastes')).toBe(field);
     expect(field).toHaveValue('spicy');
   });

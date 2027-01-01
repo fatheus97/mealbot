@@ -33,6 +33,11 @@ const PLAN = 7;
 const reply = (status: number, body: unknown) =>
   ({ ok: status < 400, status, json: () => Promise.resolve(body) }) as Response;
 
+let staples: unknown[] = [];
+beforeEach(() => {
+  staples = [{ name: 'Flour' }];
+});
+
 /** GET /plan/{id}/shopping as the server answers it: what confirming the
  *  draft would add. `fail` answers 500 until cleared; `asked` records each
  *  request's path and its `today`. */
@@ -46,6 +51,7 @@ function draftServer(list: { name: string; quantity_grams: number; canonical_nam
   vi.mocked(authFetch).mockImplementation(async (full: string) => {
     const [path, query = ''] = full.split('?');
     asked.push({ path, today: new URLSearchParams(query).get('today') });
+    if (path === '/staples') return reply(200, staples);
     if (path !== `/plan/${PLAN}/shopping`) return reply(404, null);
     return net.fail ? reply(500, { detail: 'down' }) : reply(200, list);
   });
@@ -118,6 +124,7 @@ describe('DraftShoppingList', () => {
   });
 
   it('explains what the list is and why nothing ticks, in its hint', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
     draftServer();
     const { user } = show();
     expect(await screen.findByRole('note')).toHaveTextContent('Your pantry staples are left off.');
@@ -276,6 +283,7 @@ function sharedServer(
   vi.mocked(authFetch).mockImplementation(async (full: string, init?: RequestInit) => {
     const [url, query = ''] = full.split('?');
     if (url.startsWith('/shopping')) days.push(new URLSearchParams(query).get('today'));
+    if (url === '/staples') return reply(200, staples);
     if (url === '/shopping' && init?.method !== 'PUT') {
       if (net.noSignal) throw new TypeError('Failed to fetch');
       if (net.failGets) return reply(500, { detail: 'down' });
@@ -307,14 +315,25 @@ function showShared(advanceTimers?: (ms: number) => void) {
 }
 
 describe('SharedShoppingList', () => {
+  it('says nothing of staples to those who have none', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
+    staples = [];
+    sharedServer(undefined, ['rice']);
+    showShared();
+    expect(await screen.findByText('1 of 3 in the basket')).toBeInTheDocument();
+    await waitFor(() => expect(authFetch).toHaveBeenCalledWith('/staples'));
+    expect(screen.queryByText(/pantry staples/)).not.toBeInTheDocument();
+  });
+
   it('heads the list as the one for all planned meals, with what the hint says it holds', async () => {
+    window.localStorage.setItem('mealbot_user_id', '1');
     sharedServer(undefined, ['rice']);
     const { user } = showShared();
     expect(screen.getByText('For all planned meals')).toHaveClass(ui.eyebrow);
     expect(screen.getByRole('heading', { name: 'Shopping' })).toBeInTheDocument();
     expect(await screen.findByText('1 of 3 in the basket')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'rice 100 g' })).toBeChecked();
-    expect(screen.getByRole('note')).toHaveTextContent('Your pantry staples are left off.');
+    expect(await screen.findByText('Your pantry staples are left off.')).toHaveAttribute('role', 'note');
     await user.click(screen.getByRole('button', { name: 'About the shopping list' }));
     expect(await screen.findByText(/uncooked meals of all your confirmed plans/)).toBeInTheDocument();
   });
