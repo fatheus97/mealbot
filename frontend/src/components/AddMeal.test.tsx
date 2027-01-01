@@ -151,6 +151,16 @@ describe("a meal added to a day", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("lets them leave the plan as it is right from the first suggestion", async () => {
+    serve(["Risotto"], PLAN);
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Add a meal" }));
+    await userEvent.click(screen.getByRole("button", { name: "Suggest a meal" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave the plan as it is" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetched).toHaveBeenCalledTimes(1);
+  });
+
   it("asks before anything goes to the AI in a phone app, and sends nothing after a no", async () => {
     vi.mocked(allowAi).mockRejectedValueOnce(new Error("Without your agreement no meal."));
     show();

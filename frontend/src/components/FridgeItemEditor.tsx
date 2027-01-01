@@ -85,7 +85,10 @@ export function FridgeItemEditor({
   const id = useId();
   const [name, setName] = useState(initialValues.name);
   // The amount is typed in the item's unit; Save turns it into grams.
-  const initialQuantity = inputValue(initialValues.quantity_grams, initialValues.unit, initialValues.piece_grams);
+  // A new item starts empty: a number put there for them was saved as theirs.
+  const initialQuantity = initialValues.quantity_grams
+    ? inputValue(initialValues.quantity_grams, initialValues.unit, initialValues.piece_grams)
+    : "";
   const initialWeight =
     initialValues.piece_grams === null ? "" : String(Math.round(initialValues.piece_grams * 10) / 10);
   const [unit, setUnit] = useState<FridgeUnit>(initialValues.unit);

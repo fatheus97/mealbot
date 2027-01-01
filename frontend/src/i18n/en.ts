@@ -520,6 +520,7 @@ export const en = {
   "household.profileHintLabel": "How your saved diets and allergies are used",
   "household.profileHint":
     "Plans for a shared household are cooked for everyone eating, with each person's saved diets, allergies and ingredients to avoid. The others in your household see what you save here. While you cook only for yourself, only what you type before Generate counts.",
+  "household.profileAutosave": "Changes save by themselves.",
   "household.profileSaving": "Saving…",
   "household.profileSaved": "Saved.",
   "household.profileSavedOn": "Last saved {date}.",
@@ -1076,6 +1077,7 @@ export const en = {
   "meal.people_other": "{count} people",
   "meal.cooked": "Cooked",
   "meal.notCooked": "Not cooked",
+  "meal.cookedNote": "The food is out of your fridge. Tap Cooked again to put it back.",
   "meal.markCooked": "Mark as cooked",
   "meal.markNotCooked": "Mark as not cooked",
   "meal.eaten": "Eaten",

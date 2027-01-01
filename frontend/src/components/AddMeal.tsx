@@ -88,6 +88,9 @@ export function AddMeal({ plan, planId, day, insteadOf, onAdded, onClose }: {
             <summary>{t("editor.steps")}</summary>
             <RecipeSteps steps={meal.steps} />
           </details>
+          <button type="button" disabled={add.isPending} onClick={onClose} className={`${newForm.link} ${styles.leave}`}>
+            {t("addMeal.leave")}
+          </button>
         </div>
       </ConfirmDialog>
     );

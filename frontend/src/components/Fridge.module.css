@@ -48,6 +48,13 @@
   gap: 4px;
 }
 
+.sortLabel {
+  flex: 1 1 100%;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--fg-muted);
+}
+
 /* Tighter than the other labels: "MNOŽSTVÍ" fits a third of the right
    panel's 232px column only at this padding and spacing. */
 .sortOption {

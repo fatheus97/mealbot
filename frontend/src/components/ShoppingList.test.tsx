@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from 'vitest';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { focusManager, onlineManager } from '@tanstack/react-query';
@@ -790,14 +790,19 @@ const reviewNames = () =>
 
 describe('SharedShoppingList, bought food to the fridge', () => {
   it('asks after Bought everything whether to add it to the fridge too, and No only closes the question', async () => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: vi.fn() });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'share'));
     sharedServer();
     const { user } = showShared();
     await screen.findByText('0 of 3 in the basket');
     expect(screen.queryByRole('group', { name: 'Add them to the fridge too?' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Bought everything' }));
     const ask = await screen.findByRole('group', { name: 'Add them to the fridge too?' });
+    // One green button at a time: Share steps back while the fridge is the next step.
+    expect(screen.getByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.secondary);
     await user.click(within(ask).getByRole('button', { name: 'No' }));
     expect(screen.queryByRole('group', { name: 'Add them to the fridge too?' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share shopping list' })).toHaveClass(ui.primary);
     expect(mergeFridgeItems).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
     // The ticked lines can still go in later.
