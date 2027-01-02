@@ -18,7 +18,7 @@ README.md):
   out of aliases.csv, with their cook category: whole birds and fish and
   bone-in pieces. Written as a recipe would write them; the endpoint
   matches their words in any order (nutrition_reference.sorted_form).
-* ``fridge_names.csv``: names of raw meat no nutrition food stands for (a
+* ``fridge_names.csv``: names of raw food no nutrition food stands for (a
   whole bird, wings, plain "hovězí maso"), each with its FoodKeeper product.
 * ``foodkeeper_en_v128.json``: USDA FSIS FoodKeeper v128, committed verbatim
   and pinned by its sha256 in the tests. Only its fridge fields are read.

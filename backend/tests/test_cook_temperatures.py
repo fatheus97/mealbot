@@ -196,8 +196,9 @@ class TestShippedTable:
         whole = _ing("celé kura", "whole chicken")
         assert [line["category"] for line in await _lines(client, whole, entry=entry)] == ["poultry"]
         assert await _lines(client, _ing("celé kuře"), entry=entry) == []
-        # The Czech list is for Czech plans.
-        assert await _lines(client, _ing("celé kuře", "chicken"), entry=entry) == []
+        # The Czech list is for Czech plans, and the English name does for the rest.
+        assert await _lines(client, _ing("kuřecí křídla"), entry=entry) == []
+        assert [line["category"] for line in await _lines(client, _ing("kuracie krídla", "chicken wings"), entry=entry)] == ["poultry"]
 
     async def test_an_empty_dish_gives_no_line(self, client: AsyncClient) -> None:
         assert await _lines(client) == []

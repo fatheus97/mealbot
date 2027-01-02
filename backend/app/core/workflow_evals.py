@@ -29,6 +29,7 @@ _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
 _DEC31 = date(2026, 12, 31)
 _JAN1 = date(2027, 1, 1)
+_JAN2 = date(2027, 1, 2)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
@@ -156,6 +157,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     # --- Cooking ------------------------------------------------------------------------
     Measured("cook.mode", date(2026, 12, 25), "Timers that rang on a locked iPhone and iPad", None, "40 of 40", "simulators", 1014),
     Measured("release.android", _DEC29, "The Android app opens without a signal", "never", "3 of 3", "a real phone", 1115),
+    Measured("cook.mode", _JAN1, "Ordinary names of meat, fish and eggs with no temperature to cook them to, in Czech or in English", "45 of 99", "11 of 99",
+             "chicken wings, duck, ribs or a plain 'minced meat' had none. Left: rabbit, venison, mussels, and dishes such as a meatloaf"),
+    Measured("cook.mode", _JAN1, "Times in the steps of a recipe that one tap turns into a timer", "2,442 of 2,469", "2,465 of 2,469",
+             "recorded test recipes. '2 more minutes' was missed. The four left: 'in the last minute', 8 hours in the fridge, and twice 'after 20 minutes of baking' in Czech"),
     Measured("cook.mode", _DEC30, "How late a timer rings on a locked Android phone", "84 s", "0.03 s", "one timer on a real phone", 1156),
 
     # --- Food knowledge -----------------------------------------------------------------
@@ -170,6 +175,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("safe.children", _DEC31, "Names in the fridge not for a child that the AI still saw, mostly wine and coffee", "254 of 421", "1 of 421", "the same names, three ages. At first sight of the second list 6 of 86 were missed"),
     Measured("safe.storage", _DEC31, "Meat and fish in the fridge without a storage time from our table", "391 of 499", "292 of 499",
              "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
+    Measured("cook.bought", _JAN2, "Fresh food that went into the fridge without a date", "27 of 102", "13 of 102",
+             "foods of the recorded shopping lists. Two AIs in the role of a cook said how long each keeps, without having seen our table. Left: tomatoes, chilies, beef bones"),
+    Measured("cook.bought", _JAN2, "Dates of ours later than such a cook would keep the food", "7 of 170", "6 of 189", "the same foods. Radishes, chives, dill and basil are left, by 1 to 2 days"),
+    Measured("cook.bought", _JAN2, "Lines of one shopping list that could get a date", "60, the limit of requests in a minute", "all of them", "a list of 82 lines; a week for two has 45 to 54"),
     Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
              "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
     Measured("cook.taken", _DEC31, "Foods at home that a cooked meal would not take from the fridge", None, "0 of 1,217",

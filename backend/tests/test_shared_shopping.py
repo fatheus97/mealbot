@@ -749,3 +749,22 @@ class TestThroughTheRealFlow:
         assert cooked.status_code == 200, cooked.text
         assert await fridge() == []
         assert await _read(client) == ({"chicken": 300}, [])
+
+
+async def test_each_line_says_how_long_its_food_keeps(
+    client: AsyncClient, test_user: User, db_session: AsyncSession
+) -> None:
+    """In the app's language, in both answers, and for a list longer than the 60 requests a
+    minute one request per line was held to."""
+    await _plan(db_session, test_user, [
+        [_meal(("rukola", 100), ("rýže", 200))], [_meal(*[(f"food {n}", 10) for n in range(40)])], [_meal(*[(f"more {n}", 10) for n in range(40)])],
+    ])
+    czech = {"Accept-Language": "cs"}
+    keeps = {"low": 3, "high": 7, "unit": "Days", "low_days": 3}
+
+    got = (await client.get("/api/shopping", headers=czech)).json()["items"]
+    assert len(got) == 82
+    assert [i for i in got if "keeps" in i] == [{"name": "rukola", "quantity_grams": 100.0, "canonical_name": None, "keeps": keeps}]
+    line = {"name": "rukola", "quantity_grams": 100, "ticked": True}
+    put = await client.put("/api/shopping/ticks", headers=czech, json={"lines": [line]})
+    assert [i.get("keeps") for i in put.json()["items"] if i["name"] == "rukola"] == [keeps]

@@ -543,7 +543,7 @@ export type FridgeUnit = "g" | "ml" | "ks";
 
 /**
  * How long an unopened food usually keeps in a fridge, from USDA FoodKeeper
- * (POST /fridge/keep-time). Only day-precise times come back; the client
+ * (POST /fridge/keep-time, GET /shopping). Only day-precise times come back; the client
  * adds `low_days` to its own today.
  */
 export interface KeepTime {
@@ -552,6 +552,9 @@ export interface KeepTime {
   unit: "Days" | "Weeks";
   low_days: number;
 }
+
+/** A line of the household's shopping list, with the time its food keeps. */
+export interface SharedShoppingItem extends IngredientAmount { keeps?: KeepTime | null }
 
 /** POST /fridge/keep-time, about a name typed by hand. */
 export interface FoodLookup {

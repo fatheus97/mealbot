@@ -154,13 +154,16 @@ const NOT_LETTER = String.raw`(?![\p{L}\p{N}])`;
 const UNSPACED_SCRIPT =
   /[぀-ヿ㐀-䶿一-鿿가-힯฀-๿]/;
 
+// "Simmer for 2 more minutes": the one word that stands between the two.
+const MORE = String.raw`(?:(?:more|additional|extra|dalších|další)\s+)?`;
+
 function unitPattern(words: readonly string[]): string {
   const spaced = words.filter((w) => !UNSPACED_SCRIPT.test(w));
   const unspaced = words.filter((w) => UNSPACED_SCRIPT.test(w));
   const branches: string[] = [];
   if (spaced.length > 0) branches.push(`(?:${alternation(spaced)})${NOT_LETTER}`);
   if (unspaced.length > 0) branches.push(`(?:${alternation(unspaced)})`);
-  return String.raw`\b(${NUMBER})\s*(?:${branches.join("|")})`;
+  return String.raw`\b(${NUMBER})\s*${MORE}(?:${branches.join("|")})`;
 }
 
 const HOUR_PART = unitPattern(HOUR_WORDS);
