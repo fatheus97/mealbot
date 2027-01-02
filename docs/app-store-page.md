@@ -168,7 +168,7 @@ can change an answer here.
 | Other User Content | fridge, plans, recipes, shopping list, tastes and notes. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | App Functionality, Analytics |
 | User ID | the number of the account | App Functionality |
 | Purchase History | the state of the subscription | App Functionality |
-| Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups | Analytics, App Functionality |
+| Product Interaction | the changes people make to what the AI wrote, cooked meals, and daily totals of opened sign-ups and of tapped buttons | Analytics, App Functionality |
 | Other Usage Data | how much AI a household used, counted in tokens for the monthly allowance, never what was in it | App Functionality |
 | Other Data Types | the month and year of birth of a child somebody cooks for. Apple has no type for it | App Functionality |
 | Other Diagnostic Data | the last errors of the page, sent only with feedback, and the server's access log with the IP address. Apple wants an IP address declared by what it is used for, and ours keeps the service running and safe | App Functionality |
@@ -224,9 +224,11 @@ Read in App Store Connect help on 2026-12-24.
   app can be sent for review.
   https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-information-for-directive-on-administrative-cooperation-7th-amendment/
 - **Content Rights** (App Information): yes, the app has third-party content, and we may use it. It is
-  the nutrition figures from Ciqual (Etalab 2.0) and Open Food Facts (ODbL), and food safety facts from
-  public bodies, which the app cites and does not copy. The licences are in
-  `backend/data/nutrition/off/README.md` and `backend/data/storage/README.md`.
+  the nutrition figures from Ciqual (Etalab 2.0), the USDA (public domain), the Norwegian food table
+  (CC BY 4.0) and Open Food Facts (ODbL), a child's share of a portion from Public Health England (Open
+  Government Licence 3.0), storage times from the USDA's FoodKeeper (public domain), and food safety
+  facts from public bodies, which the app cites and does not copy. Each source and its licence is named
+  in `LICENSE`.
 - **Price of the app itself** (Pricing and Availability): 0, set on 2026-12-27. What costs money is the
   subscription, which has its own prices.
 - **Mac with Apple silicon and Apple Vision Pro** (Pricing and Availability): both off, set on
@@ -256,7 +258,7 @@ this text there: whoever changes it here has to paste it there again.
 >
 > WHERE TO FIND IT
 > 1. Subscription: Plan a meal, or Settings, Subscription. Monthly and yearly, with Restore purchases, the terms and the privacy policy on the same screen.
-> 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written.
+> 2. Apple Health: open a meal of the plan and tap Cooked. The app asks for permission and writes energy, protein, fat and carbohydrate of one serving. Tap Cooked again and the entry goes away. The app reads nothing from Health. A meal whose figures are incomplete is not written. Settings, Nutrition, "Add meals cooked before" writes the earlier ones, each on its own day.
 > 3. Timers: open a meal, tap Start cooking, type minutes, tap Set timer and allow alarms. Lock the phone. It rings when the time is up, and "Open" on the alarm opens the app. Before iOS 26, or without that permission, it is a notification.
 > 4. Camera: Fridge, Scan into fridge. Photograph a receipt or some food and check the list before it is saved. This needs the subscription too.
 > 5. Account deletion: Settings, Your data, Delete my account. To try it, please make an account of your own ("Create account" on the first screen). It can be deleted right away, without confirming its e-mail address, and the test account keeps working.
@@ -274,6 +276,9 @@ this text there: whoever changes it here has to paste it there again.
 
 - [ ] The points in docs/mobile-apps.md, "Before submission", are done.
 - [x] The app asks before it uses AI (#830).
+- [ ] **The build is chosen.** On the page of version 1.0, under Build, "Add Build": number 2 or newer. Build 1
+      has no "Add meals cooked before", which the reviewer notes name. (Build 2, from commit 498f9c57, is in
+      TestFlight since 2026-12-30. Nothing is chosen yet.)
 - [x] A purchase, a cancellation and a restore went through in Apple's sandbox, in the TestFlight build on
       the owner's phone (2026-12-26). The first real purchase then only confirms it.
 - [ ] **The privacy policy and the terms that name Apple are live on the site**, dated the day they went

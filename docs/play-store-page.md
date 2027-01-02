@@ -174,7 +174,7 @@ https://support.google.com/googleplay/android-developer/answer/10787469
 | Photos | receipts and food for the scan, a picture added to feedback | no | App functionality |
 | Purchase history | the state of the subscription and the record of payments | no | App functionality, Fraud prevention, security, and compliance |
 | Other user-generated content | fridge, plans, recipes, shopping list, tastes, notes, feedback. We also keep a copy of what went to the AI and what came back, without diets and allergies, to find its mistakes: that is the analytics | yes | App functionality, Personalization, Analytics |
-| App interactions | cooked meals, what people change in what the AI wrote, and how much AI a household used | yes | App functionality, Analytics |
+| App interactions | cooked meals, what people change in what the AI wrote, how much AI a household used, and daily totals of tapped buttons | yes | App functionality, Analytics |
 | Diagnostics | the last errors of the page, sent only with feedback, and the server's access log with the IP address, which is always kept. Google wants an IP address declared by what it is used for, and ours keeps the service running and safe | yes | App functionality, Fraud prevention, security, and compliance |
 
 Not collected: address, phone, payment data (Google takes the payment), location, contacts,
@@ -194,7 +194,10 @@ No photo permission: pictures come from the phone's own picker, so that form is 
 
 ## Before you press Send
 
-- [ ] The privacy policy and the terms name Google Play and Health Connect.
+- [ ] The privacy policy and the terms name Google Play and Health Connect, the way they name Apple and
+      Apple Health: who sells and who refunds, what we keep on the account about the subscription, and
+      the record of each payment (`googleorder`: what was bought and when, the price, tax, currency and
+      country, Google's numbers, a refund), which stays after the account is deleted, without it.
 - [ ] The deletion link opens on "How to delete your Mealbot account", and the feedback form still has its
       box for Claude, empty at the start. Without the box "Shared: no" is wrong.
 - [ ] The release is a signed app bundle. Google keeps the signing key, we keep only the upload key,
