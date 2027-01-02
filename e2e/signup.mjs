@@ -28,15 +28,19 @@ const inBackend = (script) =>
   execFileSync("docker", ["exec", "-i", backend, "python", "-", email], { input: script }).toString().trim();
 
 // What Stripe's webhook leaves behind once Checkout is done.
+// What the webhook of a trial without a card writes (there is no Stripe here).
 const START_TRIAL = `
 import asyncio, sys
+from datetime import UTC, datetime, timedelta
 from sqlmodel import update
 from app.db import async_session_factory
 from app.models.db_models import User
 
 async def main() -> None:
     async with async_session_factory() as session:
-        done = await session.execute(update(User).where(User.email == sys.argv[1]).values(subscription_status="trialing"))
+        done = await session.execute(update(User).where(User.email == sys.argv[1]).values(
+            subscription_status="trialing", cancel_at_period_end=True,
+            current_period_end=datetime.now(UTC) + timedelta(days=10)))
         assert done.rowcount == 1
         await session.commit()
 
@@ -176,6 +180,7 @@ try {
   // Stripe sends everybody back to /app; the app puts them where they were.
   await page.evaluate(() => sessionStorage.setItem("mealbot_left_screen", location.pathname));
   await page.goto(`${base}/app?billing=success`);
+  await see("potom samo skončí a nic vám nestrhneme");
   await button("Vytvořit jídelníček").click();
   await see("Návrh ke schválení");
   await scan("draft");

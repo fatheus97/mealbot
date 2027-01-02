@@ -1940,7 +1940,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Teď nic neplatíte a\u00a0kartu po vás nechceme. Po 10 dnech zkušební období samo skončí. Pokud budete chtít pokračovat, předplatné stojí 4,99\u00a0€ měsíčně, nebo 35,88\u00a0€ ročně.",
   "billing.paywall.titleStarted": "Zkušební období začalo",
   "billing.paywall.bodyStarted":
-    "Trvá 10 dní, potom samo skončí a\u00a0nic vám nestrhneme. Než skončí, pošleme vám o\u00a0tom jeden e-mail.",
+    "Trvá 10 dní, potom samo skončí a\u00a0nic vám nestrhneme. Než skončí, jednou vám o\u00a0tom napíšeme.",
   "billing.paywall.go": "Pokračovat",
   "billing.paywall.titleFollow": "Mealbot i\u00a0po zkušebním období",
   "billing.paywall.bodyFollow":

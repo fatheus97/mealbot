@@ -143,7 +143,7 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     // (2,99 € a month); backend config trial_period_days = 10.
     const text = visibleText(html).replace(/&nbsp;/g, " ");
     expect(text).toContain("4,99 € měsíčně, nebo 35,88 € za rok (2,99 € měsíčně)");
-    expect(text).toContain("Prvních 10 dní je zkušební verze.");
+    expect(text).toContain("Prvních 10 dní je zdarma a bez platební karty.");
     // backend services/household.py MAX_MEMBERS = 6; one subscription covers them all.
     expect(text).toContain("Cena je jedna pro celou domácnost, až 6 účtů");
   });
