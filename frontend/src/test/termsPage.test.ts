@@ -153,7 +153,7 @@ describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
       // stripe_service.start_trial: cancel_at_period_end, no payment method, Gate A.
       // With TRIAL_WITHOUT_CARD=false this section has to say the card again.
       expect(html).toMatch(/needs no payment method\. It ends by itself and nothing is\s+charged/i);
-      expect(html).toMatch(/first payment is\s+taken when the trial would have ended/i);
+      expect(html).toMatch(/first payment is\s+taken no earlier than the trial would have ended/i);
       expect(html).toMatch(/One free trial per person, and one per household/i);
       expect(html).not.toMatch(/charged straight away|payment method up front/i);
     });
