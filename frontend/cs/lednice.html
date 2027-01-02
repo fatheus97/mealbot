@@ -558,7 +558,7 @@
         }
       }
     </style>
-    <!-- What only the ad landings have: the hero with the app animation, the
+    <!-- What only the ad landings have: the hero with the app's pictures, the
          steps, and the big CTA. Colours only through the brand's variables. -->
     <style>
       .hero-grid {
@@ -576,65 +576,27 @@
         font-size: 1.125rem;
         padding: 0.95rem 1.75rem;
       }
+      /* Two close-ups of the real app, both on the first screen of a phone: the
+         dinner the headline asks for, then the food it is made of. Still, so
+         nobody has to wait for the fridge to come round. */
       .demo {
         margin: 0 auto;
         width: 100%;
-        max-width: 270px;
+        max-width: 400px;
       }
-      /* Frames of the real app stacked on each other and cross-faded by CSS
-         alone (the CSP allows no inline script, and this needs none). Each
-         frame shows for 3 s; the negative delays start the cycle mid-way so
-         every hand-over is a cross-fade, the first one included. */
-      .frames {
-        position: relative;
-        aspect-ratio: 390 / 760;
+      .demo p {
+        margin: 0 0 0.4rem;
+        font-weight: 600;
+      }
+      .demo img {
+        display: block;
+        width: 100%;
+        height: auto;
         border: 1px solid var(--line-strong);
         border-radius: var(--radius);
-        overflow: hidden;
-        background: var(--bg);
       }
-      .frames img {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        animation: frame 9s linear infinite;
-      }
-      .frames img:nth-child(1) {
-        animation-delay: -9s;
-      }
-      .frames img:nth-child(2) {
-        animation-delay: -6s;
-      }
-      .frames img:nth-child(3) {
-        animation-delay: -3s;
-      }
-      @keyframes frame {
-        0% {
-          opacity: 1;
-        }
-        26.7% {
-          opacity: 1;
-        }
-        33.3% {
-          opacity: 0;
-        }
-        93.3% {
-          opacity: 0;
-        }
-        100% {
-          opacity: 1;
-        }
-      }
-      /* No motion wanted: one still frame, the recipe the steps lead to. */
-      @media (prefers-reduced-motion: reduce) {
-        .frames img {
-          animation: none;
-        }
-        .frames img.still {
-          opacity: 1;
-        }
+      .demo img + p {
+        margin-top: 1rem;
       }
       .demo figcaption {
         margin-top: 0.6rem;
@@ -654,7 +616,7 @@
       }
       @media (min-width: 700px) {
         .hero-grid {
-          grid-template-columns: 1fr 250px;
+          grid-template-columns: 1fr 320px;
         }
       }
     </style>
@@ -681,12 +643,10 @@
           <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99&nbsp;€ měsíčně, zrušit můžete kdykoli.</p>
         </div>
         <figure class="demo">
-          <div class="frames">
-            <!-- What the visitor gets comes first: the opening frame is the one everybody sees. -->
-            <img src="/src/landing/shots/plan-day.webp" width="600" height="1169" alt="První den ze sedmi: snídaně, oběd a večeře" />
-            <img class="still" src="/src/landing/shots/recipe.webp" width="600" height="1169" alt="Recept na večeři s kuřecím masem, žampiony a špenátem: suroviny a tlačítko Začít vařit" />
-            <img src="/src/landing/shots/fridge-use-soon.webp" width="600" height="1169" alt="Lednice, ze které jídla jsou: smetana, baby špenát a žampiony nahoře, označené spotřebovat brzy" />
-          </div>
+          <p>Dnešní večeře</p>
+          <img src="/src/landing/shots/cs-dinner.webp" width="900" height="232" alt="Karta večeře v aplikaci: Těstoviny s kuřecím masem, špenátem a žampiony, 35 minut" />
+          <p>Co na ni máte doma</p>
+          <img src="/src/landing/shots/cs-dinner-fridge.webp" width="900" height="702" alt="Lednice v aplikaci: smetana na vaření, baby špenát a žampiony s označením spotřebovat brzy, pod nimi kuřecí prsa" />
           <figcaption>Ukázka z aplikace s vymyšlenými daty</figcaption>
         </figure>
       </section>

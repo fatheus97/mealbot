@@ -91,7 +91,24 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     expect(conf).toMatch(new RegExp(`location = ${path} \\{\\s*try_files ${path}\\.html =404;\\s*\\}`));
   });
 
-  it("animates real app frames: small WebP files, described, with a still frame for reduced motion", () => {
+  it.runIf(path === "/cs/lednice")("answers its headline at once: the dinner, then the food at home, nothing that moves", () => {
+    const figure = /<figure class="demo">([\s\S]*?)<\/figure>/.exec(html)?.[1] ?? "";
+    expect([...figure.matchAll(/<p>([^<]+)<\/p>\s*<img src="\/src\/landing\/shots\/([a-z-]+)\.webp" width="\d+" height="\d+" alt="[^"]{40,}"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["Dnešní večeře", "cs-dinner"],
+      ["Co na ni máte doma", "cs-dinner-fridge"],
+    ]);
+    expect(html.match(/<img /g)).toHaveLength(2);
+    expect(html).not.toContain("animation:");
+    for (const shot of ["cs-dinner", "cs-dinner-fridge"]) {
+      const data = readFileSync(resolve(process.cwd(), `src/landing/shots/${shot}.webp`));
+      expect(data.subarray(8, 12).toString("latin1")).toBe("WEBP");
+      expect(data.length).toBeLessThan(60 * 1024);
+    }
+    // Made-up food is said to be made up.
+    expect(figure).toContain("Ukázka z aplikace s vymyšlenými daty");
+  });
+
+  it.runIf(path === "/cs/spotrebovat")("animates real app frames: small WebP files, described, with a still frame for reduced motion", () => {
     const imgs = [...html.matchAll(/<img ([^>]*)\/>/g)].map((m) => m[1]);
     expect(imgs.length).toBeGreaterThanOrEqual(3);
     expect(imgs.length).toBeLessThanOrEqual(5);
