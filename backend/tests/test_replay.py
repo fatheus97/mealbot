@@ -19,7 +19,7 @@ from app.models.plan_models import (
 from app.services.meal_planner import SYSTEM_PROMPT
 from evals import replay, run
 from evals.meal_plan_cases import CASES
-from evals.replay import NUMBERS, Recording, add, asked, load, numbers, save, table
+from evals.replay import NUMBERS, Number, Recording, add, asked, load, numbers, save, table
 from evals.run import RunResult, prompt_of, record, run_one, run_suite, scorecard
 
 ENTRY = ModelEntry(provider=LLMProvider.GEMINI, model="mock")
@@ -120,8 +120,11 @@ def test_only_whole_new_cases_are_recorded(monkeypatch: pytest.MonkeyPatch) -> N
 
 def test_the_command_shows_what_changed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
                                         capsys: pytest.CaptureFixture[str]) -> None:
+    # Made-up numbers: counting the real ones again takes most of a minute.
+    rows = tuple(Number("plan.day", f"made-up number {i}", i, 9, ["an example"]) for i in range(3))
+    monkeypatch.setattr(replay, "numbers", lambda since=date.min: rows)
     kept = tmp_path / "numbers.txt"
-    kept.write_text(table(numbers()[:1]), encoding="utf-8")
+    kept.write_text(table(rows[:1]), encoding="utf-8")
     monkeypatch.setattr(replay, "NUMBERS", kept)
     replay.main(["--examples", "1"])
     lines = [line for line in capsys.readouterr().out.splitlines() if not line.startswith("  ")]
