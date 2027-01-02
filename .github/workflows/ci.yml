@@ -49,7 +49,10 @@ jobs:
         # conftest._worker_database_url — so parallel workers don't collide.
         # worksteal: a worker that is done takes tests from a busy one. A few tests
         # over the food tables run for 20 s and more, and the rest waited for them.
-        run: docker compose -f docker-compose.yml run --rm backend pytest -n auto --dist worksteal
+        # --no-deps: the databases are up already, and the migrate service would
+        # build a second image of the server first (about a minute). The sign-up
+        # walk builds the production images and migrates an empty database.
+        run: docker compose -f docker-compose.yml run --rm --no-deps backend pytest -n auto --dist worksteal
 
       - name: Dump logs on failure
         if: failure()

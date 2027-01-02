@@ -36,6 +36,13 @@ _CREATE_DB_LOCK_KEY = 8_472_913
 TEST_EMAIL = "test@example.com"
 TEST_PASSWORD = "TestPassword123"
 
+#: The longest test by far. It starts first, or the other workers wait for it at the end.
+_LONGEST = "test_our_rules_still_make_the_same_of_the_recorded_answers"
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    items.sort(key=lambda item: item.name != _LONGEST)
+
 
 def _worker_database_url(worker: str | None) -> URL:
     """Database URL for the given xdist ``PYTEST_XDIST_WORKER`` value.
