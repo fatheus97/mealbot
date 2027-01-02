@@ -1944,7 +1944,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.go": "Pokračovat",
   "billing.paywall.titleFollow": "Mealbot i\u00a0po zkušebním období",
   "billing.paywall.bodyFollow":
-    "Zkušební období vám běží do {date}, první platba přijde až po něm.",
+    "Zkušební období vám běží do {date}. Když si předplatné aktivujete už teď, o\u00a0nic z\u00a0něj nepřijdete: den první platby uvidíte na platební stránce.",
   "billing.paywall.bodyUnpaid":
     "Nové jídelníčky a recepty jsou pozastavené, protože poslední platba neproběhla. Na zabezpečené stránce Stripe můžete aktualizovat kartu a\u00a0uhradit nezaplacenou fakturu. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.titleSubscribed": "Předplatné už máte",

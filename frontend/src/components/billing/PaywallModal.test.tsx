@@ -145,7 +145,7 @@ describe("PaywallModal", () => {
       render(<PaywallModal />);
       firePaywall();
       const dialog = screen.getByRole("dialog", { name: "Keep Mealbot after the trial" });
-      expect(dialog).toHaveTextContent("Your free trial runs until Jan 12, 2027. You pay for the first time only when it is over.");
+      expect(dialog).toHaveTextContent("Your free trial runs until Jan 12, 2027. You can subscribe now and lose none of it: the checkout page shows the day of the first payment.");
       fireEvent.click(within(dialog).getByRole("button", { name: /Annual/ }));
       fireEvent.click(within(dialog).getByRole("button", { name: "Subscribe" }));
       expect(startCheckout).toHaveBeenCalledWith("annual");

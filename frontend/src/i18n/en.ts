@@ -2043,7 +2043,7 @@ export const en = {
   "billing.paywall.go": "Continue",
   "billing.paywall.titleFollow": "Keep Mealbot after the trial",
   "billing.paywall.bodyFollow":
-    "Your free trial runs until {date}. You pay for the first time only when it is over.",
+    "Your free trial runs until {date}. You can subscribe now and lose none of it: the checkout page shows the day of the first payment.",
   // For an account that has had its one trial (Gate A): its Checkout has none.
   "billing.paywall.bodyNoTrial":
     "Generating meal plans and recipes needs an active subscription. There is no free trial left for this account, so the checkout page shows the full price before you pay.",

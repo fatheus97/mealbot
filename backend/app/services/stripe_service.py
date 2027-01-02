@@ -670,13 +670,13 @@ async def _lock_for_sale(user: User, session: AsyncSession) -> tuple[str, Househ
         raise CheckoutBlocked(
             f"user {user.id} was deactivated, deleted or given free access while starting checkout"
         )
+    # The request we waited for may have started or ended a trial of theirs.
+    await session.refresh(user)
     # Under the lock too: close_unneeded_checkouts takes it after a member's
     # subscription has started, so it either is seen here or closes this page.
     access = await household_access(session, user)
     if access.other is not None:
         raise HouseholdCovered(f"user {user.id} is covered by member {access.other.id}")
-    # Somebody we waited for may have started or ended a trial of theirs.
-    await session.refresh(user)
     return customer_id, access
 
 
@@ -684,6 +684,14 @@ def address_code(user: User) -> str:
     """What is kept of an address that has had the trial: a one-way code, beside the
     ones of cards. ``has_used_trial`` goes with a deleted account; this stays."""
     return hmac_fingerprint(f"address:{user.normalized_email}")
+
+
+async def _trial_of_address(session: AsyncSession, user: User) -> TrialFingerprint | None:
+    return (
+        await session.execute(
+            select(TrialFingerprint).where(col(TrialFingerprint.fingerprint_hash) == address_code(user))
+        )
+    ).scalar_one_or_none()
 
 
 async def _trials_started_today(session: AsyncSession) -> int:
@@ -729,12 +737,7 @@ async def start_trial(
     customer_id, access = await _lock_for_sale(user, session)
     if not trial_available(access):
         raise TrialUsed(f"user {user.id}")
-    code = address_code(user)
-    known = (
-        await session.execute(
-            select(TrialFingerprint).where(col(TrialFingerprint.fingerprint_hash) == code)
-        )
-    ).scalar_one_or_none()
+    known = await _trial_of_address(session, user)
     if known is not None and known.first_user_id != user.id:
         # A deleted account with this address had it. The flag makes the page say so.
         user.has_used_trial = True
@@ -747,7 +750,7 @@ async def start_trial(
     if known is None:
         session.add(
             TrialFingerprint(
-                fingerprint_hash=code, first_user_id=user.id, stripe_customer_id=customer_id
+                fingerprint_hash=address_code(user), first_user_id=user.id, stripe_customer_id=customer_id
             )
         )
     return customer_id, subscription
@@ -800,7 +803,7 @@ async def create_checkout_session(
             "trial_period_days": days_left,
             "metadata": {FOLLOWS_TRIAL: "yes"},
         }
-    elif trial_available(access):
+    elif trial_available(access) and await _trial_of_address(session, user) is None:
         trial_kwargs["subscription_data"] = {
             "trial_period_days": settings.trial_period_days
         }

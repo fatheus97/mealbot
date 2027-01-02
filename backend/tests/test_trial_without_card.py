@@ -180,6 +180,12 @@ async def test_deleting_the_account_does_not_bring_another(
     assert _created(shop) == []
     # The page offers a subscription now, not the same trial again.
     assert (await client.get("/api/users")).json()["trial_available"] is False
+    # Nor does the payment page, asked first by a tab from before.
+    me.has_used_trial = False
+    await db_session.commit()
+    assert (await client.post("/api/billing/checkout", json={"plan": "monthly"})).status_code == 200
+    (asked,) = [kw for name, _, kw in shop.calls if name == "checkout.Session.create"]
+    assert "subscription_data" not in asked
 
 
 async def test_what_is_kept_of_the_address_is_written_with_the_trial(
