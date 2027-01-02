@@ -24,7 +24,9 @@
 .food {
   display: flex;
   align-items: center;
-  gap: 12px;
+  align-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
   min-height: 44px;
   font-size: 15px;
   line-height: 21px;
@@ -33,10 +35,13 @@
 }
 
 .name {
-  flex: 1;
+  flex: 1 1 5em;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .needed {
+  margin-left: auto;
   color: var(--fg-muted);
   font-size: 14px;
   white-space: nowrap;

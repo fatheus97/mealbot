@@ -52,10 +52,13 @@
   border-top: 1px solid var(--line);
 }
 
+/* A long amount goes under a name it would cut into pieces, as in the fridge. */
 .row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  align-content: center;
+  flex-wrap: wrap;
+  gap: 0 12px;
   min-height: 44px;
   padding: 4px 0;
   border-bottom: 1px solid var(--line);
@@ -103,14 +106,15 @@ label.row {
 }
 
 .name {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 5em;
+  max-width: 100%;
   font-weight: 500;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .qty {
   flex: 0 0 auto;
+  margin-left: auto;
   font-size: 14px;
   line-height: 20px;
   color: var(--fg-muted);

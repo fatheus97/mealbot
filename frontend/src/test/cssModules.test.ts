@@ -306,3 +306,23 @@ import g from "./plain.css";`;
     expect(dynamicClassReferences(tsx, "styles")).toBe(1);
   });
 });
+
+describe("A food's name beside its amount", () => {
+  // "overflow-wrap: anywhere" lets a name shrink to one letter, so "2 plechovky (480 g po slití)"
+  // once left "bílé fazole v plechovce" one letter a line in the right panel.
+  it.each([
+    ["components/Fridge.module.css", ".open", ".name"],
+    ["components/ShoppingList.module.css", ".row", ".name"],
+    ["components/MissingIngredients.module.css", ".food", ".name"],
+    ["components/recipe/CookMode.module.css", ".ingredient", ".ingredientName"],
+    ["components/recipe/Recipe.module.css", ".row", ".row > :first-child"],
+  ])("keeps its words whole in %s", (file, row, name) => {
+    const says: Record<string, Record<string, string>> = {};
+    postcss.parse(readFileSync(join(src, file), "utf8")).walkRules((rule) => {
+      rule.walkDecls((d) => void ((says[rule.selector] ??= {})[d.prop] = d.value));
+    });
+    expect(says[row]).toMatchObject({ "flex-wrap": "wrap" });
+    expect(says[name]).toMatchObject({ "overflow-wrap": "break-word", "max-width": "100%" });
+    expect(says[name]).not.toHaveProperty("min-width");
+  });
+});
