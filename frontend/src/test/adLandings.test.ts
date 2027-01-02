@@ -180,7 +180,10 @@ describe("ad landings (built dist/)", () => {
       const html = read(`dist/${file}`);
       expect(html).not.toContain("/src/");
       expect(html).toMatch(/<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
-      expect([...html.matchAll(/<img [^>]*src="\/assets\/[^"]+\.webp"/g)].length).toBeGreaterThanOrEqual(3);
+      // Every picture of the source, each under its hashed name.
+      const pictures = read(file).match(/<img /g)?.length;
+      expect(pictures).toBeGreaterThan(0);
+      expect(html.match(/<img [^>]*src="\/assets\/[^"]+\.webp"/g)).toHaveLength(pictures!);
     });
   });
 });
