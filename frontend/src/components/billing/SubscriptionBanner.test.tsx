@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SubscriptionBanner } from "./SubscriptionBanner";
 import ui from "../../theme/ui.module.css";
@@ -40,6 +40,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     isComped: false,
     trialRefused: false,
     trialAvailable: false,
+    trialWithoutCard: false,
     emailVerified: true,
     ...overrides,
   };
@@ -133,7 +134,7 @@ describe("SubscriptionBanner", () => {
     expect(openPaywall).not.toHaveBeenCalled();
   });
 
-  it("says 'ends' (not 'renews') when canceled at period end", () => {
+  it("a trial that ends by itself says so, and its button sells what can follow it", () => {
     mockedUseAuth.mockReturnValue(
       authState({
         isSubscribed: true,
@@ -143,9 +144,12 @@ describe("SubscriptionBanner", () => {
       }),
     );
     render(<SubscriptionBanner />);
-    expect(screen.getByText(/canceled/i)).toBeInTheDocument();
-    expect(screen.getByText(/ends/i)).toBeInTheDocument();
-    expect(screen.queryByText(/renews/i)).not.toBeInTheDocument();
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("Your free trial runs until Jul 28, 2026 and then ends by itself. Nothing is charged.");
+    expect(banner).not.toHaveTextContent(/renews|canceled/i);
+    fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+    expect(openPaywall).toHaveBeenCalledTimes(1);
+    expect(openPortal).not.toHaveBeenCalled();
   });
 
   it("says 'canceled — ends' (not 'update your card') when past_due AND canceled", () => {
@@ -331,6 +335,8 @@ describe("SubscriptionBanner", () => {
       ["access ending in three days", { subscriptionStatus: "active", cancelAtPeriodEnd: true, currentPeriodEnd: soon }, /canceled, ends/i],
       ["a failed card", { subscriptionStatus: "past_due", currentPeriodEnd: later }, /payment failed/i],
       ["paused access", { subscriptionStatus: "unpaid", isSubscribed: false, currentPeriodEnd: later }, /payment failed/i],
+      ["a trial that ends by itself in three days", { subscriptionStatus: "trialing", cancelAtPeriodEnd: true, currentPeriodEnd: soon }, /ends by itself/i],
+      ["a trial without a card", { isSubscribed: false, trialAvailable: true, trialWithoutCard: true }, /no card needed/i],
       ["nothing bought yet", { isSubscribed: false, trialAvailable: true }, /first 10 days are free/i],
     ])("speaks up about %s", (_label, overrides, text) => {
       mockedUseAuth.mockReturnValue(authState({ isSubscribed: true, ...overrides }));
@@ -370,7 +376,11 @@ describe("SubscriptionBanner", () => {
       ["trial ahead", { subscriptionStatus: "none", isSubscribed: false, trialAvailable: true }],
       ["trial refused", { subscriptionStatus: "canceled", isSubscribed: false, trialRefused: true }],
       [
-        "trial canceled",
+        "trial without a card",
+        { subscriptionStatus: "none", isSubscribed: false, trialAvailable: true, trialWithoutCard: true },
+      ],
+      [
+        "trial that ends by itself",
         { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true },
       ],
       [

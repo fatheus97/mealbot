@@ -149,13 +149,13 @@ describe.skipIf(!built)("terms of service (built dist/terms.html)", () => {
       expect(html).toMatch(/renew automatically/i);
     });
 
-    it("states one trial per person AND per card", () => {
-      // Both gates exist (stripe_service Gate A, trial_guard Gate B); the card
-      // one cancels a trial after checkout, so it has to be a stated term, and
-      // it must say that nothing is charged, never that the card is.
-      expect(html).toMatch(/One free trial per person, and one per payment card/i);
-      expect(html).toMatch(/no trial starts and\s+nothing is charged/i);
-      expect(html).not.toMatch(/charged straight away/i);
+    it("states a trial without a card that ends by itself, one per person and household", () => {
+      // stripe_service.start_trial: cancel_at_period_end, no payment method, Gate A.
+      // With TRIAL_WITHOUT_CARD=false this section has to say the card again.
+      expect(html).toMatch(/needs no payment method\. It ends by itself and nothing is\s+charged/i);
+      expect(html).toMatch(/first payment is\s+taken no earlier than the trial would have ended/i);
+      expect(html).toMatch(/One free trial per person, and one per household/i);
+      expect(html).not.toMatch(/charged straight away|payment method up front/i);
     });
 
     it("discloses the fair-use generation cap", () => {

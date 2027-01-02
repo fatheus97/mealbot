@@ -22,6 +22,8 @@ export interface BillingFields {
   trialRefused: boolean;
   /** Checkout would start the free trial for this account (the server's word). */
   trialAvailable: boolean;
+  /** It starts with one tap and without a card. */
+  trialWithoutCard: boolean;
   subscriptionStatus: string;
   isSubscribed: boolean;
   cancelAtPeriodEnd: boolean;
@@ -113,6 +115,12 @@ export function hasLiveSubscription(
     (BILLING_STATUSES.has(f.subscriptionStatus) || f.subscriptionStatus === "unpaid")
   );
 }
+
+/** In a free trial that ends by itself: started without a card, or cancelled.
+ *  A subscription can follow it, and charges only once it is over. */
+export const trialRunsOut = (
+  f: Pick<BillingFields, "subscriptionStatus" | "cancelAtPeriodEnd" | "trialRefused">,
+): boolean => f.subscriptionStatus === "trialing" && f.cancelAtPeriodEnd && !f.trialRefused;
 
 /** Why an account gets no subscription action (subscriptionView returned
  *  null). The Settings section and its summary row both read this, so the
@@ -272,17 +280,19 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // different key, not an empty suffix, for the same reason.
   let messageKey: TranslationKey;
   if (variant === "subscribe") {
-    messageKey = f.trialAvailable ? "billing.banner.tryFree" : "billing.banner.subscribe";
+    messageKey = !f.trialAvailable
+      ? "billing.banner.subscribe"
+      : f.trialWithoutCard
+        ? "billing.banner.tryFreeNoCard"
+        : "billing.banner.tryFree";
   } else if (variant === "trialRefused") {
     messageKey = "billing.banner.trialRefused";
   } else if (canceling) {
-    // A canceled TRIAL says "trial"; a canceled subscription (active or
-    // past_due) says "subscription".
     messageKey =
       variant === "trialing"
         ? hasDate
-          ? "billing.banner.trialCanceledEnds"
-          : "billing.banner.trialCanceled"
+          ? "billing.banner.trialRunsOutOn"
+          : "billing.banner.trialRunsOut"
         : hasDate
           ? "billing.banner.canceledEnds"
           : "billing.banner.canceled";
@@ -307,6 +317,20 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // Someone who never had the trial is a newcomer, not a lapsed customer:
   // "subscribe to keep generating" hid from them that the first days are free.
   const offersTrial = variant === "subscribe" && f.trialAvailable;
+  // The way on is a subscription. Nothing else of it is on Stripe's pages, except
+  // for somebody who cancelled a trial with a card: they subscribe here as well.
+  if (canceling && variant === "trialing") {
+    return {
+      variant,
+      canceling,
+      messageKey,
+      both: false,
+      action: covered ? null : "paywall",
+      labelKey: "billing.paywall.subscribe",
+      primary: true,
+      tone: "plain",
+    };
+  }
   return {
     variant,
     canceling,
@@ -361,7 +385,7 @@ export function useSubscriptionSummary(plan: BillingPlan | null | undefined): st
     });
   }
   if (!view) return t(NO_ACTION_SUMMARY[noAction(auth)]);
-  if (view.canceling) {
+  if (view.canceling && view.variant !== "trialing") {
     return date ? t("settings.subscription.summary.endsOn", { date }) : t("settings.subscription.summary.canceled");
   }
   switch (view.variant) {

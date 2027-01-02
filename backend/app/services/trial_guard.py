@@ -1,5 +1,9 @@
 """Gate B of the trial-abuse guard: one free trial per card, across accounts.
 
+Only for a trial that Checkout starts with a card (``trial_without_card`` off, or a
+tab that is older than it). One without a card never comes through here: that one
+is one per address, see ``stripe_service.start_trial``.
+
 On ``checkout.session.completed`` we can finally see the card (it's entered on
 Stripe-hosted pages, so it isn't knowable at session-creation time — that's why
 Gate A in stripe_service.create_checkout_session uses the DB ``has_used_trial``
@@ -163,6 +167,13 @@ async def _record_trial(
     if sub.get("status") != "trialing":
         # No free trial was granted (Gate A denied it), or it is already
         # refused and cancelled (a redelivery): nothing to do.
+        return None
+
+    metadata = sub.get("metadata")
+    if isinstance(metadata, dict) and metadata.get(stripe_service.FOLLOWS_TRIAL):
+        # Bought during a trial without a card, which it goes on with. They are
+        # paying, not starting another trial, so their card is not looked at.
+        await stripe_service.end_replaced_trial(customer_id, subscription_id)
         return None
 
     # (1) Burn this account's one-trial allotment and COMMIT it first — before

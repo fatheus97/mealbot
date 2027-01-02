@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { untranslatedEnglishIn } from "../../test/i18nAssertions";
 import { useLocaleStore, DEFAULT_LOCALE } from "../../store/useLocaleStore";
@@ -8,7 +8,8 @@ import { setMobileViewport } from "../../test/media";
 import ui from "../../theme/ui.module.css";
 import { pressAndRelease } from "../../test/pointer";
 
-const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted(() => ({
+const { startTrial, startCheckout, openPortal, reset, billingState, authState } = vi.hoisted(() => ({
+  startTrial: vi.fn(),
   startCheckout: vi.fn(),
   openPortal: vi.fn(),
   reset: vi.fn(),
@@ -16,7 +17,10 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
   authState: {
     annualBillingAvailable: false,
     trialAvailable: true,
+    trialWithoutCard: false,
     subscriptionStatus: "none",
+    cancelAtPeriodEnd: false,
+    currentPeriodEnd: null as string | null,
     appleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
     googleSubscription: null as { will_renew: boolean; payment_failed: boolean } | null,
     householdAccessEmail: null as string | null,
@@ -26,6 +30,7 @@ const { startCheckout, openPortal, reset, billingState, authState } = vi.hoisted
 
 vi.mock("../../hooks/useBilling", () => ({
   useBilling: () => ({
+    startTrial,
     startCheckout,
     openPortal,
     checkoutPending: billingState.checkoutPending,
@@ -52,6 +57,7 @@ const GOOGLE_PLAY = "https://play.google.com/store/account/subscriptions";
 
 describe("PaywallModal", () => {
   beforeEach(() => {
+    startTrial.mockReset();
     startCheckout.mockClear();
     openPortal.mockClear();
     reset.mockClear();
@@ -61,12 +67,90 @@ describe("PaywallModal", () => {
     billingState.alreadySubscribed = false;
     authState.annualBillingAvailable = false;
     authState.trialAvailable = true;
+    authState.trialWithoutCard = false;
+    authState.cancelAtPeriodEnd = false;
+    authState.currentPeriodEnd = null;
     authState.subscriptionStatus = "none";
     authState.appleSubscription = null;
     authState.googleSubscription = null;
     authState.householdAccessEmail = null;
     authState.householdsEnabled = true;
     setMobileViewport(false);
+  });
+
+  describe("the trial without a card", () => {
+    beforeEach(() => {
+      authState.trialWithoutCard = true;
+      authState.annualBillingAvailable = true;
+    });
+
+    it("starts with one tap, says so, and leaves the page where it was", async () => {
+      startTrial.mockResolvedValue(true);
+      render(<PaywallModal />);
+      firePaywall();
+      const offer = screen.getByRole("dialog", { name: "10 days free, no card needed" });
+      // Nothing to choose yet; the price is in the sentence.
+      expect(within(offer).queryByRole("group", { name: "Billing plan" })).not.toBeInTheDocument();
+      expect(offer).toHaveTextContent(/ends by itself.*€4\.99 a month or €35\.88 a year/);
+      expect(offer).not.toHaveTextContent(/by subscribing/i);
+      fireEvent.click(within(offer).getByRole("button", { name: "Start free trial" }));
+
+      const started = await screen.findByRole("dialog", { name: "Your free trial has started" });
+      expect(startTrial).toHaveBeenCalledTimes(1);
+      expect(startCheckout).not.toHaveBeenCalled();
+      fireEvent.click(within(started).getByRole("button", { name: "Continue" }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      // Not said again when the dialog comes up for another reason.
+      authState.trialAvailable = false;
+      firePaywall();
+      expect(screen.getByRole("dialog", { name: "Subscription required" })).toBeInTheDocument();
+    });
+
+    it("keeps the offer, with the server's reason, when it did not start", async () => {
+      startTrial.mockResolvedValue(false);
+      billingState.error = "Too many trials today.";
+      render(<PaywallModal />);
+      firePaywall();
+      fireEvent.click(screen.getByRole("button", { name: "Start free trial" }));
+      await waitFor(() => expect(startTrial).toHaveBeenCalled());
+      expect(screen.getByRole("dialog", { name: "10 days free, no card needed" })).toHaveTextContent("Too many trials today.");
+    });
+
+    it("finds its trial running when the answer to the first tap was lost", () => {
+      // The server answers 409 and the profile is read again: nothing of Stripe's page.
+      Object.assign(authState, { trialAvailable: false, subscriptionStatus: "trialing", cancelAtPeriodEnd: true });
+      billingState.alreadySubscribed = true;
+      render(<PaywallModal />);
+      firePaywall();
+      expect(screen.getByRole("dialog", { name: "Keep Mealbot after the trial" })).not.toHaveTextContent(/stripe/i);
+    });
+
+    it("afterwards says nothing of a card that had a trial", () => {
+      authState.trialAvailable = false;
+      render(<PaywallModal />);
+      firePaywall();
+      fireEvent.click(screen.getByRole("button", { name: "About the free trial" }));
+      expect(screen.getByRole("tooltip")).toHaveTextContent(/one free trial per account and household/i);
+      expect(screen.getByRole("tooltip")).not.toHaveTextContent(/card/i);
+    });
+
+    it("during it sells the subscription that follows, both plans", () => {
+      Object.assign(authState, {
+        trialAvailable: false,
+        subscriptionStatus: "trialing",
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: "2027-01-12T10:00:00Z",
+      });
+      render(<PaywallModal />);
+      firePaywall();
+      const dialog = screen.getByRole("dialog", { name: "Keep Mealbot after the trial" });
+      expect(dialog).toHaveTextContent("Your free trial runs until Jan 12, 2027. You can subscribe now and lose none of it: the checkout page shows the day of the first payment.");
+      fireEvent.click(within(dialog).getByRole("button", { name: /Annual/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Subscribe" }));
+      expect(startCheckout).toHaveBeenCalledWith("annual");
+      expect(startTrial).not.toHaveBeenCalled();
+    });
   });
 
   it("sells nothing to somebody whose household turns out to be covered", () => {
@@ -441,6 +525,18 @@ describe("PaywallModal", () => {
       firePaywall();
       expect(untranslatedEnglishIn(document.body)).toEqual([]);
       expect(screen.getByRole("dialog", { name: "Předplatné už máte" })).toBeInTheDocument();
+    });
+
+    it("renders no English in the trial without a card, before and after it starts", async () => {
+      authState.trialWithoutCard = true;
+      startTrial.mockResolvedValue(true);
+      render(<PaywallModal />);
+      firePaywall();
+      expect(screen.getByRole("dialog", { name: "10 dní zdarma, bez karty" })).toBeInTheDocument();
+      expect(untranslatedEnglishIn(document.body)).toEqual([]);
+      fireEvent.click(screen.getByRole("button", { name: "Vyzkoušet zdarma" }));
+      expect(await screen.findByRole("dialog", { name: "Zkušební období začalo" })).toBeInTheDocument();
+      expect(untranslatedEnglishIn(document.body)).toEqual([]);
     });
 
     it("renders no English without a trial to offer", () => {

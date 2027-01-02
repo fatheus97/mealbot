@@ -10,6 +10,7 @@ from uuid import UUID
 from pydantic import BaseModel, EmailStr, Field, ValidationError, ValidationInfo, field_validator
 from sqlmodel import SQLModel
 
+from app.core.config import settings
 from app.core.i18n import Locale
 from app.core.legal import CHANGE_SUMMARY, MATERIAL_CHANGE_VERSION, terms_notice_due
 from app.core.meal_types import MealType
@@ -367,6 +368,8 @@ class UserRead(UserBase):
     # Whether Checkout would offer them the free trial (Gate A), so the paywall
     # never promises a trial the checkout page will not show.
     trial_available: bool = True
+    # It starts here with one tap and without a card, not on Checkout.
+    trial_without_card: bool = False
     # Set while this account has a live App Store subscription.
     apple_subscription: StoreSubscriptionRead | None = None
     # For the iPhone app: the appAccountToken to buy with. Null means do not offer
@@ -411,7 +414,6 @@ def user_to_read(
     responses omit it → None)."""
     # Local import: keeps the schemas layer free of a module-load dependency on
     # the services layer.
-    from app.core.config import settings
     from app.services import apple_service, google_play_service
     from app.services.feedback_intake import may_send_feedback
     from app.services.health_consent import has_health_consent
@@ -464,6 +466,7 @@ def user_to_read(
             and u.stripe_subscription_id == u.trial_refused_subscription_id
         ),
         trial_available=trial_available(access),
+        trial_without_card=settings.trial_without_card,
         apple_subscription=(
             StoreSubscriptionRead(
                 plan=apple_service.plan_of(u.apple_product_id),

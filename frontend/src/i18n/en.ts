@@ -86,6 +86,7 @@ export const en = {
   "error.server": "Something went wrong on our side. Please try again in a moment.",
   "error.connection": "We couldn't reach Mealbot. Check your connection and try again.",
   "error.checkout": "Could not start checkout.",
+  "error.trial": "Could not start the free trial.",
   "error.billingPortal": "Could not open the billing portal.",
   "auth.genericError": "Something went wrong.",
 
@@ -2032,6 +2033,17 @@ export const en = {
   "billing.paywall.body":
     "Generating meal plans and recipes needs an active subscription. Start a " +
     "10-day free trial: no charge until it ends, cancel anytime.",
+  // Without a card (the server's trial_without_card): starts here and ends by itself.
+  "billing.paywall.titleFreeTrial": "10 days free, no card needed",
+  "billing.paywall.bodyFreeTrial":
+    "You pay nothing now, and we don't ask for a card. After 10 days the trial ends by itself. If you want to go on, a subscription is €4.99 a month or €35.88 a year.",
+  "billing.paywall.titleStarted": "Your free trial has started",
+  "billing.paywall.bodyStarted":
+    "It lasts 10 days and then ends by itself, and nothing is charged. We send you one email about it before it ends.",
+  "billing.paywall.go": "Continue",
+  "billing.paywall.titleFollow": "Keep Mealbot after the trial",
+  "billing.paywall.bodyFollow":
+    "Your free trial runs until {date}. You can subscribe now and lose none of it: the checkout page shows the day of the first payment.",
   // For an account that has had its one trial (Gate A): its Checkout has none.
   "billing.paywall.bodyNoTrial":
     "Generating meal plans and recipes needs an active subscription. There is no free trial left for this account, so the checkout page shows the full price before you pay.",
@@ -2058,6 +2070,7 @@ export const en = {
   // What the server asks a subscription for (require_active_subscription), and
   // nothing else: the fridge, cooking and the shopping list work without one.
   "billing.paywall.perks": "Your subscription covers:",
+  "billing.paywall.perksTrial": "The trial covers everything:",
   "billing.paywall.perk.plan": "Meal plans for several days, with a shopping list",
   "billing.paywall.perk.recipe": "A recipe for right now from what you have at home",
   "billing.paywall.perk.scan": "Scanning receipts and photos of your groceries into the fridge",
@@ -2084,6 +2097,8 @@ export const en = {
   "billing.paywall.trialHintLabel": "About the free trial",
   "billing.paywall.trialHint":
     "One free trial per account, household and payment card. If you or someone in your household has had one, the checkout page shows the full price before you pay. If your card was used for a trial on another account, no trial starts and nothing is charged.",
+  "billing.paywall.freeTrialHint":
+    "One free trial per account and household. If you or someone in your household has had one, you can subscribe right away.",
   // Its own sentence, but it REUSES `auth.acceptTerms.{terms,privacy}Link` for
   // the two labels. The warning recorded on those keys — that their Czech
   // values are inflected to fit their carrier and so are not general-purpose —
@@ -2093,6 +2108,7 @@ export const en = {
   // pair of labels is correct in both. A carrier taking a different case (e.g.
   // "přečtěte si Podmínky služby", accusative) would need its own labels.
   "billing.paywall.legal": "By subscribing you agree to our {terms} and {privacy}.",
+  "billing.paywall.legalTrial": "The trial is covered by our {terms} and {privacy}.",
 
   // ─── The subscription in our phone apps (AppStorePaywall) ─────────────────
   // Sold by the store at the store's prices. No word here may send anybody to pay on the
@@ -2149,8 +2165,9 @@ export const en = {
   "billing.banner.trialHintLabel": "About the first payment",
   "billing.banner.trialHint":
     "When the trial ends you're charged for your plan, a whole year at once on annual. Cancel under Manage before then to pay nothing.",
-  "billing.banner.trialCanceled": "🚫 Trial canceled.",
-  "billing.banner.trialCanceledEnds": "🚫 Trial canceled, ends {date}.",
+  // A trial without a card, or a cancelled one: nobody has to do anything.
+  "billing.banner.trialRunsOut": "Your free trial ends by itself, and nothing is charged.",
+  "billing.banner.trialRunsOutOn": "Your free trial runs until {date} and then ends by itself. Nothing is charged.",
   "billing.banner.active": "✓ Subscribed.",
   "billing.banner.activeRenews": "✓ Subscribed · renews {date}.",
   // Two members with access of their own: under or after that state's sentence.
@@ -2167,6 +2184,7 @@ export const en = {
   "billing.banner.subscribe": "Subscribe to keep generating meal plans & recipes.",
   // Nobody who never had the trial is "keeping" anything yet.
   "billing.banner.tryFree": "Your first 10 days are free, and you can cancel any time.",
+  "billing.banner.tryFreeNoCard": "Your first 10 days are free, no card needed.",
   // The server cancelled this trial, uncharged: the card had one on another account.
   "billing.banner.trialRefused":
     "This card has already been used for a free trial, so no new trial started and nothing was charged. You can subscribe now, without a trial.",

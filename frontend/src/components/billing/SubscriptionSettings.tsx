@@ -129,6 +129,7 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
   }
 
   const isManage = isManaged(view);
+  const runsOut = view.variant === "trialing" && view.canceling;
   // Checkout refuses an unconfirmed address, as in the banner.
   const confirmFirst = !isManage && !auth.emailVerified;
   return (
@@ -144,10 +145,10 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
             </>
           )}
         </p>
-        {isManage && plan && <p className={styles.plan}>{t(PLAN[plan])}</p>}
+        {isManage && !runsOut && plan && <p className={styles.plan}>{t(PLAN[plan])}</p>}
       </div>
       {view.both && <p className={styles.note}>{t("billing.household.both", { email })}</p>}
-      {isManage && (
+      {isManage && !runsOut && (
         <p className={styles.note}>{t(inApp() ? "billing.app.webManaged" : "settings.subscription.portalNote")}</p>
       )}
       {confirmFirst ? (
@@ -156,11 +157,11 @@ export function SubscriptionSettings({ plan }: { plan: BillingPlan | null | unde
         <div>
           <button
             type="button"
-            onClick={isManage ? openPortal : view.action === "restore" ? openRestore : openPaywall}
+            onClick={view.action === "portal" ? openPortal : view.action === "restore" ? openRestore : openPaywall}
             disabled={portalPending}
             className={view.primary ? ui.primary : ui.secondary}
           >
-            {isManage && portalPending ? "…" : t(view.labelKey)}
+            {view.action === "portal" && portalPending ? "…" : t(view.labelKey)}
           </button>
         </div>
       )}

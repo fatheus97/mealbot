@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { SubscriptionBanner } from "./SubscriptionBanner";
@@ -34,6 +34,7 @@ function authState(overrides: Record<string, unknown> = {}) {
     isComped: false,
     trialRefused: false,
     trialAvailable: false,
+    trialWithoutCard: false,
     appleSubscription: null,
     googleSubscription: null,
     emailVerified: true,
@@ -123,6 +124,22 @@ describe("two members of a household who both pay", () => {
       expect(untranslatedEnglishIn(container)).toEqual([]);
       unmount();
     }
+  });
+});
+
+describe("a trial that ends by itself", () => {
+  it("has one button, to a subscription, and nothing of Stripe's pages or of a plan", () => {
+    const opened = vi.fn();
+    window.addEventListener("mealbot:paywall", opened);
+    mockedUseAuth.mockReturnValue(
+      authState({ subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }),
+    );
+    const { container } = render(<SubscriptionSettings plan="monthly" />);
+    expect(container).toHaveTextContent(/then ends by itself\. Nothing is charged\./);
+    expect(container).not.toHaveTextContent(/stripe|monthly/i);
+    fireEvent.click(screen.getByRole("button", { name: "Subscribe" }));
+    expect(opened).toHaveBeenCalledTimes(1);
+    window.removeEventListener("mealbot:paywall", opened);
   });
 });
 
@@ -552,7 +569,7 @@ describe("the Subscription row's one-line state", () => {
     ["a plan the server did not name", { subscriptionStatus: "active", isSubscribed: true, currentPeriodEnd: PERIOD_END }, null, "Active, renews {date}"],
     ["active with no date", { subscriptionStatus: "active", isSubscribed: true }, "annual", "Active"],
     ["canceled, running to its end", { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Canceled, ends {date}"],
-    ["a canceled trial", { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Canceled, ends {date}"],
+    ["a trial that ends by itself", { subscriptionStatus: "trialing", isSubscribed: true, cancelAtPeriodEnd: true, currentPeriodEnd: PERIOD_END }, "monthly", "Free trial, 4 days left"],
     ["canceled with no date", { subscriptionStatus: "active", isSubscribed: true, cancelAtPeriodEnd: true }, "monthly", "Canceled"],
     ["a failed payment", { subscriptionStatus: "past_due", isSubscribed: true }, "monthly", "Payment failed, update your card"],
     ["a payment Stripe has stopped retrying", { subscriptionStatus: "unpaid" }, "monthly", "Payment failed, update your card"],

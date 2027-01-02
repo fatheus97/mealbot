@@ -441,7 +441,7 @@ six members use it.
   charge a joiner's pre-join spend to the household.
 - **Trial: one per household. (built)** When a household splits, both sides count as having had it
   (`has_used_trial`), or leaving and joining again would start another. Deleting the account that had
-  it clears it for the others: a new account with a new card gets a trial anyway.
+  it clears it for the others: a new address gets a trial anyway.
 - **No notice about the change (2026-12-23).** `MATERIAL_CHANGE_VERSION` stays: for an account that
   shares with nobody the price, the trial and the AI limit are what they were, and production had one
   shared household, the owner's.

@@ -262,6 +262,16 @@ export async function createCheckoutSession(plan: BillingPlan): Promise<string> 
   return data.url;
 }
 
+/** Starts the free trial without a card; it ends by itself. */
+export async function startFreeTrial(): Promise<void> {
+  const res = await authFetch("/billing/trial", { method: "POST" });
+  if (res.status === 409) throw new AlreadySubscribedError();
+  if (!res.ok) {
+    const detail = await extractErrorDetail(res, getI18n().t("error.trial"));
+    throw res.status === 403 ? new CheckoutRefusedError(detail) : new Error(detail);
+  }
+}
+
 // Runs the server's one-trial-per-card check for the Checkout the browser has
 // just come back from, so the profile read next already shows its outcome.
 export async function confirmCheckout(sessionId: string): Promise<void> {

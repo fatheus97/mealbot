@@ -148,7 +148,7 @@
       <a class="back" href="/cs">&larr; Zpět na Mealbot</a>
 
       <h1>Zásady ochrany osobních údajů</h1>
-      <p class="muted">Poslední aktualizace: <time datetime="2026-12-31">31. prosince 2026</time></p>
+      <p class="muted">Poslední aktualizace: <time datetime="2027-01-02">2. ledna 2027</time></p>
 
       <p>
         Popisujeme zde, co Mealbot s vašimi údaji skutečně dělá. Psali jsme to podle
@@ -275,9 +275,10 @@
         platbu zaznamenáváme s částkou a fakturou, ke které patří. Potřebujeme to kvůli DPH.
       </p>
       <p class="muted">
-        Ukládáme také jednosměrný klíčovaný otisk, který z vaší karty odvodí Stripe. Není to
-        číslo karty a nelze jej zpětně převést. Existuje jen proto, aby jedna a tatáž karta
-        nemohla otevírat neomezeně mnoho zkušebních období. Smažeme ho pět let po zkušebním období.
+        Když zahájíte zkušební období, uložíme také jednosměrný klíčovaný otisk vaší e-mailové adresy.
+        Pokud jste ho zahájili s kartou na stránce Stripe, jde místo toho o otisk karty, který odvodí Stripe. Není to
+        číslo karty a nelze jej zpětně převést. Existuje jen proto, aby jeden člověk
+        nemohl otevírat neomezeně mnoho zkušebních období. Smažeme ho pět let po zkušebním období.
       </p>
 
       <h3>Podpora a žádosti o přístup</h3>
@@ -456,7 +457,7 @@
             <tr>
               <td>Stripe</td>
               <td>Váš e-mail a interní ID uživatele; jméno, adresu, DIČ a platební kartu od vás shromažďuje samostatně</td>
-              <td>Platby a předplatné</td>
+              <td>Zkušební období, platby a předplatné</td>
             </tr>
             <tr>
               <td>Resend</td>
@@ -647,8 +648,8 @@
               <td>Náš oprávněný zájem na hledání a opravě chyb AI (čl. 6 odst. 1 písm. f))</td>
             </tr>
             <tr>
-              <td>Otisk platební karty</td>
-              <td>Náš oprávněný zájem zabránit tomu, aby jedna karta otevírala neomezeně mnoho zkušebních období (čl. 6 odst. 1 písm. f))</td>
+              <td>Otisk vaší adresy nebo karty ze zkušebního období</td>
+              <td>Náš oprávněný zájem zabránit tomu, aby jeden člověk otevíral neomezeně mnoho zkušebních období (čl. 6 odst. 1 písm. f))</td>
             </tr>
             <tr>
               <td>Přihlašovací relace, access logy, zálohy databáze a počty AI tokenů</td>
@@ -731,7 +732,7 @@
             <tr><td>Pozvánky do domácnosti</td><td>Dokud je nikdo nepoužije nebo nezruší; nepoužité smaže denní úklid po vypršení (48 hodin)</td></tr>
             <tr><td>Kopie požadavků na AI a záznam o vašem souhlasu</td><td>Dokud není účet smazán</td></tr>
             <tr><td>Administrátorský log úkonů, které provádíme s účty</td><td>Bez pevně stanoveného konce, abychom mohli doložit, co jsme udělali</td></tr>
-            <tr><td>Otisk karty</td><td>Smazán pět let po zkušebním období, ať už účet existuje, nebo ne</td></tr>
+            <tr><td>Otisk vaší adresy nebo karty ze zkušebního období</td><td>Smazán pět let po zkušebním období, ať už účet existuje, nebo ne</td></tr>
             <tr><td>Záznamy o fakturách a vrácených platbách (DPH)</td><td>Uchovávány i po smazání, jak vyžadují daňové předpisy</td></tr>
           </tbody>
         </table>
@@ -775,7 +776,7 @@
             která jste nám poslali, i s obrázky, vaše zaplacené faktury a vrácené platby,
             historii vašeho souhlasu a to, co jste si zapsali o jídle, které jste snědli nebo
             vyhodili. Soubor sám vypisuje, co v něm není, ať to vidíte. Patří tam vaše heslo
-            (ukládáme z něj jen otisk), tokeny přihlášení, otisk karty, záznamy o vašem účtu
+            (ukládáme z něj jen otisk), tokeny přihlášení, otisk vaší adresy nebo karty ze zkušebního období, záznamy o vašem účtu
             v administrátorském logu, seznam oznámení, která jsme vám poslali e-mailem,
             a telemetrie o kvalitě modelu popsaná výše. O poslední tři si napište a pošleme vám je.
           </li>
@@ -796,7 +797,7 @@
           <li>
             <strong>Smazání není úplné.</strong> Záznamy o fakturách a vrácených platbách
             uchováváme, protože nám to ukládá daňový zákon, už bez vazby na váš účet, ale s vaším
-            zákaznickým číslem u Stripe; otisk karty zůstává, dokud neuplyne jeho pět let; názvy
+            zákaznickým číslem u Stripe; otisk vaší adresy nebo karty ze zkušebního období zůstává, dokud neuplyne jeho pět let; názvy
             potravin z vašich skenů zůstávají v našem seznamu názvů, bez vazby na váš účet; váš
             zákaznický záznam u Stripe
             a jakékoli hlášení chyby, které už doputovalo do našeho issue trackeru, se

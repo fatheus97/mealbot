@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 
 AlertKind = Literal[
     "llm-chain-failed", "llm-model-off", "user-mail-failed", "app-crashed", "new-feedback", "sale-outside-eu",
-    "google-sale-no-rule",
+    "google-sale-no-rule", "trials-full",
 ]
 
 _URL = "https://life-os-notify.fatheus97.workers.dev/send"
@@ -54,6 +54,7 @@ _TITLES: dict[AlertKind, str] = {
     "new-feedback": "Mealbot: new feedback in the admin",
     "sale-outside-eu": "Mealbot: first sale to a country outside the EU",
     "google-sale-no-rule": "Mealbot: Google sold in a country without a tax rule",
+    "trials-full": "Mealbot: no more free trials start today",
 }
 
 # kind -> the UTC hour it last pinged in.

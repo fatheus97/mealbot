@@ -124,14 +124,13 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     expect(text.match(/„/g)?.length ?? 0).toBe(text.match(/“/g)?.length ?? 0);
     expect(text).not.toMatch(/”/);
     expect(text).not.toMatch(/"[^"]{2,}"/);
-    // "Free" is said on the button only, in the ad's words, with the price after
-    // the trial right below it. The trial takes a card, so the page says that too.
-    expect(text.split("Vyzkoušet 10 dní zdarma").join("")).not.toMatch(/zdarma/i);
-    expect(text.replace(/&nbsp;/g, " ")).toContain("Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99 € měsíčně, zrušit můžete kdykoli.");
-    // Said twice on the page, and nowhere as a card to sign up with.
-    expect(text.match(/Kartu zadáte/g)).toHaveLength(2);
-    expect(text).not.toMatch(/Kartu zadáte (?!až po registraci)/);
-    expect(text).not.toMatch(/bez (platební )?karty/i);
+    // "Free" is said on the button and beside the price only, with the price after
+    // the trial right below it, and that the trial takes no card.
+    const rest = text.split("Vyzkoušet 10 dní zdarma").join("").replace("Prvních 10 dní je zdarma a bez platební karty.", "");
+    expect(rest).not.toMatch(/zdarma/i);
+    expect(text.replace(/&nbsp;/g, " ")).toContain("Bez platební karty, po 10 dnech zkušební doba sama skončí. Když budete chtít pokračovat, předplatné stojí 4,99 € měsíčně.");
+    // The old way is said nowhere (backend: trial_without_card).
+    expect(text).not.toMatch(/kartu zadáte|strhne/i);
     for (const pattern of FORBIDDEN_CS) expect(text).not.toMatch(pattern);
     // Non-standard spoken forms (csRegister.test.ts bans these on /cs).
     // „mrkněte“ is standard, expressive Czech: the owner cleared it for
@@ -144,7 +143,7 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     // (2,99 € a month); backend config trial_period_days = 10.
     const text = visibleText(html).replace(/&nbsp;/g, " ");
     expect(text).toContain("4,99 € měsíčně, nebo 35,88 € za rok (2,99 € měsíčně)");
-    expect(text).toContain("Prvních 10 dní je zkušební verze.");
+    expect(text).toContain("Prvních 10 dní je zdarma a bez platební karty.");
     // backend services/household.py MAX_MEMBERS = 6; one subscription covers them all.
     expect(text).toContain("Cena je jedna pro celou domácnost, až 6 účtů");
   });

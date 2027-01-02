@@ -138,7 +138,7 @@
       <a class="back" href="/">&larr; Back to Mealbot</a>
 
       <h1>Privacy Policy</h1>
-      <p class="muted">Last updated: <time datetime="2026-12-31">31 December 2026</time></p>
+      <p class="muted">Last updated: <time datetime="2027-01-02">2 January 2027</time></p>
 
       <p>
         This describes what Mealbot actually does with your data — written from the code, not
@@ -264,8 +264,9 @@
         customer. A refund is recorded with its amount and invoice. We need this for VAT.
       </p>
       <p class="muted">
-        We also store a one-way, keyed fingerprint derived from your card by Stripe — not the
-        card number, and not reversible. It exists only to stop the same card opening unlimited
+        When you start a free trial, we also store a one-way, keyed fingerprint of your email address.
+        If you started it with a card on Stripe's page, the fingerprint is of the card instead, derived by Stripe — not the
+        card number, and not reversible. It exists only to stop the same person opening unlimited
         free trials. We delete it five years after the trial.
       </p>
 
@@ -439,7 +440,7 @@
             <tr>
               <td>Stripe</td>
               <td>Your email and internal user ID; they separately collect your name, address, VAT ID and card</td>
-              <td>Payments and subscriptions</td>
+              <td>Free trials, payments and subscriptions</td>
             </tr>
             <tr>
               <td>Resend</td>
@@ -626,8 +627,8 @@
               <td>Our legitimate interest in finding and fixing the AI's mistakes (Art. 6(1)(f))</td>
             </tr>
             <tr>
-              <td>The card fingerprint</td>
-              <td>Our legitimate interest in stopping one card from opening unlimited free trials (Art. 6(1)(f))</td>
+              <td>The fingerprint of your address or card from a free trial</td>
+              <td>Our legitimate interest in stopping one person from opening unlimited free trials (Art. 6(1)(f))</td>
             </tr>
             <tr>
               <td>Login sessions, access logs, database backups and AI token counts</td>
@@ -711,7 +712,7 @@
             <tr><td>Household invites</td><td>Until used or cancelled; an unused one is deleted by the daily clean-up after it expires (48 hours)</td></tr>
             <tr><td>The copy of AI requests, and the record of your consent</td><td>Until the account is deleted</td></tr>
             <tr><td>The admin log of actions we take on accounts</td><td>No fixed end date, so we can show what we did</td></tr>
-            <tr><td>The card fingerprint</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
+            <tr><td>The fingerprint of your address or card from a free trial</td><td>Deleted five years after the trial, whether or not the account still exists</td></tr>
             <tr><td>Invoice and refund records (VAT)</td><td>Kept after deletion, as tax law requires</td></tr>
           </tbody>
         </table>
@@ -755,7 +756,7 @@
             the bug reports you sent us with their pictures, your paid invoices and refunds,
             the history of your consent, and what you recorded about food you ate or threw out.
             The file lists its own omissions, so you can see what is not in it. Among them are
-            your password (we only ever store a hash), session tokens, the card fingerprint, the
+            your password (we only ever store a hash), session tokens, the fingerprint of your address or card from a free trial, the
             admin log entries about your account, the list of notices we emailed you, and the
             model-performance telemetry described above. Ask, and we will send you the last three.
           </li>
@@ -778,7 +779,7 @@
           <li>
             <strong>Deletion is not absolute.</strong> Your invoice and refund records are kept
             because tax law requires it, with your account no longer attached but with your
-            customer number at Stripe; the card fingerprint stays until its five years are over;
+            customer number at Stripe; the fingerprint of your address or card from a free trial stays until its five years are over;
             the names of foods from your scans stay in our list of food names, without your account;
             your customer record at Stripe and any bug report already filed with our issue tracker are not removed
             automatically; and you will remain in database backups for up to 14 days. Any action

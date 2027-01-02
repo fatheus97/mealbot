@@ -39,7 +39,7 @@ Live at **[trymealbot.com](https://trymealbot.com)** — open to everybody, paid
 ### Accounts, billing, feedback
 
 - **Auth** — HttpOnly cookie sessions with rotating refresh tokens, CSRF double-submit, device session list, refresh-token reuse detection, and `token_version` mass revocation. Password reset and email verification by mail.
-- **Subscription paygate** — Stripe subscriptions with a free trial; a `402` gate on the four generation endpoints. Entitlement is a local read on webhook-mirrored state, so the paywall check costs one DB read. Admin and comped accounts bypass.
+- **Subscription paygate** — Stripe subscriptions with a 10-day free trial that needs no card and ends by itself; a `402` gate on the four generation endpoints. Entitlement is a local read on webhook-mirrored state, so the paywall check costs one DB read. Admin and comped accounts bypass.
 - **Revenue and VAT tracking** — append-only sale ledger with EU-OSS and CZ domestic threshold tracking, and operator alerts as they approach.
 - **Per-user LLM cost cap** — spend is metered per user against a monthly ceiling, so a runaway account can't burn the budget.
 - **In-app feedback** — report a bug or request a feature; accepted reports can mint a real invoice credit and open a ticket.
