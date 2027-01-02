@@ -99,6 +99,7 @@ describe.each(PAGES)("ad landing $path (source)", ({ file, path, h1, lede }) => 
     ]);
     expect(html.match(/<img /g)).toHaveLength(2);
     expect(html).not.toContain("animation:");
+    expect(html).toContain("Týden před první platbou vám přijde e-mail s odkazem na zrušení.");
     for (const shot of ["cs-dinner", "cs-dinner-fridge"]) {
       const data = readFileSync(resolve(process.cwd(), `src/landing/shots/${shot}.webp`));
       expect(data.subarray(8, 12).toString("latin1")).toBe("WEBP");
