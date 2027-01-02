@@ -29,6 +29,7 @@ _OCT31, _DEC20, _DEC27 = date(2026, 10, 31), date(2026, 12, 20), date(2026, 12, 
 _DEC28, _DEC29, _DEC30 = date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)
 _DEC31 = date(2026, 12, 31)
 _JAN1 = date(2027, 1, 1)
+_JAN2 = date(2027, 1, 2)
 _CASES: Final = "44 made-up cases, 3 answers each"
 _LITE: Final = "gemini-3.5-flash-lite"
 
@@ -174,6 +175,10 @@ EVALS: Final[tuple[Measured, ...]] = (
     Measured("safe.children", _DEC31, "Names in the fridge not for a child that the AI still saw, mostly wine and coffee", "254 of 421", "1 of 421", "the same names, three ages. At first sight of the second list 6 of 86 were missed"),
     Measured("safe.storage", _DEC31, "Meat and fish in the fridge without a storage time from our table", "391 of 499", "292 of 499",
              "names of our fridge. Raw cuts and fresh fish have one now, wild boar aside; the rest is sausages, ham, tins and ready meals", 1185),
+    Measured("cook.bought", _JAN2, "Fresh food that went into the fridge without a date", "27 of 102", "13 of 102",
+             "foods of the recorded shopping lists. Two AIs in the role of a cook said how long each keeps, without having seen our table. Left: tomatoes, chilies, beef bones"),
+    Measured("cook.bought", _JAN2, "Dates of ours later than such a cook would keep the food", "7 of 170", "6 of 189", "the same foods. Radishes, chives, dill and basil are left, by 1 to 2 days"),
+    Measured("cook.bought", _JAN2, "Lines of one shopping list that could get a date", "60, the limit of requests in a minute", "all of them", "a list of 82 lines; a week for two has 45 to 54"),
     Measured("cook.list", _DEC31, "Foods of two meals of a day the shopping list would show twice", None, "3 of 1,241",
              "recorded test days. Two of the three are two foods: plain and semi-coarse flour, red and black paprika"),
     Measured("cook.taken", _DEC31, "Foods at home that a cooked meal would not take from the fridge", None, "0 of 1,217",

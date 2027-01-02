@@ -5,7 +5,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DraftShoppingList, SharedShoppingList } from './ShoppingList';
-import { authFetch, lookupKeepTime, mergeFridgeItems } from '../api';
+import { authFetch, mergeFridgeItems } from '../api';
 import { useLocaleStore, DEFAULT_LOCALE } from '../store/useLocaleStore';
 import { untranslatedEnglishIn } from '../test/i18nAssertions';
 import { renderWithProviders, setMobileViewport } from '../test/test-utils';
@@ -20,7 +20,6 @@ vi.mock('../api', () => ({
   fetchUserProfile: vi.fn(),
   updateUserProfile: vi.fn(),
   mergeFridgeItems: vi.fn(),
-  lookupKeepTime: vi.fn(),
 }));
 
 const sheet = readFileSync(resolve(process.cwd(), 'src/components/ShoppingList.module.css'), 'utf8');
@@ -66,7 +65,6 @@ function show(props: Partial<Parameters<typeof DraftShoppingList>[0]> = {}) {
 
 // No fridge time known unless a test says so.
 beforeEach(() => {
-  vi.mocked(lookupKeepTime).mockReset().mockResolvedValue({ keeps: null });
 });
 
 afterEach(() => {
@@ -1079,11 +1077,11 @@ describe('SharedShoppingList, bought food to the fridge', () => {
   });
 
   it('dates each row as a manual add does: today plus the short end of its fridge time, marked an estimate', async () => {
-    const { saved } = sharedServer();
+    const { saved } = sharedServer([
+      { name: 'chicken', quantity_grams: 350, keeps: { low: 1, high: 2, unit: 'Days', low_days: 1 } } as (typeof saved.items)[number],
+      { name: 'rice', quantity_grams: 100 },
+    ]);
     fridgeMerge(saved);
-    vi.mocked(lookupKeepTime).mockImplementation(async (name) =>
-      ({ keeps: name === 'chicken' ? { low: 1, high: 2, unit: 'Days', low_days: 1 } : null }),
-    );
     const { user } = showShared();
     await user.click(await screen.findByRole('checkbox', { name: 'chicken 350 g' }));
     await user.click(screen.getByRole('checkbox', { name: 'rice 100 g' }));
@@ -1092,7 +1090,6 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     const dated = addDaysISO(todayISO(), 1);
     expect(await screen.findByLabelText('Item 1 date')).toHaveValue(dated);
     expect(screen.getByLabelText('Item 2 date')).toHaveValue('');
-    expect(vi.mocked(lookupKeepTime).mock.calls.map(([name]) => name)).toEqual(['chicken', 'rice']);
     // The scan's estimate tag and its words, on the dated row only.
     expect(screen.getAllByText('Estimate')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'About this date' }));
@@ -1136,42 +1133,6 @@ describe('SharedShoppingList, bought food to the fridge', () => {
     expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toMatchObject([
       { name: 'canned beans', quantity_grams: 265, unit: 'ks', piece_grams: 265 },
     ]);
-  });
-
-  it('opens with no date when the fridge-time lookup fails, and still saves', async () => {
-    const { saved } = sharedServer();
-    fridgeMerge(saved);
-    vi.mocked(lookupKeepTime).mockRejectedValue(new Error('Failed to look up the fridge time: 429'));
-    const { user } = showShared();
-    await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
-    await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
-    expect(await screen.findByLabelText('Item 1 date')).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: 'Add to Fridge' }));
-    await waitFor(() => expect(mergeFridgeItems).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(mergeFridgeItems).mock.calls[0][0]).toEqual([
-      { name: 'rice', quantity_grams: 100, need_to_use: false, expiration_date: null, date_kind: null, opened_on: null, pack_grams: null, unit: 'g', piece_grams: null },
-    ]);
-  });
-
-  it('waits a few seconds at most for the fridge times, then opens without them', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      sharedServer();
-      // A lookup that never answers, as a dead connection: only the abort ends it.
-      vi.mocked(lookupKeepTime).mockImplementation(
-        (_name, signal) => new Promise((_resolve, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted')))),
-      );
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      renderWithProviders(<SharedShoppingList />);
-      await user.click(await screen.findByRole('checkbox', { name: 'rice 100 g' }));
-      await user.click(await screen.findByRole('button', { name: 'Add ticked to the fridge' }));
-      expect(screen.getByRole('button', { name: 'Looking up dates...' })).toBeDisabled();
-      expect(screen.queryByLabelText('Item 1 date')).not.toBeInTheDocument();
-      await act(() => vi.advanceTimersByTimeAsync(5000));
-      expect(await screen.findByLabelText('Item 1 date')).toHaveValue('');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('speaks Czech, the question, the action and the review', async () => {

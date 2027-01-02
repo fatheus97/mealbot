@@ -234,7 +234,7 @@ _COOK: Final = Flow(
     (
         (Step("cook.list", "One list for all plans", "Ticks are shared with the household.",
               RULE, "app/services/shopping.py:shared_shopping_list"),),
-        (Step("cook.bought", "Bought", "What was ticked goes into the fridge, with a look at the amounts.",
+        (Step("cook.bought", "Bought", "What was ticked goes into the fridge, each food with the day it should be eaten by.",
               PERSON, "frontend/src/components/ShoppingList.tsx"),),
         (Step("cook.mode", "Cooking mode", "Step by step with timers. In the phone app they ring on a locked phone.",
               PERSON, "frontend/src/contexts/timerNotifications.ts"),),

@@ -1,0 +1,925 @@
+lang	food	place	pack	low	high	sure
+cs	arašídové máslo	cupboard	yes	60	60	sure
+cs	arašídy	cupboard	yes	60	60	sure
+cs	asijské nudle	cupboard	yes	60	60	sure
+cs	avokádo	cupboard	no	3	7	sure
+cs	bageta	cupboard	no	1	2	sure
+cs	bagueta	cupboard	no	1	2	sure
+cs	banán	cupboard	no	3	6	sure
+cs	basmati rýže	cupboard	yes	60	60	sure
+cs	batáty	cupboard	no	10	21	sure
+cs	bobkový list	cupboard	yes	60	60	sure
+cs	borůvky	fridge	no	4	10	sure
+cs	bramborové gnocchi	fridge	yes	20	40	doubtful
+cs	bramborové knedlíky	fridge	yes	5	14	doubtful
+cs	bramborové knedlíky v prášku	cupboard	yes	60	60	sure
+cs	bramborový knedlík	fridge	yes	5	14	doubtful
+cs	bramborový škrob	cupboard	yes	60	60	sure
+cs	brambory	cupboard	no	14	40	sure
+cs	brokolice	fridge	no	3	7	sure
+cs	brusinková omáčka	cupboard	yes	60	60	sure
+cs	bícný jogurt	fridge	yes	10	21	doubtful
+cs	bílá rýže	cupboard	yes	60	60	sure
+cs	bílé zelí	fridge	no	14	40	sure
+cs	bílý jogurt	fridge	yes	10	21	sure
+cs	celer	fridge	no	14	30	sure
+cs	celozrnná bageta	cupboard	no	1	2	sure
+cs	celozrnné krekry	cupboard	yes	60	60	sure
+cs	celozrnný chléb	cupboard	no	3	6	doubtful
+cs	celý černý pepř	cupboard	yes	60	60	sure
+cs	cherry rajčata	cupboard	no	5	9	sure
+cs	chia semínka	cupboard	yes	60	60	sure
+cs	chilli	cupboard	yes	60	60	doubtful
+cs	chléb	cupboard	no	3	5	sure
+cs	chow mein nudle	cupboard	yes	60	60	sure
+cs	cibule	cupboard	no	21	60	sure
+cs	cibulka	fridge	no	4	8	doubtful
+cs	citron	fridge	no	14	28	sure
+cs	citronová kůra	fridge	no	10	21	doubtful
+cs	citronová šťáva	fridge	no	14	28	doubtful
+cs	cizrna v konzervě	cupboard	yes	60	60	sure
+cs	cizrna v plechovce	cupboard	yes	60	60	sure
+cs	cottage sýr	fridge	yes	7	18	sure
+cs	cuketa	fridge	no	5	10	sure
+cs	cukr	cupboard	no	60	60	sure
+cs	cukr krupice	cupboard	no	60	60	sure
+cs	cukr krystal	cupboard	no	60	60	sure
+cs	cukr moučka	cupboard	no	60	60	sure
+cs	dlouhozrnná rýže	cupboard	yes	60	60	sure
+cs	drcená rajčata	cupboard	yes	60	60	sure
+cs	drcená rajčata v plechovce	cupboard	yes	60	60	sure
+cs	drcený kmín	cupboard	yes	60	60	sure
+cs	drť z rajčat	cupboard	yes	60	60	sure
+cs	drůbeží vývar	cupboard	yes	60	60	doubtful
+cs	dušená šunka	fridge	yes	7	18	sure
+cs	dýně	cupboard	no	21	60	sure
+cs	dýně hokkaido	cupboard	no	21	60	sure
+cs	eidam	fridge	yes	14	35	sure
+cs	filet z lososa	fridge	yes	1	3	doubtful
+cs	filet z tresky	freezer	yes	60	60	doubtful
+cs	gouda	fridge	yes	14	35	sure
+cs	hladká mouka	cupboard	yes	60	60	sure
+cs	hlávkové zelí	fridge	no	14	40	sure
+cs	hlíva ústřičná	fridge	no	3	6	sure
+cs	houby	fridge	no	3	5	doubtful
+cs	houby shiitake	fridge	no	4	7	doubtful
+cs	houska	cupboard	no	1	2	sure
+cs	houskový knedlík	fridge	yes	4	10	sure
+cs	hovězí kosti	fridge	no	1	3	sure
+cs	hovězí kosti a maso	fridge	no	2	3	sure
+cs	hovězí kosti s masem	fridge	no	2	3	sure
+cs	hovězí maso	fridge	yes	2	5	sure
+cs	hovězí plec	fridge	yes	3	5	sure
+cs	hovězí steak	fridge	yes	3	6	sure
+cs	hovězí vývar	cupboard	yes	60	60	doubtful
+cs	hovězí zadní	fridge	yes	3	5	sure
+cs	hořčice	cupboard	yes	60	60	sure
+cs	hrubozrnná hořčice	cupboard	yes	60	60	sure
+cs	hrubá mouka	cupboard	yes	60	60	sure
+cs	hrubý knedlík	fridge	yes	4	10	doubtful
+cs	hrášek	freezer	yes	60	60	doubtful
+cs	italské koření	cupboard	yes	60	60	sure
+cs	jablečný ocet	cupboard	no	60	60	sure
+cs	jablko	cupboard	no	7	21	sure
+cs	jahodový džem	cupboard	yes	60	60	sure
+cs	jahody	fridge	no	1	3	sure
+cs	jarní cibulka	fridge	no	4	8	sure
+cs	jasmínová rýže	cupboard	yes	60	60	sure
+cs	javorový sirup	cupboard	yes	60	60	sure
+cs	jedlá sůl	cupboard	no	60	60	sure
+cs	jehněčí kotlety	fridge	yes	2	5	doubtful
+cs	jemné ovesné vločky	cupboard	yes	60	60	sure
+cs	jemný tvaroh	fridge	yes	7	18	sure
+cs	jogurt bílý	fridge	yes	10	21	sure
+cs	jáhly	cupboard	yes	60	60	sure
+cs	játrová paštika	cupboard	yes	60	60	doubtful
+cs	kachna	freezer	yes	60	60	doubtful
+cs	kachní prsa	fridge	yes	3	7	doubtful
+cs	kachní čtvrtky	fridge	yes	2	5	doubtful
+cs	kakao	cupboard	yes	60	60	sure
+cs	kakaový prášek	cupboard	yes	60	60	sure
+cs	kaseinový prášek do pečiva	cupboard	yes	60	60	doubtful
+cs	kefír	fridge	yes	7	18	sure
+cs	kečup	cupboard	yes	60	60	sure
+cs	kešu ořechy	cupboard	yes	60	60	sure
+cs	klobása	fridge	yes	5	14	doubtful
+cs	kmín	cupboard	yes	60	60	sure
+cs	kmín drcený	cupboard	yes	60	60	sure
+cs	knäckebrot	cupboard	yes	60	60	sure
+cs	kokosové mléko	cupboard	yes	60	60	sure
+cs	konzervovaná cizrna	cupboard	yes	60	60	sure
+cs	konzervovaná drcená rajčata	cupboard	yes	60	60	sure
+cs	konzervované bílé fazole	cupboard	yes	60	60	sure
+cs	konzervované fazole v rajčatové omáčce	cupboard	yes	60	60	sure
+cs	konzervované červené fazole	cupboard	yes	60	60	sure
+cs	konzervovaný tuňák	cupboard	yes	60	60	sure
+cs	konzervovaný tuňák v oleji	cupboard	yes	60	60	sure
+cs	kořenová zelenina	fridge	no	10	24	doubtful
+cs	kořenová zelenina mrkev a celer	fridge	no	14	28	sure
+cs	krevety	freezer	yes	60	60	doubtful
+cs	kroupy	cupboard	yes	60	60	sure
+cs	kroužky squid	freezer	yes	60	60	sure
+cs	krupice pšeničná	cupboard	yes	60	60	sure
+cs	krystalový cukr	cupboard	no	60	60	sure
+cs	krájená rajčata v konzervě	cupboard	yes	60	60	sure
+cs	králičí hřbet	fridge	yes	2	4	doubtful
+cs	krůtí prsa	fridge	yes	2	4	sure
+cs	kukuřičné lupínky	cupboard	yes	60	60	sure
+cs	kulatozrnná rýže	cupboard	yes	60	60	sure
+cs	kuřecí játra	fridge	yes	1	3	sure
+cs	kuřecí prsa	fridge	yes	2	4	sure
+cs	kuřecí prso	fridge	yes	2	4	sure
+cs	kuřecí stehno	fridge	yes	2	4	sure
+cs	kuřecí vývar	cupboard	yes	60	60	doubtful
+cs	květák	fridge	no	4	10	sure
+cs	kypřicí prášek do pečiva	cupboard	yes	60	60	sure
+cs	kysané zelí	fridge	yes	14	40	sure
+cs	kyselá okurka	cupboard	yes	60	60	sure
+cs	křen	fridge	no	14	30	doubtful
+cs	ledový salát	fridge	no	5	10	sure
+cs	limetka	fridge	no	10	21	sure
+cs	limetková šťáva	fridge	no	10	21	doubtful
+cs	listové těsto	fridge	yes	10	30	sure
+cs	losos	fridge	yes	1	3	doubtful
+cs	lososový filet	fridge	yes	1	3	doubtful
+cs	loupaná rajčata v konzervě	cupboard	yes	60	60	sure
+cs	loupaná rajčata v plechovce	cupboard	yes	60	60	sure
+cs	loupák	cupboard	no	1	2	sure
+cs	majeránka	cupboard	yes	60	60	sure
+cs	majoránka	cupboard	yes	60	60	sure
+cs	mandlové mléko	cupboard	yes	60	60	sure
+cs	mandlový nápoj	cupboard	yes	60	60	sure
+cs	marmeláda	cupboard	yes	60	60	sure
+cs	med	cupboard	yes	60	60	sure
+cs	mletá chilli paprička	cupboard	yes	60	60	sure
+cs	mletá krystalická skořice	cupboard	yes	60	60	sure
+cs	mletá káva	cupboard	yes	60	60	sure
+cs	mletá paprika	cupboard	yes	60	60	sure
+cs	mletá papriková	cupboard	yes	60	60	sure
+cs	mletá skořice	cupboard	yes	60	60	sure
+cs	mletá sladká paprika	cupboard	yes	60	60	sure
+cs	mletá červená paprika	cupboard	yes	60	60	sure
+cs	mleté chilli	cupboard	yes	60	60	sure
+cs	mleté hovězí maso	fridge	yes	1	3	sure
+cs	mleté kari	cupboard	yes	60	60	sure
+cs	mleté vlašské ořechy	cupboard	yes	60	60	sure
+cs	mletý cumin	cupboard	yes	60	60	sure
+cs	mletý kmín	cupboard	yes	60	60	sure
+cs	mletý zázvor	cupboard	yes	60	60	sure
+cs	mletý černý pepř	cupboard	yes	60	60	sure
+cs	mletý římský kmín	cupboard	yes	60	60	sure
+cs	mléko	fridge	yes	7	14	doubtful
+cs	mouka polohrubá	cupboard	yes	60	60	sure
+cs	moučkový cukr	cupboard	no	60	60	sure
+cs	mozzarella	fridge	yes	10	21	sure
+cs	mražená zelenina	freezer	yes	60	60	sure
+cs	mražená zeleninová směs	freezer	yes	60	60	sure
+cs	mražené krevety	freezer	yes	60	60	sure
+cs	mražené švestky	freezer	yes	60	60	sure
+cs	mražený hrášek	freezer	yes	60	60	sure
+cs	mražený špenát	freezer	yes	60	60	sure
+cs	mrkev	fridge	no	14	28	sure
+cs	mák	cupboard	yes	60	60	sure
+cs	máslo	fridge	yes	30	60	sure
+cs	máslový croissant	cupboard	no	1	2	sure
+cs	müsli	cupboard	yes	60	60	sure
+cs	měkký tvaroh	fridge	yes	7	18	sure
+cs	nakládaná okurka	cupboard	yes	60	60	sure
+cs	nakládané okurky	cupboard	yes	60	60	sure
+cs	natural tempeh	fridge	yes	14	40	sure
+cs	neochucené tofu	fridge	yes	14	40	sure
+cs	nové koření	cupboard	yes	60	60	sure
+cs	nudle	cupboard	yes	60	60	sure
+cs	ocet	cupboard	no	60	60	sure
+cs	ocet kvasný	cupboard	no	60	60	sure
+cs	oct	cupboard	no	60	60	doubtful
+cs	octa	cupboard	no	60	60	doubtful
+cs	octová zálivka	cupboard	yes	60	60	doubtful
+cs	octový	cupboard	no	60	60	doubtful
+cs	okurka	fridge	no	4	8	doubtful
+cs	okurka salátová	fridge	no	4	8	sure
+cs	olej	cupboard	yes	60	60	sure
+cs	olivový olej	cupboard	yes	60	60	sure
+cs	ovesné vločky	cupboard	yes	60	60	sure
+cs	ovesný nápoj	cupboard	yes	60	60	sure
+cs	ovocná marmeláda	cupboard	yes	60	60	sure
+cs	paprika	fridge	no	5	10	doubtful
+cs	parmazán	fridge	yes	30	60	sure
+cs	pažitka	fridge	no	3	6	sure
+cs	petržel	fridge	no	7	21	doubtful
+cs	petrželová nať	fridge	no	3	7	sure
+cs	pečivo	cupboard	no	1	2	sure
+cs	piškoty	cupboard	yes	60	60	sure
+cs	plechovka krájených rajčat	cupboard	yes	60	60	sure
+cs	plnotučná hořčice	cupboard	yes	60	60	sure
+cs	plnotučné mléko	fridge	yes	7	14	doubtful
+cs	polohrubá mouka	cupboard	yes	60	60	sure
+cs	polotučný tvaroh	fridge	yes	7	18	sure
+cs	polévkové nudle	cupboard	yes	60	60	sure
+cs	prášek do pečiva	cupboard	yes	60	60	sure
+cs	pstruh	fridge	no	1	2	doubtful
+cs	párky	fridge	yes	7	18	sure
+cs	přírodní tempeh	fridge	yes	14	40	sure
+cs	pšeničná hladká mouka	cupboard	yes	60	60	sure
+cs	pšeničná krupice	cupboard	yes	60	60	sure
+cs	pšeničná mouka	cupboard	yes	60	60	sure
+cs	pšeničná mouka hladká	cupboard	yes	60	60	sure
+cs	pšeničná tortilla	cupboard	yes	30	60	sure
+cs	pšeničné nudle	cupboard	yes	60	60	sure
+cs	pšeničný rohlík	cupboard	no	1	2	sure
+cs	quinoa	cupboard	yes	60	60	sure
+cs	rajčata	cupboard	no	4	8	sure
+cs	rajče	cupboard	no	4	8	sure
+cs	rohlík	cupboard	no	1	2	sure
+cs	rostlinná majonéza	cupboard	yes	60	60	doubtful
+cs	rostlinná pomazánka	fridge	yes	14	40	doubtful
+cs	rostlinná smetana	cupboard	yes	60	60	sure
+cs	rostlinné mléko	cupboard	yes	60	60	sure
+cs	rostlinné máslo	fridge	yes	30	60	sure
+cs	rostlinný olej	cupboard	yes	60	60	sure
+cs	rozinky	cupboard	yes	60	60	sure
+cs	rozpustná káva	cupboard	yes	60	60	sure
+cs	rýže	cupboard	yes	60	60	sure
+cs	rýže arborio	cupboard	yes	60	60	sure
+cs	rýžová mouka	cupboard	yes	60	60	sure
+cs	rýžové nudle	cupboard	yes	60	60	sure
+cs	salám	fridge	yes	7	21	doubtful
+cs	salátová okurka	fridge	no	4	8	sure
+cs	seitán	fridge	yes	14	30	sure
+cs	sezamový olej	cupboard	yes	60	60	sure
+cs	skořice	cupboard	yes	60	60	sure
+cs	sladká chilli omáčka	cupboard	yes	60	60	sure
+cs	sladká paprika	cupboard	yes	60	60	doubtful
+cs	sladká papriková prášek	cupboard	yes	60	60	sure
+cs	slanina	fridge	yes	14	28	sure
+cs	slunečnicový olej	cupboard	yes	60	60	sure
+cs	smetana 33%	fridge	yes	10	25	sure
+cs	smetana ke šlehání	fridge	yes	10	25	sure
+cs	sojová omáčka	cupboard	yes	60	60	sure
+cs	sojový jogurt	fridge	yes	14	28	sure
+cs	strouhanka	cupboard	yes	60	60	sure
+cs	stroužek česneku	cupboard	no	21	60	sure
+cs	sušená bazalka	cupboard	yes	60	60	sure
+cs	sušená majoránka	cupboard	yes	60	60	sure
+cs	sušená červená čočka	cupboard	yes	60	60	sure
+cs	sušená čočka	cupboard	yes	60	60	sure
+cs	sušené brusinky	cupboard	yes	60	60	sure
+cs	sušené chilli papričky	cupboard	yes	60	60	sure
+cs	sušené datle	cupboard	yes	60	60	sure
+cs	sušené droždí	cupboard	yes	60	60	sure
+cs	sušené houby	cupboard	yes	60	60	sure
+cs	sušené hříbky	cupboard	yes	60	60	sure
+cs	sušené nudle	cupboard	yes	60	60	sure
+cs	sušené oregano	cupboard	yes	60	60	sure
+cs	sušené rozinky	cupboard	yes	60	60	sure
+cs	sušené těstoviny	cupboard	yes	60	60	sure
+cs	sušený hrách	cupboard	yes	60	60	sure
+cs	sušený půlený hrách	cupboard	yes	60	60	sure
+cs	sušený rozmarýn	cupboard	yes	60	60	sure
+cs	sušený tymián	cupboard	yes	60	60	sure
+cs	syrovátkový protein	cupboard	yes	60	60	sure
+cs	sádlo	fridge	yes	60	60	sure
+cs	sójová omáčka	cupboard	yes	60	60	sure
+cs	sójové mléko	cupboard	yes	60	60	sure
+cs	sójový nápoj	cupboard	yes	60	60	sure
+cs	sýr	fridge	yes	14	30	doubtful
+cs	sýr eidam	fridge	yes	14	35	sure
+cs	sýr gorgonzola	fridge	yes	10	28	sure
+cs	sýr gouda	fridge	yes	14	35	sure
+cs	sýr hermelín	fridge	yes	10	28	sure
+cs	sůl	cupboard	no	60	60	sure
+cs	tatarská omáčka	cupboard	yes	60	60	doubtful
+cs	tavený sýr	fridge	yes	30	60	sure
+cs	tofu	fridge	yes	14	40	sure
+cs	toustový chléb	cupboard	yes	5	12	sure
+cs	točený salám	fridge	yes	5	14	doubtful
+cs	tvaroh	fridge	yes	7	18	sure
+cs	tvaroh měkký	fridge	yes	7	18	sure
+cs	tvrdý sýr	fridge	yes	14	35	sure
+cs	tvrdý sýr guda	fridge	yes	14	35	sure
+cs	tymián	cupboard	yes	60	60	doubtful
+cs	těstoviny	cupboard	yes	60	60	sure
+cs	třtinový cukr	cupboard	no	60	60	sure
+cs	uzené maso	fridge	yes	5	18	sure
+cs	uzené tofu	fridge	yes	14	40	sure
+cs	uzené vepřové maso	fridge	yes	5	18	sure
+cs	uzený tempeh	fridge	yes	14	40	sure
+cs	vaječné nudle	cupboard	yes	60	60	sure
+cs	vanilkový pudink v prášku	cupboard	yes	60	60	sure
+cs	vařené bílé fazole	cupboard	yes	60	60	doubtful
+cs	vejce	fridge	yes	14	28	sure
+cs	vepřová klobása	fridge	yes	5	14	doubtful
+cs	vepřová kýta	fridge	yes	2	4	sure
+cs	vepřová panenka	fridge	yes	3	6	sure
+cs	vepřová pečeně	fridge	yes	2	5	sure
+cs	vepřová plec	fridge	yes	2	4	sure
+cs	vepřové knedlíčky gyoza	freezer	yes	60	60	sure
+cs	vepřové párky	fridge	yes	7	18	sure
+cs	vepřové sádlo	fridge	yes	60	60	sure
+cs	vlašské ořechy	cupboard	yes	60	60	sure
+cs	vysočina salám	fridge	yes	21	45	sure
+cs	vánočka	cupboard	yes	3	6	sure
+cs	vývar	cupboard	yes	60	60	doubtful
+cs	vývar hovězí	cupboard	yes	60	60	doubtful
+cs	včelí med	cupboard	yes	60	60	sure
+cs	zakysaná smetana	fridge	yes	10	24	sure
+cs	zeleninový vývar	cupboard	yes	60	60	doubtful
+cs	zelená kari pasta	cupboard	yes	60	60	sure
+cs	zázvor	fridge	no	14	28	doubtful
+cs	čekankový sirup	cupboard	yes	60	60	sure
+cs	černé olivy	cupboard	yes	60	60	sure
+cs	černý pepř	cupboard	yes	60	60	sure
+cs	černý čaj	cupboard	yes	60	60	sure
+cs	čerstvá bazalka	cupboard	no	4	10	doubtful
+cs	čerstvá jarní cibulka	fridge	no	4	8	sure
+cs	čerstvá petržel	fridge	no	3	7	sure
+cs	čerstvé droždí	fridge	yes	14	28	sure
+cs	čerstvé houby	fridge	no	2	5	sure
+cs	čerstvé žampiony	fridge	no	3	6	sure
+cs	čerstvý kopr	fridge	no	2	5	sure
+cs	čerstvý rozmarýn	fridge	no	7	14	sure
+cs	čerstvý tymián	fridge	no	6	12	sure
+cs	čerstvý zázvor	fridge	no	14	28	sure
+cs	čerstvý špenát	fridge	yes	2	5	sure
+cs	červená cibule	cupboard	no	21	45	sure
+cs	červená čočka	cupboard	yes	60	60	sure
+cs	červené víno	cupboard	no	60	60	sure
+cs	červené zelí	fridge	no	14	40	doubtful
+cs	česnek	cupboard	no	21	60	sure
+cs	čokoládová pomazánka	cupboard	yes	60	60	sure
+cs	čočková	cupboard	yes	60	60	doubtful
+cs	čínské zelí	fridge	no	7	18	sure
+cs	řapíkatý celer	fridge	no	7	14	sure
+cs	řecký jogurt	fridge	yes	10	24	sure
+cs	ředkvička	fridge	no	4	8	sure
+cs	ředkvičky	fridge	no	4	8	sure
+cs	řepkový olej	cupboard	yes	60	60	sure
+cs	římský kmín	cupboard	yes	60	60	sure
+cs	římský salát	fridge	no	4	8	sure
+cs	špagety	cupboard	yes	60	60	sure
+cs	špenát	freezer	yes	60	60	doubtful
+cs	šunka	fridge	yes	7	18	sure
+cs	švestková povidla	cupboard	yes	60	60	sure
+cs	švestkový džem	cupboard	yes	60	60	sure
+cs	žampiony	fridge	no	3	6	sure
+cs	žitný chléb	cupboard	no	4	8	doubtful
+en	ale	cupboard	yes	60	60	sure
+en	all-purpose flour	cupboard	yes	60	60	sure
+en	almond	cupboard	yes	60	60	sure
+en	almond butter	cupboard	yes	60	60	sure
+en	almond flour	cupboard	yes	60	60	sure
+en	almond milk	cupboard	yes	60	60	doubtful
+en	almonds	cupboard	yes	60	60	sure
+en	apple	cupboard	no	7	14	sure
+en	apple cider vinegar	cupboard	yes	60	60	sure
+en	applesauce	cupboard	yes	60	60	sure
+en	arborio rice	cupboard	yes	60	60	sure
+en	artisan bread	cupboard	no	2	4	sure
+en	asparagus	fridge	no	2	5	sure
+en	avocado	cupboard	no	2	5	sure
+en	baby potato	cupboard	no	7	14	sure
+en	baby spinach	fridge	yes	2	5	sure
+en	back bacon	fridge	yes	10	21	sure
+en	bacon	fridge	yes	10	21	sure
+en	bacon slice	fridge	yes	10	21	sure
+en	bagel	cupboard	yes	4	7	sure
+en	baguette	cupboard	no	1	2	sure
+en	baked beans	cupboard	yes	60	60	sure
+en	baking powder	cupboard	yes	60	60	sure
+en	baking soda	cupboard	yes	60	60	sure
+en	balsamic vinegar	cupboard	yes	60	60	sure
+en	banana	cupboard	no	3	6	sure
+en	basmati rice	cupboard	yes	60	60	sure
+en	bean sprouts	fridge	yes	1	4	sure
+en	beef	fridge	yes	3	6	doubtful
+en	beef broth	cupboard	yes	60	60	sure
+en	beef chuck	fridge	yes	3	7	sure
+en	beef flank steak	fridge	yes	3	7	sure
+en	beef roast	fridge	yes	3	9	sure
+en	beef sirloin	fridge	yes	3	8	sure
+en	beef sirloin steak	fridge	yes	3	8	sure
+en	beef steak	fridge	yes	3	8	sure
+en	beef stock	cupboard	yes	60	60	sure
+en	beef strip	fridge	yes	2	6	sure
+en	beef strips	fridge	yes	2	6	sure
+en	bell pepper	fridge	no	7	14	sure
+en	bird's eye chili	fridge	no	7	14	sure
+en	black olive	cupboard	yes	60	60	sure
+en	black olives	cupboard	yes	60	60	sure
+en	black pepper	cupboard	yes	60	60	sure
+en	black tea bag	cupboard	yes	60	60	sure
+en	black tea leaves	cupboard	yes	60	60	sure
+en	blue stilton cheese	fridge	yes	14	30	sure
+en	blueberries	fridge	no	5	10	sure
+en	blueberry	fridge	no	5	10	sure
+en	bok choy	fridge	no	3	6	sure
+en	bomba rice	cupboard	yes	60	60	sure
+en	bran flakes	cupboard	yes	60	60	sure
+en	branzino fillet	fridge	yes	1	3	sure
+en	bread	cupboard	yes	4	7	sure
+en	bread crumbs	cupboard	yes	60	60	sure
+en	bread loaf	cupboard	yes	3	7	sure
+en	bread roll	cupboard	yes	2	4	doubtful
+en	bread slice	cupboard	yes	4	7	sure
+en	breadcrumbs	cupboard	yes	60	60	sure
+en	breakfast cereal	cupboard	yes	60	60	sure
+en	brie cheese	fridge	yes	10	28	sure
+en	broccoli	fridge	no	4	8	sure
+en	broccoli florets	fridge	no	3	6	doubtful
+en	brown bread	cupboard	yes	4	7	sure
+en	brown lentil	cupboard	yes	60	60	sure
+en	brown lentils	cupboard	yes	60	60	sure
+en	brown rice	cupboard	yes	60	60	sure
+en	brown sauce	cupboard	yes	60	60	sure
+en	brown sugar	cupboard	no	60	60	sure
+en	brussels sprout	fridge	no	5	12	sure
+en	buckwheat flour	cupboard	yes	60	60	sure
+en	burger bun	cupboard	yes	3	7	sure
+en	butter	fridge	yes	30	60	sure
+en	butter croissant	cupboard	no	1	3	doubtful
+en	buttercream	cupboard	yes	60	60	doubtful
+en	buttermilk	fridge	yes	7	16	sure
+en	button mushroom	fridge	no	4	7	sure
+en	cabbage	fridge	no	10	28	sure
+en	cajun seasoning	cupboard	yes	60	60	sure
+en	cane sugar	cupboard	no	60	60	sure
+en	canned artichoke hearts	cupboard	yes	60	60	sure
+en	canned baked beans	cupboard	yes	60	60	sure
+en	canned black beans	cupboard	yes	60	60	sure
+en	canned butterbeans	cupboard	yes	60	60	sure
+en	canned cannellini bean	cupboard	yes	60	60	sure
+en	canned cannellini beans	cupboard	yes	60	60	sure
+en	canned chickpea	cupboard	yes	60	60	sure
+en	canned chickpeas	cupboard	yes	60	60	sure
+en	canned chopped tomato	cupboard	yes	60	60	sure
+en	canned chopped tomatoes	cupboard	yes	60	60	sure
+en	canned coconut milk	cupboard	yes	60	60	sure
+en	canned crushed tomato	cupboard	yes	60	60	sure
+en	canned crushed tomatoes	cupboard	yes	60	60	sure
+en	canned diced tomato	cupboard	yes	60	60	sure
+en	canned diced tomatoes	cupboard	yes	60	60	sure
+en	canned kidney beans	cupboard	yes	60	60	sure
+en	canned mixed beans	cupboard	yes	60	60	sure
+en	canned pinto beans	cupboard	yes	60	60	sure
+en	canned roasted peppers	cupboard	yes	60	60	sure
+en	canned sardines in olive oil	cupboard	yes	60	60	sure
+en	canned tomato	cupboard	yes	60	60	sure
+en	canned tomatoes	cupboard	yes	60	60	sure
+en	canned tuna	cupboard	yes	60	60	sure
+en	canned tuna in water	cupboard	yes	60	60	sure
+en	canned white bean	cupboard	yes	60	60	sure
+en	canned white beans	cupboard	yes	60	60	sure
+en	cantaloupe melon	cupboard	no	3	7	sure
+en	capers	cupboard	yes	60	60	sure
+en	caraway seed	cupboard	yes	60	60	sure
+en	caraway seeds	cupboard	yes	60	60	sure
+en	carrot	fridge	no	10	28	sure
+en	carrots	fridge	no	10	28	sure
+en	cashew cream	fridge	yes	7	21	doubtful
+en	caster sugar	cupboard	no	60	60	sure
+en	cayenne pepper	cupboard	yes	60	60	sure
+en	celery	fridge	no	7	14	sure
+en	celery stalk	fridge	no	7	14	sure
+en	certified gluten-free rolled oats	cupboard	yes	60	60	sure
+en	cheddar cheese	fridge	yes	28	60	sure
+en	cheddar cheese slices	fridge	yes	21	45	sure
+en	cheese ravioli	fridge	yes	10	28	sure
+en	cherry tomato	fridge	no	5	10	sure
+en	chia seed	cupboard	yes	60	60	sure
+en	chia seeds	cupboard	yes	60	60	sure
+en	chicken breast	fridge	yes	2	6	sure
+en	chicken broth	cupboard	yes	60	60	sure
+en	chicken stock	cupboard	yes	60	60	sure
+en	chicken thigh	fridge	yes	2	6	sure
+en	chicken thighs	fridge	yes	2	6	sure
+en	chickpea pasta	cupboard	yes	60	60	sure
+en	chili flakes	cupboard	yes	60	60	sure
+en	chili oil	cupboard	yes	60	60	sure
+en	chili paste	cupboard	yes	60	60	sure
+en	chili powder	cupboard	yes	60	60	sure
+en	chipotle pepper in adobo	cupboard	yes	60	60	sure
+en	cinnamon	cupboard	yes	60	60	sure
+en	clotted cream	fridge	yes	5	14	sure
+en	coarse bulgur	cupboard	yes	60	60	sure
+en	cocoa powder	cupboard	yes	60	60	sure
+en	coconut cream	cupboard	yes	60	60	sure
+en	coconut milk	cupboard	yes	60	60	sure
+en	coconut oil	cupboard	yes	60	60	sure
+en	cod fillet	fridge	yes	1	3	doubtful
+en	coffee	cupboard	yes	60	60	sure
+en	cooked brown lentil	cupboard	yes	60	60	doubtful
+en	cooked chicken breast	fridge	yes	3	8	doubtful
+en	cooked gammon ham	fridge	yes	5	14	sure
+en	cooked jasmine rice	cupboard	yes	60	60	doubtful
+en	cooked roast chicken breast	fridge	yes	3	8	doubtful
+en	cooked white rice	cupboard	yes	60	60	doubtful
+en	corn kernels	cupboard	yes	60	60	doubtful
+en	corn tortilla	cupboard	yes	21	60	sure
+en	cornflour	cupboard	yes	60	60	sure
+en	cornmeal	cupboard	yes	60	60	sure
+en	cornstarch	cupboard	yes	60	60	sure
+en	cottage cheese	fridge	yes	7	18	sure
+en	couscous	cupboard	yes	60	60	sure
+en	crackers	cupboard	yes	60	60	sure
+en	cream cheese	fridge	yes	21	50	sure
+en	creamy peanut butter	cupboard	yes	60	60	sure
+en	cremini mushroom	fridge	no	4	7	sure
+en	crisp apple	cupboard	no	7	14	sure
+en	croissant	cupboard	no	1	3	doubtful
+en	crumpet	cupboard	yes	4	8	sure
+en	crushed canned tomato	cupboard	yes	60	60	sure
+en	crushed tomato	cupboard	yes	60	60	sure
+en	crushed tomatoes	cupboard	yes	60	60	sure
+en	crusty bread	cupboard	no	1	3	sure
+en	crusty bread loaf	cupboard	no	1	3	sure
+en	cucumber	fridge	no	5	10	sure
+en	cumberland sausage	fridge	yes	3	9	sure
+en	cumin	cupboard	yes	60	60	sure
+en	cumin powder	cupboard	yes	60	60	sure
+en	cured ham	fridge	yes	20	60	sure
+en	curry powder	cupboard	yes	60	60	sure
+en	dark chocolate	cupboard	yes	60	60	sure
+en	deli ham	fridge	yes	4	12	doubtful
+en	diced beef chuck	fridge	yes	3	7	sure
+en	dijon mustard	cupboard	yes	60	60	sure
+en	doubanjiang	cupboard	yes	60	60	sure
+en	doubanjiang chili paste	cupboard	yes	60	60	sure
+en	double cream	fridge	yes	5	14	sure
+en	dried apricots	cupboard	yes	60	60	sure
+en	dried basil	cupboard	yes	60	60	sure
+en	dried cranberries	cupboard	yes	60	60	sure
+en	dried dill	cupboard	yes	60	60	sure
+en	dried oregano	cupboard	yes	60	60	sure
+en	dried rosemary	cupboard	yes	60	60	sure
+en	dried sage	cupboard	yes	60	60	sure
+en	dried thyme	cupboard	yes	60	60	sure
+en	dry brown lentils	cupboard	yes	60	60	sure
+en	dry white wine	cupboard	no	60	60	sure
+en	duck breast	fridge	yes	4	10	sure
+en	edam cheese	fridge	yes	21	60	sure
+en	egg	fridge	yes	14	28	sure
+en	egg noodle	cupboard	yes	60	60	doubtful
+en	egg noodles	cupboard	yes	60	60	doubtful
+en	eggplant	fridge	no	5	10	sure
+en	eggs	fridge	yes	14	28	sure
+en	english muffin	cupboard	yes	4	8	sure
+en	english mustard	cupboard	yes	60	60	sure
+en	extra firm tofu	fridge	yes	14	45	sure
+en	extra virgin olive oil	cupboard	yes	60	60	sure
+en	feta	fridge	yes	30	60	sure
+en	feta cheese	fridge	yes	30	60	sure
+en	fig	fridge	no	2	4	doubtful
+en	firm tofu	fridge	yes	14	45	sure
+en	fish sauce	cupboard	yes	60	60	sure
+en	five spice powder	cupboard	yes	60	60	sure
+en	flank steak	fridge	yes	3	7	sure
+en	flatbread	cupboard	yes	4	14	doubtful
+en	flour	cupboard	yes	60	60	sure
+en	flour tortilla	cupboard	yes	14	45	sure
+en	fresh basil	fridge	no	2	5	sure
+en	fresh basil leaves	fridge	no	2	5	sure
+en	fresh blueberries	fridge	no	5	10	sure
+en	fresh chives	fridge	no	4	8	sure
+en	fresh cilantro	fridge	no	3	7	sure
+en	fresh fig	fridge	no	2	4	sure
+en	fresh ginger	fridge	no	14	30	sure
+en	fresh green beans	fridge	no	4	7	sure
+en	fresh mint	fridge	no	4	8	sure
+en	fresh mozzarella cheese	fridge	yes	7	21	sure
+en	fresh parsley	fridge	no	5	10	sure
+en	fresh spinach	fridge	yes	2	5	sure
+en	fresh strawberries	fridge	no	2	4	sure
+en	fresh thyme	fridge	no	7	14	sure
+en	frozen acai puree	freezer	yes	60	60	sure
+en	frozen banana	freezer	yes	60	60	sure
+en	frozen garden peas	freezer	yes	60	60	sure
+en	frozen green peas	freezer	yes	60	60	sure
+en	frozen mixed berries	freezer	yes	60	60	sure
+en	frozen mixed berry	freezer	yes	60	60	sure
+en	frozen peas	freezer	yes	60	60	sure
+en	frozen tart cherry	freezer	yes	60	60	sure
+en	frozen tater tots	freezer	yes	60	60	sure
+en	garam masala	cupboard	yes	60	60	sure
+en	garlic	cupboard	no	21	60	sure
+en	garlic clove	cupboard	no	21	60	sure
+en	garlic powder	cupboard	yes	60	60	sure
+en	gherkin	cupboard	yes	60	60	sure
+en	ginger	fridge	no	14	30	sure
+en	ginger root	fridge	no	14	30	sure
+en	gluten free rolled oats	cupboard	yes	60	60	sure
+en	gluten-free bread slice	cupboard	yes	5	21	doubtful
+en	gluten-free bread slices	cupboard	yes	5	21	doubtful
+en	gluten-free bun	cupboard	yes	5	30	doubtful
+en	gluten-free corn flour	cupboard	yes	60	60	sure
+en	gluten-free crackers	cupboard	yes	60	60	sure
+en	gluten-free oat flakes	cupboard	yes	60	60	sure
+en	gluten-free oat flour	cupboard	yes	60	60	sure
+en	gluten-free rice noodles	cupboard	yes	60	60	sure
+en	gluten-free spaghetti	cupboard	yes	60	60	sure
+en	gluten-free tortilla	cupboard	yes	14	45	sure
+en	gochujang	cupboard	yes	60	60	sure
+en	golden syrup	cupboard	yes	60	60	sure
+en	granola	cupboard	yes	60	60	sure
+en	granulated sugar	cupboard	no	60	60	sure
+en	grapes	fridge	no	5	12	sure
+en	greek yogurt	fridge	yes	10	25	sure
+en	green bean	fridge	no	4	7	sure
+en	green beans	fridge	no	4	7	sure
+en	green bell pepper	fridge	no	7	14	sure
+en	green cabbage	fridge	no	7	21	sure
+en	green curry paste	cupboard	yes	60	60	sure
+en	green onion	fridge	no	5	10	sure
+en	green peas	freezer	yes	60	60	doubtful
+en	ground allspice	cupboard	yes	60	60	sure
+en	ground beef	fridge	yes	2	7	sure
+en	ground cinnamon	cupboard	yes	60	60	sure
+en	ground coriander	cupboard	yes	60	60	sure
+en	ground cumin	cupboard	yes	60	60	sure
+en	ground ginger	cupboard	yes	60	60	sure
+en	ground lamb	fridge	yes	2	7	sure
+en	ground pork	fridge	yes	2	6	sure
+en	ground turkey	fridge	yes	2	6	sure
+en	ground turmeric	cupboard	yes	60	60	sure
+en	gruyere cheese	fridge	yes	21	60	sure
+en	halal beef steak	fridge	no	2	5	doubtful
+en	halal chicken breast	fridge	no	1	4	doubtful
+en	halibut fillet	fridge	yes	1	3	sure
+en	ham	fridge	yes	5	14	sure
+en	hamburger bun	cupboard	yes	3	7	sure
+en	heavy cream	fridge	yes	5	14	sure
+en	herbes de provence	cupboard	yes	60	60	sure
+en	honey	cupboard	yes	60	60	sure
+en	honey glazed ham	fridge	yes	5	14	sure
+en	honeycrisp apple	cupboard	no	7	14	sure
+en	hummus	fridge	yes	5	14	sure
+en	iceberg lettuce	fridge	no	6	12	sure
+en	irish bacon	fridge	yes	10	21	sure
+en	irish cheddar cheese	fridge	yes	28	60	sure
+en	irish soda bread	cupboard	yes	2	4	sure
+en	jalapeno	fridge	no	7	14	doubtful
+en	jam	cupboard	yes	60	60	sure
+en	jamon serrano	fridge	yes	20	60	sure
+en	jamón serrano	fridge	yes	20	60	sure
+en	jasmine rice	cupboard	yes	60	60	sure
+en	kalamata olive	cupboard	yes	60	60	sure
+en	kalamata olives	cupboard	yes	60	60	sure
+en	kale	fridge	no	4	7	sure
+en	ketchup	cupboard	yes	60	60	sure
+en	kimchi	fridge	yes	30	60	doubtful
+en	kipper	fridge	yes	4	12	doubtful
+en	lactose-free milk	fridge	yes	10	25	doubtful
+en	lamb chop	fridge	yes	3	7	sure
+en	lamb shoulder	fridge	yes	3	9	sure
+en	lamb stock	cupboard	yes	60	60	sure
+en	lasagna noodles	cupboard	yes	60	60	sure
+en	lemon	cupboard	no	7	14	sure
+en	lemon juice	cupboard	no	7	14	doubtful
+en	lettuce	fridge	no	4	8	sure
+en	lettuce leaf	fridge	no	3	8	sure
+en	light brown sugar	cupboard	no	60	60	sure
+en	lime	cupboard	no	7	14	sure
+en	lime juice	cupboard	no	7	14	doubtful
+en	linguine pasta	cupboard	yes	60	60	sure
+en	long grain white rice	cupboard	yes	60	60	sure
+en	macaroni pasta	cupboard	yes	60	60	sure
+en	mackerel fillets	fridge	yes	1	3	doubtful
+en	mango	cupboard	no	3	7	sure
+en	maple syrup	cupboard	yes	60	60	sure
+en	marinara sauce	cupboard	yes	60	60	sure
+en	massaman curry paste	cupboard	yes	60	60	sure
+en	mature cheddar cheese	fridge	yes	28	60	sure
+en	mayonnaise	cupboard	yes	60	60	sure
+en	milk	fridge	yes	5	10	sure
+en	milk for drinking	fridge	yes	5	10	sure
+en	minced beef	fridge	yes	2	7	sure
+en	minced pork	fridge	yes	2	6	sure
+en	mixed berries	freezer	yes	60	60	doubtful
+en	mixed greens	fridge	yes	2	5	sure
+en	mixed salad greens	fridge	yes	2	5	sure
+en	mixed salad leaves	fridge	yes	2	5	sure
+en	mozzarella cheese	fridge	yes	7	28	doubtful
+en	mozzarella string cheese	fridge	yes	30	60	sure
+en	muesli	cupboard	yes	60	60	sure
+en	mushroom	fridge	no	4	7	sure
+en	mushrooms	fridge	no	4	7	sure
+en	mushy peas	cupboard	yes	60	60	sure
+en	mustard	cupboard	yes	60	60	sure
+en	natural irish yogurt	fridge	yes	10	21	sure
+en	noodles	cupboard	yes	60	60	doubtful
+en	nutmeg	cupboard	yes	60	60	sure
+en	nutritional yeast	cupboard	yes	60	60	sure
+en	oat cream	cupboard	yes	60	60	doubtful
+en	oat flakes	cupboard	yes	60	60	sure
+en	oat flour	cupboard	yes	60	60	sure
+en	oat granola	cupboard	yes	60	60	sure
+en	oat milk	cupboard	yes	60	60	doubtful
+en	olive oil	cupboard	yes	60	60	sure
+en	onion	cupboard	no	14	45	sure
+en	onion chutney	cupboard	yes	60	60	sure
+en	oregano	cupboard	yes	60	60	doubtful
+en	orzo pasta	cupboard	yes	60	60	sure
+en	paella rice	cupboard	yes	60	60	sure
+en	pak choi	fridge	no	3	6	sure
+en	palm sugar	cupboard	yes	60	60	sure
+en	pancake mix	cupboard	yes	60	60	sure
+en	parmesan cheese	fridge	yes	30	60	sure
+en	parsley	fridge	no	5	10	sure
+en	parsnip	fridge	no	7	21	sure
+en	pasta	cupboard	yes	60	60	sure
+en	peach	cupboard	no	2	5	sure
+en	peanut	cupboard	yes	60	60	sure
+en	peanut butter	cupboard	yes	60	60	sure
+en	penne pasta	cupboard	yes	60	60	sure
+en	pepperoni	fridge	yes	21	60	sure
+en	pickle	cupboard	yes	60	60	sure
+en	pineapple	cupboard	no	3	6	sure
+en	pineapple chunks	cupboard	yes	60	60	doubtful
+en	pita bread	cupboard	yes	4	10	sure
+en	pizza dough	fridge	yes	7	21	doubtful
+en	pizza sauce	cupboard	yes	60	60	sure
+en	plain flour	cupboard	yes	60	60	sure
+en	plain gluten-free yogurt	fridge	yes	10	21	sure
+en	plain yogurt	fridge	yes	10	21	sure
+en	plum jam	cupboard	yes	60	60	sure
+en	popcorn kernels	cupboard	yes	60	60	sure
+en	pork belly	fridge	yes	3	7	sure
+en	pork breakfast sausage	fridge	yes	3	9	sure
+en	pork chop	fridge	yes	3	7	sure
+en	pork loin	fridge	yes	3	7	sure
+en	pork sausage	fridge	yes	3	9	sure
+en	pork shoulder	fridge	yes	3	8	sure
+en	pork tenderloin	fridge	yes	3	7	sure
+en	potato	cupboard	no	10	28	sure
+en	potato chips	cupboard	yes	35	60	doubtful
+en	potato crisps	cupboard	yes	35	60	sure
+en	potato gnocchi	fridge	yes	10	45	doubtful
+en	potatoes	cupboard	no	10	28	sure
+en	powdered sugar	cupboard	no	60	60	sure
+en	prawn	fridge	yes	2	5	doubtful
+en	pretzel twist	cupboard	yes	60	60	doubtful
+en	provolone cheese	fridge	yes	20	60	sure
+en	puff pastry	fridge	yes	10	28	doubtful
+en	puff pastry sheet	fridge	yes	10	28	sure
+en	pumpkin	cupboard	no	30	60	doubtful
+en	raisins	cupboard	yes	60	60	sure
+en	ramen noodles	cupboard	yes	60	60	sure
+en	rapeseed oil	cupboard	yes	60	60	sure
+en	raspberry	fridge	no	1	3	sure
+en	red bell pepper	fridge	no	7	14	sure
+en	red chili	fridge	no	7	14	sure
+en	red chili flakes	cupboard	yes	60	60	sure
+en	red curry paste	cupboard	yes	60	60	sure
+en	red enchilada sauce	cupboard	yes	60	60	sure
+en	red grapes	fridge	no	5	12	sure
+en	red leicester cheese	fridge	yes	28	60	sure
+en	red lentil	cupboard	yes	60	60	sure
+en	red lentils	cupboard	yes	60	60	sure
+en	red onion	cupboard	no	14	45	sure
+en	red pepper flakes	cupboard	yes	60	60	sure
+en	red snapper fillet	fridge	no	1	2	sure
+en	red wine vinegar	cupboard	yes	60	60	sure
+en	ribeye steak	fridge	yes	3	8	sure
+en	rice	cupboard	yes	60	60	sure
+en	rice cake	cupboard	yes	60	60	doubtful
+en	rice flour	cupboard	yes	60	60	sure
+en	rice noodle	cupboard	yes	60	60	sure
+en	rice noodles	cupboard	yes	60	60	sure
+en	rice pasta	cupboard	yes	60	60	sure
+en	rice vinegar	cupboard	yes	60	60	sure
+en	rich tea biscuit	cupboard	yes	60	60	sure
+en	ricotta cheese	fridge	yes	7	21	sure
+en	ripe tomato	fridge	no	3	7	sure
+en	ripe tomatoes	fridge	no	3	7	sure
+en	roast beef	fridge	yes	3	9	doubtful
+en	roast beef cold cuts	fridge	yes	4	10	sure
+en	roast beef slices	fridge	yes	4	10	sure
+en	roast turkey breast	fridge	yes	3	10	doubtful
+en	roasted peanut	cupboard	yes	60	60	sure
+en	roasted turkey breast	fridge	yes	3	10	doubtful
+en	rolled oat	cupboard	yes	60	60	sure
+en	rolled oats	cupboard	yes	60	60	sure
+en	roma tomato	fridge	no	5	10	sure
+en	romaine lettuce	fridge	no	5	10	sure
+en	rosemary	fridge	no	7	14	doubtful
+en	russet potato	cupboard	no	10	28	sure
+en	saffron	cupboard	yes	60	60	sure
+en	saffron threads	cupboard	yes	60	60	sure
+en	salad leaves	fridge	yes	2	5	sure
+en	salmon fillet	fridge	yes	2	4	sure
+en	salsa	cupboard	yes	60	60	doubtful
+en	salt	cupboard	no	60	60	sure
+en	saltine crackers	cupboard	yes	60	60	sure
+en	sandwich bread	cupboard	yes	4	7	sure
+en	savoy cabbage	fridge	no	6	14	sure
+en	scallion	fridge	no	5	10	sure
+en	sea salt	cupboard	no	60	60	sure
+en	self-raising flour	cupboard	yes	60	60	sure
+en	semi-skimmed milk	fridge	yes	5	10	sure
+en	serrano ham	fridge	yes	20	60	sure
+en	sesame oil	cupboard	yes	60	60	sure
+en	shallot	cupboard	no	14	40	sure
+en	sharp cheddar cheese	fridge	yes	28	60	sure
+en	sherry vinegar	cupboard	yes	60	60	sure
+en	shortcrust pastry	fridge	yes	10	28	doubtful
+en	shredded cabbage	fridge	yes	2	5	doubtful
+en	shredded carrot	fridge	yes	2	6	doubtful
+en	shrimp	fridge	yes	2	5	doubtful
+en	sichuan pepper powder	cupboard	yes	60	60	sure
+en	sirloin steak	fridge	yes	3	8	sure
+en	sliced almonds	cupboard	yes	60	60	sure
+en	sliced ham	fridge	yes	5	14	sure
+en	sliced turkey	fridge	yes	4	10	sure
+en	sliced turkey breast	fridge	yes	4	10	sure
+en	smoked bacon	fridge	yes	10	24	sure
+en	smoked bacon lardons	fridge	yes	12	28	sure
+en	smoked haddock fillet	fridge	yes	2	5	sure
+en	smoked ham	fridge	yes	5	14	sure
+en	smoked paprika	cupboard	yes	60	60	sure
+en	smoked salmon	fridge	yes	7	20	sure
+en	smoked turkey breast	fridge	yes	5	14	sure
+en	smooth almond butter	cupboard	yes	60	60	sure
+en	soft white roll	cupboard	yes	2	5	sure
+en	sour cream	fridge	yes	10	21	sure
+en	sourdough bread	cupboard	no	3	6	doubtful
+en	sourdough bread slice	cupboard	yes	3	6	doubtful
+en	soy milk	cupboard	yes	60	60	doubtful
+en	soy sauce	cupboard	yes	60	60	sure
+en	spaghetti	cupboard	yes	60	60	sure
+en	spaghetti pasta	cupboard	yes	60	60	sure
+en	spaghetti squash	cupboard	no	30	60	sure
+en	sparkling water	cupboard	yes	60	60	sure
+en	spinach	fridge	yes	2	5	sure
+en	split peas	cupboard	yes	60	60	sure
+en	sponge cake	cupboard	yes	4	14	doubtful
+en	spring onion	fridge	no	5	10	sure
+en	sriracha	cupboard	yes	60	60	sure
+en	strawberries	fridge	no	2	4	sure
+en	strawberry	fridge	no	2	4	sure
+en	strawberry jam	cupboard	yes	60	60	sure
+en	sub roll	cupboard	yes	2	5	sure
+en	suet	cupboard	yes	60	60	doubtful
+en	sugar	cupboard	no	60	60	sure
+en	sugar snap pea	fridge	no	4	7	sure
+en	sultanas	cupboard	yes	60	60	sure
+en	sunflower oil	cupboard	yes	60	60	sure
+en	sweet chili sauce	cupboard	yes	60	60	sure
+en	sweet corn	cupboard	yes	60	60	doubtful
+en	sweet paprika	cupboard	yes	60	60	sure
+en	sweet potato	cupboard	no	10	24	sure
+en	swiss cheese	fridge	yes	21	60	sure
+en	swordfish	fridge	yes	1	3	sure
+en	taco shell	cupboard	yes	60	60	sure
+en	tahini	cupboard	yes	60	60	sure
+en	tamarind paste	cupboard	yes	60	60	sure
+en	tempeh	fridge	yes	14	50	doubtful
+en	thick cut bacon	fridge	yes	10	21	sure
+en	thyme	fridge	no	7	14	doubtful
+en	tomato	fridge	no	5	10	sure
+en	tomato paste	cupboard	yes	60	60	sure
+en	tomato puree	cupboard	yes	60	60	sure
+en	tomato salsa	cupboard	yes	60	60	doubtful
+en	tomato sauce	cupboard	yes	60	60	sure
+en	tomatoes	fridge	no	5	10	sure
+en	tortilla	cupboard	yes	14	45	sure
+en	tortilla wrap	cupboard	yes	14	45	sure
+en	turkey breast	fridge	yes	2	6	doubtful
+en	turmeric	cupboard	yes	60	60	sure
+en	turmeric powder	cupboard	yes	60	60	sure
+en	unsalted butter	fridge	yes	28	60	sure
+en	vanilla extract	cupboard	yes	60	60	sure
+en	vanilla yogurt	fridge	yes	10	21	sure
+en	vegan butter	fridge	yes	30	60	sure
+en	vegan cheese	fridge	yes	28	60	sure
+en	vegan protein powder	cupboard	yes	60	60	sure
+en	vegetable broth	cupboard	yes	60	60	sure
+en	vegetable oil	cupboard	yes	60	60	sure
+en	vegetable stock	cupboard	yes	60	60	sure
+en	walnut	cupboard	yes	60	60	sure
+en	walnuts	cupboard	yes	60	60	sure
+en	watercress	fridge	yes	2	4	sure
+en	wheat bran	cupboard	yes	60	60	sure
+en	wheat bread	cupboard	yes	4	7	sure
+en	wheat flour	cupboard	yes	60	60	sure
+en	wheat noodles	cupboard	yes	60	60	sure
+en	whey protein powder	cupboard	yes	60	60	sure
+en	white bread	cupboard	yes	4	7	sure
+en	white bread slice	cupboard	yes	4	7	sure
+en	white cabbage	fridge	no	14	40	sure
+en	white fish fillet	fridge	yes	1	3	doubtful
+en	white rice	cupboard	yes	60	60	sure
+en	white vinegar	cupboard	yes	60	60	sure
+en	white wine vinegar	cupboard	yes	60	60	sure
+en	whole chicken	fridge	yes	2	6	sure
+en	whole grain bread	cupboard	yes	4	7	sure
+en	whole grain crackers	cupboard	yes	60	60	sure
+en	whole milk	fridge	yes	5	10	sure
+en	whole wheat bread	cupboard	yes	4	7	sure
+en	whole wheat bread slice	cupboard	yes	4	7	sure
+en	whole wheat crackers	cupboard	yes	60	60	sure
+en	whole wheat flour	cupboard	yes	60	60	sure
+en	wild rice	cupboard	yes	60	60	sure
+en	worcestershire sauce	cupboard	yes	60	60	sure
+en	yellow cornmeal	cupboard	yes	60	60	sure
+en	yellow mustard	cupboard	yes	60	60	sure
+en	yellow onion	cupboard	no	14	45	sure
+en	zucchini	fridge	no	5	10	sure

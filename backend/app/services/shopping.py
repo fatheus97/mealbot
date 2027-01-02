@@ -20,6 +20,7 @@ while nothing has outgrown it (``live_ticks``), and it ends when food reaching
 the kitchen takes its line off the list (``prune_ticks``).
 """
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
@@ -31,7 +32,9 @@ from sqlmodel import col, select
 from app.core.food_key import line_key
 from app.models.db_models import Household, MealPlan, User
 from app.models.plan_models import (
+    KeepTime,
     PlannedMeal,
+    SharedShoppingItem,
     SharedShoppingList,
     SharedTickLine,
     ShoppingListItem,
@@ -257,11 +260,13 @@ def apply_lines(
 
 
 async def shared_response(
-    session: AsyncSession, user: User, shared: SharedList, live: dict[str, StoredTick]
+    session: AsyncSession, user: User, shared: SharedList, live: dict[str, StoredTick],
+    keeps: Callable[[str], KeepTime | None],
 ) -> SharedShoppingList:
+    """``keeps``: how long the food of a name keeps in the fridge."""
     plans = (await session.execute(select(MealPlan).where(col(MealPlan.id).in_(shared.plan_ids)))).scalars().all()
     return SharedShoppingList(
-        items=shared.items,
+        items=[SharedShoppingItem(**i.model_dump(exclude={"tin"}), keeps=keeps(i.name)) for i in shared.items],
         ticked=[i.name for i in shared.items if line_key(i.name) in live],
         traces=await traces_to_avoid(session, user, plans),
     )

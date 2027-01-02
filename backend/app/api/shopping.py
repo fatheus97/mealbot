@@ -1,16 +1,18 @@
+from collections.abc import Callable
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import app_language, get_current_user
 from app.core.food_key import line_key
 from app.core.rate_limit import limiter, user_id_key_func
 from app.core.request_context import user_date_var
 from app.core.user_today import users_today
 from app.db import get_session
 from app.models.db_models import User
-from app.models.plan_models import SharedShoppingList, SharedTickRequest, SharedTickResult
+from app.models.plan_models import KeepTime, SharedShoppingList, SharedTickRequest, SharedTickResult
+from app.services.fridge_dates import FridgeDates, fridge_dates, keep_time_of
 from app.services.fridge_service import lock_kitchen
 from app.services.kitchen import Kitchen
 from app.services.shopping import (
@@ -30,12 +32,20 @@ router = APIRouter(prefix="/shopping", tags=["shopping"])
 _TODAY = Query(default=None, description="The user's local date, YYYY-MM-DD.")
 
 
+def _keeps(dates: FridgeDates, request: Request) -> Callable[[str], KeepTime | None]:
+    """As for an item added by hand (POST /fridge/keep-time): by its name, in the app's language."""
+    language = app_language(request)
+    return lambda name: keep_time_of(dates.keep_time(name, None, language))
+
+
 # GET /api/shopping
 @router.get("", response_model=SharedShoppingList)
 async def get_shopping_list(
+    request: Request,
     today: date | None = _TODAY,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
+    dates: FridgeDates = Depends(fridge_dates),
 ) -> SharedShoppingList:
     """The household's one shopping list and its ticks (app.services.shopping).
     Every member gets the same list: it is built from confirmed plans, the
@@ -45,7 +55,7 @@ async def get_shopping_list(
     # skew one answer; the next read (focus, or the confirm's refetch) is right.
     shared = await shared_shopping_list(session, kitchen.household_id, users_today(today or user_date_var.get()))
     ticks = await stored_ticks(session, kitchen.household_id)
-    return await shared_response(session, current_user, shared, live_ticks(shared, ticks))
+    return await shared_response(session, current_user, shared, live_ticks(shared, ticks), _keeps(dates, request))
 
 
 # PUT /api/shopping/ticks
@@ -57,6 +67,7 @@ async def tick_shopping_list(
     today: date | None = _TODAY,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
+    dates: FridgeDates = Depends(fridge_dates),
 ) -> SharedTickResult:
     """Tick or untick lines, the state wanted for each, so a retry or two people
     ticking one line cannot flip it. Writes back only the ticks that still
@@ -70,7 +81,7 @@ async def tick_shopping_list(
     before = live_ticks(shared, await stored_ticks(session, kitchen.household_id))
     ticks = live_ticks(shared, apply_lines(shared, before, body.lines))
     await save_ticks(session, kitchen.household_id, shared, ticks)
-    response = await shared_response(session, current_user, shared, ticks)
+    response = await shared_response(session, current_user, shared, ticks, _keeps(dates, request))
     await session.commit()
     return SharedTickResult(
         items=response.items,
