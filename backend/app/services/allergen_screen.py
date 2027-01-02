@@ -41,7 +41,7 @@ import re
 import unicodedata
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 
 from app.core.allergen_terms_cs import (
     CZECH_CLEARED,
@@ -404,6 +404,8 @@ def _find_violation_term(
     return None
 
 
+# One name is asked about for each declared allergen in turn, so a few are enough.
+@lru_cache(maxsize=256)
 def _qualifier_suppressed(lname: str) -> frozenset[Allergen]:
     """Allergens ruled out by a plant/free qualifier in the ingredient name.
 
@@ -522,14 +524,21 @@ _VEGANSKY = re.compile(r"(?<!ne[- ])\bvegansk")
 _NOT_THE_FOOD_CS = [_czech_pattern(entry) for entry in NOT_THE_FOOD_CS]
 
 
+@lru_cache(maxsize=256)
+def _without_other_things(name: str) -> str:
+    """The name in lower case, without the phrases that are no food of that name ("pancake pan")."""
+    said = _NOT_THE_FOOD.sub(";", " ".join(unicodedata.normalize("NFC", name).lower().split()))
+    for phrase in _NOT_THE_FOOD_CS:
+        said = phrase.sub(";", said)
+    return said
+
+
 def _ready_hit(names: Sequence[str], allergen: Allergen, *, czech: bool) -> str | None:
     """The word for something bought ready that holds the allergen, in any of a food's names."""
     if any(allergen in _qualifier_suppressed(name.lower()) for name in names):
         return None
     for name in names:
-        said = _NOT_THE_FOOD.sub(";", " ".join(unicodedata.normalize("NFC", name).lower().split()))
-        for phrase in _NOT_THE_FOOD_CS:
-            said = phrase.sub(";", said)
+        said = _without_other_things(name)
         free = False
         if czech and allergen in _CZECH_READY:
             terms, others = _CZECH_READY[allergen]
