@@ -27,12 +27,11 @@ cs,vepřová kotleta s kostí,63,DOP_Refrigerate
 cs,vepřová žebra,72,DOP_Refrigerate
 cs,vepřové koleno,74,DOP_Refrigerate
 cs,vepřové maso,74,DOP_Refrigerate
-cs,čerstvá petržel,611,Refrigerate
+cs,čerstvá jarní cibulka,288,DOP_Refrigerate
+cs,čerstvá petržel,288,DOP_Refrigerate
 cs,drůbeží maso,118,DOP_Refrigerate
 cs,houby,292,DOP_Refrigerate
-cs,husa,125,DOP_Refrigerate
 cs,husí stehno,125,DOP_Refrigerate
-cs,kachna,123,DOP_Refrigerate
 cs,kachní čtvrtky,123,DOP_Refrigerate
 cs,kachní stehno,123,DOP_Refrigerate
 cs,králičí hřbet,595,Refrigerate
@@ -60,7 +59,6 @@ en,whole turkey,114,DOP_Refrigerate
 en,beef,39,DOP_Refrigerate
 en,chicken,118,DOP_Refrigerate
 en,duck leg,123,DOP_Refrigerate
-en,goose,125,DOP_Refrigerate
 en,ground meat,73,DOP_Refrigerate
 en,minced meat,73,DOP_Refrigerate
 en,pork,74,DOP_Refrigerate

@@ -45,6 +45,8 @@ Since 31 December 2026 every raw meat and fresh fish of `data/names/shelf.csv` h
 
 Every food was matched against the product list, each match was checked a second time against the list, and the 152 matches were then read by hand. The rules above removed 20 of them, and a review before the PR moved lemon juice and frankfurters to the products above and added lime juice. That left 133 rows with a product, 88 of which gave a date; 32 rows of raw meat and fish were added on 31 December 2026.
 
+On 2 January 2027 two AIs in the role of a cook, who had not seen this table, wrote down how long each of the 924 foods of the recorded shopping lists keeps (`evals/recordings/keeps.tsv`, `evals.replay --step cook.bought`). That brought 24 more rows a product and moved the herbs: FoodKeeper lists them together (7 to 10 days) and one by one (2 days for parsley, 2 weeks for mint), and the cooks put them all near a week, so they all take the joint line. Left without a time on purpose: tomatoes (they keep better outside the fridge), raw sprouts (the pack's date, which is shorter), chilies (as often a jar) and a whole duck or goose by its bare name (mostly frozen). Cooked ham keeps its 3 days, which are right for the counter and short for a pack.
+
 ## Once opened
 
 opened.csv says how long a pack keeps from the day it is opened (docs/opened-packs.md). It is a file of its own because the product that times a closed pack is often not the one that times an open one, and because most foods need no row.

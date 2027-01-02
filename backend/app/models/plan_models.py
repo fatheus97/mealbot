@@ -913,13 +913,30 @@ class ShoppingListItem(BaseModel):
         return tin_of(self.name, self.name_en)
 
 
+class KeepTime(BaseModel):
+    """How long an unopened food usually keeps in a fridge, from USDA
+    FoodKeeper (storage_reference.FridgeTime), only when the table gives it
+    in days or weeks. The client adds ``low_days`` to its own today: the
+    user's calendar day, not the server's UTC one."""
+    low: int
+    high: int
+    unit: Literal["Days", "Weeks"]
+    low_days: int
+
+
+class SharedShoppingItem(ShoppingListItem):
+    """A line with the time its food keeps in the fridge, so that what was
+    bought goes in there with a date and without a request for every line."""
+    keeps: KeepTime | None = Field(default=None, exclude_if=_is_none)
+
+
 class SharedShoppingList(BaseModel):
     """The household's one shopping list (Q86, app.services.shopping): what the
     uncooked meals of its confirmed, unfinished plans still need, and the lines
     ticked off, named as `items` names them, so the client matches them to its
     rows without normalising anything."""
     ticked: list[str]
-    items: list[ShoppingListItem]
+    items: list[SharedShoppingItem]
     # As MealPlanResponse.traces, for all of those plans.
     traces: list[Allergen]
 
@@ -1989,17 +2006,6 @@ class KeepTimeRequest(BaseModel):
     """POST /api/fridge/keep-time: the name of an item being added by hand.
     A POST body, so food names stay out of URLs and access logs."""
     name: str = Field(..., min_length=1, max_length=100)
-
-
-class KeepTime(BaseModel):
-    """How long an unopened food usually keeps in a fridge, from USDA
-    FoodKeeper (storage_reference.FridgeTime), only when the table gives it
-    in days or weeks. The client adds ``low_days`` to its own today: the
-    user's calendar day, not the server's UTC one."""
-    low: int
-    high: int
-    unit: Literal["Days", "Weeks"]
-    low_days: int
 
 
 class KeepTimeResponse(BaseModel):

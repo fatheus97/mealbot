@@ -52,7 +52,7 @@ from app.services.cooking_time import allow_for_the_work
 from app.services.czech_slips import correct_czech_slips
 from app.services.diet_screen import foods_off_the_diet, read_by_name
 from app.services.egg_dishes import EGG_DISH, enough_eggs
-from app.services.fridge_dates import shipped_dates
+from app.services.fridge_dates import keep_time_of, shipped_dates
 from app.services.grains import cover_or_drain
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out, leave_out_of_the_plan
@@ -642,6 +642,28 @@ def _storage(_: Sequence[Recording]) -> list[Number]:
     return [guessed]
 
 
+def _bought(_: Sequence[Recording]) -> list[Number]:
+    """``keeps.tsv``: every food of the recorded shopping lists, and how long two AIs in the role of a
+    cook say it keeps. What spoils within two weeks goes into the fridge with a date of ours, unless
+    its pack has one. Only the foods they were sure of."""
+    undated = Number("cook.bought", "fresh food that goes into the fridge without a date")
+    longer = Number("cook.bought", "dates of ours later than a cook would keep the food")
+    sooner = Number("cook.bought", "dates of ours in half the time a cook would keep the food")
+    dates = shipped_dates()
+    with (FOLDER / "keeps.tsv").open(encoding="utf-8", newline="") as rows:
+        for row in csv.DictReader(rows, delimiter="\t", quoting=csv.QUOTE_NONE):
+            low, high = int(row["low"]), int(row["high"])
+            if row["sure"] != "sure" or row["place"] != "fridge" or low > 14:
+                continue
+            keeps = keep_time_of(dates.keep_time(row["food"], None, "Czech" if row["lang"] == "cs" else "English"))
+            if row["pack"] == "no":
+                undated.count(keeps is None, row["food"])
+            if keeps is not None:
+                longer.count(keeps.low_days > high, f"{row['food']}: {keeps.low_days} days, not {low} to {high}")
+                sooner.count(keeps.low_days * 2 < low, f"{row['food']}: {keeps.low_days} days, not {low} to {high}")
+    return [undated, longer, sooner]
+
+
 def _scanned(_: Sequence[Recording]) -> list[Number]:
     """``scanned.tsv``: names the AI gave to foods of made-up receipts."""
     unknown = Number("scan.names", "names a scan gave a food that our table does not know")
@@ -672,7 +694,7 @@ def _another(_: Sequence[Recording]) -> list[Number]:
     return [missed, wrong, kept]
 
 
-STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _by_the_cook, _nutrition, _names, _scanned, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
+STEPS: tuple[Callable[[Sequence[Recording]], list[Number]], ...] = (_screens, _wording, _proofread, _times, _waiting, _salted, _pulses, _cooked, _ovens, _by_the_cook, _nutrition, _names, _scanned, _bought, _hidden, _diets, _products, _storage, _listed, _stand_ins, _one_line, _taken, _another, _tastes, _wishes)
 
 
 @cache

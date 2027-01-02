@@ -1,5 +1,4 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { lookupKeepTime } from "../api";
 import { useI18n, type I18n } from "../i18n";
 import { useAuth, useShowPieces } from "../contexts/AuthContext";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -19,7 +18,7 @@ import {
 import { countsPieces, formatAmount, pieceCount, tinCount } from "../utils/pieces";
 import { knownPieceGrams } from "../utils/fridgeUnits";
 import { addDaysISO, formatISODate, isConfirmed } from "../utils/planDates";
-import type { IngredientAmount, StockItem } from "../types";
+import type { IngredientAmount, SharedShoppingItem, StockItem } from "../types";
 import { InfoHint } from "./InfoHint";
 import { ReceiptScanner } from "./ReceiptScanner";
 import { TracesNote } from "./TracesNote";
@@ -247,8 +246,11 @@ const lines = (items: Pick<IngredientAmount, "name" | "quantity_grams">[], ticke
 // A bought line as a fridge row to review, at the amount the list showed: in
 // pieces or tins when the list counts it so ("8 pcs" starts at 8 pcs), else grams. No
 // date: a list knows none, where a scan estimates one.
-function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
-  const { tin } = item;
+// Dated as a manual add suggests it (FridgeItemEditor): today plus the short
+// end of its USDA FoodKeeper time, marked an estimate, so the review tags it
+// and says the pack's date wins. A food without a time has no date.
+function toFridgeRow(item: SharedShoppingItem, showPieces: boolean, today: string): StockItem {
+  const { tin, keeps } = item;
   const count = tin
     ? tinCount(item.quantity_grams, tin)
     : countsPieces(item.canonical_name, showPieces) ? pieceCount(item.canonical_name, item.quantity_grams) : null;
@@ -262,37 +264,12 @@ function toFridgeRow(item: IngredientAmount, showPieces: boolean): StockItem {
     name: item.name,
     quantity_grams: grams,
     need_to_use: false,
-    expiration_date: null,
-    date_kind: null,
+    expiration_date: keeps ? addDaysISO(today, keeps.low_days) : null,
+    date_kind: keeps ? "estimated_table" : null,
     unit: pieces ? "ks" : "g",
     piece_grams: pieces ? grams / count : null,
     tin,
   };
-}
-
-/** How long the review waits for the fridge times before it opens without them. */
-const KEEP_TIME_WAIT_MS = 5000;
-
-// Each row dated as a manual add suggests it (FridgeItemEditor): today plus the
-// short end of its USDA FoodKeeper time, marked an estimate, so the review tags
-// it and says the pack's date wins. One lookup per line, all at once: the
-// endpoint takes one name. A failed, empty or late lookup leaves the date empty.
-async function withKeepDates(rows: StockItem[], today: string): Promise<StockItem[]> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), KEEP_TIME_WAIT_MS);
-  try {
-    return await Promise.all(
-      rows.map((row) =>
-        lookupKeepTime(row.name, controller.signal).then(
-          ({ keeps }): StockItem =>
-            keeps ? { ...row, expiration_date: addDaysISO(today, keeps.low_days), date_kind: "estimated_table" } : row,
-          () => row,
-        ),
-      ),
-    );
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /** The household's one list (Q86): what the meals still to cook in every
@@ -322,7 +299,6 @@ export function SharedShoppingList() {
   // Its lines the person has been told lost their tick meanwhile.
   const told = useRef(new Set<string>());
   // Its rows' fridge times are being looked up.
-  const [opening, setOpening] = useState(false);
   const [added, setAdded] = useState(false);
 
   useEffect(() => {
@@ -451,16 +427,10 @@ export function SharedShoppingList() {
   // Every ticked line, whoever ticked it: what is in the basket.
   const toFridge = () => {
     setAdded(false);
-    setOpening(true);
-    const rows = items.filter((item) => ticked.has(item.name)).map((item) => toFridgeRow(item, showPieces));
-    void withKeepDates(rows, today).then((dated) => {
-      setOpening(false);
-      setAsk(false);
-      told.current.clear();
-      setReview(dated);
-    });
+    setAsk(false);
+    told.current.clear();
+    setReview(items.filter((item) => ticked.has(item.name)).map((item) => toFridgeRow(item, showPieces, today)));
   };
-  const toFridgeLabel = (label: string) => (opening ? t("shopping.toFridgeOpening") : label);
 
   return (
     <ListScreen eyebrow={eyebrow} hint={hint} count={t("shopping.inBasket", { done, total: items.length })}>
@@ -491,17 +461,17 @@ export function SharedShoppingList() {
       {ask ? (
         <div role="group" aria-labelledby={askId} className={styles.status}>
           <p id={askId} className={styles.ask}>{t("shopping.toFridgeAsk")}</p>
-          <button type="button" className={ui.primary} onClick={toFridge} disabled={opening}>
-            {toFridgeLabel(t("shopping.toFridgeYes"))}
+          <button type="button" className={ui.primary} onClick={toFridge}>
+            {t("shopping.toFridgeYes")}
           </button>
-          <button type="button" className={ui.secondary} onClick={() => setAsk(false)} disabled={opening}>
+          <button type="button" className={ui.secondary} onClick={() => setAsk(false)}>
             {t("shopping.toFridgeNo")}
           </button>
         </div>
       ) : (
         done > 0 && (
-          <button type="button" className={ui.secondary} onClick={toFridge} disabled={opening}>
-            {toFridgeLabel(t("shopping.toFridgeTicked"))}
+          <button type="button" className={ui.secondary} onClick={toFridge}>
+            {t("shopping.toFridgeTicked")}
           </button>
         )
       )}

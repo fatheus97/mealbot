@@ -34,6 +34,9 @@ plan.nutrition   Slovak meals with no figure at all                             
 nutrition.table  Czech names of our fridge without figures                           599 of 1738  34 %
 nutrition.table  English names of our fridge without figures                         229 of 1052  22 %
 scan.names       names a scan gave a food that our table does not know                 3 of 163    2 %
+cook.bought      fresh food that goes into the fridge without a date                  13 of 102   13 %
+cook.bought      dates of ours later than a cook would keep the food                   6 of 189    3 %
+cook.bought      dates of ours in half the time a cook would keep the food             6 of 189    3 %
 plan.fridge      fridge names of a food they do not eat that stay in sight             8 of 1422   1 %
 plan.fridge      fridge names hidden for a food they are not                           3 of 1756   0 %
 safe.diets       foods not for a diet that stay in sight                               1 of 2361   0 %
