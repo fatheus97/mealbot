@@ -130,10 +130,11 @@ async def test_a_double_click_opens_one_checkout(client: AsyncClient, fake: Fake
 
 
 async def test_an_open_checkout_is_not_reused_when_it_sells_something_else(
-    client: AsyncClient, test_user: User, fake: FakeStripe
+    client: AsyncClient, test_user: User, db_session: AsyncSession, fake: FakeStripe
 ) -> None:
     await _checkout(client)
     test_user.has_used_trial = True  # its page still promises a trial
+    await db_session.commit()
     await _checkout(client)
     assert [c["status"] for c in fake.checkouts.values()] == ["expired", "open"]
 
