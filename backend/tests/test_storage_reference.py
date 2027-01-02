@@ -197,11 +197,11 @@ class TestShippedCookKeys:
 
 
 class TestShippedFridgeNames:
-    """fridge_names.csv is for raw meat no nutrition food stands for. Where one does, its
+    """fridge_names.csv is for raw food no nutrition food stands for. Where one does, its
     map.csv row is read and a row here would never be."""
 
     def test_no_name_is_a_food_of_the_nutrition_table(self) -> None:
-        assert len(STORAGE.fridge_names) >= 35
+        assert len(STORAGE.fridge_names) >= 60
         assert [key for lang, key in STORAGE.fridge_names if NUTRITION.lookup("en" if lang == "en" else "cs", key)] == []
 
     def test_no_two_names_have_the_same_words(self) -> None:
@@ -233,7 +233,7 @@ class TestShippedFridgeTimes:
     def test_the_mapped_rows_are_still_there(self) -> None:
         """A tripwire on a wiped or truncated fk column."""
         mapped = [r for r in STORAGE.foods.values() if r.fk_id]
-        assert len(mapped) >= 165
+        assert len(mapped) >= 178
         assert sum(1 for r in mapped if r.unopened and r.unopened.low_days() is not None) >= 120
 
     def test_no_fridge_time_for_a_food_kept_at_room_temperature(self) -> None:
