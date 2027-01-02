@@ -358,6 +358,7 @@ async def _customers(session: AsyncSession, since: datetime, out: Numbers) -> No
 #: The first day anything in RuleCount is from, and the first whole day of its later rows.
 _RULES_FROM: Final = date(2026, 12, 30)
 _STEPS_FROM: Final = date(2027, 1, 1)
+_ODD_FROM: Final = date(2027, 1, 3)
 
 
 async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
@@ -365,7 +366,7 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
     n = Counter(dict((await session.execute(
         select(col(RuleCount.rule), func.sum(col(RuleCount.count))).where(col(RuleCount.day) >= since).group_by(col(RuleCount.rule))
     )).tuples().all()))
-    begun, later = (f", counted since {day:%d %B %Y}" if since < day else "" for day in (_RULES_FROM, _STEPS_FROM))
+    begun, later, odd = (f", counted since {day:%d %B %Y}" if since < day else "" for day in (_RULES_FROM, _STEPS_FROM, _ODD_FROM))
     for step, label, rule, of in (
         ("plan.menu", "Not usable, or too late", "menus_failed", "menus_asked"),
         ("plan.settle", "Dishes taken out for what somebody must not eat", "titles_excluded", "titles_read"),
@@ -398,6 +399,7 @@ async def _rules(session: AsyncSession, since: date, out: Numbers) -> None:
     out["plan.menu"].append(Live(
         label="Grams of food that would spoil during the plan, cooked in time" + later, value=n["spoiling_cooked"], of=n["spoiling_grams"],
     ))
+    out["plan.sense"].append(Live(label="Dishes that made no sense, asked for again" + odd, value=n["dishes_odd"]))
     out["cook.moved"].append(Live(label="Meals moved to another day" + later, value=n["meals_moved"]))
     out["plan.budget"].append(Live(label="Requests refused, the allowance was used up", value=n["cap_reached"]))
     out["plan.allergens"].append(Live(label="Requests that ended without a dish" + begun, value=n["gave_up"]))
