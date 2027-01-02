@@ -57,7 +57,7 @@ from app.services.grains import cover_or_drain
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import leave_out, leave_out_of_the_plan
 from app.services.nutrition import day_nutrition, missing_key
-from app.services.odd_dishes import SWEET, odd_foods
+from app.services.odd_dishes import SWEET, odd_foods, told_by
 from app.services.oven import bakes, heat_the_oven
 from app.services.recipe_wording import (
     cook_through,
@@ -629,12 +629,12 @@ def _taken(recordings: Sequence[Recording]) -> list[Number]:
 
 
 def _makes_sense(recordings: Sequence[Recording]) -> list[Number]:
-    """As the model wrote them: the app asks for such a dish once more."""
+    """As the model wrote them, where nobody asked for such a dish: the app asks for another one once."""
     odd = Number("plan.sense", "breakfasts and snacks with food that makes nonsense of them, as the model makes them")
     for r in recordings:
         for meal in r.answer.meals:
             if meal.meal_type in SWEET and r.request.youngest != AgeBand.BABY:
-                odd.count(bool(odd_foods(meal.name, [ing.name for ing in meal.ingredients], meal.meal_type)), meal.name)
+                odd.count(bool(odd_foods(meal.name, [ing.name for ing in meal.ingredients], meal.meal_type, told_by(r.request))), meal.name)
     return [odd]
 
 

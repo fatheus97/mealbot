@@ -41,6 +41,9 @@ TOMATO_PORRIDGE = "Ovesná kaše s ovesným nápojem a sušenými rajčaty"
     ("Ovesná kaše s dýní a skořicí", ["dýně", "mrkev", "vejce", "olivový olej", "mletá skořice"], PLAIN, []),
     ("Ovocný salát s jogurtem a granolou", ["jahody", "ovocný salát", "tvaroh"], SWEET, []),
     ("Porridge with apple", ["sweet potato", "chicken egg", "pea protein", "vanilla bean", "cream cheese"], SWEET, []),
+    ("Ovesná kaše s rybízem", ["rybíz", "červený rybíz", "sladké brambory", "sladká brambora", "mouka z cizrny", "bramborový škrob"], PLAIN, []),
+    ("Ovesná kaše s rybízem a rybou", ["rybíz", "ryba"], PLAIN, ["ryba"]),
+    ("Porridge with pears", ["pea protein", "potato starch", "chickpea flour", "peach", "peanut butter"], SWEET, []),
     # Another "kaše", and a dish that is savoury on purpose.
     ("Míchaná vaječná kaše se šunkou a chlebem", ["šunka"], PLAIN, []),
     ("Bramborová kaše s cibulkou", ["cibule"], PLAIN, []),
