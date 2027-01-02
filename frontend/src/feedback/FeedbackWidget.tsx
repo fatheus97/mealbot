@@ -62,6 +62,7 @@ export function FeedbackWidget() {
       {stage === "idle" && (
         <button
           type="button"
+          data-used="feedback"
           onClick={() => setStage("picking")}
           aria-label={t("feedback.bubbleLabel")}
           title={t("feedback.bubbleLabel")}

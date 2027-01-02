@@ -28,6 +28,7 @@ export function NutritionSettings() {
       {profile && (
         <>
           <SwitchRow
+            used="nutrition"
             label={t("prefs.showNutrition")}
             note={t("prefs.showNutritionHint")}
             checked={shown}
@@ -43,6 +44,7 @@ export function NutritionSettings() {
       {canSaveMeals() && (
         <>
           <SwitchRow
+            used="phone_health"
             label={t(`phoneHealth.${shop}.switch`)}
             note={t(`phoneHealth.${shop}.text`)}
             checked={on}

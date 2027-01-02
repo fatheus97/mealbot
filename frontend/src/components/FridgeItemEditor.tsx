@@ -380,6 +380,7 @@ export function FridgeItemEditor({
 
       {opened !== undefined && (
         <SwitchRow
+          used="opened"
           label={t("fridgeItem.opened")}
           note={t(initialValues.opened && !opened ? "fridgeItem.closedNote" : "fridgeItem.openedNote")}
           checked={opened}
@@ -390,6 +391,7 @@ export function FridgeItemEditor({
       {needToUseEnabled && (
         // What the switch does beyond the tag (B6): New meal prefills the item.
         <SwitchRow
+          used="use_soon"
           label={t("fridgeItem.needToUse")}
           note={t("fridgeItem.needToUseNote")}
           checked={needToUse}

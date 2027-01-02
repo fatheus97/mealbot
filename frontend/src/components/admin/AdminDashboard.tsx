@@ -14,6 +14,7 @@ import { AdMoneyPanel } from "./AdMoneyPanel";
 import { CostsPanel } from "./CostsPanel";
 import { UsagePanel } from "./UsagePanel";
 import { WorkflowsPanel } from "./WorkflowsPanel";
+import { FeatureUsePanel } from "./FeatureUsePanel";
 import { PageStepsPanel } from "./PageStepsPanel";
 import { QueryState, Section, StatCard } from "./parts";
 import { ShareBars } from "./ShareBars";
@@ -24,6 +25,7 @@ import { captionStyle, colors } from "./theme";
 import {
   fetchAdminFunnel,
   fetchAdminAds,
+  fetchAdminFeatures,
   fetchAdminSteps,
   fetchAdminOverview,
   fetchAdminRevenue,
@@ -89,6 +91,11 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
   const steps = useQuery({
     queryKey: ["admin", "steps"],
     queryFn: fetchAdminSteps,
+    enabled: isAdmin,
+  });
+  const features = useQuery({
+    queryKey: ["admin", "features"],
+    queryFn: fetchAdminFeatures,
     enabled: isAdmin,
   });
   const ads = useQuery({
@@ -235,6 +242,20 @@ export function AdminDashboard({ onExit }: { onExit: () => void }) {
               >
                 <QueryState isLoading={funnel.isLoading} error={funnel.error}>
                   {funnel.data && <FunnelPanel stats={funnel.data} />}
+                </QueryState>
+              </Section>
+
+              <Section
+                title="Buttons people use, last 30 days"
+                hint={
+                  <InfoHint
+                    label="About the buttons"
+                    text="Taps, not people: one person can tap ten times. Days are UTC days. Ours are the admin and the accounts we let in for free, invited testers among them. Some buttons show only now and then, like the one that finishes a plan, so few taps need not mean that nobody wants it."
+                  />
+                }
+              >
+                <QueryState isLoading={features.isLoading} error={features.error}>
+                  {features.data && <FeatureUsePanel stats={features.data} />}
                 </QueryState>
               </Section>
 

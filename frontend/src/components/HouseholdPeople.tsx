@@ -89,6 +89,7 @@ export function HouseholdPeople({ household }: { household: Household }) {
           <div>
             <button
               type="button"
+              data-used="add_person"
               onClick={() => setOpen("new")}
               disabled={open !== null}
               className={ui.secondary}

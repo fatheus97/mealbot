@@ -211,7 +211,7 @@ export function HouseholdSettings() {
                   placeholder={t("household.inviteEmail")}
                   className={ui.field}
                 />
-                <button type="submit" disabled={createInvite.isPending} className={ui.secondary}>
+                <button type="submit" data-used="invite" disabled={createInvite.isPending} className={ui.secondary}>
                   {createInvite.isPending ? t("household.inviting") : t("household.inviteButton")}
                 </button>
               </div>

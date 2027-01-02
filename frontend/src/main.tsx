@@ -7,6 +7,7 @@ import App from './App.tsx'
 import { syncDocumentLang } from './i18n/documentLang'
 import { installErrorCapture } from './feedback/context'
 import { catchInstallOffer } from './store/useInstallOffer'
+import { countTaps } from './utils/featureUse'
 import { installTheme } from './theme/tokens'
 import { createQueryClient } from './queryClient'
 
@@ -27,6 +28,9 @@ syncDocumentLang()
 installErrorCapture()
 
 catchInstallOffer()
+
+// Which buttons are used, in daily totals without a person.
+countTaps()
 
 const queryClient = createQueryClient()
 

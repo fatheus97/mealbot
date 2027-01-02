@@ -90,6 +90,7 @@ function Lines({ items, tick }: {
                 <input
                   type="checkbox"
                   className={styles.box}
+                  data-used="tick"
                   checked={tick.ticked.has(item.name)}
                   onChange={(e) => tick.onTick(item, e.target.checked)}
                 />
@@ -158,11 +159,11 @@ function CopyShare({ items, quiet = false }: { items: IngredientAmount[]; quiet?
 
   return (
     <div className={styles.footer}>
-      <button type="button" onClick={() => void copy()} aria-label={t("planner.copyLabel")} className={ui.secondary}>
+      <button type="button" data-used="list_copy" onClick={() => void copy()} aria-label={t("planner.copyLabel")} className={ui.secondary}>
         {t(copied ?? "planner.copy")}
       </button>
       {canShare && (
-        <button type="button" onClick={share} aria-label={t("planner.shareLabel")} className={quiet ? ui.secondary : ui.primary}>
+        <button type="button" data-used="list_share" onClick={share} aria-label={t("planner.shareLabel")} className={quiet ? ui.secondary : ui.primary}>
           {t("planner.share")}
         </button>
       )}
@@ -455,13 +456,13 @@ export function SharedShoppingList() {
         </div>
       ) : (
         done < items.length && (
-          <button type="button" className={ui.secondary} onClick={buyAll}>{t("shopping.boughtAll")}</button>
+          <button type="button" className={ui.secondary} data-used="bought_all" onClick={buyAll}>{t("shopping.boughtAll")}</button>
         )
       )}
       {ask ? (
         <div role="group" aria-labelledby={askId} className={styles.status}>
           <p id={askId} className={styles.ask}>{t("shopping.toFridgeAsk")}</p>
-          <button type="button" className={ui.primary} onClick={toFridge}>
+          <button type="button" className={ui.primary} data-used="list_to_fridge" onClick={toFridge}>
             {t("shopping.toFridgeYes")}
           </button>
           <button type="button" className={ui.secondary} onClick={() => setAsk(false)}>
@@ -470,7 +471,7 @@ export function SharedShoppingList() {
         </div>
       ) : (
         done > 0 && (
-          <button type="button" className={ui.secondary} onClick={toFridge}>
+          <button type="button" className={ui.secondary} data-used="list_to_fridge" onClick={toFridge}>
             {t("shopping.toFridgeTicked")}
           </button>
         )

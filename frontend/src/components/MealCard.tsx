@@ -298,15 +298,15 @@ export function MealCard({
                   <div className={styles.aside}>
                     <div className={styles.missing} style={isCooked ? away : undefined}>
                       {onAnother && (
-                        <button type="button" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
+                        <button type="button" data-used="swap" onClick={onAnother} className={ui.secondary}>{t("addMeal.another")}</button>
                       )}
                       {onMissing && meal.ingredients.length > 0 && (
-                        <button type="button" onClick={onMissing} className={ui.secondary}>
+                        <button type="button" data-used="missing" onClick={onMissing} className={ui.secondary}>
                           {t("missing.button")}
                         </button>
                       )}
                       {onMove && (
-                        <button type="button" onClick={onMove} className={ui.secondary}>
+                        <button type="button" data-used="move_meal" onClick={onMove} className={ui.secondary}>
                           {t(isToday ? "move.today" : "move.other")}
                         </button>
                       )}
@@ -335,6 +335,7 @@ export function MealCard({
           {showStart && (
             <button
               type="button"
+              data-used="cook_mode"
               onClick={onStartCooking}
               title={t("meal.startCookingTitle")}
               className={wide ? `${ui.primary} ${styles.grow}` : `${ui.primary} ${ui.tall} ${styles.grow}`}
@@ -345,6 +346,7 @@ export function MealCard({
           {showCookToggle && (
             <button
               type="button"
+              data-used="cooked"
               onClick={onCookToggle}
               disabled={cookTogglePending}
               aria-pressed={isCooked}
@@ -366,6 +368,7 @@ export function MealCard({
             <button
               type="button"
               // Not `disabled`: it would lose the focus in the middle of the wait.
+              data-used="draft_again"
               aria-disabled={making}
               onClick={() => { if (!making) onAgain(); }}
               className={`${ui.secondary} ${styles.again}`}
@@ -375,7 +378,7 @@ export function MealCard({
             </button>
           )}
           {showEdit && (
-            <button type="button" onClick={onStartEdit} disabled={!isConfirmed && making} title={t("meal.editTitle")} className={ui.secondary}>
+            <button type="button" data-used="edit_recipe" onClick={onStartEdit} disabled={!isConfirmed && making} title={t("meal.editTitle")} className={ui.secondary}>
               {t("meal.edit")}
             </button>
           )}

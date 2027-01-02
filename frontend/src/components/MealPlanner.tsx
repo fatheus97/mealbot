@@ -915,7 +915,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
     || isDayOver(currentPlan.start_date, currentPlan.days.length - 2, today)
     || (mealEntries?.length ? mealEntries.every((e) => e.cooked_at != null) : false);
   const finishAction = !isFinished ? (
-    <button type="button" onClick={() => setFinishOpen(true)} className={toFinish ? ui.primary : ui.secondary}>
+    <button type="button" data-used="finish_plan" onClick={() => setFinishOpen(true)} className={toFinish ? ui.primary : ui.secondary}>
       {t("planner.finish")}
     </button>
   ) : null;
@@ -1011,6 +1011,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             unused={eaterChoice.unusedProfile}
           />
           <SwitchRow
+            used="own_days"
             label={t("planner.customizeDays")}
             note={t(profile?.default_day_layout?.length ? "planner.customizeDaysSaved" : "planner.customizeDaysHint")}
             checked={customizeDays}
@@ -1073,6 +1074,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
             {isWide && soon.length > 0 && <p className={newForm.note}>{t("form.useUpPanelHint")}</p>}
           </div>
           <SwitchRow
+            used="only_from_home"
             label={t("planner.stockOnly")}
             hint={<InfoHint text={t("planner.stockOnlyHint")} label={t("planner.stockOnlyHintLabel")} />}
             note={atHome.note}
@@ -1134,6 +1136,7 @@ export function MealPlanner({ initialPlan, onExitPlan, onShownPlan, onDraftShopp
         <button
           ref={generateRef}
           type="button"
+          data-used="new_plan"
           onClick={() => atHome.start(handleGenerate)}
           disabled={generatePlanMutation.isPending || (needsConsent && !healthConsent)}
           className={isMobile ? `${ui.primary} ${ui.tall} ${newForm.wide}` : ui.primary}

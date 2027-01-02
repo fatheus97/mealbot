@@ -371,7 +371,7 @@ export function CookMode({
             {stepSegments.map((seg, i) => {
               const secs = seg.seconds;
               return secs != null ? (
-                <button key={i} type="button" onClick={() => startTimer(secs)} title={t("cook.startTimer")} className={styles.inlineTimer}>
+                <button key={i} type="button" data-used="timer" onClick={() => startTimer(secs)} title={t("cook.startTimer")} className={styles.inlineTimer}>
                   {seg.text}
                 </button>
               ) : (
@@ -464,7 +464,7 @@ export function CookMode({
               aria-label={t("cook.customTimerLabel")}
               className={styles.customInput}
             />
-            <button type="button" onClick={() => startTimer(manualSeconds)} disabled={!manualOk} className={styles.customGo}>
+            <button type="button" data-used="timer" onClick={() => startTimer(manualSeconds)} disabled={!manualOk} className={styles.customGo}>
               {t("cook.setTimer")}
             </button>
           </div>
@@ -482,7 +482,7 @@ export function CookMode({
             {t("cook.back")}
           </button>
           {isLast ? (
-            <button type="button" onClick={handleDone} disabled={donePending} className={ui.primary}>
+            <button type="button" data-used="cooked" onClick={handleDone} disabled={donePending} className={ui.primary}>
               {donePending ? t("cook.saving") : doneText}
             </button>
           ) : (

@@ -43,6 +43,7 @@ export function FavoriteHeart({
       aria-label={label}
       title={title ?? label}
       disabled={disabled}
+      data-used="favourite"
       onClick={(e) => {
         e.stopPropagation();
         if (!disabled) onToggle(!isFavorite);

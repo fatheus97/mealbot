@@ -29,7 +29,7 @@ export function EndedPlanNotice({ plans }: { plans: MealPlanSummary[] }) {
         {t("today.ended", { range: names.range(plan) ?? "", cooked: plan.cooked_meals, total: plan.meals_to_cook })}{" "}
         {t("today.endedFood")}
       </span>
-      <button type="button" onClick={() => setFinishingId(plan.id)} className={`${ui.secondary} ${ui.bannerAction}`}>
+      <button type="button" data-used="finish_plan" onClick={() => setFinishingId(plan.id)} className={`${ui.secondary} ${ui.bannerAction}`}>
         {t("plans.finish")}
       </button>
       {finishingId !== null && (

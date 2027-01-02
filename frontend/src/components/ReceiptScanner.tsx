@@ -592,7 +592,7 @@ export function ReceiptScanner({ currentFridge, onSave, saveLabel, disabled = fa
           </button>
         )}
         {clipboardSupported && (
-          <button type="button" onClick={() => void scanClipboard(clipboardFile)} disabled={busy} className={ui.secondary}>
+          <button type="button" data-used="scan_clipboard" onClick={() => void scanClipboard(clipboardFile)} disabled={busy} className={ui.secondary}>
             {pasting ? t("receipt.clipboardReading") : t("receipt.fromClipboard")}
           </button>
         )}

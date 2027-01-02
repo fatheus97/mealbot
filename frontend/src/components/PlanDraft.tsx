@@ -183,6 +183,7 @@ export function PlanDraft({
         // The name too: a day can hold two meals of one type.
         aria-label={t("draft.again", { meal: `${m.name} (${typeOf(m)}, ${dayShort(d)})` })}
         title={t("meal.again")}
+        data-used="draft_again"
         onClick={() => { if (!off) onAgain(d, mi); }}
         className={busy ? `${ui.iconButton} ${styles.making}` : ui.iconButton}
       >
@@ -236,6 +237,7 @@ export function PlanDraft({
     <div className={isMobile ? `${styles.confirm} ${styles.confirmWide}` : styles.confirm}>
       <button
         type="button"
+        data-used="confirm_plan"
         onClick={onConfirm}
         // Confirm swaps the draft for Today, which remounts every card.
         disabled={confirming || making || editing != null}

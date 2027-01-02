@@ -126,6 +126,21 @@ class PageStepsResponse(BaseModel):
     rows: list[PageStepRow]
 
 
+class FeatureUseRow(BaseModel):
+    """One button of the app and how often it was tapped (services/feature_use.py)."""
+
+    screen: str
+    label: str
+    customers: int
+    ours: int
+
+
+class FeatureUseResponse(BaseModel):
+    days: int
+    since: date | None  # the first day anything was counted
+    rows: list[FeatureUseRow]
+
+
 class AdCountRow(BaseModel):
     """One ad tag in GET /api/feed/ads: counts only, never a person."""
 

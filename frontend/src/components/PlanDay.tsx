@@ -254,7 +254,7 @@ export function PlanDay({ plan, isFinished, isCooked, spot = null, renderMeal, d
       {!(isMobile && view === "recipe") && (canAddMeal || finishAction) && (
         <div className={styles.dayActions}>
           {canAddMeal && (
-            <button type="button" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
+            <button type="button" data-used="add_meal" onClick={() => setAdding(true)} className={`${ui.secondary} ${styles.add}`}>{t("addMeal.open")}</button>
           )}
           {finishAction}
         </div>

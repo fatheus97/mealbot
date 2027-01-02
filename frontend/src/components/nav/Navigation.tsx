@@ -351,6 +351,7 @@ export function PlanSections({ view }: { view: View }) {
             key={section.view}
             type="button"
             aria-current={active ? "page" : undefined}
+            data-used={usedView(section.view)}
             onClick={() => navigate(section.view)}
             // The focus ring inside the button: the nav's overflow:hidden
             // would clip one drawn outside it.
@@ -385,6 +386,9 @@ const SIDEBAR: { view: View; label: TranslationKey }[] = [
   { view: "shopping", label: "nav.shopping" },
 ];
 
+/** The screens one looks for among the plans are counted like a button (utils/featureUse.ts). */
+const usedView = (view: View) => (view === "calendar" || view === "cookbook" ? view : undefined);
+
 export function SidebarLink({
   view,
   current,
@@ -403,6 +407,7 @@ export function SidebarLink({
     <button
       type="button"
       aria-current={active ? "page" : undefined}
+      data-used={usedView(view)}
       onClick={onClick}
       style={{
         display: "flex",
