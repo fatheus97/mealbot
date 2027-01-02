@@ -17,6 +17,8 @@
       name="description"
       content="Take a photo of your fridge and get a meal plan for the week, with recipes and one shopping list. Diets and allergies can be combined."
     />
+    <!-- Safari on an iPhone offers the app above the page, in the countries where the App Store has it. -->
+    <meta name="apple-itunes-app" content="app-id=6852156242" />
     <link rel="canonical" href="https://trymealbot.com/" />
     <!-- Google Search Console: proves the owner's account may see this site's
          search data. Google checks it again from time to time, so it stays. -->
@@ -130,7 +132,8 @@
             "@type": "SoftwareApplication",
             "name": "Mealbot",
             "applicationCategory": "LifestyleApplication",
-            "operatingSystem": "Web",
+            "operatingSystem": "Web, iOS",
+            "installUrl": "https://apps.apple.com/app/id6852156242",
             "url": "https://trymealbot.com/",
             "description": "A weekly meal planner that starts with the food at home that will not keep. It writes the recipes and one shopping list, and it combines diets and allergies. Every recipe is checked against the allergens you declare, except sulphites."
           },
@@ -804,6 +807,7 @@
                and stays up if that fetch never resolves: the register endpoint
                enforces the flag itself, and the dialog words its 403. -->
           <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">You enter a card after signing up, when you start the trial. Then €4.99 a month, cancel any time.</p>
+          <p id="store-note" class="muted" style="font-size: 0.85rem; margin-top: 0.3rem;">On an iPhone in the EU, Norway or Iceland, <a href="https://apps.apple.com/app/id6852156242" style="color: inherit;">get Mealbot from the App Store</a>.</p>
         </div>
         <figure class="demo">
           <div class="frames">

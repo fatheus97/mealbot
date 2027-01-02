@@ -17,6 +17,8 @@
       name="description"
       content="Vyfoťte lednici a dostanete jídelníček na celý týden, s recepty a jedním nákupním seznamem. Diety a alergie se dají kombinovat."
     />
+    <!-- Safari on an iPhone offers the app above the page, in the countries where the App Store has it. -->
+    <meta name="apple-itunes-app" content="app-id=6852156242" />
     <link rel="canonical" href="https://trymealbot.com/cs" />
 
     <!-- hreflang cluster. Every page in the set must list EVERY page in the
@@ -80,7 +82,8 @@
             "@type": "SoftwareApplication",
             "name": "Mealbot",
             "applicationCategory": "LifestyleApplication",
-            "operatingSystem": "Web",
+            "operatingSystem": "Web, iOS",
+            "installUrl": "https://apps.apple.com/app/id6852156242",
             "url": "https://trymealbot.com/cs",
             "description": "Plánovač jídel, který začíná tím, co se doma musí brzy sníst. Napíše recepty i jeden nákupní seznam a umí kombinovat diety a alergie. Každý recept kontrolujeme na alergeny, které zadáte, kromě siřičitanů."
           },
@@ -754,6 +757,7 @@
                and stays up if that fetch never resolves: the register endpoint
                enforces the flag itself, and the dialog words its 403. -->
           <p id="cta-note" class="muted" style="font-size: 0.85rem; margin-top: 0.6rem;">Kartu zadáte až po registraci, při spuštění zkušební doby. Potom 4,99&nbsp;€ měsíčně, zrušit můžete kdykoli.</p>
+          <p id="store-note" class="muted" style="font-size: 0.85rem; margin-top: 0.3rem;">Máte iPhone? <a href="https://apps.apple.com/app/id6852156242" style="color: inherit;">Mealbot najdete i&nbsp;v&nbsp;App Storu</a>.</p>
         </div>
         <figure class="demo">
           <div class="frames">

@@ -315,8 +315,10 @@ this text there: whoever changes it here has to paste it there again.
 ## On the day it is out
 
 1. Release the version in App Store Connect and wait until its page opens in the store.
-2. The website: the store link on both front pages and on `/support`, and Apple's banner for people who
-   open them in Safari on an iPhone (`<meta name="apple-itunes-app" content="app-id=...">`).
+2. The website: the store link on both front pages, and Apple's banner for people who open them in
+   Safari on an iPhone (`<meta name="apple-itunes-app" content="app-id=...">`). Written and waiting in a
+   draft pull request since 2027-01-01, with the steps in "How it works" switched to live. Not on
+   `/support`: the store itself and the app send people there.
 3. One purchase with real money on the owner's phone, to see that the server gives access (ledger T71).
 4. AlternativeTo: suggest an edit of Mealbot's listing (submitted 2026-12-23 as Online and SaaS only).
    Add iPhone and the store link. The same for Android on its day.

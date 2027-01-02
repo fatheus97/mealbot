@@ -139,7 +139,8 @@ describe("landing body copy (built dist/index.html)", () => {
     });
 
     it("references no third-party hosts in the body (CSP: img-src/connect-src 'self')", () => {
-      const externalHostAttr = /(?:href|src)="https?:\/\/(?!trymealbot\.com)[^"]+"/;
+      // A link to our page in the App Store loads nothing until somebody taps it.
+      const externalHostAttr = /(?:href|src)="https?:\/\/(?!trymealbot\.com|apps\.apple\.com\/app\/id6852156242")[^"]+"/;
       expect(body).not.toMatch(externalHostAttr);
     });
   });
