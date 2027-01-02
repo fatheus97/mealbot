@@ -153,7 +153,8 @@
 
 .ingredient {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 0 12px;
   padding: 6px 0;
   border-bottom: 1px solid var(--line);
   font-size: 14px;
@@ -165,12 +166,13 @@
 }
 
 .ingredientName {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
+  flex: 1 1 5em;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .amount {
+  margin-left: auto;
   color: var(--fg-muted);
   white-space: nowrap;
 }
