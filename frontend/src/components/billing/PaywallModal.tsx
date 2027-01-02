@@ -112,12 +112,13 @@ export function PaywallModal() {
         : // A 402 over a subscription the store is still trying to collect for.
           failed
           ? "storeFailed"
-          : alreadySubscribed
-            ? bought.length > 0
-              ? "store"
-              : "subscribed"
-            : trialRunsOut(auth)
-              ? "follow"
+          : // Before the next one: a tap whose answer was lost finds its trial running.
+            trialRunsOut(auth)
+            ? "follow"
+            : alreadySubscribed
+              ? bought.length > 0
+                ? "store"
+                : "subscribed"
               : trialAvailable
                 ? trialWithoutCard
                   ? "freeTrial"
@@ -329,7 +330,7 @@ export function PaywallModal() {
           {selling && kind !== "follow" && (
             <InfoHint
               label={t("billing.paywall.trialHintLabel")}
-              text={t(free ? "billing.paywall.freeTrialHint" : "billing.paywall.trialHint")}
+              text={t(trialWithoutCard ? "billing.paywall.freeTrialHint" : "billing.paywall.trialHint")}
             />
           )}
           {isMobile && later}

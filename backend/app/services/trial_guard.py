@@ -1,7 +1,8 @@
 """Gate B of the trial-abuse guard: one free trial per card, across accounts.
 
 Only for a trial that Checkout starts with a card (``trial_without_card`` off, or a
-tab that is older than it). One without a card never comes through here.
+tab that is older than it). One without a card never comes through here: that one
+is one per address, see ``stripe_service.start_trial``.
 
 On ``checkout.session.completed`` we can finally see the card (it's entered on
 Stripe-hosted pages, so it isn't knowable at session-creation time — that's why

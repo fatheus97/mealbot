@@ -688,7 +688,7 @@ license tester's account and a phone or an emulator with the Play Store.
    between them happens at the next renewal. The product ids are `mealbot.monthly` and
    `mealbot.annual`. Apple never lets us change one, or use it again after deleting the product, so
    check the spelling before Save. They go into the settings. The owner sets the prices.
-4. No free trial or other introductory offer for now. The one-trial-per-card rule and the lower AI
+4. No free trial or other introductory offer for now. The one-trial rule and the lower AI
    budget during a trial do not know about Apple's trials.
 5. Family Sharing off. One subscription covers the Mealbot household of the account it is on, up to
    six accounts, so Apple's own sharing would add nothing. **Multiseat Purchases off** for the same

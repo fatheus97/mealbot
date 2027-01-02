@@ -317,7 +317,8 @@ function webView(f: BillingFields, hasDate: boolean): SubscriptionView | null {
   // Someone who never had the trial is a newcomer, not a lapsed customer:
   // "subscribe to keep generating" hid from them that the first days are free.
   const offersTrial = variant === "subscribe" && f.trialAvailable;
-  // Nothing of it is on Stripe's pages yet: the way on is a subscription.
+  // The way on is a subscription. Nothing else of it is on Stripe's pages, except
+  // for somebody who cancelled a trial with a card: they subscribe here as well.
   if (canceling && variant === "trialing") {
     return {
       variant,

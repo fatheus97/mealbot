@@ -688,7 +688,9 @@ class AdminAuditLog(SQLModel, table=True):
 
 class TrialFingerprint(SQLModel, table=True):
     """One row per physical card that has consumed a free trial — the key for
-    cross-account trial-abuse detection (Gate B).
+    cross-account trial-abuse detection (Gate B) — and one per address that started
+    one without a card (``stripe_service.address_code``), so that deleting the
+    account and signing up again does not start another.
 
     Stores an HMAC of Stripe's ``PaymentMethod.card.fingerprint`` (never the raw
     fingerprint: we only ever do equality checks, so a one-way hash is strictly

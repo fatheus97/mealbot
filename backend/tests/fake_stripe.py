@@ -126,6 +126,7 @@ class FakeStripe:
         end = int(time.time()) + trial_period_days * 86_400
         self.add_sub(
             sub_id, customer, status="trialing", cancel_at_period_end=cancel_at_period_end, cancel_at=end,
+            trial_start=int(time.time()),
             items={"data": [{"price": {"id": items[0]["price"]}, "current_period_end": end}]},
         )
         return _Obj(self.subs[sub_id])

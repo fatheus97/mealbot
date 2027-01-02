@@ -151,30 +151,52 @@ async def test_so_many_in_a_day_and_no_more(
     monkeypatch.setattr(billing, "alert_owner", lambda kind, body: rung.append(kind))
     monkeypatch.setattr(settings, "trials_without_card_per_day", 2)
     now = datetime.now(UTC)
-    days = timedelta(days=settings.trial_period_days)
-    ending = {"subscription_status": "trialing", "cancel_at_period_end": True}
-    db_session.add_all([
-        _somebody(1, current_period_end=now + days - timedelta(hours=1), **ending),
-        # Yesterday's, one with a card, and one that is over do not count.
-        _somebody(2, current_period_end=now + days - timedelta(hours=25), **ending),
-        _somebody(3, current_period_end=now + days, subscription_status="trialing"),
-        _somebody(4, current_period_end=now + days, subscription_status="canceled", cancel_at_period_end=True),
-    ])
-    await db_session.commit()
-    assert (await client.post("/api/billing/trial")).status_code == 204 and rung == []
 
-    me.has_used_trial, me.subscription_status = False, "none"
-    me.stripe_subscription_id = None
-    db_session.add(_somebody(5, current_period_end=now + days, **ending))
-    db_session.add(_somebody(6, current_period_end=now + days, **ending))
+    def _started(number: int, hours_ago: float) -> TrialFingerprint:
+        # No account behind it: deleting one does not make room for the next.
+        return TrialFingerprint(
+            fingerprint_hash=f"h{number}", first_user_id=-number, created_at=now - timedelta(hours=hours_ago)
+        )
+
+    db_session.add_all([_started(1, 1), _started(2, 23), _started(3, 25)])
     await db_session.commit()
     assert (await client.post("/api/billing/trial")).status_code == 503
-    assert rung == ["trials-full"] and len(_created(shop)) == 1
+    assert rung == ["trials-full"] and _created(shop) == []
+    await db_session.refresh(me)
+    assert not me.has_used_trial
+
+    monkeypatch.setattr(settings, "trials_without_card_per_day", 3)
+    assert (await client.post("/api/billing/trial")).status_code == 204
+
+
+async def test_deleting_the_account_does_not_bring_another(
+    client: AsyncClient, me: User, shop: FakeStripe, db_session: AsyncSession
+) -> None:
+    gone = TrialFingerprint(fingerprint_hash=stripe_service.address_code(me), first_user_id=-1)
+    db_session.add(gone)
+    await db_session.commit()
+    assert me.normalized_email not in gone.fingerprint_hash
+    assert (await client.post("/api/billing/trial")).status_code == 403
+    assert _created(shop) == []
+    # The page offers a subscription now, not the same trial again.
+    assert (await client.get("/api/users")).json()["trial_available"] is False
+
+
+async def test_what_is_kept_of_the_address_is_written_with_the_trial(
+    client: AsyncClient, me: User, shop: FakeStripe, db_session: AsyncSession
+) -> None:
+    code, user_id = stripe_service.address_code(me), me.id
+    assert (await client.post("/api/billing/trial")).status_code == 204
+    row = (await db_session.execute(select(TrialFingerprint))).scalars().one()
+    assert (row.fingerprint_hash, row.first_user_id) == (code, user_id)
 
 
 async def _in_trial(me: User, session: AsyncSession, shop: FakeStripe, left: timedelta) -> None:
     end = datetime.now(UTC) + left
-    shop.add_sub("sub_free", status="trialing", cancel_at_period_end=True, current_period_end=int(end.timestamp()))
+    shop.add_sub(
+        "sub_free", status="trialing", cancel_at_period_end=True, current_period_end=int(end.timestamp()),
+        trial_start=int(end.timestamp()) - settings.trial_period_days * DAY,
+    )
     me.stripe_subscription_id, me.subscription_status = "sub_free", "trialing"
     me.cancel_at_period_end, me.current_period_end, me.has_used_trial = True, end, True
     session.add(me)
@@ -193,6 +215,25 @@ async def test_a_subscription_bought_in_it_starts_to_charge_after_it(
     assert sent["subscription_data"] == {"trial_period_days": days, "metadata": {stripe_service.FOLLOWS_TRIAL: "yes"}}
     # One trial per card is said only where a trial starts.
     assert "custom_text" not in sent
+
+
+@pytest.mark.parametrize(("hours", "sent"), [(30, 2), (-1, None)])
+async def test_bought_cancelled_and_bought_again_adds_no_days(
+    client: AsyncClient, me: User, shop: FakeStripe, db_session: AsyncSession, hours: float, sent: int | None
+) -> None:
+    """Counted from the newest one it would add a day every day, and never charge."""
+    await _in_trial(me, db_session, shop, timedelta(hours=hours))
+    shop.subs["sub_free"]["status"] = "canceled"
+    end = datetime.now(UTC) + timedelta(hours=hours + 20)
+    shop.add_sub(
+        "sub_second", status="trialing", cancel_at_period_end=True, current_period_end=int(end.timestamp()),
+        trial_start=int(time.time()) - DAY, metadata={stripe_service.FOLLOWS_TRIAL: "yes"},
+    )
+    me.stripe_subscription_id, me.current_period_end = "sub_second", end
+    await db_session.commit()
+    assert (await client.post("/api/billing/checkout", json={"plan": "monthly"})).status_code == 200
+    (asked,) = [kw for name, _, kw in shop.calls if name == "checkout.Session.create"]
+    assert (asked.get("subscription_data") or {}).get("trial_period_days") == sent
 
 
 async def test_once_the_trial_is_over_the_first_payment_is_today(
@@ -303,6 +344,7 @@ def _change(**fields: Any) -> Callable[[User], None]:
     _change(subscription_status="canceled"),
     _change(is_active=False),
     _change(is_comped=True),
+    _change(email_verified_at=None),  # changed it, perhaps to somebody else's
     _change(current_period_end=datetime.now(UTC) - timedelta(hours=1)),
 ])
 async def test_nobody_else_gets_it(
@@ -310,6 +352,16 @@ async def test_nobody_else_gets_it(
 ) -> None:
     await _in_trial(me, db_session, shop, timedelta(days=2))
     change(me)
+    await db_session.commit()
+    assert await trial_mail.remind_ending_trials(datetime.now(UTC)) == 0 and mails == []
+
+
+async def test_not_to_somebody_whose_household_pays(
+    me: User, shop: FakeStripe, db_session: AsyncSession, mails: Mails
+) -> None:
+    await _in_trial(me, db_session, shop, timedelta(days=2))
+    payer = _somebody(1, subscription_status="active", household_id=me.household_id)
+    db_session.add(payer)
     await db_session.commit()
     assert await trial_mail.remind_ending_trials(datetime.now(UTC)) == 0 and mails == []
 

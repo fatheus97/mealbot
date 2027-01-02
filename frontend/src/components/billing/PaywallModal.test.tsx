@@ -117,6 +117,24 @@ describe("PaywallModal", () => {
       expect(screen.getByRole("dialog", { name: "10 days free, no card needed" })).toHaveTextContent("Too many trials today.");
     });
 
+    it("finds its trial running when the answer to the first tap was lost", () => {
+      // The server answers 409 and the profile is read again: nothing of Stripe's page.
+      Object.assign(authState, { trialAvailable: false, subscriptionStatus: "trialing", cancelAtPeriodEnd: true });
+      billingState.alreadySubscribed = true;
+      render(<PaywallModal />);
+      firePaywall();
+      expect(screen.getByRole("dialog", { name: "Keep Mealbot after the trial" })).not.toHaveTextContent(/stripe/i);
+    });
+
+    it("afterwards says nothing of a card that had a trial", () => {
+      authState.trialAvailable = false;
+      render(<PaywallModal />);
+      firePaywall();
+      fireEvent.click(screen.getByRole("button", { name: "About the free trial" }));
+      expect(screen.getByRole("tooltip")).toHaveTextContent(/one free trial per account and household/i);
+      expect(screen.getByRole("tooltip")).not.toHaveTextContent(/card/i);
+    });
+
     it("during it sells the subscription that follows, both plans", () => {
       Object.assign(authState, {
         trialAvailable: false,

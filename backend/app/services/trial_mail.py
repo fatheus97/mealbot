@@ -48,6 +48,7 @@ async def remind_ending_trials(now: datetime) -> int:
                     col(User.cancel_at_period_end).is_(True),
                     col(User.is_active).is_(True),
                     col(User.is_comped).is_(False),
+                    col(User.email_verified_at).is_not(None),
                     col(User.current_period_end) > now,
                     col(User.current_period_end) <= now + BEFORE_THE_END,
                 )
@@ -68,6 +69,8 @@ async def remind_ending_trials(now: datetime) -> int:
             user = await session.get(User, user_id)
             if user is None or not stripe_service.trial_runs_out(user) or user.current_period_end is None:
                 continue  # deleted, or subscribed, since the list was read
+            if (await stripe_service.household_access(session, user)).other is not None:
+                continue  # somebody at home pays: nothing ends for them
             claim = EmailCampaignSend(campaign=CAMPAIGN, user_id=user_id, claimed_at=now)
             to, ends = user.email, user.current_period_end
             locale = locale_for_language(user.language)

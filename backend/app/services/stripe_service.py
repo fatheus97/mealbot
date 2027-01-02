@@ -33,7 +33,7 @@ from sqlmodel import col, select
 
 from app.core.config import settings
 from app.core.i18n import DEFAULT_LOCALE, Locale
-from app.models.db_models import User
+from app.models.db_models import TrialFingerprint, User
 from app.services import apple_service, google_play_service
 
 logger = logging.getLogger(__name__)
@@ -675,21 +675,24 @@ async def _lock_for_sale(user: User, session: AsyncSession) -> tuple[str, Househ
     access = await household_access(session, user)
     if access.other is not None:
         raise HouseholdCovered(f"user {user.id} is covered by member {access.other.id}")
+    # Somebody we waited for may have started or ended a trial of theirs.
+    await session.refresh(user)
     return customer_id, access
 
 
+def address_code(user: User) -> str:
+    """What is kept of an address that has had the trial: a one-way code, beside the
+    ones of cards. ``has_used_trial`` goes with a deleted account; this stays."""
+    return hmac_fingerprint(f"address:{user.normalized_email}")
+
+
 async def _trials_started_today(session: AsyncSession) -> int:
-    """Trials without a card of the last 24 hours that nobody has paid after yet."""
-    started = datetime.now(UTC) + timedelta(days=settings.trial_period_days - 1)
+    """Free trials of the last 24 hours, of accounts deleted since too."""
     return (
         await session.execute(
             select(func.count())
-            .select_from(User)
-            .where(
-                col(User.subscription_status) == "trialing",
-                col(User.cancel_at_period_end).is_(True),
-                col(User.current_period_end) > started,
-            )
+            .select_from(TrialFingerprint)
+            .where(col(TrialFingerprint.created_at) > datetime.now(UTC) - timedelta(days=1))
         )
     ).scalar_one()
 
@@ -726,23 +729,43 @@ async def start_trial(
     customer_id, access = await _lock_for_sale(user, session)
     if not trial_available(access):
         raise TrialUsed(f"user {user.id}")
+    code = address_code(user)
+    known = (
+        await session.execute(
+            select(TrialFingerprint).where(col(TrialFingerprint.fingerprint_hash) == code)
+        )
+    ).scalar_one_or_none()
+    if known is not None and known.first_user_id != user.id:
+        # A deleted account with this address had it. The flag makes the page say so.
+        user.has_used_trial = True
+        session.add(user)
+        await session.commit()
+        raise TrialUsed(f"user {user.id}, by their address")
     if await _trials_started_today(session) >= settings.trials_without_card_per_day:
         raise TooManyTrials(f"user {user.id}")
-    return customer_id, await asyncio.to_thread(_start_trial_sync, customer_id, price_id)
+    subscription = await asyncio.to_thread(_start_trial_sync, customer_id, price_id)
+    if known is None:
+        session.add(
+            TrialFingerprint(
+                fingerprint_hash=code, first_user_id=user.id, stripe_customer_id=customer_id
+            )
+        )
+    return customer_id, subscription
 
 
 #: On the subscription bought during a trial that ends by itself (trial_guard).
 FOLLOWS_TRIAL: Final = "follows_trial"
 
 
-def _trial_days_left(user: User) -> int | None:
-    """Whole days, the started one included, of a trial that ends by itself. The
-    subscription bought during it starts to charge only after them."""
-    if not trial_runs_out(user) or user.current_period_end is None:
+def trial_days_left(subscriptions: list[dict[str, Any]]) -> int | None:
+    """Whole days, the started one included, left of the customer's FIRST trial. The
+    subscription bought during it starts to charge only after them. Not counted from
+    the newest one: bought, cancelled and bought again each day, that would add a day
+    every time and never end."""
+    starts = [s["trial_start"] for s in subscriptions if s.get("trial_start")]
+    if not starts:
         return None
-    end = user.current_period_end
-    end = end if end.tzinfo else end.replace(tzinfo=UTC)
-    left = math.ceil((end - datetime.now(UTC)) / timedelta(days=1))
+    left = math.ceil((min(starts) - time.time()) / 86_400 + settings.trial_period_days)
     return left if left > 0 else None
 
 
@@ -767,7 +790,11 @@ async def create_checkout_session(
     # completion. Gate B (cross-account card reuse) runs after completion; see
     # services.trial_guard.
     trial_kwargs: dict[str, Any] = {}
-    days_left = _trial_days_left(user)
+    days_left = None
+    if trial_runs_out(user):
+        days_left = trial_days_left(
+            await asyncio.to_thread(_list_subscriptions_sync, customer_id)
+        )
     if days_left is not None:
         trial_kwargs["subscription_data"] = {
             "trial_period_days": days_left,
