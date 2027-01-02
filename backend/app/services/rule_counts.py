@@ -35,6 +35,8 @@ Rule = Literal[
     "spoiling_grams", "spoiling_cooked",
     # A dish offered for one meal, and how often it was one they had just turned down or eaten.
     "dishes_offered", "dishes_again",
+    # An answer with a dish that made no sense (services/odd_dishes.py), asked for once more.
+    "dishes_odd",
     # A request refused because the household's allowance for the AI was used up.
     "cap_reached",
     # A scan that asked whether it got a name right, and the answers. A meal moved to the next day.

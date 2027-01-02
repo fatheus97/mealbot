@@ -72,6 +72,7 @@ from app.services.infant_screen import (
 )
 from app.services.kitchen import HouseholdId
 from app.services.left_out import leave_out_of_the_plan
+from app.services.odd_dishes import odd_in, told_by
 from app.services.oven import heat_the_oven
 from app.services.recipe_retriever import MealHit, retrieve_rated_meals
 from app.services.recipe_wording import (
@@ -386,6 +387,7 @@ async def _generate_and_screen(
     refused: list[str] | None = None,
     avoided: Callable[[IngredientAmount], bool] | None = None,
     people: Sequence[float] = (),
+    told: Sequence[str] | None = None,
 ) -> SingleDayResponse:
     """One day from the LLM, through ``ask_and_screen``."""
 
@@ -400,7 +402,7 @@ async def _generate_and_screen(
     _, day = await ask_and_screen(
         ask, template_name=template_name, allergens=allergens, diet_types=diet_types,
         youngest=youngest, language=language, owned=owned, max_retries=max_retries, refused=refused,
-        avoided=avoided, people=people,
+        avoided=avoided, people=people, told=told,
     )
     return day
 
@@ -418,6 +420,7 @@ async def ask_and_screen[A: _DayAnswer](
     refused: list[str] | None = None,
     avoided: Callable[[IngredientAmount], bool] | None = None,
     people: Sequence[float] = (),
+    told: Sequence[str] | None = None,
 ) -> tuple[A, SingleDayResponse]:
     """Call the LLM (``ask``, given what was refused so far) and deterministically screen the result against
     the declared allergens and those of a gluten-free or dairy-free diet
@@ -443,6 +446,9 @@ async def ask_and_screen[A: _DayAnswer](
     avoid, read by its name. ``owned`` are the foods the model was shown:
     what the fridge may offer is not refused here.
     ``people`` who eat each meal, where the amounts are free (``app.services.egg_dishes``).
+    A dish that is nonsense (``app.services.odd_dishes``) is asked for once more, on top of
+    ``max_retries``, unless their own words (``told``) speak of it. It is never refused, and not
+    looked for where ``told`` is None: a dish they have already.
     ``template_name`` is carried only for log attribution.
     """
     allergens = with_diet_allergens(allergens, diet_types)
@@ -480,9 +486,17 @@ async def ask_and_screen[A: _DayAnswer](
         label_free_from_products(day.meals, allergens, language=language, owned=owned)
         return raw, day
 
+    async def answer() -> tuple[A, SingleDayResponse]:
+        raw = await ask(_refused_note(refused) + misnamed)
+        model = answered_by()
+        response = raw.to_planned_day(generated_by=model.label if model else None)
+        mend_letters(response.meals)
+        return raw, response
+
+    odd: list[str] = []
     for attempt in range(max_retries + 1):
         try:
-            raw = await ask(_refused_note(refused) + misnamed)
+            raw, response = await answer()
         except Exception:
             # The model is down, or answered nothing usable: a dish that broke only the diet, or
             # has only the wrong name, is at hand.
@@ -490,9 +504,13 @@ async def ask_and_screen[A: _DayAnswer](
                 raise
             logger.warning("Asking %s again failed", template_name, exc_info=True)
             break
-        model = answered_by()
-        response = raw.to_planned_day(generated_by=model.label if model else None)
-        mend_letters(response.meals)
+        if told is not None and not odd and (odd := odd_in(response.meals, youngest, told)):
+            count_rule("dishes_odd")
+            refused += odd
+            try:
+                raw, response = await answer()
+            except Exception:  # the first answer goes on, odd as it is
+                logger.warning("Asking %s for a dish that makes sense failed", template_name, exc_info=True)
         # A child must reach the screen even with NO declared allergen —
         # that is the COMMON case, and gating on `allergens` alone would have
         # shipped the infant screen inert.
@@ -625,6 +643,7 @@ async def generate_single_day(
             max_retries=max_retries,
             refused=refused,
             people=heads,
+            told=told_by(req),
         )
 
     try:
@@ -798,6 +817,7 @@ async def generate_partial_day(
             max_retries=max_retries,
             avoided=(lambda food: holds_avoided(food, req)) if checked else None,
             people=_heads(req, slots_to_generate, slot_portions, words),
+            told=[*told_by(req), *replies],
         )
 
     # Their own words may take as long as they take.
@@ -987,6 +1007,7 @@ async def generate_single_day_with_rag(
         # One shot on the RAG path — a screen hit falls back to the standard
         # pipeline (full budget) rather than re-sampling RAG. See the constant.
         max_retries=_RAG_MAX_ALLERGEN_SCREEN_RETRIES,
+        told=told_by(req),
     )
 
     if slot_layout is not None:

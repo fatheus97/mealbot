@@ -56,6 +56,7 @@ from app.services.fridge_service import must_be_eaten
 from app.services.infant_screen import screen_meals_for_infant
 from app.services.left_out import groups_of, names_of
 from app.services.meal_planner import SYSTEM_PROMPT, HomeDay, _prompts_env
+from app.services.odd_dishes import odd_foods, told_by
 from app.services.rule_counts import count_rule
 from app.services.stock_meals import (
     english_name,
@@ -378,6 +379,7 @@ def settle_outline(
     titles: dict[Slot, str] = {}
     uses: dict[Slot, set[str]] = {}
     excluded = 0
+    told = told_by(req)
     for meal in raw.meals:
         slot = by_number.get(meal.slot)
         title = _clean_title(meal.dish)
@@ -387,12 +389,16 @@ def settle_outline(
             logger.info("Week outline: dropped a title that names an excluded food (slot %d)", slot.number)
             excluded += 1
             continue
+        odd = [] if req.youngest == AgeBand.BABY else odd_foods(title, meal.uses, slot.meal_type, told)
+        if odd and odd_foods(title, (), slot.meal_type, told):
+            logger.info("Week outline: dropped a dish that makes no sense (slot %d)", slot.number)
+            continue
         titles[slot] = title
         # The model now and then leaves a food out of "uses" that its title names,
         # and the day would be told to cook "rice with beans" and to leave the
         # beans in the fridge to the other days. For a wanted food the short name
         # is not enough: its days are counted below.
-        listed = set(map(_key, meal.uses))
+        listed = set(map(_key, meal.uses)) - set(map(_key, odd))
         uses[slot] = {
             food for food in foods
             if food in listed or _is_in(food, title) or (food not in wanted and said_at(food, title) is not None)

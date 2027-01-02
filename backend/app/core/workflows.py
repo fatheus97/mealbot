@@ -127,6 +127,8 @@ _PLAN: Final = Flow(
                  "gluten or milk is checked as an allergy. Diets about amounts, such as keto, are only asked of the AI.",
                  RULE, "app/services/diet_screen.py:foods_off_the_diet",
                  back="Back to the recipes. After the last try the dish is served as it is"),
+            Step("plan.sense", "Does it make sense", "Savory food in a sweet porridge, muesli or yogurt, and a soup for breakfast, unless they asked for it.",
+                 RULE, "app/services/odd_dishes.py:odd_in", back="Back to the recipes once, without that food. Then it is served as it is"),
         ),
         (
             Step("plan.wording", "Language", "Czech and English as a cookbook prints them, spoons and pinches instead of grams, "

@@ -99,6 +99,8 @@ EVALS: Final[tuple[Measured, ...]] = (
              "1,110 recorded Czech and English recipes, what is left is mostly fresh herbs", 1172),
     Measured("plan.wording", _DEC31, "Pancake recipes with batter like water", "1 of 164", "0 of 164",
              "recorded recipes with flour or oats; the owner met two more while cooking", 1177),
+    Measured("plan.sense", _JAN2, "Breakfasts and snacks that made no sense, such as porridge with smoked tofu", None, "3 of 1,810. Asked for again since",
+             "all recipes of our tests so far; hardly any of them had food to use up, and there it happens more often"),
     Measured("plan.title", _JAN1, "Dishes called roast or grilled that are only fried in a pan", "21 of 1,137", "5 of 1,137",
              "recorded recipes, 7 of them of 1 January, now 2. In the rest the steps too speak of roast or grilled meat. Two were roasted chickpeas straight from the tin"),
     Measured("plan.title", _DEC30, "Names of dishes put right, and rightly so", None, "40 of 41", "4,201 recorded Czech recipes", 1143),
