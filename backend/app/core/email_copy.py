@@ -66,6 +66,10 @@ class EmailCopy(TypedDict):
     trial_refused_subject: str
     trial_refused_body: str  # $app_link
 
+    # A few days before a trial without a card ends (services/trial_mail).
+    trial_ending_subject: str  # $date
+    trial_ending_body: str  # $date, $link
+
 
 #: Hardcoded in the copy rather than derived, matching the pre-existing English.
 #: `test_verification_ttl_matches_the_copy` fails if TOKEN_TTL and this drift.
@@ -147,6 +151,17 @@ _EN: Final[EmailCopy] = {
         "account at any time.</p>"
         "<p>You're getting this email because you have a Mealbot account. It is "
         "a notice about your account, not marketing.</p>"
+        "<p>The Mealbot team</p>"
+    ),
+    "trial_ending_subject": "Your free trial of Mealbot ends on $date",
+    "trial_ending_body": (
+        "<p>Hi,</p>"
+        "<p>Your free trial ends on $date. There is nothing you need to do: it ends by "
+        "itself and nothing is charged. Your plans, recipes and fridge stay in your account.</p>"
+        "<p>If you'd like to go on planning, you can subscribe now for €4.99 a month or €35.88 "
+        "a year. The first payment comes only after the trial.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Keep Mealbot</a></p>'
+        "<p>If something didn't work for you, just reply to this email.</p>"
         "<p>The Mealbot team</p>"
     ),
     "trial_refused_subject": "Your Mealbot trial didn't start, and nothing was charged",
@@ -243,6 +258,17 @@ _CS: Final[EmailCopy] = {
         "nebo smazat svůj účet.</p>"
         "<p>Tento e-mail dostáváte, protože máte účet v Mealbotu. Jde o "
         "oznámení k vašemu účtu, ne o reklamu.</p>"
+        "<p>Tým Mealbot</p>"
+    ),
+    "trial_ending_subject": "Zkušební období v Mealbotu vám končí $date",
+    "trial_ending_body": (
+        "<p>Dobrý den,</p>"
+        "<p>zkušební období vám končí $date. Nemusíte nic dělat: skončí samo a nic vám "
+        "nestrhneme. Jídelníčky, recepty i lednice vám v účtu zůstanou.</p>"
+        "<p>Pokud chcete plánovat dál, můžete si už teď aktivovat předplatné za 4,99 € měsíčně, "
+        "nebo 35,88 € ročně. První platba přijde až po zkušebním období.</p>"
+        f'<p><a href="$link" style="{_BUTTON}">Pokračovat s Mealbotem</a></p>'
+        "<p>Pokud vám něco nevyhovovalo, stačí odpovědět na tento e-mail.</p>"
         "<p>Tým Mealbot</p>"
     ),
     "trial_refused_subject": "Zkušební období v Mealbotu nezačalo a nic jsme vám neúčtovali",

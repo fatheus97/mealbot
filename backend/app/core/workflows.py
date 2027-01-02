@@ -342,7 +342,7 @@ _CUSTOMER: Final = Flow(
               PERSON, "app/services/email_verification.py:redeem"),),
         (Step("customer.questions", "Questions about taste", "Each can be skipped.",
               PERSON, "frontend/src/components/Tastes.tsx"),),
-        (Step("customer.trial", "Trial", "Starts with a card. One for a household and for a card.", PERSON, "app/services/trial_guard.py:capture_and_enforce"),),
+        (Step("customer.trial", "Trial", "One tap, no card, and it ends by itself. One for an account and its household.", PERSON, "app/services/stripe_service.py:start_trial"),),
         (
             Step("customer.web", "Pays on the web", "Stripe.", OUTSIDE, "app/services/stripe_service.py:create_checkout_session"),
             Step("customer.apple", "Pays in the iPhone app", "Waits for the release in the App Store.",
@@ -416,6 +416,8 @@ _NIGHT: Final = Flow(
                  JOB, "deploy/systemd/mealbot-food-lookup.timer"),
             Step("night.reminder", "Reminder to confirm the address", "One, never a second.",
                  JOB, "app/services/email_verification.py:remind_unconfirmed"),
+            Step("night.trial", "Mail before a free trial ends", "Three days before, once: when it ends, that nothing is charged, how to go on.",
+                 JOB, "app/services/trial_mail.py:remind_ending_trials"),
             Step("night.money", "Taxes that need a look", "A reminder every month, and a message when sales come near a VAT limit.",
                  JOB, "app/services/billing_alerts.py:run_billing_alerts"),
             Step("night.clean", "Old records go", "Sessions, links and requests past their time.",

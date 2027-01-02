@@ -107,6 +107,29 @@ class FakeStripe:
         assert status == "all", "finished subscriptions are filtered by the caller"
         return _Page([_Obj(s) for s in self.subs.values() if s["customer"] == customer])
 
+    def sub_create(
+        self,
+        *,
+        customer: str,
+        items: list[dict[str, str]],
+        trial_period_days: int,
+        cancel_at_period_end: bool,
+        trial_settings: dict[str, dict[str, str]],
+    ) -> _Obj:
+        sub_id = f"sub_new{len(self.subs) + 1}"
+        self._call(
+            "Subscription.create", sub_id, customer=customer, items=items,
+            trial_period_days=trial_period_days, cancel_at_period_end=cancel_at_period_end,
+            trial_settings=trial_settings,
+        )
+        # The flexible mode of today's API: the period end is on the item.
+        end = int(time.time()) + trial_period_days * 86_400
+        self.add_sub(
+            sub_id, customer, status="trialing", cancel_at_period_end=cancel_at_period_end, cancel_at=end,
+            items={"data": [{"price": {"id": items[0]["price"]}, "current_period_end": end}]},
+        )
+        return _Obj(self.subs[sub_id])
+
     def sub_retrieve(self, sub_id: str, **_: Any) -> _Obj:
         self._call("Subscription.retrieve", sub_id)
         if sub_id not in self.subs:
@@ -189,6 +212,7 @@ def install(monkeypatch: pytest.MonkeyPatch) -> FakeStripe:
     monkeypatch.setattr(stripe, "max_network_retries", stripe.max_network_retries)
     monkeypatch.setattr(stripe, "default_http_client", stripe.default_http_client)
     monkeypatch.setattr(stripe.Subscription, "list", fake.sub_list)
+    monkeypatch.setattr(stripe.Subscription, "create", fake.sub_create)
     monkeypatch.setattr(stripe.Subscription, "retrieve", fake.sub_retrieve)
     monkeypatch.setattr(stripe.Subscription, "cancel", fake.sub_cancel)
     monkeypatch.setattr(stripe.Subscription, "modify", fake.sub_modify)

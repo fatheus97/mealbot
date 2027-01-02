@@ -65,6 +65,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "error.server": "Něco se u\u00a0nás pokazilo. Zkuste to prosím za chvíli znovu.",
   "error.connection": "Nepodařilo se spojit s Mealbotem. Zkontrolujte připojení a zkuste to znovu.",
   "error.checkout": "Platbu se nepodařilo otevřít.",
+  "error.trial": "Zkušební období se nepodařilo spustit.",
   "error.billingPortal": "Správu předplatného se nepodařilo otevřít.",
   "auth.genericError": "Něco se pokazilo.",
 
@@ -1934,6 +1935,16 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
     "Generování jídelníčků a receptů vyžaduje aktivní předplatné. Začněte " +
     "10denní zkušební verzí zdarma: než skončí, nic vám nenaúčtujeme a " +
     "zrušit ji můžete kdykoli.",
+  "billing.paywall.titleFreeTrial": "10 dní zdarma, bez karty",
+  "billing.paywall.bodyFreeTrial":
+    "Teď nic neplatíte a\u00a0kartu po vás nechceme. Po 10 dnech zkušební období samo skončí. Pokud budete chtít pokračovat, předplatné stojí 4,99\u00a0€ měsíčně, nebo 35,88\u00a0€ ročně.",
+  "billing.paywall.titleStarted": "Zkušební období začalo",
+  "billing.paywall.bodyStarted":
+    "Trvá 10 dní, potom samo skončí a\u00a0nic vám nestrhneme. Než skončí, pošleme vám o\u00a0tom jeden e-mail.",
+  "billing.paywall.go": "Pokračovat",
+  "billing.paywall.titleFollow": "Mealbot i\u00a0po zkušebním období",
+  "billing.paywall.bodyFollow":
+    "Zkušební období vám běží do {date}, první platba přijde až po něm.",
   "billing.paywall.bodyUnpaid":
     "Nové jídelníčky a recepty jsou pozastavené, protože poslední platba neproběhla. Na zabezpečené stránce Stripe můžete aktualizovat kartu a\u00a0uhradit nezaplacenou fakturu. Všechno, co máte uložené, vám zůstává.",
   "billing.paywall.titleSubscribed": "Předplatné už máte",
@@ -1955,6 +1966,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.allowanceHint":
     "Na celou zkušební verzi má vaše domácnost jeden společný limit využití AI, potom jeden na každý kalendářní měsíc. Když ho vyčerpáte, nebudete moci vytvářet nové jídelníčky a recepty ani skenovat až do začátku dalšího období.",
   "billing.paywall.perks": "S\u00a0předplatným máte:",
+  "billing.paywall.perksTrial": "Vyzkoušíte si všechno:",
   "billing.paywall.perk.plan": "Jídelníčky na více dní i\u00a0s\u00a0nákupním seznamem",
   "billing.paywall.perk.recipe": "Recept na teď z\u00a0toho, co máte doma",
   "billing.paywall.perk.scan": "Skenování účtenek a\u00a0fotek nákupu do lednice",
@@ -1977,9 +1989,13 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.paywall.trialHintLabel": "O zkušební verzi zdarma",
   "billing.paywall.trialHint":
     "Zkušební verze zdarma je jen jedna na účet, na domácnost a na platební kartu. Pokud ji už měl váš účet nebo někdo z vaší domácnosti, platební stránka vám před zaplacením ukáže plnou cenu. Pokud byla vaše karta použita pro zkušební verzi na jiném účtu, žádná nezačne a nic vám nenaúčtujeme.",
+  "billing.paywall.freeTrialHint":
+    "Zkušební období je jedno na účet a\u00a0na domácnost. Pokud ho už někdo z\u00a0vás měl, můžete si rovnou aktivovat předplatné.",
   // "souhlasit s" + instrumental, the same government as `auth.acceptTerms`,
   // which is why both share the two link labels.
   "billing.paywall.legal": "Předplatným souhlasíte s {terms} a {privacy}.",
+  // "řídit se" + instrumental as well.
+  "billing.paywall.legalTrial": "Zkušební období se řídí {terms} a\u00a0{privacy}.",
 
   // Aplikace v telefonu (AppStorePaywall); viz en.ts. Nic tu nesmí posílat
   // platit na web.
@@ -2026,8 +2042,8 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.banner.trialHintLabel": "O první platbě",
   "billing.banner.trialHint":
     "Po skončení zkušebního období vám naúčtujeme zvolené předplatné, u ročního celý rok najednou. Pokud ho předtím zrušíte přes tlačítko „Spravovat“, nezaplatíte nic.",
-  "billing.banner.trialCanceled": "🚫 Zkušební období zrušeno.",
-  "billing.banner.trialCanceledEnds": "🚫 Zkušební období zrušeno, končí {date}.",
+  "billing.banner.trialRunsOut": "Zkušební období samo skončí a\u00a0nic vám nestrhneme.",
+  "billing.banner.trialRunsOutOn": "Zkušební období běží do {date}, potom samo skončí a\u00a0nic vám nestrhneme.",
   "billing.banner.active": "✓ Předplatné aktivní.",
   "billing.banner.activeRenews": "✓ Předplatné aktivní, obnovuje se {date}.",
   "billing.household.both":
@@ -2043,6 +2059,7 @@ export const cs: DictionaryFor<"one" | "few" | "many" | "other"> = {
   "billing.banner.subscribe":
     "Chcete-li dál generovat jídelníčky a recepty, aktivujte si předplatné.",
   "billing.banner.tryFree": "Prvních 10 dní máte zdarma a zrušit to můžete kdykoli.",
+  "billing.banner.tryFreeNoCard": "Prvních 10 dní máte zdarma, bez platební karty.",
   "billing.banner.trialRefused":
     "Tato karta už byla použita pro zkušební období zdarma, proto nové nezačalo a nic jsme vám neúčtovali. Předplatné si můžete aktivovat hned, jen bez zkušebního období.",
   "billing.banner.compedBilled":

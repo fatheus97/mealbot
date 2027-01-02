@@ -179,6 +179,9 @@ ErrorKey = Literal[
     "billing_household_covered",
     "billing_no_account",
     "billing_portal_failed",
+    "billing_trial_used",
+    "billing_trial_needs_card",
+    "billing_trials_full",
     "billing_apple_subscribed",
     "apple_purchase_invalid",
     "apple_unreachable",
@@ -525,6 +528,11 @@ _EN: Final[dict[str, str]] = {
     ),
     "billing_no_account": "No billing account yet. Subscribe first.",
     "billing_portal_failed": "Could not open the billing portal.",
+    "billing_trial_used": (
+        "Your account or your household has already had the free trial. You can subscribe without one."
+    ),
+    "billing_trial_needs_card": "The free trial has changed. Reload the page.",
+    "billing_trials_full": "Too many people are starting a trial right now. Please try again tomorrow.",
     "billing_apple_subscribed": (
         "You already have a subscription through the App Store, so we did not "
         "start another one."
@@ -944,6 +952,11 @@ _CS: Final[dict[str, str]] = {
         "Zatím nemáte platební účet. Nejprve si zřiďte předplatné."
     ),
     "billing_portal_failed": "Správu plateb se nepodařilo otevřít.",
+    "billing_trial_used": (
+        "Váš účet nebo vaše domácnost už zkušební období měla. Předplatné si můžete aktivovat bez něj."
+    ),
+    "billing_trial_needs_card": "Zkušební období se změnilo. Načtěte stránku znovu.",
+    "billing_trials_full": "Zkušební období si teď spouští příliš mnoho lidí. Zkuste to prosím zítra.",
     "billing_apple_subscribed": (
         "Předplatné už máte přes App Store, proto jsme další nezačali."
     ),

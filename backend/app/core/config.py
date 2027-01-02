@@ -224,6 +224,14 @@ class Settings(BaseSettings):
 
     # 10-day free trial before the first charge.
     trial_period_days: int = 10
+    # The free trial starts without a card and ends by itself (owner, 2 January
+    # 2027, for a month). False: Checkout starts it and takes a card. The public
+    # pages and the terms promise it, so they change together with this.
+    trial_without_card: bool = True
+    # Without a card only a confirmed address stands between a script and one
+    # trial after another, each worth usage_cap_trial_eur of AI. Past this many
+    # in a day no more start, and the owner's phone says so.
+    trials_without_card_per_day: int = 100
 
     # --- Billing (Apple In-App Purchase, docs/mobile-apps.md) ---
     # OFF until every value here is set (the annual product is optional): the two

@@ -5,14 +5,14 @@ import { useIsMobile } from "../../hooks/useIsMobile";
 import { useBackdropDismiss } from "../../hooks/useBackdropDismiss";
 import { useI18n, type TranslationKey } from "../../i18n";
 import { Trans } from "../../i18n/Trans";
-import { legalHref } from "../../i18n/localeFormat";
+import { formatDate, legalHref } from "../../i18n/localeFormat";
 import { InfoHint } from "../InfoHint";
 import { DialogError } from "../DialogError";
 import { SCRIM } from "../../theme/tokens";
 import ui from "../../theme/ui.module.css";
 import styles from "./PaywallModal.module.css";
 import type { BillingPlan } from "../../types";
-import { SHOP, storeSubscriptions, subscriptionView } from "./subscriptionView";
+import { SHOP, storeSubscriptions, subscriptionView, trialRunsOut } from "./subscriptionView";
 
 // Marketing copy for the plan toggle. The authoritative amount is shown on Stripe's
 // hosted checkout page; these are the sticker figures the pricing was set at (EUR,
@@ -51,15 +51,23 @@ const PERKS: TranslationKey[] = [
 /** Last, and only while households are on. */
 const HOUSEHOLD_PERK: TranslationKey = "billing.paywall.perk.household";
 
-/** What the dialog offers: the trial, a plan without one, the way to settle an
+/** What the dialog offers: the trial (without a card, and that it has started, or
+ *  on Checkout), a plan to follow it, a plan without one, the way to settle an
  *  unpaid subscription, or to the one they turned out to have. One from a store
  *  (SHOP) is settled and managed there, never on our Checkout or Portal. Covered
  *  by their household, there is nothing to do (null). */
 const OFFER: Record<
-  "covered" | "trial" | "plan" | "unpaid" | "subscribed",
+  "covered" | "freeTrial" | "started" | "follow" | "trial" | "plan" | "unpaid" | "subscribed",
   { title: TranslationKey; body: TranslationKey; action: TranslationKey | null }
 > = {
   covered: { title: "billing.paywall.titleCovered", body: "settings.subscription.household", action: null },
+  freeTrial: {
+    title: "billing.paywall.titleFreeTrial",
+    body: "billing.paywall.bodyFreeTrial",
+    action: "billing.paywall.start",
+  },
+  started: { title: "billing.paywall.titleStarted", body: "billing.paywall.bodyStarted", action: null },
+  follow: { title: "billing.paywall.titleFollow", body: "billing.paywall.bodyFollow", action: "billing.paywall.subscribe" },
   trial: { title: "billing.paywall.titleTrial", body: "billing.paywall.body", action: "billing.paywall.start" },
   // Never promise a trial the checkout page will not show.
   plan: { title: "billing.paywall.title", body: "billing.paywall.bodyNoTrial", action: "billing.paywall.subscribe" },
@@ -85,29 +93,36 @@ const OFFER: Record<
  */
 export function PaywallModal() {
   const [open, setOpen] = useState(false);
-  const { startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
+  const [started, setStarted] = useState(false);
+  const { startTrial, startCheckout, openPortal, checkoutPending, portalPending, error, alreadySubscribed, reset } = useBilling();
   const auth = useAuth();
-  const { annualBillingAvailable, trialAvailable, householdAccessEmail, householdsEnabled } = auth;
+  const { annualBillingAvailable, trialAvailable, trialWithoutCard, householdAccessEmail, householdsEnabled } = auth;
   // An unpaid subscription still exists at Stripe: the way on is its card and
   // open invoice on the Portal, and a plan sold here would be a second one.
   const unpaid = subscriptionView(auth, false)?.variant === "unpaid";
   const bought = storeSubscriptions(auth);
   const failed = bought.find((one) => one.payment_failed);
   // Another member subscribed, or they joined, while this page was open.
-  const kind = householdAccessEmail
-    ? "covered"
-    : unpaid
-      ? "unpaid"
-      : // A 402 over a subscription the store is still trying to collect for.
-        failed
-        ? "storeFailed"
-        : alreadySubscribed
-          ? bought.length > 0
-            ? "store"
-            : "subscribed"
-          : trialAvailable
-            ? "trial"
-            : "plan";
+  const kind = started
+    ? "started"
+    : householdAccessEmail
+      ? "covered"
+      : unpaid
+        ? "unpaid"
+        : // A 402 over a subscription the store is still trying to collect for.
+          failed
+          ? "storeFailed"
+          : alreadySubscribed
+            ? bought.length > 0
+              ? "store"
+              : "subscribed"
+            : trialRunsOut(auth)
+              ? "follow"
+              : trialAvailable
+                ? trialWithoutCard
+                  ? "freeTrial"
+                  : "trial"
+                : "plan";
   const shop = SHOP[(failed ?? bought[0])?.shop ?? "apple"];
   const offer: (typeof OFFER)[keyof typeof OFFER] =
     kind === "storeFailed"
@@ -117,7 +132,8 @@ export function PaywallModal() {
         : OFFER[kind];
   const toPortal = kind === "unpaid" || kind === "subscribed";
   const toStore = kind === "store" || kind === "storeFailed";
-  const selling = kind === "trial" || kind === "plan";
+  const free = kind === "freeTrial";
+  const selling = free || kind === "trial" || kind === "follow" || kind === "plan";
   const pending = checkoutPending || portalPending;
   const { t, locale } = useI18n();
   const isMobile = useIsMobile();
@@ -134,6 +150,7 @@ export function PaywallModal() {
     // mounted for the whole session, so useBilling's error would otherwise linger.
     const onPaywall = () => {
       reset();
+      setStarted(false);
       setOpen(true);
     };
     window.addEventListener("mealbot:paywall", onPaywall);
@@ -202,9 +219,9 @@ export function PaywallModal() {
       type="button"
       onClick={() => setOpen(false)}
       disabled={pending}
-      className={ui.secondary}
+      className={kind === "started" ? ui.primary : ui.secondary}
     >
-      {t(offer.action ? "billing.paywall.later" : "restock.close")}
+      {t(kind === "started" ? "billing.paywall.go" : offer.action ? "billing.paywall.later" : "restock.close")}
     </button>
   );
 
@@ -241,11 +258,13 @@ export function PaywallModal() {
           </h3>
           <InfoHint label={t("billing.paywall.allowanceHintLabel")} text={t("billing.paywall.allowanceHint")} />
         </div>
-        <p className={styles.text}>{t(offer.body, { email: householdAccessEmail ?? "" })}</p>
+        <p className={styles.text}>
+          {t(offer.body, { email: householdAccessEmail ?? "", date: formatDate(auth.currentPeriodEnd, locale) })}
+        </p>
 
         {selling && (
           <div className={styles.perks}>
-            <p>{t("billing.paywall.perks")}</p>
+            <p>{t(free ? "billing.paywall.perksTrial" : "billing.paywall.perks")}</p>
             <ul>
               {(householdsEnabled ? [...PERKS, HOUSEHOLD_PERK] : PERKS).map((perk) => (
                 <li key={perk}>
@@ -259,7 +278,7 @@ export function PaywallModal() {
           </div>
         )}
 
-        {annualBillingAvailable && selling && (
+        {annualBillingAvailable && selling && !free && (
           <div role="group" aria-label={t("billing.paywall.planGroup")} className={styles.plans}>
             {PLAN_OPTIONS.map((opt) => (
               <button
@@ -296,14 +315,23 @@ export function PaywallModal() {
           ) : (
             <button
               type="button"
-              onClick={() => (toPortal ? openPortal() : startCheckout(plan))}
+              onClick={() => {
+                if (toPortal) void openPortal();
+                else if (free) void startTrial().then(setStarted);
+                else void startCheckout(plan);
+              }}
               disabled={pending}
               className={ui.primary}
             >
               {t(pending ? "billing.paywall.starting" : offer.action)}
             </button>
           )}
-          {selling && <InfoHint label={t("billing.paywall.trialHintLabel")} text={t("billing.paywall.trialHint")} />}
+          {selling && kind !== "follow" && (
+            <InfoHint
+              label={t("billing.paywall.trialHintLabel")}
+              text={t(free ? "billing.paywall.freeTrialHint" : "billing.paywall.trialHint")}
+            />
+          )}
           {isMobile && later}
         </div>
 
@@ -326,7 +354,7 @@ export function PaywallModal() {
         {selling && (
           <p className={styles.legal}>
             <Trans
-              k="billing.paywall.legal"
+              k={free ? "billing.paywall.legalTrial" : "billing.paywall.legal"}
               nodes={{
                 terms: (
                   <a href={legalHref(locale, "terms")} target="_blank" rel="noopener noreferrer">

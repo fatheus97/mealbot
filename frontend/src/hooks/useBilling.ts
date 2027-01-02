@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlreadySubscribedError, CheckoutRefusedError, createCheckoutSession, createPortalSession } from "../api";
+import { AlreadySubscribedError, CheckoutRefusedError, createCheckoutSession, createPortalSession, startFreeTrial } from "../api";
 import { inApp } from "../appstore/mealbotStore";
 import { useAuth } from "../contexts/AuthContext";
 import { getI18n } from "../i18n";
@@ -17,8 +17,8 @@ const openRestore = () => {
 };
 
 /**
- * Billing actions: start a Stripe Checkout or open the Customer Portal. Both
- * redirect the whole tab to Stripe on success (so `pending` is intentionally NOT
+ * Billing actions: start the free trial, a Stripe Checkout or open the Customer
+ * Portal. The last two redirect the whole tab to Stripe on success (so `pending` is intentionally NOT
  * reset on success — the page is navigating away — only on failure, where the
  * button must become usable again).
  *
@@ -46,6 +46,18 @@ export function useBilling() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, []);
 
+  const refused = useCallback(async (e: unknown) => {
+    if (e instanceof AlreadySubscribedError) {
+      // This page is behind: the server has just caught up with Stripe.
+      await refreshProfile();
+      setAlreadySubscribed(true);
+    } else {
+      if (e instanceof CheckoutRefusedError) await refreshProfile();
+      setError(e instanceof Error ? e.message : getI18n().t("error.checkout"));
+    }
+    setCheckoutPending(false);
+  }, [refreshProfile]);
+
   const startCheckout = useCallback(async (plan: BillingPlan) => {
     if (inApp()) return;
     setError(null);
@@ -55,17 +67,25 @@ export function useBilling() {
       rememberScreen();
       window.location.href = url;
     } catch (e) {
-      if (e instanceof AlreadySubscribedError) {
-        // This page is behind: the server has just caught up with Stripe.
-        await refreshProfile();
-        setAlreadySubscribed(true);
-      } else {
-        if (e instanceof CheckoutRefusedError) await refreshProfile();
-        setError(e instanceof Error ? e.message : getI18n().t("error.checkout"));
-      }
-      setCheckoutPending(false);
+      await refused(e);
     }
-  }, [refreshProfile]);
+  }, [refused]);
+
+  /** Nothing to pay, so nobody leaves the page. True once it runs. */
+  const startTrial = useCallback(async (): Promise<boolean> => {
+    if (inApp()) return false;
+    setError(null);
+    setCheckoutPending(true);
+    try {
+      await startFreeTrial();
+    } catch (e) {
+      await refused(e);
+      return false;
+    }
+    await refreshProfile();
+    setCheckoutPending(false);
+    return true;
+  }, [refused, refreshProfile]);
 
   const openPortal = useCallback(async () => {
     if (inApp()) return;
@@ -89,5 +109,5 @@ export function useBilling() {
     setAlreadySubscribed(false);
   }, []);
 
-  return { startCheckout, openPortal, openPaywall, openRestore, checkoutPending, portalPending, error, alreadySubscribed, reset };
+  return { startTrial, startCheckout, openPortal, openPaywall, openRestore, checkoutPending, portalPending, error, alreadySubscribed, reset };
 }

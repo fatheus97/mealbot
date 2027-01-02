@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import json
 import logging
+import math
 import time
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -25,7 +26,7 @@ from typing import Any, Final, Literal, NamedTuple
 from uuid import UUID
 
 import stripe
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import col, select
@@ -146,6 +147,12 @@ def is_paying(user: User) -> bool:
         or (user.apple_status == "active" and apple_service.has_access(user))
         or (user.google_status in ("active", "canceled") and google_play_service.has_access(user))
     )
+
+
+def trial_runs_out(user: User) -> bool:
+    """In a free trial that ends by itself, so nothing will be charged: one started
+    without a card, or cancelled. A subscription can still follow it."""
+    return user.subscription_status == "trialing" and user.cancel_at_period_end
 
 
 def has_live_subscription(user: User) -> bool:
@@ -392,6 +399,8 @@ def apply_subscription(
     price_id = _extract_price_id(subscription)
     if price_id is not None:
         user.subscription_price_id = price_id
+    if status == "trialing":
+        user.has_used_trial = True
     if event_created is not None:
         user.subscription_event_ts = event_created
     return True
@@ -429,8 +438,9 @@ def apply_listed(
 ) -> bool:
     """Mirror the subscription that counts among all of a customer's, as Stripe
     lists them: one that gives access before one that is unpaid, a paid one before
-    a trial (a smaller AI allowance) or a failed charge, the one already mirrored
-    before another, then the newest. With none live, the event's own.
+    a trial (a smaller AI allowance) or a failed charge, one that goes on before a
+    trial that ends by itself, the one already mirrored before another, then the
+    newest. With none live, the event's own.
 
     ``read_at`` (our clock, taken before the read) becomes the watermark: the
     list is newer than any event created before it, whichever subscription that
@@ -444,18 +454,22 @@ def apply_listed(
         # Stripe can still show a trial Gate B refused while its cancel lands.
         and s.get("id") != user.trial_refused_subscription_id
     ]
-    if len(live) > 1:
+    # A trial that ends by itself beside the subscription bought during it is
+    # expected (end_replaced_trial), and charges nothing.
+    charging = [s for s in live if not _ending_trial(s)]
+    if len(charging) > 1:
         logger.error(
             "billing_two_live_subscriptions user_id=%s customer=%s subs=%s",
             user.id,
             user.stripe_customer_id,
-            ",".join(f"{s.get('id')}={s.get('status')}" for s in live),
+            ",".join(f"{s.get('id')}={s.get('status')}" for s in charging),
         )
     current = max(
         live,
         key=lambda s: (
             s.get("status") in ENTITLED_STATUSES,
             s.get("status") in PAYING_STATUSES,
+            not _ending_trial(s),
             s.get("id") == user.stripe_subscription_id,
             s.get("created") or 0,
         ),
@@ -566,6 +580,14 @@ TRIAL_CARD_NOTICE: Final[dict[Locale, str]] = {
 }
 
 
+class TrialUsed(Exception):
+    """This account or its household has had its free trial."""
+
+
+class TooManyTrials(Exception):
+    """``trials_without_card_per_day`` have started already."""
+
+
 class AlreadySubscribed(Exception):
     """The customer has a live subscription at Stripe, so nothing more is sold.
 
@@ -615,7 +637,7 @@ def _start_checkout_sync(customer_id: str, params: dict[str, Any]) -> str | None
 
     read_at = int(time.time())
     listed = _list_subscriptions_sync(customer_id)
-    if any(s.get("status") in LIVE_STATUSES for s in listed):
+    if any(s.get("status") in LIVE_STATUSES and not _ending_trial(s) for s in listed):
         if reusable is not None:
             _expire_checkout_sync(str(reusable["id"]))
         raise AlreadySubscribed(listed, read_at)
@@ -626,20 +648,9 @@ def _start_checkout_sync(customer_id: str, params: dict[str, Any]) -> str | None
     ).url
 
 
-async def create_checkout_session(
-    user: User,
-    session: AsyncSession,
-    plan: BillingPlan = "monthly",
-    locale: Locale = DEFAULT_LOCALE,
-) -> str:
-    """Create a subscription Checkout session (10-day trial) for the chosen plan
-    (monthly | annual) and return its URL.
-
-    Raises ``AlreadySubscribed`` when Stripe says the customer has a live
-    subscription. Stripe is asked each time, not the mirror, which can be
-    behind; if it cannot be asked, this raises and nothing is sold."""
-    _require_stripe()
-    price_id = _price_id_for_plan(plan, locale)
+async def _lock_for_sale(user: User, session: AsyncSession) -> tuple[str, HouseholdAccess]:
+    """Take the billing lock and check that this person may still be given a
+    subscription. Returns their Stripe customer and whose access they use."""
     customer_id = await _ensure_customer(user, session)
     # Wait out an account change already stopping this user's billing, then
     # refuse if it locked them out, deleted them or made their access free (see
@@ -664,12 +675,105 @@ async def create_checkout_session(
     access = await household_access(session, user)
     if access.other is not None:
         raise HouseholdCovered(f"user {user.id} is covered by member {access.other.id}")
+    return customer_id, access
+
+
+async def _trials_started_today(session: AsyncSession) -> int:
+    """Trials without a card of the last 24 hours that nobody has paid after yet."""
+    started = datetime.now(UTC) + timedelta(days=settings.trial_period_days - 1)
+    return (
+        await session.execute(
+            select(func.count())
+            .select_from(User)
+            .where(
+                col(User.subscription_status) == "trialing",
+                col(User.cancel_at_period_end).is_(True),
+                col(User.current_period_end) > started,
+            )
+        )
+    ).scalar_one()
+
+
+def _start_trial_sync(customer_id: str, price_id: str) -> dict[str, Any]:
+    # A payment page left open would sell them a second one.
+    for checkout in _open_checkouts_sync(customer_id):
+        _expire_checkout_sync(str(checkout["id"]))
+    read_at = int(time.time())
+    listed = _list_subscriptions_sync(customer_id)
+    if any(s.get("status") in LIVE_STATUSES for s in listed):
+        raise AlreadySubscribed(listed, read_at)
+    return stripe.Subscription.create(
+        customer=customer_id,
+        items=[{"price": price_id}],
+        trial_period_days=settings.trial_period_days,
+        # Two locks on one door. It ends with the trial; and if somebody takes
+        # that back on Stripe's own page, it still ends unless there is a card.
+        cancel_at_period_end=True,
+        trial_settings={"end_behavior": {"missing_payment_method": "cancel"}},
+    ).to_dict()
+
+
+async def start_trial(
+    user: User, session: AsyncSession, locale: Locale = DEFAULT_LOCALE
+) -> tuple[str, dict[str, Any]]:
+    """Start the free trial at once: no Checkout, no card, and it ends by itself.
+    Returns the customer and the subscription, for the caller to mirror while the
+    billing lock is still held. Raises like ``create_checkout_session``, and
+    ``TrialUsed`` or ``TooManyTrials``."""
+    _require_stripe()
+    # The plan is chosen when they subscribe; Stripe wants a price all the same.
+    price_id = _price_id_for_plan("monthly", locale)
+    customer_id, access = await _lock_for_sale(user, session)
+    if not trial_available(access):
+        raise TrialUsed(f"user {user.id}")
+    if await _trials_started_today(session) >= settings.trials_without_card_per_day:
+        raise TooManyTrials(f"user {user.id}")
+    return customer_id, await asyncio.to_thread(_start_trial_sync, customer_id, price_id)
+
+
+#: On the subscription bought during a trial that ends by itself (trial_guard).
+FOLLOWS_TRIAL: Final = "follows_trial"
+
+
+def _trial_days_left(user: User) -> int | None:
+    """Whole days, the started one included, of a trial that ends by itself. The
+    subscription bought during it starts to charge only after them."""
+    if not trial_runs_out(user) or user.current_period_end is None:
+        return None
+    end = user.current_period_end
+    end = end if end.tzinfo else end.replace(tzinfo=UTC)
+    left = math.ceil((end - datetime.now(UTC)) / timedelta(days=1))
+    return left if left > 0 else None
+
+
+async def create_checkout_session(
+    user: User,
+    session: AsyncSession,
+    plan: BillingPlan = "monthly",
+    locale: Locale = DEFAULT_LOCALE,
+) -> str:
+    """Create a subscription Checkout session for the chosen plan (monthly |
+    annual) and return its URL. During a trial that ends by itself the first
+    payment waits for its end; ``trial_without_card`` off, a first one starts here.
+
+    Raises ``AlreadySubscribed`` when Stripe says the customer has a live
+    subscription. Stripe is asked each time, not the mirror, which can be
+    behind; if it cannot be asked, this raises and nothing is sold."""
+    _require_stripe()
+    price_id = _price_id_for_plan(plan, locale)
+    customer_id, access = await _lock_for_sale(user, session)
     # Gate A of the trial-abuse guard: a repeat account or household gets NO
     # trial, so Checkout shows the full price due today and charges it at
     # completion. Gate B (cross-account card reuse) runs after completion; see
     # services.trial_guard.
     trial_kwargs: dict[str, Any] = {}
-    if trial_available(access):
+    days_left = _trial_days_left(user)
+    if days_left is not None:
+        trial_kwargs["subscription_data"] = {
+            "trial_period_days": days_left,
+            "metadata": {FOLLOWS_TRIAL: "yes"},
+        }
+    elif trial_available(access):
         trial_kwargs["subscription_data"] = {
             "trial_period_days": settings.trial_period_days
         }
@@ -999,6 +1103,11 @@ def subscription_already_ending(sub: dict[str, Any]) -> bool:
     return isinstance(cancel_at, int) and period_end is not None and cancel_at <= period_end
 
 
+def _ending_trial(sub: dict[str, Any]) -> bool:
+    """``trial_runs_out`` for a subscription as Stripe tells it."""
+    return sub.get("status") == "trialing" and subscription_already_ending(sub)
+
+
 def _stop_subscription_sync(sub: dict[str, Any], mode: BillingStopMode) -> str:
     """Stop one live subscription; return what was done."""
     sub_id = str(sub["id"])
@@ -1193,6 +1302,17 @@ async def cancel_refused_trial(subscription_id: str) -> dict[str, Any]:
             raise
 
     return await asyncio.to_thread(_cancel)
+
+
+async def end_replaced_trial(customer_id: str, subscription_id: str) -> None:
+    """The subscription bought during a trial has started, so end the trial it
+    follows. Best effort: left alone it ends by itself and charges nothing."""
+    try:
+        for sub in await list_subscriptions(customer_id):
+            if sub.get("id") != subscription_id and _ending_trial(sub):
+                await asyncio.to_thread(stripe.Subscription.cancel, str(sub["id"]))
+    except (stripe.StripeError, RuntimeError):
+        logger.warning("replaced_trial_not_ended customer=%s", customer_id, exc_info=True)
 
 
 async def retrieve_checkout_session(session_id: str) -> dict[str, Any]:

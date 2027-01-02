@@ -38,7 +38,7 @@ the daemon's build cache / images, so it has no reason to enter a container).
 | `mealbot-accessrequest-cleanup` | `app.scripts.accessrequest_cleanup` — delete access requests handled or dismissed more than 30 days ago, and the trial guard's card hashes after five years (the privacy policy's retention rows) | daily 06:00 | No |
 | `mealbot-food-lookup` | `app.scripts.food_lookup nightly`: find nutrition data for ingredient names the reviewed table lacks (§10) | daily 06:30 | No (`ALERT_*` only for failure mail) |
 | `mealbot-food-tidy` | `app.scripts.food_lookup weekly`: one row per food, settle disputes, mail the owner what nobody could settle (§10) | **weekly** Sun 07:00 | **Yes** for the mail (`RESEND_API_KEY`, `ALERT_EMAIL_TO`) |
-| `mealbot-confirm-reminder` | `app.scripts.confirm_reminder`: one reminder, once ever, to people who signed up about a day ago and never confirmed their address | daily 17:20 **Prague time** | **Yes** (`RESEND_API_KEY`) |
+| `mealbot-confirm-reminder` | `app.scripts.confirm_reminder`: the day's reminders, each once ever: to people who signed up about a day ago and never confirmed their address, and to people whose trial without a card ends within three days | daily 17:20 **Prague time** | **Yes** (`RESEND_API_KEY`) |
 | `mealbot-docker-cleanup` | `docker builder prune -af` + `docker image prune -af` — cap the ever-growing BuildKit build cache / unused images so the disk doesn't fill | **weekly** Sun 04:30 | No |
 
 The schedules are staggered (02:30, 03:00, 03:30, 04:00, Sun 04:30, 05:00, 05:30, 06:00, 06:30,

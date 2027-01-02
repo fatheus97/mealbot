@@ -1,16 +1,18 @@
-"""Billing API — Stripe Checkout, Customer Portal, and the webhook sink.
+"""Billing API — the free trial, Stripe Checkout, Customer Portal, and the webhook sink.
 
 Checkout/Portal are authenticated user actions that return a redirect URL. The
 webhook is a public, signature-verified endpoint Stripe posts to (CSRF-exempt in
 app.core.csrf) — it's the writer of the mirrored subscription state on the user,
-so entitlement checks elsewhere stay a local read. Two endpoints write it too,
-with what they have just read from Stripe: /checkout/confirm, for a new
-subscription the webhook has not yet brought, and /checkout, when it refuses
-because Stripe knows a live subscription the mirror does not.
+so entitlement checks elsewhere stay a local read. Three endpoints write it too,
+with what they have just read from Stripe: /trial, which starts one,
+/checkout/confirm, for a new subscription the webhook has not yet brought, and
+/trial and /checkout, when they refuse because Stripe knows a live subscription
+the mirror does not.
 """
 
 import logging
 import time
+from collections.abc import Awaitable
 from typing import Any
 
 import stripe
@@ -75,38 +77,22 @@ async def _lock_customer(session: AsyncSession, customer_id: str) -> User | None
     return result.scalars().first()
 
 
-@router.post("/checkout", response_model=BillingUrlResponse)
-@limiter.limit("10/minute", key_func=user_id_key_func)
-async def create_checkout(
-    request: Request,
-    body: CheckoutRequest = CheckoutRequest(),
-    # Gated on a confirmed address: nobody should be able to start paying us on
-    # an inbox we can't reach — receipts, dunning and password reset all go
-    # there, and an unreachable paying customer is a support problem that
-    # starts with money already taken.
-    current_user: User = Depends(require_verified_email),
-    session: AsyncSession = Depends(get_session),
-) -> BillingUrlResponse:
-    """Start a subscription Checkout (10-day trial) for the chosen plan."""
-    _require_billing_available()
-    if current_user.is_comped:
-        # A paywall left open from before the grant: nothing to sell them.
+def _refuse_covered(user: User) -> None:
+    """A dialog left open from before the grant or the purchase: nothing to sell."""
+    if user.is_comped:
         raise LocalizedHTTPException(403, "billing_free_access")
-    # Reject an annual request when annual isn't configured — a client-side error
-    # (400), distinct from a Stripe outage (502 below). Never silently fall back to
-    # monthly and charge the wrong plan.
-    if body.plan == "annual" and not stripe_service.annual_available():
-        raise LocalizedHTTPException(400, "billing_annual_unavailable")
-    if apple_service.is_live(current_user):
-        logger.info("checkout_refused_apple_subscription user_id=%s", current_user.id)
+    if apple_service.is_live(user):
+        logger.info("checkout_refused_apple_subscription user_id=%s", user.id)
         raise LocalizedHTTPException(409, "billing_apple_subscribed")
-    if google_play_service.is_live(current_user):
-        logger.info("checkout_refused_google_subscription user_id=%s", current_user.id)
+    if google_play_service.is_live(user):
+        logger.info("checkout_refused_google_subscription user_id=%s", user.id)
         raise LocalizedHTTPException(409, "billing_google_subscribed")
+
+
+async def _or_say_why[T](start: Awaitable[T], current_user: User, session: AsyncSession) -> T:
+    """What both ways to a subscription answer when there is none to be had."""
     try:
-        url = await stripe_service.create_checkout_session(
-            current_user, session, body.plan, _checkout_locale(request)
-        )
+        return await start
     except stripe_service.HouseholdCovered:
         # A paywall left open from before the other member subscribed, or before
         # they joined: nothing to sell them.
@@ -128,9 +114,81 @@ async def create_checkout(
         # The webhook that comes late is older than this read, and closes nothing.
         await stripe_service.close_unneeded_checkouts(session, current_user)
         raise LocalizedHTTPException(409, "billing_already_subscribed") from None
+    except (stripe_service.TrialUsed, stripe_service.TooManyTrials):
+        raise
     except Exception:
         logger.exception("Checkout creation failed for user %s", current_user.id)
         raise LocalizedHTTPException(502, "billing_checkout_failed") from None
+
+
+@router.post("/trial", status_code=204)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def start_trial(
+    request: Request,
+    # The address is all that says this is a person, and the mail before the end
+    # of the trial goes there.
+    current_user: User = Depends(require_verified_email),
+    session: AsyncSession = Depends(get_session),
+) -> Response:
+    """Start the free trial without a card. It ends by itself."""
+    _require_billing_available()
+    if not settings.trial_without_card:
+        # A tab from before it was switched off; its reload offers Checkout.
+        raise LocalizedHTTPException(403, "billing_trial_needs_card")
+    _refuse_covered(current_user)
+    try:
+        customer_id, subscription = await _or_say_why(
+            stripe_service.start_trial(current_user, session, _checkout_locale(request)),
+            current_user,
+            session,
+        )
+    except stripe_service.TrialUsed:
+        raise LocalizedHTTPException(403, "billing_trial_used") from None
+    except stripe_service.TooManyTrials:
+        logger.error("trials_without_card_full user_id=%s", current_user.id)
+        alert_owner(
+            "trials-full",
+            f"{settings.trials_without_card_per_day} free trials have started in a day, so no more do. "
+            "Real people: raise TRIALS_WITHOUT_CARD_PER_DAY. A script: look at the new accounts first.",
+        )
+        raise LocalizedHTTPException(503, "billing_trials_full") from None
+    user = await _lock_customer(session, customer_id)
+    if user is not None and stripe_service.apply_subscription(user, subscription):
+        session.add(user)
+        logger.info("trial_started user_id=%s", user.id)
+    await session.commit()
+    if user is not None:
+        await stripe_service.close_unneeded_checkouts(session, user)
+    return Response(status_code=204)
+
+
+@router.post("/checkout", response_model=BillingUrlResponse)
+@limiter.limit("10/minute", key_func=user_id_key_func)
+async def create_checkout(
+    request: Request,
+    body: CheckoutRequest = CheckoutRequest(),
+    # Gated on a confirmed address: nobody should be able to start paying us on
+    # an inbox we can't reach — receipts, dunning and password reset all go
+    # there, and an unreachable paying customer is a support problem that
+    # starts with money already taken.
+    current_user: User = Depends(require_verified_email),
+    session: AsyncSession = Depends(get_session),
+) -> BillingUrlResponse:
+    """Start a subscription Checkout for the chosen plan."""
+    _require_billing_available()
+    _refuse_covered(current_user)
+    # Reject an annual request when annual isn't configured — a client-side error
+    # (400), distinct from a Stripe outage (502 below). Never silently fall back to
+    # monthly and charge the wrong plan.
+    if body.plan == "annual" and not stripe_service.annual_available():
+        raise LocalizedHTTPException(400, "billing_annual_unavailable")
+    url = await _or_say_why(
+        stripe_service.create_checkout_session(
+            current_user, session, body.plan, _checkout_locale(request)
+        ),
+        current_user,
+        session,
+    )
     return BillingUrlResponse(url=url)
 
 
@@ -379,7 +437,10 @@ async def _mirror_new_subscription(
     if (
         user is not None
         and user.stripe_subscription_id != subscription_id
-        and user.subscription_status not in stripe_service.ENTITLED_STATUSES
+        and (
+            user.subscription_status not in stripe_service.ENTITLED_STATUSES
+            or stripe_service.trial_runs_out(user)
+        )
         and stripe_service.apply_subscription(user, subscription)
     ):
         session.add(user)

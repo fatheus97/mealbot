@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // variant is what shows for the one round-trip before the profile loads.
   const [trialRefused, setTrialRefused] = useState(false);
   const [trialAvailable, setTrialAvailable] = useState(true);
+  const [trialWithoutCard, setTrialWithoutCard] = useState(false);
   // ponytail: no render hint, so someone whose App Store payment failed sees the
   // "subscribe" banner until the profile loads. Add one if that ever bothers anyone;
   // everybody else is hinted as subscribed and sees no banner.
@@ -156,6 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHasStripeCustomer(Boolean(profile.has_stripe_customer));
     setTrialRefused(Boolean(profile.trial_refused));
     setTrialAvailable(profile.trial_available ?? true);
+    setTrialWithoutCard(profile.trial_without_card ?? false);
     setAppleSubscription(profile.apple_subscription ?? null);
     setGoogleSubscription(profile.google_subscription ?? null);
     setStoreProductIds(offerFor(profile).ids);
@@ -501,7 +503,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [userId, refreshProfile]);
 
   return (
-    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isAdmin, registrationEnabled, annualBillingAvailable, householdsEnabled, peopleEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, register, registerViaInvite, refreshProfile }}>
+    <AuthContext.Provider value={{ userId, email, onboardingCompleted, showPieces: shownPieces, isAdmin, registrationEnabled, annualBillingAvailable, householdsEnabled, peopleEnabled, subscriptionStatus, currentPeriodEnd, cancelAtPeriodEnd, isSubscribed, householdAccessEmail, householdAccessLasts, isComped, hasStripeCustomer, trialRefused, trialAvailable, trialWithoutCard, appleSubscription, googleSubscription, storeProductIds, canSendFeedback, emailVerified, termsUpdate, acceptTerms, healthConsent, healthConsentAt, grantHealthConsent, withdrawHealthConsent, resendVerification, login, logout, completeOnboarding, register, registerViaInvite, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

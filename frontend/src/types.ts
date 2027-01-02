@@ -664,6 +664,7 @@ export type BillingProfile = Partial<
     | "has_stripe_customer"
     | "trial_refused"
     | "trial_available"
+    | "trial_without_card"
     | "apple_subscription"
     | "google_subscription"
     | "apple_purchase_token"
@@ -715,6 +716,9 @@ export interface AuthLoginResponse {
   // Whether Checkout would offer a free trial (one per account). Optional: an
   // older payload reads as true, the paywall's original copy.
   trial_available?: boolean;
+  // It starts here with one tap, without a card. Optional: an older payload reads
+  // as false, and Checkout starts it.
+  trial_without_card?: boolean;
   // Set while the account has a live App Store subscription.
   apple_subscription?: StoreSubscription | null;
   // The same for Google Play.
@@ -821,6 +825,8 @@ export interface AuthState {
   trialRefused: boolean;
   /** Whether Checkout would offer the free trial (one per account). */
   trialAvailable: boolean;
+  /** It starts with one tap and without a card, not on Checkout. */
+  trialWithoutCard: boolean;
   appleSubscription: StoreSubscription | null;
   googleSubscription: StoreSubscription | null;
   /** What this account may buy in the phone's store, in our apps; empty: nothing. */

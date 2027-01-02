@@ -156,7 +156,7 @@ try {
   await button("Nové").click();
   await scan("plan form");
   await button("Vytvořit jídelníček").click();
-  await see("Prvních 10 dní zdarma");
+  await see("10 dní zdarma, bez karty");
   await see(/4,99/);
   await scan("trial offer");
   await button("Teď ne").click();
@@ -166,7 +166,7 @@ try {
   await button("Naskenovat do lednice").click();
   await scan("receipt scan");
   await page.getByText("Vyberte obrázek účtenky").click();
-  await see("Prvních 10 dní zdarma");
+  await see("10 dní zdarma, bez karty");
   await button("Teď ne").click();
   await page.goBack();
   await button("Nové").click();

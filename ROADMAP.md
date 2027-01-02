@@ -414,8 +414,11 @@ code at `/opt/mealbot`, Caddy auto-HTTPS, all containers non-root, UptimeRobot o
 > the prod `.env` and `up -d backend`.
 
 An open door does not expose the AI budget: a new account is not entitled to
-anything until it starts a trial through Stripe Checkout, which needs an address
-and a card (402 on every generating endpoint before that).
+anything until it starts the free trial (402 on every generating endpoint before
+that). Since 2027-01-02 the trial takes a confirmed address and no card
+(`TRIAL_WITHOUT_CARD`); what one can cost is bounded by `USAGE_CAP_TRIAL_EUR`, one
+trial per account and household, and `TRIALS_WITHOUT_CARD_PER_DAY`. To look at again
+about 2027-02-02: keep one of the two ways and delete the other.
 
 | Item | Status | Effort | Deps | Notes |
 |---|---|---|---|---|

@@ -645,7 +645,7 @@ async def test_checkout_502_on_stripe_error(client: AsyncClient, monkeypatch: py
     monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_x")
     monkeypatch.setattr(settings, "stripe_price_id", "price_x")
 
-    async def _fail(user: User, session: AsyncSession) -> str:
+    async def _fail(*args: object) -> str:
         raise RuntimeError("stripe down")
 
     monkeypatch.setattr(stripe_service, "create_checkout_session", _fail)

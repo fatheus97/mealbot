@@ -38,6 +38,40 @@ describe("coming back from Stripe with the browser's Back button", () => {
   });
 });
 
+describe("the trial without a card", () => {
+  it("reads the profile before it says that it runs, and sends nobody away", async () => {
+    vi.spyOn(api, "startFreeTrial").mockResolvedValue(undefined);
+    let profileRead: () => void = () => {};
+    refreshProfile.mockReturnValue(new Promise<void>((resolve) => (profileRead = resolve)));
+    const { result } = renderHook(() => useBilling());
+    let started: boolean | undefined;
+    act(() => void result.current.startTrial().then((ok) => (started = ok)));
+    await waitFor(() => expect(refreshProfile).toHaveBeenCalledTimes(1));
+    expect([started, result.current.checkoutPending]).toEqual([undefined, true]);
+    await act(async () => profileRead());
+    expect([started, result.current.checkoutPending, window.location.hash]).toEqual([true, false, ""]);
+  });
+
+  it.each([
+    [409, { alreadySubscribed: true, error: null }, 1],
+    [403, { alreadySubscribed: false, error: "No." }, 1],
+    [503, { alreadySubscribed: false, error: "No." }, 0],
+  ])("%i: says why it did not start", async (status, state, reads) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status, json: () => Promise.resolve({ detail: "No." }) }),
+    );
+    const { result } = renderHook(() => useBilling());
+    let started: boolean | undefined;
+    await act(async () => {
+      started = await result.current.startTrial();
+    });
+    expect(started).toBe(false);
+    expect(result.current).toMatchObject({ ...state, checkoutPending: false });
+    expect(refreshProfile).toHaveBeenCalledTimes(reads);
+  });
+});
+
 describe("a checkout the server refuses", () => {
   const answer = (status: number) =>
     vi.stubGlobal(
