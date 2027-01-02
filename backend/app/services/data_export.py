@@ -80,8 +80,8 @@ _EXCLUDED = [
     "(which notice, and when). Ask us if you want them.",
     "The admin action log entries about your account (which admin changed what, "
     "and when), kept for accountability. Ask us if you want them.",
-    "A one-way fingerprint of the card used for a free trial, kept so the same "
-    "card cannot start a second trial. It cannot be turned back into the card.",
+    "A one-way fingerprint of the address or card used for a free trial, kept so "
+    "the same one cannot start a second trial. It cannot be turned back into either.",
     "Other household members' diets, allergies and ingredients to avoid on "
     "plans you share, what they typed into plans they made, and their drafts: "
     "they are theirs to export. A plan you repeat is yours, with the preferences "
